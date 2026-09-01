@@ -1,0 +1,5 @@
+Metadata-Version: 2.4
+Name: isaac_marl
+Version: 0.1.0
+Summary: Low-level continuous-control multi-robot active-SLAM Isaac Lab task, built on the Deploy (tesla_world_ketg_4) 3D world.
+Requires-Python: >=3.10

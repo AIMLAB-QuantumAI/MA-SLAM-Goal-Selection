@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# Secrets/local settings
+.env
+.env.*
+.vscode/
+
+# Generated artifacts
+runs/
+results/
+checkpoints/
+logs/
+analysis_outputs/
+visualizations/
+backups/
+isaac_marl/outputs/
+
+# Third-party upstream: include only after redistribution approval
+environment/

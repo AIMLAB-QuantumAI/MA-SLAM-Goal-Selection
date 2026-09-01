@@ -1,0 +1,730 @@
+{
+  "accepted_replacements": [
+    {
+      "initial_decision_fingerprint": "a0bb8e56f3ad74efb9343444d599f75fa63e27a933b853b254a539ae0ae089c1",
+      "original_scenario_sha256": "00e703a7969585a5cb487fc76b2148ef20033e4c426b50d8a3350e6ddb6316c2",
+      "original_spawns": [
+        [
+          -5.449999999999999,
+          2.5500000000000007
+        ],
+        [
+          3.0500000000000007,
+          -7.449999999999999
+        ],
+        [
+          7.550000000000001,
+          -7.949999999999999
+        ],
+        [
+          9.05,
+          0.5500000000000007
+        ]
+      ],
+      "primary_capture_path": "docs/research/logs/raw/TASK-016B_training-validation-spawn-split-v2_20260721-142035+0900/attempts/TR102_rank0001.json",
+      "primary_capture_sha256": "2a455925bef1acdcf1dec990846fd3fee221f03d2b375e38f4d7c96890add862",
+      "replacement_scenario_sha256": "545c34cccff03ced591ef696e7c90964e3252d3326d6cb8806c2d1f5ba9cfd05",
+      "replacement_spawns": [
+        [
+          -4.949999999999999,
+          6.050000000000001
+        ],
+        [
+          3.5500000000000007,
+          -6.949999999999999
+        ],
+        [
+          8.05,
+          -1.4499999999999993
+        ],
+        [
+          9.05,
+          0.05000000000000071
+        ]
+      ],
+      "reserve_rank": 1,
+      "scenario_id": "TR102",
+      "split": "training",
+      "stratum": "medium"
+    },
+    {
+      "initial_decision_fingerprint": "d3e2b7b365dc54e054d8d223d2cb3d7e7b7f4053c7e491811d7eaee018c01632",
+      "original_scenario_sha256": "64b0f997d9f32295e17bfec1e7846919e7f1a7fb22ac14e21a061a3e0fd09ecf",
+      "original_spawns": [
+        [
+          2.5500000000000007,
+          -7.949999999999999
+        ],
+        [
+          5.050000000000001,
+          2.0500000000000007
+        ],
+        [
+          6.050000000000001,
+          2.5500000000000007
+        ],
+        [
+          -7.449999999999999,
+          -7.949999999999999
+        ]
+      ],
+      "primary_capture_path": "docs/research/logs/raw/TASK-016B_training-validation-spawn-split-v2_20260721-142035+0900/attempts/TR108_rank0002.json",
+      "primary_capture_sha256": "ffe6de3d17697b3e74be6a70445ff2b7f63070122b7cf6b3562a2ef46fcef394",
+      "replacement_scenario_sha256": "2d9a72c72019f0edbfe2b7cc866ebbb99b7ef803e204baedbb48723bcffdc95d",
+      "replacement_spawns": [
+        [
+          4.550000000000001,
+          -6.449999999999999
+        ],
+        [
+          5.050000000000001,
+          5.550000000000001
+        ],
+        [
+          6.050000000000001,
+          2.5500000000000007
+        ],
+        [
+          -6.949999999999999,
+          -7.949999999999999
+        ]
+      ],
+      "reserve_rank": 2,
+      "scenario_id": "TR108",
+      "split": "training",
+      "stratum": "medium"
+    },
+    {
+      "initial_decision_fingerprint": "7131342fd61a6050ec17dc6cf142004801df542fd66951ae5234b4bbfbb00236",
+      "original_scenario_sha256": "531ab1d654034978413e32f1e7d90cb0bfda641c511e1c9555016aec01564204",
+      "original_spawns": [
+        [
+          -4.949999999999999,
+          -3.4499999999999993
+        ],
+        [
+          6.550000000000001,
+          6.550000000000001
+        ],
+        [
+          7.550000000000001,
+          6.550000000000001
+        ],
+        [
+          -4.449999999999999,
+          0.5500000000000007
+        ]
+      ],
+      "primary_capture_path": "docs/research/logs/raw/TASK-016B_training-validation-spawn-split-v2_20260721-142035+0900/attempts/TR150_rank0003.json",
+      "primary_capture_sha256": "11b6165d9c779a3f50007e339caf38f6e11ceaa38363a12eb9b0cf52242081d3",
+      "replacement_scenario_sha256": "b5301ea9a270d5dcb2ee2793460225aabede86d4f554cb348649321e65b2b275",
+      "replacement_spawns": [
+        [
+          -7.449999999999999,
+          3.0500000000000007
+        ],
+        [
+          -1.9499999999999993,
+          -7.949999999999999
+        ],
+        [
+          -0.9499999999999993,
+          -7.949999999999999
+        ],
+        [
+          9.05,
+          0.05000000000000071
+        ]
+      ],
+      "reserve_rank": 3,
+      "scenario_id": "TR150",
+      "split": "training",
+      "stratum": "medium"
+    },
+    {
+      "initial_decision_fingerprint": "8cbfdeb171e3777bb4be94ce0bfc3c5978390f450c34bb259b18051213f87ea3",
+      "original_scenario_sha256": "0aaecc5e3c0ec43340491f91d1912ac5df5a512d32b66d6bc80f43cf17657971",
+      "original_spawns": [
+        [
+          -7.449999999999999,
+          6.050000000000001
+        ],
+        [
+          5.550000000000001,
+          6.550000000000001
+        ],
+        [
+          6.550000000000001,
+          -6.449999999999999
+        ],
+        [
+          -2.4499999999999993,
+          6.550000000000001
+        ]
+      ],
+      "primary_capture_path": "docs/research/logs/raw/TASK-016B_training-validation-spawn-split-v2_20260721-142035+0900/attempts/TR196_rank0001.json",
+      "primary_capture_sha256": "6e42bd070b85166cb2d696f568b05f5a56e8c394caf2464adc1678bc4d885080",
+      "replacement_scenario_sha256": "d6a74e3b690ce817c2e196c8e35f48109cbaeca3b93d2eee3e39928518fd3344",
+      "replacement_spawns": [
+        [
+          -4.449999999999999,
+          5.050000000000001
+        ],
+        [
+          6.550000000000001,
+          -6.449999999999999
+        ],
+        [
+          7.050000000000001,
+          6.550000000000001
+        ],
+        [
+          -8.95,
+          1.0500000000000007
+        ]
+      ],
+      "reserve_rank": 1,
+      "scenario_id": "TR196",
+      "split": "training",
+      "stratum": "dispersed"
+    },
+    {
+      "initial_decision_fingerprint": "caca6b169642bff9e3f6531bdf256b33cfd62701f387e49b4f765a320e73b7e4",
+      "original_scenario_sha256": "f0ee28e09f82b8a9cacbcf1449d314c107a74b14286440f260b34b2cdd787f78",
+      "original_spawns": [
+        [
+          -7.449999999999999,
+          4.550000000000001
+        ],
+        [
+          2.0500000000000007,
+          6.050000000000001
+        ],
+        [
+          6.550000000000001,
+          -7.949999999999999
+        ],
+        [
+          11.05,
+          2.0500000000000007
+        ]
+      ],
+      "primary_capture_path": "docs/research/logs/raw/TASK-016B_training-validation-spawn-split-v2_20260721-142035+0900/attempts/TR224_rank0003.json",
+      "primary_capture_sha256": "2568f1d891584aeb521504d393240ef3e3d4d76f9cd0c66bc47bcb22b89af811",
+      "replacement_scenario_sha256": "0603ffee567b678f73db05a87dad37950ded5bfd81a39912f28c4a39fbf7bfbc",
+      "replacement_spawns": [
+        [
+          -7.449999999999999,
+          5.550000000000001
+        ],
+        [
+          6.050000000000001,
+          -7.449999999999999
+        ],
+        [
+          7.550000000000001,
+          5.050000000000001
+        ],
+        [
+          7.550000000000001,
+          -6.949999999999999
+        ]
+      ],
+      "reserve_rank": 3,
+      "scenario_id": "TR224",
+      "split": "training",
+      "stratum": "dispersed"
+    },
+    {
+      "initial_decision_fingerprint": "b4a173aa464ffcd44409f106395dae1d250bebb07dab3f645ef0907fd1c1bd3d",
+      "original_scenario_sha256": "96713235c56edb091b1d60e9d6d26765399057f6d83c1773b358106c983aa65f",
+      "original_spawns": [
+        [
+          -1.9499999999999993,
+          6.050000000000001
+        ],
+        [
+          5.050000000000001,
+          -6.949999999999999
+        ],
+        [
+          5.550000000000001,
+          6.050000000000001
+        ],
+        [
+          -8.95,
+          0.05000000000000071
+        ]
+      ],
+      "primary_capture_path": "docs/research/logs/raw/TASK-016B_training-validation-spawn-split-v2_20260721-142035+0900/attempts/VA048_rank0004.json",
+      "primary_capture_sha256": "4c23eb6e014a02bd6d262eef8816ad0d524633b81756b2e8ebf2364750f5ef3b",
+      "replacement_scenario_sha256": "8a4f69903ab19f0e901cf7b29e40f190ee10b7bd52c48e97895cb7df3d056855",
+      "replacement_spawns": [
+        [
+          -8.95,
+          -3.9499999999999993
+        ],
+        [
+          -4.449999999999999,
+          1.0500000000000007
+        ],
+        [
+          9.05,
+          -0.4499999999999993
+        ],
+        [
+          8.55,
+          -2.9499999999999993
+        ]
+      ],
+      "reserve_rank": 4,
+      "scenario_id": "VA048",
+      "split": "model_selection_validation",
+      "stratum": "dispersed"
+    },
+    {
+      "initial_decision_fingerprint": "377ff43806423723253c7d1c58a3def300858ada93d0e7d3c9dbcc56b34c0378",
+      "original_scenario_sha256": "ae6801b8a6fde5b19ed4d0370b4e0983e9c22f169f1d497234376cd1fc37c7df",
+      "original_spawns": [
+        [
+          -10.95,
+          1.5500000000000007
+        ],
+        [
+          4.550000000000001,
+          2.5500000000000007
+        ],
+        [
+          8.05,
+          2.0500000000000007
+        ],
+        [
+          7.550000000000001,
+          -7.449999999999999
+        ]
+      ],
+      "primary_capture_path": "docs/research/logs/raw/TASK-016B_training-validation-spawn-split-v2_20260721-142035+0900/attempts/VA056_rank0005.json",
+      "primary_capture_sha256": "6833c07217dd609ccb45cac35ce984dc205a26fd99159910f5d41e4d0c8ea0c1",
+      "replacement_scenario_sha256": "82d1632087ce2ffb248f6c9c39195a4158c6c7caddf6babde8eb28fbb0716da4",
+      "replacement_spawns": [
+        [
+          0.5500000000000007,
+          -7.949999999999999
+        ],
+        [
+          7.550000000000001,
+          4.550000000000001
+        ],
+        [
+          7.550000000000001,
+          5.550000000000001
+        ],
+        [
+          -5.449999999999999,
+          -7.449999999999999
+        ]
+      ],
+      "reserve_rank": 5,
+      "scenario_id": "VA056",
+      "split": "model_selection_validation",
+      "stratum": "dispersed"
+    }
+  ],
+  "artifacts": {
+    "plan_file_sha256": "6a485c4e15fd55c9731f38939a9a4d9cef2bb3657e1f9eada295130b0433b0d0",
+    "plan_path": "docs/research/logs/raw/TASK-016B_training-validation-spawn-split-v2_20260721-142035+0900/repair_plan.json",
+    "plan_sha256": "02d26245c70cd995502161a70d0e8be6443b1d7a1a0362886071dd06934c456a",
+    "reuse_manifest_file_sha256": "44503a6825e449e27d48f295df92127ed71d4519716077d2a5294617418f65de",
+    "reuse_manifest_path": "docs/research/logs/raw/TASK-016B_training-validation-spawn-split-v2_20260721-142035+0900/capture_reuse_manifest.json",
+    "reuse_manifest_sha256": "72eeab2f96d9ef4a846436304392c9c576b1920fbdc585ca9cae3c3e5450d7a1",
+    "v2_file_sha256": "192024c3dfc6b7d4b05591b6e6c136d9e7040cd7f6dc41563ca72d589c1d13c4",
+    "v2_path": "isaac_marl/configs/active_exploration/fixed_map_train_val_spawn_split_v2.json",
+    "v2_split_sha256": "d054e2a75e862d1923e6556e1adf8c4ebe2f6bcc1ee8509d5ac5867b88fd716a"
+  },
+  "audit_canonical_sha256": "38322d2845b2c446298cd1b0b4c429301dbf5b28d593468b7374272aff6445b6",
+  "counts": {
+    "attempted_runtime_captures": 8,
+    "fresh_accepted_captures": 7,
+    "rejected_candidates": 1,
+    "repeat_captures": 2,
+    "replaced": 7,
+    "reused_captures": 293,
+    "training": 240,
+    "unchanged": 293,
+    "unique_primary_fingerprints": 300,
+    "unique_scenario_hashes": 300,
+    "validation": 60
+  },
+  "gates": {
+    "all_compact_records_unchanged": true,
+    "all_reuse_sources_revalidated": true,
+    "exact_293_unchanged_records": true,
+    "exact_seven_replacements": true,
+    "held_out_fingerprints_disjoint": true,
+    "one_common_reachable_component": true,
+    "primary_fingerprints_unique": true,
+    "scenario_hashes_unique": true,
+    "strict_finite_json": true,
+    "train_validation_fingerprints_disjoint": true,
+    "v2_counts_240_60": true,
+    "validation_summary_passed": true
+  },
+  "limitations": [
+    "V2 repairs reset-time candidate feasibility only; it does not measure policy performance.",
+    "The registry varies initial spawn geometry on one immutable fixed map.",
+    "The seven original starvation geometries remain preserved in TASK-016/TASK-016A evidence.",
+    "No policy episode, model inference, external step, or training was run."
+  ],
+  "rejected_reserve_candidates": [
+    {
+      "accepted": false,
+      "candidate_contract_passed": false,
+      "candidate_sha256": "b6aa939042e63df0d36bc926376ff2a491d7fffcda484365ab6ee183a1ff7603",
+      "capture_path": "docs/research/logs/raw/TASK-016B_training-validation-spawn-split-v2_20260721-142035+0900/attempts/TR224_rank0002.json",
+      "capture_performed": true,
+      "rejection_reasons": [
+        "robot_1_zero_valid_real_candidates",
+        "robot_2_zero_valid_real_candidates",
+        "robot_3_zero_valid_real_candidates"
+      ],
+      "reserve_rank": 2,
+      "spawns": [
+        [
+          -6.949999999999999,
+          6.050000000000001
+        ],
+        [
+          7.050000000000001,
+          6.550000000000001
+        ],
+        [
+          8.55,
+          -4.449999999999999
+        ],
+        [
+          11.05,
+          -0.9499999999999993
+        ]
+      ],
+      "split": "training",
+      "static_passed": true,
+      "stratum": "dispersed",
+      "target_scenario_id": "TR224"
+    }
+  ],
+  "reserve_attempts": [
+    {
+      "accepted": true,
+      "candidate_contract_passed": true,
+      "candidate_sha256": "545c34cccff03ced591ef696e7c90964e3252d3326d6cb8806c2d1f5ba9cfd05",
+      "capture_path": "docs/research/logs/raw/TASK-016B_training-validation-spawn-split-v2_20260721-142035+0900/attempts/TR102_rank0001.json",
+      "capture_performed": true,
+      "rejection_reasons": [],
+      "reserve_rank": 1,
+      "spawns": [
+        [
+          -4.949999999999999,
+          6.050000000000001
+        ],
+        [
+          3.5500000000000007,
+          -6.949999999999999
+        ],
+        [
+          8.05,
+          -1.4499999999999993
+        ],
+        [
+          9.05,
+          0.05000000000000071
+        ]
+      ],
+      "split": "training",
+      "static_passed": true,
+      "stratum": "medium",
+      "target_scenario_id": "TR102"
+    },
+    {
+      "accepted": true,
+      "candidate_contract_passed": true,
+      "candidate_sha256": "2d9a72c72019f0edbfe2b7cc866ebbb99b7ef803e204baedbb48723bcffdc95d",
+      "capture_path": "docs/research/logs/raw/TASK-016B_training-validation-spawn-split-v2_20260721-142035+0900/attempts/TR108_rank0002.json",
+      "capture_performed": true,
+      "rejection_reasons": [],
+      "reserve_rank": 2,
+      "spawns": [
+        [
+          4.550000000000001,
+          -6.449999999999999
+        ],
+        [
+          5.050000000000001,
+          5.550000000000001
+        ],
+        [
+          6.050000000000001,
+          2.5500000000000007
+        ],
+        [
+          -6.949999999999999,
+          -7.949999999999999
+        ]
+      ],
+      "split": "training",
+      "static_passed": true,
+      "stratum": "medium",
+      "target_scenario_id": "TR108"
+    },
+    {
+      "accepted": true,
+      "candidate_contract_passed": true,
+      "candidate_sha256": "b5301ea9a270d5dcb2ee2793460225aabede86d4f554cb348649321e65b2b275",
+      "capture_path": "docs/research/logs/raw/TASK-016B_training-validation-spawn-split-v2_20260721-142035+0900/attempts/TR150_rank0003.json",
+      "capture_performed": true,
+      "rejection_reasons": [],
+      "reserve_rank": 3,
+      "spawns": [
+        [
+          -7.449999999999999,
+          3.0500000000000007
+        ],
+        [
+          -1.9499999999999993,
+          -7.949999999999999
+        ],
+        [
+          -0.9499999999999993,
+          -7.949999999999999
+        ],
+        [
+          9.05,
+          0.05000000000000071
+        ]
+      ],
+      "split": "training",
+      "static_passed": true,
+      "stratum": "medium",
+      "target_scenario_id": "TR150"
+    },
+    {
+      "accepted": true,
+      "candidate_contract_passed": true,
+      "candidate_sha256": "d6a74e3b690ce817c2e196c8e35f48109cbaeca3b93d2eee3e39928518fd3344",
+      "capture_path": "docs/research/logs/raw/TASK-016B_training-validation-spawn-split-v2_20260721-142035+0900/attempts/TR196_rank0001.json",
+      "capture_performed": true,
+      "rejection_reasons": [],
+      "reserve_rank": 1,
+      "spawns": [
+        [
+          -4.449999999999999,
+          5.050000000000001
+        ],
+        [
+          6.550000000000001,
+          -6.449999999999999
+        ],
+        [
+          7.050000000000001,
+          6.550000000000001
+        ],
+        [
+          -8.95,
+          1.0500000000000007
+        ]
+      ],
+      "split": "training",
+      "static_passed": true,
+      "stratum": "dispersed",
+      "target_scenario_id": "TR196"
+    },
+    {
+      "accepted": false,
+      "candidate_contract_passed": false,
+      "candidate_sha256": "b6aa939042e63df0d36bc926376ff2a491d7fffcda484365ab6ee183a1ff7603",
+      "capture_path": "docs/research/logs/raw/TASK-016B_training-validation-spawn-split-v2_20260721-142035+0900/attempts/TR224_rank0002.json",
+      "capture_performed": true,
+      "rejection_reasons": [
+        "robot_1_zero_valid_real_candidates",
+        "robot_2_zero_valid_real_candidates",
+        "robot_3_zero_valid_real_candidates"
+      ],
+      "reserve_rank": 2,
+      "spawns": [
+        [
+          -6.949999999999999,
+          6.050000000000001
+        ],
+        [
+          7.050000000000001,
+          6.550000000000001
+        ],
+        [
+          8.55,
+          -4.449999999999999
+        ],
+        [
+          11.05,
+          -0.9499999999999993
+        ]
+      ],
+      "split": "training",
+      "static_passed": true,
+      "stratum": "dispersed",
+      "target_scenario_id": "TR224"
+    },
+    {
+      "accepted": true,
+      "candidate_contract_passed": true,
+      "candidate_sha256": "0603ffee567b678f73db05a87dad37950ded5bfd81a39912f28c4a39fbf7bfbc",
+      "capture_path": "docs/research/logs/raw/TASK-016B_training-validation-spawn-split-v2_20260721-142035+0900/attempts/TR224_rank0003.json",
+      "capture_performed": true,
+      "rejection_reasons": [],
+      "reserve_rank": 3,
+      "spawns": [
+        [
+          -7.449999999999999,
+          5.550000000000001
+        ],
+        [
+          6.050000000000001,
+          -7.449999999999999
+        ],
+        [
+          7.550000000000001,
+          5.050000000000001
+        ],
+        [
+          7.550000000000001,
+          -6.949999999999999
+        ]
+      ],
+      "split": "training",
+      "static_passed": true,
+      "stratum": "dispersed",
+      "target_scenario_id": "TR224"
+    },
+    {
+      "accepted": true,
+      "candidate_contract_passed": true,
+      "candidate_sha256": "8a4f69903ab19f0e901cf7b29e40f190ee10b7bd52c48e97895cb7df3d056855",
+      "capture_path": "docs/research/logs/raw/TASK-016B_training-validation-spawn-split-v2_20260721-142035+0900/attempts/VA048_rank0004.json",
+      "capture_performed": true,
+      "rejection_reasons": [],
+      "reserve_rank": 4,
+      "spawns": [
+        [
+          -8.95,
+          -3.9499999999999993
+        ],
+        [
+          -4.449999999999999,
+          1.0500000000000007
+        ],
+        [
+          9.05,
+          -0.4499999999999993
+        ],
+        [
+          8.55,
+          -2.9499999999999993
+        ]
+      ],
+      "split": "model_selection_validation",
+      "static_passed": true,
+      "stratum": "dispersed",
+      "target_scenario_id": "VA048"
+    },
+    {
+      "accepted": true,
+      "candidate_contract_passed": true,
+      "candidate_sha256": "82d1632087ce2ffb248f6c9c39195a4158c6c7caddf6babde8eb28fbb0716da4",
+      "capture_path": "docs/research/logs/raw/TASK-016B_training-validation-spawn-split-v2_20260721-142035+0900/attempts/VA056_rank0005.json",
+      "capture_performed": true,
+      "rejection_reasons": [],
+      "reserve_rank": 5,
+      "spawns": [
+        [
+          0.5500000000000007,
+          -7.949999999999999
+        ],
+        [
+          7.550000000000001,
+          4.550000000000001
+        ],
+        [
+          7.550000000000001,
+          5.550000000000001
+        ],
+        [
+          -5.449999999999999,
+          -7.449999999999999
+        ]
+      ],
+      "split": "model_selection_validation",
+      "static_passed": true,
+      "stratum": "dispersed",
+      "target_scenario_id": "VA056"
+    }
+  ],
+  "runtime_totals": {
+    "accepted_replacement_captures": 7,
+    "constructor_internal_resets": 10,
+    "explicit_resets": 0,
+    "external_steps": 0,
+    "get_obs_calls": 10,
+    "model_inference": 0,
+    "policy_episodes": 0,
+    "rejected_candidate_captures": 1,
+    "repeat_captures": 2,
+    "reserve_environment_constructions": 8,
+    "training": 0
+  },
+  "schema_version": "task016b-training-validation-spawn-split-v2-audit-v1",
+  "status": "PASS",
+  "stratum_counts": {
+    "model_selection_validation": {
+      "compact": 20,
+      "dispersed": 20,
+      "medium": 20
+    },
+    "training": {
+      "compact": 80,
+      "dispersed": 80,
+      "medium": 80
+    }
+  },
+  "task_id": "TASK-016B",
+  "v1_reproduction": {
+    "generator_seed": 2026072016,
+    "outcome_inputs_used": [],
+    "passed": true,
+    "pool_counts": {
+      "compact": 4000,
+      "dispersed": 4000,
+      "medium": 4000
+    },
+    "registry_near_duplicate_rejection_count": 2,
+    "rejection_count_by_reason": {
+      "duplicate_coordinate": 67,
+      "duplicate_hash": 0,
+      "evaluation_near_duplicate": 0,
+      "exact_held_out_hash": 0,
+      "pairwise_distance": 796
+    },
+    "reserve_counts": {
+      "compact": 3900,
+      "dispersed": 3900,
+      "medium": 3900
+    },
+    "reserve_order_sha256": {
+      "compact": "5952c9f9c31620d2d151e255928636ee3289e6dbf97d128808da753adec9a3eb",
+      "dispersed": "31fcac7eec6628b227cbe3c15a0a97d96fe91afb34f03558fb4fbc6d1013cd27",
+      "medium": "fc2305c14401d202b024900c31c207df12147d27c3e028937e3ef7e41aee697b"
+    },
+    "selected_count": 300,
+    "selected_sequence_sha256": "af0c8a754d9ae6b63c15d529c22eab1f1730d49af2731fae35de39544bce9a5d",
+    "total_generation_attempts": 13353,
+    "total_pool_size": 12000
+  },
+  "verdict": "REPAIRED_SPLIT_VALIDATED"
+}

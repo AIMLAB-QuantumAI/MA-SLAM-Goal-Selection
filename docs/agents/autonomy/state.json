@@ -1,0 +1,16 @@
+{
+  "active_item_id": null,
+  "active_role": null,
+  "event_count": 166,
+  "events_sha256": "a60ee3bf8dcf12a295780237c3873b10f1dcb58a768d36550f4819caf7eeda97",
+  "hard_blocker": null,
+  "heartbeat_utc": "2026-08-25T04:02:33Z",
+  "host": "window",
+  "last_completed_item_id": "TERRA-053-PRE-STEP-VIDEO-CAPTURE",
+  "last_event_sha256": "1727a025da7063f07cbfb892d9f0f483c57aa2a72ce1735300d6400918c6f8d5",
+  "process_id": 9388,
+  "queue_id": "active-exploration-3d-20260723",
+  "queue_sha256": "833768511720f52d91fcb36ab6cbbbc4c6e8e2602f42a1f919cf676d61dab74c",
+  "schema_version": "active-exploration-autonomy-v1",
+  "terminal_status": "ACTIVE"
+}

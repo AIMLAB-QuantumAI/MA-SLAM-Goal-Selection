@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "isaac_marl"
+version = "0.1.0"
+description = "Low-level continuous-control multi-robot active-SLAM Isaac Lab task, built on the Deploy (tesla_world_ketg_4) 3D world."
+requires-python = ">=3.10"
+# Intentionally no runtime deps: this package is meant to be installed *into* the Isaac Lab
+# conda env (env_isaaclab), which already provides isaaclab / isaacsim / torch / gymnasium.
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["isaac_marl*"]

@@ -1,0 +1,872 @@
+{
+  "candidate_contract_failure_reasons": [
+    "robot_2_zero_valid_real_candidates"
+  ],
+  "candidate_contract_passed": false,
+  "candidate_information_gain": {
+    "maximum": 0.6349206566810608,
+    "mean": 0.3949829936027527,
+    "minimum": 0.08390022814273834
+  },
+  "candidate_openness": {
+    "maximum": 0.8938053250312805,
+    "mean": 0.669800877571106,
+    "minimum": 0.4336283206939697
+  },
+  "candidate_slot_count": 32,
+  "candidate_table": [
+    {
+      "information_gain": 0.3741496503353119,
+      "openness": 0.6814159154891968,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 0,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.557823121547699,
+      "openness": 0.5663716793060303,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 1,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.2607709765434265,
+      "openness": 0.8141592741012573,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 2,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.4512471854686737,
+      "openness": 0.6106194853782654,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 3,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.2630385458469391,
+      "openness": 0.8230088353157043,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 4,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.19954648613929749,
+      "openness": 0.8053097128868103,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 5,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.2131519317626953,
+      "openness": 0.8141592741012573,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 6,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.5170068144798279,
+      "openness": 0.6017699241638184,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 7,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.5918367505073547,
+      "openness": 0.5044247508049011,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 8,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.38548752665519714,
+      "openness": 0.6283186078071594,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 9,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.17913831770420074,
+      "openness": 0.8318583965301514,
+      "reachable_robot_indices": [
+        0,
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 10,
+      "valid_robot_indices": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.4920634925365448,
+      "openness": 0.5486725568771362,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 11,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.25850340723991394,
+      "openness": 0.752212405204773,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 12,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.4988662302494049,
+      "openness": 0.4955752193927765,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 13,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.2675737142562866,
+      "openness": 0.8672566413879395,
+      "reachable_robot_indices": [
+        0,
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 14,
+      "valid_robot_indices": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.4897959232330322,
+      "openness": 0.6548672318458557,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 15,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.15646257996559143,
+      "openness": 0.8230088353157043,
+      "reachable_robot_indices": [
+        0,
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 16,
+      "valid_robot_indices": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.45578232407569885,
+      "openness": 0.6371681690216064,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 17,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.5532879829406738,
+      "openness": 0.5663716793060303,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 18,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.13605442643165588,
+      "openness": 0.8849557638168335,
+      "reachable_robot_indices": [
+        0,
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 19,
+      "valid_robot_indices": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.08390022814273834,
+      "openness": 0.8938053250312805,
+      "reachable_robot_indices": [
+        0,
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 20,
+      "valid_robot_indices": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.18594104051589966,
+      "openness": 0.8761062026023865,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 21,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.4058957099914551,
+      "openness": 0.7433628439903259,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 22,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.5714285969734192,
+      "openness": 0.5132743120193481,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 23,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.39229026436805725,
+      "openness": 0.7168141603469849,
+      "reachable_robot_indices": [
+        0,
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 24,
+      "valid_robot_indices": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.5396825671195984,
+      "openness": 0.5221238732337952,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 25,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.5328798294067383,
+      "openness": 0.5044247508049011,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 26,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.5260770916938782,
+      "openness": 0.5663716793060303,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 27,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.36054423451423645,
+      "openness": 0.7433628439903259,
+      "reachable_robot_indices": [
+        0,
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 28,
+      "valid_robot_indices": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.6349206566810608,
+      "openness": 0.4336283206939697,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 29,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.4920634925365448,
+      "openness": 0.5663716793060303,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 30,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.6122449040412903,
+      "openness": 0.44247788190841675,
+      "reachable_robot_indices": [
+        1,
+        3
+      ],
+      "real": true,
+      "slot_index": 31,
+      "valid_robot_indices": [
+        1,
+        3
+      ]
+    }
+  ],
+  "candidate_valid_edge_count": 71,
+  "candidate_valid_for_all_robots_count": 0,
+  "candidate_valid_for_any_robot_count": 32,
+  "capture_id": "VA048-b",
+  "cleanup": {
+    "MARL_BASE_restored": true,
+    "bytecode_state_restored": true,
+    "runtime_parent_removed_if_empty": true,
+    "sandbox_removed": true,
+    "sys_path_restored": true,
+    "vendor_modules_after_close": []
+  },
+  "field_fingerprints": {
+    "candidate_features": "128f8236933854c762e40bd1f2f4b194e0c7ce1a5003dbb759168fb0a87c71d1",
+    "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+    "candidate_valid_mask": "1573347c791294c35cff1fdfd7b28790e90a0be27e90d3d9915328a7c96b3935",
+    "map_features": "c94b9c603386ea847310bf9680ec3a13491dfa1bc0259fc2a05e0adde90a80f8",
+    "pair_features": "f528cc3b3af375a7bfe419f43fe701efdc5cc35ecd1b372c4b9ee07680cfc796",
+    "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+    "scalars": "723e1acdf19678be6b835352695c189ae8890ef1912141a0dc179c0f1a45eba8",
+    "scan": "f19b449483ed0f6dfa5c35e08346c2d44ace95649cb3782df2490d38d6da052b"
+  },
+  "initial_decision_fingerprint": "e316b4cfcc1f3ac04d549f338c5bf7c07ded9cd47be828de181f952777713052",
+  "map_provenance": {
+    "pgm": "environment/rrt_marl/map_pohang_open.pgm",
+    "pgm_sha256": "c63d32c5f10a47e49d659c9bca91a94d56342f7ae98bf87bc198f8d0a31cb45f",
+    "vendor_snapshot_sha256": "7707ed4264ff6bdc705c0d08d5247641139ed9f80a2f7fde889dca60194d4277",
+    "yaml": "environment/rrt_marl/map_pohang_open.yaml",
+    "yaml_sha256": "e47b53ec728e9e7e79aa4e954d0ca118438e5524c4ce8fe7f97233d5f53aa74b"
+  },
+  "module_origins": [
+    {
+      "module": "marl_explore",
+      "origin": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3\\environment\\rrt_marl\\marl_explore\\__init__.py"
+    },
+    {
+      "module": "marl_explore.config",
+      "origin": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3\\environment\\rrt_marl\\marl_explore\\config.py"
+    },
+    {
+      "module": "marl_explore.connected",
+      "origin": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3\\environment\\rrt_marl\\marl_explore\\connected.py"
+    },
+    {
+      "module": "marl_explore.env",
+      "origin": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3\\environment\\rrt_marl\\marl_explore\\env.py"
+    },
+    {
+      "module": "marl_explore.frontier",
+      "origin": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3\\environment\\rrt_marl\\marl_explore\\frontier.py"
+    },
+    {
+      "module": "marl_explore.gridworld",
+      "origin": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3\\environment\\rrt_marl\\marl_explore\\gridworld.py"
+    },
+    {
+      "module": "marl_explore.planner",
+      "origin": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3\\environment\\rrt_marl\\marl_explore\\planner.py"
+    },
+    {
+      "module": "marl_explore.sensing",
+      "origin": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3\\environment\\rrt_marl\\marl_explore\\sensing.py"
+    }
+  ],
+  "normalized_path_cost_per_robot": {
+    "count_at_normalized_cap": [
+      25,
+      0,
+      32,
+      0
+    ],
+    "minimum_maximum": [
+      {
+        "maximum": 1.0,
+        "minimum": 0.9180819392204285
+      },
+      {
+        "maximum": 0.9072977900505066,
+        "minimum": 0.3444443643093109
+      },
+      {
+        "maximum": 1.0,
+        "minimum": 1.0
+      },
+      {
+        "maximum": 0.6977661848068237,
+        "minimum": 0.2934912443161011
+      }
+    ]
+  },
+  "per_candidate_reachable_robot_count_histogram": {
+    "0": 0,
+    "1": 0,
+    "2": 25,
+    "3": 7,
+    "4": 0
+  },
+  "per_candidate_valid_robot_count_histogram": {
+    "0": 0,
+    "1": 0,
+    "2": 25,
+    "3": 7,
+    "4": 0
+  },
+  "projected_snapshot_schema": {
+    "candidate_features": {
+      "device": "cuda:0",
+      "dtype": "torch.float32",
+      "shape": [
+        1,
+        32,
+        4
+      ]
+    },
+    "candidate_slot_mask": {
+      "device": "cuda:0",
+      "dtype": "torch.bool",
+      "shape": [
+        1,
+        32
+      ]
+    },
+    "candidate_valid_mask": {
+      "device": "cuda:0",
+      "dtype": "torch.bool",
+      "shape": [
+        1,
+        4,
+        32
+      ]
+    },
+    "map_features": {
+      "device": "cuda:0",
+      "dtype": "torch.float32",
+      "shape": [
+        1,
+        4,
+        128,
+        128
+      ]
+    },
+    "pair_features": {
+      "device": "cuda:0",
+      "dtype": "torch.float32",
+      "shape": [
+        1,
+        4,
+        32,
+        6
+      ]
+    },
+    "robot_type": {
+      "device": "cuda:0",
+      "dtype": "torch.float32",
+      "shape": [
+        1,
+        4,
+        2
+      ]
+    },
+    "scalars": {
+      "device": "cuda:0",
+      "dtype": "torch.float32",
+      "shape": [
+        1,
+        4,
+        3
+      ]
+    },
+    "scan": {
+      "device": "cuda:0",
+      "dtype": "torch.float32",
+      "shape": [
+        1,
+        4,
+        16
+      ]
+    }
+  },
+  "protected_code_sha256": {
+    "assignment_strategy.py": "d53c661119b6c11725fdd4ae960c7e038d621d9f8863f1643df56f67dbf72a9c",
+    "boundary.py": "0614c59360056750334aadc9dd6425e55807b57d5a8d17e8c2539e8ea7ef8050",
+    "candidate_availability_audit.py": "9a26d671920a90d2e9bfacfe85a1af949a94c40c270bd4d186e552ee003e597c",
+    "capture_failed_spawn_candidate_diagnostic.py": "307d39c924a6695de9e1974b936b801ea4e37e186062a6f095baf8ee165cbd3c",
+    "observation_snapshot.py": "2f6415db4b26060801f410a236bfe43db2f58985cafe0783f83d60482e552df6",
+    "runtime_reset.py": "ba250bfad261e77eab0e5a99bf92d24822789d32ca1f2e134e42399730dc377e"
+  },
+  "protocol": {
+    "cell": 0.1,
+    "constructor_internal_resets": 1,
+    "device": "cuda:0",
+    "device_type": "cuda",
+    "expected_candidate_count": 32,
+    "expected_robot_count": 4,
+    "explicit_resets": 0,
+    "external_steps": 0,
+    "get_obs_calls": 1,
+    "headings": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "num_envs": 1,
+    "robot_types": [
+      "LoCoBot",
+      "LoCoBot",
+      "LoCoBot",
+      "Stretch"
+    ],
+    "scenario_id": "VA048",
+    "seed": 2026072010,
+    "spawns": [
+      [
+        -1.9499999999999993,
+        6.050000000000001
+      ],
+      [
+        5.050000000000001,
+        -6.949999999999999
+      ],
+      [
+        5.550000000000001,
+        6.050000000000001
+      ],
+      [
+        -8.95,
+        0.05000000000000071
+      ]
+    ],
+    "split": "model_selection_validation",
+    "stratum": "dispersed"
+  },
+  "reachable_cache": {
+    "area_m2": 222.68,
+    "artifact_metadata": [
+      {
+        "bytes": 48593,
+        "path": "cache/reach_94447cf484ca55fe.pt",
+        "sha256": "e9059c8977383ce02c10f951f45d534bbb35f28668fda36ca3b5bce00b05971c"
+      }
+    ],
+    "cell_count": 22268,
+    "shape": [
+      180,
+      260
+    ],
+    "tensor_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067"
+  },
+  "reachable_candidate_count_per_robot": [
+    7,
+    32,
+    0,
+    32
+  ],
+  "real_candidate_slot_count": 32,
+  "reset_ban_state_expectation": {
+    "consistent_with_no_active_ban": true,
+    "mask_difference_count": 0,
+    "source_expected_active_ban_count": 0
+  },
+  "runtime": {
+    "MKL_NUM_THREADS": null,
+    "OMP_NUM_THREADS": null,
+    "PYTHONHASHSEED": "2026072010",
+    "bytecode_disabled": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 5070 Ti",
+    "python_executable": "C:\\Users\\minjs\\anaconda3\\envs\\env_isaaclab\\python.exe",
+    "python_version": "3.11.15",
+    "pytorch_version": "2.7.0+cu128",
+    "selected_device": "cuda:0",
+    "torch_num_interop_threads": 12,
+    "torch_num_threads": 12
+  },
+  "scenario_id": "VA048",
+  "scenario_sha256": "96713235c56edb091b1d60e9d6d26765399057f6d83c1773b358106c983aa65f",
+  "schema_version": "task016a-candidate-availability-diagnostic-v1",
+  "source_observation_schema": {
+    "device": "cuda:0",
+    "dtypes": {
+      "cand": "torch.float32",
+      "global_map": "torch.float32",
+      "mask": "torch.bool",
+      "robot_type": "torch.float32",
+      "scalars": "torch.float32",
+      "scan": "torch.float32"
+    },
+    "shapes": {
+      "cand": [
+        1,
+        4,
+        32,
+        13
+      ],
+      "global_map": [
+        1,
+        5,
+        128,
+        128
+      ],
+      "mask": [
+        1,
+        4,
+        33
+      ],
+      "robot_type": [
+        1,
+        4,
+        2
+      ],
+      "scalars": [
+        1,
+        4,
+        3
+      ],
+      "scan": [
+        1,
+        4,
+        16
+      ]
+    }
+  },
+  "spawns": [
+    [
+      -1.9499999999999993,
+      6.050000000000001
+    ],
+    [
+      5.050000000000001,
+      -6.949999999999999
+    ],
+    [
+      5.550000000000001,
+      6.050000000000001
+    ],
+    [
+      -8.95,
+      0.05000000000000071
+    ]
+  ],
+  "split": "model_selection_validation",
+  "split_file_sha256": "6084da5328ac4306fd625a6186d616ee3360c289930bfbafc6a010744370b082",
+  "split_id": "POHANG-SPAWN-TRAIN-VAL-V1",
+  "split_sha256": "8c874244b1bb0db409da863bed53b2cd97725c17dacb47796b761db6036b3025",
+  "stratum": "dispersed",
+  "task_id": "TASK-016A",
+  "unreachable_real_candidate_count_per_robot": [
+    25,
+    0,
+    32,
+    0
+  ],
+  "valid_candidate_count_per_robot": [
+    7,
+    32,
+    0,
+    32
+  ],
+  "valid_mask_equals_real_and_reachable_check": {
+    "matches": true,
+    "mismatch_count": 0
+  },
+  "vendor_post_integrity": {
+    "duplicate_count": 0,
+    "extra_count": 0,
+    "file_count": 207,
+    "issue_count": 0,
+    "malformed_count": 0,
+    "mismatch_count": 0,
+    "missing_count": 0,
+    "snapshot_sha256": "7707ed4264ff6bdc705c0d08d5247641139ed9f80a2f7fde889dca60194d4277",
+    "total_bytes": 190884990
+  },
+  "vendor_pre_integrity": {
+    "duplicate_count": 0,
+    "extra_count": 0,
+    "file_count": 207,
+    "issue_count": 0,
+    "malformed_count": 0,
+    "mismatch_count": 0,
+    "missing_count": 0,
+    "snapshot_sha256": "7707ed4264ff6bdc705c0d08d5247641139ed9f80a2f7fde889dca60194d4277",
+    "total_bytes": 190884990
+  },
+  "zero_reachable_robot_indices": [
+    2
+  ],
+  "zero_valid_robot_indices": [
+    2
+  ]
+}

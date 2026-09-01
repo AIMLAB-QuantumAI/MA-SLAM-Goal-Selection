@@ -1,0 +1,28 @@
+{
+  "schema_version": "terra085-fixed-map-room-partition-v1",
+  "annotation_id": "POHANG-OPEN-8-REGION-V1",
+  "annotation_note": "Project-owned coverage annotation, not vendor semantic ground truth. Six visually distinct rooms plus north/south circulation regions exactly cover all reachable free cells.",
+  "map_identity": {
+    "pgm_sha256": "c63d32c5f10a47e49d659c9bca91a94d56342f7ae98bf87bc198f8d0a31cb45f",
+    "yaml_sha256": "e47b53ec728e9e7e79aa4e954d0ca118438e5524c4ce8fe7f97233d5f53aa74b"
+  },
+  "grid": {
+    "shape": [180, 260],
+    "cell_m": 0.1,
+    "origin_xy": [-13.0, -10.0],
+    "reachable_cells": 22268,
+    "reachable_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067"
+  },
+  "partition_method": "eight_neighbor_geodesic_voronoi_seed_order_tiebreak",
+  "rooms": [
+    {"id": "west_outer_room", "name": "West outer room", "seed_world_xy": [-10.0, 0.0], "expected_cells": 4867},
+    {"id": "west_upper_inner_room", "name": "West upper inner room", "seed_world_xy": [-5.5, 2.0], "expected_cells": 2315},
+    {"id": "west_lower_inner_room", "name": "West lower inner room", "seed_world_xy": [-5.5, -3.5], "expected_cells": 2867},
+    {"id": "north_passage", "name": "North circulation region", "seed_world_xy": [0.0, 6.0], "expected_cells": 1889},
+    {"id": "east_upper_inner_room", "name": "East upper inner room", "seed_world_xy": [5.5, 2.0], "expected_cells": 2304},
+    {"id": "east_lower_inner_room", "name": "East lower inner room", "seed_world_xy": [5.5, -3.5], "expected_cells": 2691},
+    {"id": "east_outer_room", "name": "East outer room", "seed_world_xy": [9.5, 0.0], "expected_cells": 3554},
+    {"id": "south_passage", "name": "South circulation region", "seed_world_xy": [0.0, -7.0], "expected_cells": 1781}
+  ],
+  "labels_sha256": "641fe1293c60632912bb77e3e9731db6a17f945f8a3d35ea507f07433584cf13"
+}

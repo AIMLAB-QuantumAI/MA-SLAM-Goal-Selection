@@ -5,11 +5,15 @@ __pycache__/
 .mypy_cache/
 .venv/
 venv/
+.venvs/
 
 # Secrets/local settings
 .env
 .env.*
 .vscode/
+
+# Windows shell metadata
+Desktop.ini
 
 # Generated artifacts
 runs/

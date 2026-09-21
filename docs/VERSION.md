@@ -81,3 +81,13 @@
 ### docs: add VERSION.md (13:24)
 - `docs/VERSION.md` 생성. v0.1.0~v0.1.5는 `git log` 커밋 시각으로 소급 기록
 - 영향 경로: `docs/VERSION.md`
+
+# v0.1.7
+
+## 2026-09-21
+
+### docs: refresh README (13:26)
+- `README.md`에 저장소 구조 트리(`deploy/` 반영), `Notebooks`, `Scripts`, `Documentation` 절 추가
+- `docs/VERSION.md`, `docs/NAMING_CONVENTION.md`, `docs/QUICKSTART.md`, `GUIDE.md`, `deploy/README.md` 링크 추가
+- 기존 알고리즘·CLI 설명은 그대로 유지
+- 영향 경로: `README.md`, `docs/VERSION.md`

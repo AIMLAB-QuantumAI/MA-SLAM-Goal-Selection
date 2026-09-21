@@ -205,3 +205,14 @@
 - 알려진 한계는 각 모듈 docstring과 테스트에 명시: DWA는 국소 최소에서 멈출 수 있고, ORCA는 밀집 군중에서 겹침이 남는다
 - 테스트 417개: `test_global_planners_a/b`, `test_local_planners_a`, `test_local_orca`
 - 영향 경로: `planners/`, `tests/`
+
+# v0.2.8
+
+## 2026-09-22
+
+### feat: add controllers and the CBF safety filter (08:28)
+- 제어기 10종: PID, LQR, SMC, MRAC, MPC, WBC, DOB, DRL(해석적 초기화), GP 보정, Diffusion (`controllers/`), 공용 QP 도구 `qp_utils.py`
+- `safety/cbf.py`: 제어 장벽 함수 기반 QP 안전 필터(로봇 쌍과 정적 셀 제약, 실패 시 제동 대체)
+- 알려진 한계는 docstring과 테스트에 명시: DOB는 이득 불일치에서 불안정해질 수 있고, DRL 초기화는 90 % 상자 밖에서 정확하지 않으며, CBF의 정적 셀은 원형 근사다
+- 테스트 346개: `test_controllers_classical/modern/ai`, `test_safety_cbf`
+- 영향 경로: `controllers/`, `safety/`, `tests/`

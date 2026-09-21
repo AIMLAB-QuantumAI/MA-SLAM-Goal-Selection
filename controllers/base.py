@@ -18,7 +18,8 @@ class BaseController(ABC):
     commanded acceleration ``u = (ax, ay, alpha)`` clipped to ``limits`` (see :mod:`controllers.plant`). Arguments have
     shape ``(3,)`` or ``(B, 3)`` and the result has the same shape, so one controller instance serves a whole fleet:
     per-agent internal state (integrators, adaptive gains, observers, ...) is kept as ``[B, ...]`` arrays and is
-    (re)allocated by :meth:`reset` or on the first call. A change of batch size between calls must raise ``ValueError``.
+    (re)allocated by :meth:`reset` or lazily on the first call: ``reset(batch_size=None)`` clears the state and lets the next
+    call decide the batch size. A change of batch size between calls (without a reset) must raise ``ValueError``.
 
     ``plant`` is the *nominal* model a model-based controller may use (LQR, MPC, WBC, ...). It is not the true plant.
     """

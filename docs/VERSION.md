@@ -129,3 +129,13 @@
 - 재배포 허용 여부를 확인하지 못해 바이너리는 `.gitignore`로 추적 제외하고 `README.md`(출처, 내용, 사용법)와 `SHA256SUMS.txt`만 추적한다(`environment/`와 같은 방침)
 - `isaac_marl/assets/README.md`에 로컬 복사본 안내 추가. Isaac Lab에서 열어 확인하지는 않았고 `WHEEL_JOINTS`·라이다 `prim_path` 검증은 남아 있다
 - 영향 경로: `isaac_marl/assets/usd/`, `isaac_marl/assets/README.md`, `.gitignore`, `docs/VERSION.md`
+
+# v0.2.1
+
+## 2026-09-21
+
+### docs: add large-scale env and hierarchical stack specs (14:24)
+- `docs/015_SPEC_LARGE_SCALE_ENV.md`: 1~128대, 250x150(5x5 타일) 맵과 이음매 통로·연결성, local 관측(크롭)과 KNN, 장애 주입, 통신·릴레이, 보상 v2, 성능 방안, 검증 계획, 알려진 한계
+- `docs/016_SPEC_HIERARCHICAL_STACK.md`: 전역·지역 플래너, CBF 안전 필터, 제어기 10종의 인터페이스와 모듈별 수용 기준, 키네마틱 실행 백엔드
+- 호환 규칙: 기본 인자의 환경은 기존과 동일하게 동작하며 새 기능은 전부 옵트인
+- 영향 경로: `docs/015_SPEC_LARGE_SCALE_ENV.md`, `docs/016_SPEC_HIERARCHICAL_STACK.md`, `docs/VERSION.md`

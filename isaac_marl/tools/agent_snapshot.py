@@ -73,7 +73,7 @@ TRACKED_DIRS = [
 TRACKED_FILES = [
     "CLAUDE.md",
     "AGENTS.md",
-    "docs/work-summary.md",
+    "docs/legacy/work-summary.md",
 ]
 
 # Repo-root-level python scripts (env.py, train.py, model.py, ...). Non-recursive.

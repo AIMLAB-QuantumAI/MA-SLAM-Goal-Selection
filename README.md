@@ -44,7 +44,8 @@ MA-SLAM-Goal-Selection/
 ├── scripts/                           # 프로젝트 전역 스크립트
 ├── docs/
 │   ├── QUICKSTART.md  NAMING_CONVENTION.md  VERSION.md
-│   ├── LOCAL_ENV_REPORT.md  work-summary.md
+│   ├── LOCAL_ENV_REPORT.md
+│   ├── legacy/                        #   보관 문서(work-summary.md)
 │   ├── research/                      #   NNN_CATEGORY_DESCRIPTION.md 문서, audits/, bundles/
 │   ├── vendor/                        #   제3자 환경의 출처·무결성 기록
 │   └── agents/                        #   multi-agent 체계 문서 (git 추적 제외)

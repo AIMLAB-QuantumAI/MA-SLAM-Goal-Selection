@@ -107,3 +107,14 @@
 - 검증: 실제 Jupyter 커널에서 01번 코드 셀 전체 실행, 실시간 스트리밍 도착 시각, 곡선 제자리 갱신, 백업 복사(임시 폴더).
   학습은 실행하지 않았다
 - 영향 경로: `notebooks/`, `docs/VERSION.md`
+
+# v0.1.9
+
+## 2026-09-21
+
+### docs: move work-summary to docs/legacy (14:10)
+- `docs/work-summary.md` → `docs/legacy/work-summary.md` (사용자가 수행한 이동을 반영)
+- 이동된 문서 안의 상대 링크 4개를 한 단계 깊어진 경로(`../../`)로 수정
+- 경로 참조 갱신: `README.md` 구조 트리, `docs/NAMING_CONVENTION.md` 예외표(`docs/legacy/**` 항목), `isaac_marl/tools/agent_snapshot.py`의 추적 파일 목록
+- 이력 기록(`docs/agents/snapshots/`, v0.1.1 항목)의 옛 경로는 그대로 둔다
+- 영향 경로: `docs/legacy/`, `README.md`, `docs/NAMING_CONVENTION.md`, `isaac_marl/tools/agent_snapshot.py`, `docs/VERSION.md`

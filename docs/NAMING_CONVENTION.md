@@ -40,7 +40,8 @@
 | 대상 | 규칙 |
 |---|---|
 | `docs/NAMING_CONVENTION.md`, `docs/VERSION.md`, `docs/QUICKSTART.md` | 고정 이름(순번 없음) |
-| `docs/LOCAL_ENV_REPORT.md`, `docs/work-summary.md` | 기존 문서, 리네임하지 않음 |
+| `docs/LOCAL_ENV_REPORT.md` | 기존 문서, 리네임하지 않음 |
+| `docs/legacy/**` | 보관 문서(`work-summary.md` 등), 리네임하지 않음 |
 | `docs/vendor/**` | 제3자 출처·무결성 기록, 기존 이름 유지 |
 | `docs/agents/**` | multi-agent 체계 문서(`AGENT_PREAMBLE.md` 등), 리네임하지 않음 |
 | `docs/research/audits/**`, `docs/research/bundles/**` | `TASK-NNN` 증거 산출물, 동결. 이름 변경 금지 |

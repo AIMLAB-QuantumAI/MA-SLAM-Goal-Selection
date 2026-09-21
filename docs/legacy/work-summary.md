@@ -20,7 +20,7 @@ Gazebo 월드를 Isaac Lab에서 재현하고 로봇을 렌더링**하는 작업
 | 기존 Isaac 과제 | `C:\IsaacLab\...\direct\active_slam_marl\` | Isaac, **이상화 내비**(물리 없음) | IPPO/MAPPO | 목표 `(x,y,θ)` · 141-d obs |
 | **`isaac_marl` (신규)** | 저장소 `isaac_marl/` | Isaac, **실제 물리** | MAPPO (skrl) | **저수준** base `[v,ω]` · lidar/occupancy obs |
 
-- 물리 상수의 정전(正典, single source of truth)은 [deploy/marl/marl_explore/config.py](../deploy/marl/marl_explore/config.py).
+- 물리 상수의 정전(正典, single source of truth)은 [deploy/marl/marl_explore/config.py](../../deploy/marl/marl_explore/config.py).
 - `deploy/README.md` §1.11이 "2D 학습 → Isaac Sim 학습"을 권고하며, 신규 `isaac_marl`가 그 저수준 물리 버전입니다.
 
 ### 주요 발견
@@ -34,7 +34,7 @@ Gazebo 월드를 Isaac Lab에서 재현하고 로봇을 렌더링**하는 작업
 
 ## 2. CLAUDE.md (저장소 루트)
 
-[CLAUDE.md](../CLAUDE.md) 작성 — 공식 가이드 형식(간결, 자동 로드). 포함 내용:
+[CLAUDE.md](../../CLAUDE.md) 작성 — 공식 가이드 형식(간결, 자동 로드). 포함 내용:
 - 4개 서브시스템 개요 + Isaac 이행 목표
 - 환경 설정(루트 시뮬용 / Isaac용 `env_isaaclab`), 자주 쓰는 명령
 - 아키텍처 포인터, 코드 컨벤션, **shared-spec 규칙**(물리 상수는 `config.py`가 정전)
@@ -100,9 +100,9 @@ GUI 모드 Isaac Lab에서 실제로 렌더링·캡처해 산출:
 | `deploy_fleet_top.png` | 탑뷰, LoCoBot ×3 vs Stretch ×1 구분 |
 | `deploy_stretch.png` | Stretch 근접(리프트 마스트 + 암) |
 
-![전체 맵 탑뷰](../isaac_marl/outputs/deploy_world_top.png)
+![전체 맵 탑뷰](../../isaac_marl/outputs/deploy_world_top.png)
 
-![로봇 hero 뷰](../isaac_marl/outputs/deploy_world_proxy.png)
+![로봇 hero 뷰](../../isaac_marl/outputs/deploy_world_proxy.png)
 
 ### 실행 명령
 ```bat

@@ -91,3 +91,19 @@
 - `docs/VERSION.md`, `docs/NAMING_CONVENTION.md`, `docs/QUICKSTART.md`, `GUIDE.md`, `deploy/README.md` 링크 추가
 - 기존 알고리즘·CLI 설명은 그대로 유지
 - 영향 경로: `README.md`, `docs/VERSION.md`
+
+# v0.1.8
+
+## 2026-09-21
+
+### feat: prepare 01 notebook for training (13:54)
+- `01_train_2d_ippo.ipynb` 학습 준비 흐름 추가: 환경 점검(`nb.preflight()`) → 설정(`SMOKE` 스위치) → 체크포인트 보호 → 실행.
+  기본 `DRY_RUN = True`라서 전체를 실행해도 학습이 시작되지 않는다
+- `notebooks/_nb_utils.py`에 `preflight`(패키지, GPU 여유, `PPOConfig` 기본값, 기존 산출물), `backup_checkpoints` 추가.
+  `train.py`가 체크포인트를 고정 이름으로 덮어쓰고 기본 `total_updates`가 50000이라는 점을 노트북에서 드러낸다
+- 01·02번 노트북 커널을 `maslam-2d`(`.venvs` 환경)로 지정. `ipykernel`을 `.venvs`에 설치하고 커널을 등록(git 추적 밖)
+- 디스크 폴더명 `Deploy` → `deploy` 반영 완료(v0.1.1의 알려진 한계 해소). 핸들을 잡고 있던 `cloudcode_cli`가 감시하는
+  `deploy/src_overlay/m-explore-noetic`만 잠시 옮겼다가 되돌렸고 파일 43개는 이름·크기가 그대로다
+- 검증: 실제 Jupyter 커널에서 01번 코드 셀 전체 실행, 실시간 스트리밍 도착 시각, 곡선 제자리 갱신, 백업 복사(임시 폴더).
+  학습은 실행하지 않았다
+- 영향 경로: `notebooks/`, `docs/VERSION.md`

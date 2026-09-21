@@ -10,6 +10,7 @@ import json
 import math
 import os
 import queue
+import shutil
 import subprocess
 import sys
 import threading
@@ -168,3 +169,89 @@ def make_metrics_plot(started_at: float | None = None, smooth: int = 7):
         plt.close(fig)
 
     return update
+
+
+def backup_checkpoints(enabled: bool = True, dry_run: bool = False) -> Path | None:
+    """Copy the existing ``checkpoints/*.pth`` to ``checkpoints/backups/<timestamp>/``.
+
+    ``train.py`` saves under fixed names (``best_``/``last_masked_ippo_frontier.pth``), so a new run overwrites them.
+    Returns the backup directory, or ``None`` when nothing was copied.
+    """
+    if not enabled:
+        print("checkpoint backup: disabled")
+        return None
+    src = PROJECT_ROOT / "checkpoints"
+    files = sorted(src.glob("*.pth")) if src.is_dir() else []
+    if not files:
+        print("checkpoint backup: no existing checkpoints to protect")
+        return None
+    dest = src / "backups" / datetime.now().strftime("%Y%m%d_%H%M%S")
+    for f in files:
+        print(f"checkpoint backup: {'would copy' if dry_run else 'copy'} {f.name} -> {dest.relative_to(PROJECT_ROOT)}/")
+    if dry_run:
+        return None
+    dest.mkdir(parents=True)
+    for f in files:
+        shutil.copy2(f, dest / f.name)
+    return dest
+
+
+def preflight(train_script: str = "train.py") -> None:
+    """Print what a training launch from this kernel would run on, without starting one.
+
+    Interpreter and package versions, GPU load, torch/CUDA and the ``PPOConfig`` defaults (read in a subprocess, so
+    the kernel itself never imports torch), and what already exists under ``checkpoints/``, ``runs/`` and ``logs/``.
+    """
+    import importlib.metadata as md
+
+    print(f"python : {sys.version.split()[0]}  {sys.executable}")
+    if ".venvs" not in Path(sys.executable).parts:
+        print("  ! this kernel is not the project venv (.venvs/MA-SLAM-Goal-Selection); torch/gymnasium may be missing")
+    for pkg in ("numpy", "torch", "gymnasium", "matplotlib", "pillow", "numba"):
+        try:
+            version = md.version(pkg)
+        except md.PackageNotFoundError:
+            version = "MISSING"
+        print(f"  {pkg:11s}{version}")
+
+    try:
+        line = subprocess.run(
+            ["nvidia-smi", "--query-gpu=name,memory.used,memory.total", "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=15,
+        ).stdout.strip().splitlines()[0]
+        name, used, total = [x.strip() for x in line.split(",")]
+        free = int(total) - int(used)
+        print(f"gpu    : {name}  used {used}/{total} MiB (free {free} MiB)")
+        if free < 4096:
+            print("  ! the GPU is mostly taken by other jobs; consider NO_CUDA = True")
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        print("gpu    : nvidia-smi unavailable")
+
+    probe = ("import dataclasses, json, torch; from train import PPOConfig; "
+             "print(json.dumps({'torch': torch.__version__, 'cuda': torch.cuda.is_available(), "
+             "'cfg': dataclasses.asdict(PPOConfig())}))")
+    r = None
+    try:
+        r = subprocess.run([PYTHON, "-B", "-c", probe], cwd=str(PROJECT_ROOT), capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=180)
+        info = json.loads(r.stdout.strip().splitlines()[-1])
+    except (subprocess.SubprocessError, ValueError, IndexError):
+        print("import check: FAILED")
+        if r is not None:
+            print(r.stderr[-600:])
+    else:
+        print(f"torch  : {info['torch']}  cuda_available={info['cuda']}   ({train_script} imports cleanly)")
+        cfg = info["cfg"]
+        keys = ("total_updates", "rollout_steps", "eval_interval", "num_eval_episodes", "seed", "num_agents",
+                "map_width", "map_height", "max_episode_steps", "spawn_mode", "cuda")
+        print("defaults (PPOConfig): " + ", ".join(f"{k}={cfg[k]}" for k in keys))
+        if cfg["total_updates"] >= 10000:
+            print(f"  ! the default total_updates is {cfg['total_updates']}; set TOTAL_UPDATES explicitly")
+
+    print("existing artifacts:")
+    ckpt = PROJECT_ROOT / "checkpoints"
+    for f in sorted(ckpt.glob("*.pth")) if ckpt.is_dir() else []:
+        print(f"  checkpoints/{f.name}  {f.stat().st_size:,} B  {datetime.fromtimestamp(f.stat().st_mtime):%Y-%m-%d %H:%M}")
+    runs = [d for d in (PROJECT_ROOT / "runs").glob("*") if d.is_dir() and (d / "metrics.csv").exists()]
+    logs = list((PROJECT_ROOT / "logs").glob("*.log"))
+    print(f"  runs/: {len(runs)} run dirs with metrics, logs/: {len(logs)} files")

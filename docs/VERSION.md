@@ -172,3 +172,14 @@
 - `scripts/`에 새로 두는 스크립트는 저장소 루트를 `sys.path`에 넣는 부트스트랩이 필요하다는 규칙 추가
 - 동결 오라클 `tests/legacy_env_reference.py`(기존 `env.py`의 복사본, 동등성 테스트 기준)를 추가하고, `tests/tools/make_legacy_golden.py`의 기본 입력을 재작성될 `env.py`가 아니라 이 오라클로 변경(순환 검증 방지)
 - 영향 경로: `scripts/README.md`, `tests/legacy_env_reference.py`, `tests/tools/make_legacy_golden.py`, `docs/VERSION.md`
+
+# v0.2.5
+
+## 2026-09-22
+
+### docs: move large-scale docs to docs/large_scale (08:28)
+- `docs/015_SPEC_LARGE_SCALE_ENV.md`, `docs/016_SPEC_HIERARCHICAL_STACK.md`를 `docs/large_scale/SPEC_LARGE_SCALE_ENV.md`, `SPEC_HIERARCHICAL_STACK.md`로 옮기고 번호를 없앴다(`git mv`). 코드·테스트·노트북·README의 참조를 모두 갱신
+- 새 문서: `REPORT_RELATED_WORK.md`(아카이브에서 원문으로 확인한 문헌과 미확인을 구분, 내려받을 후보 목록), `REPORT_SCALE_BENCHMARK.md`(수치는 지도가 250x150이던 때의 값이며 재측정이 필요하다고 명시), `README.md`(색인)
+- 명세 3절 갱신: 이웃한 타일이 테두리 벽 한 겹을 공유(5x5 타일 = 246x146), 세로 벽마다 통로 2개·가로 벽마다 통로 3개, 통로 배치 `door_layout` = `even`(균등 간격, 모든 이음매 동일, 기본) / `random`
+- `NAMING_CONVENTION.md`에 `docs/large_scale/**` 예외 행 추가(순번 없음, `docs/` 순번 카운터에 넣지 않음). `QUICKSTART.md`에 2.4절(대규모 설정, 스모크 명령은 실제 실행으로 확인), `GUIDE.md` 링크 갱신
+- 영향 경로: `docs/`

@@ -1,6 +1,6 @@
 # 계층형 경로계획·제어 스택 명세 (v0.2)
 
-전략 패턴으로 알고리즘을 교체할 수 있게 세 계층과 안전 필터로 나눈다. 환경 쪽 명세는 [015](015_SPEC_LARGE_SCALE_ENV.md).
+전략 패턴으로 알고리즘을 교체할 수 있게 세 계층과 안전 필터로 나눈다. 환경 쪽 명세는 [환경 명세](large_scale/SPEC_LARGE_SCALE_ENV.md).
 
 ```
 goal cell ─► Layer 1 Global planner ─► Path ─► Layer 2 Local planner ─► twist cmd ─► Safety filter (CBF) ─► safe twist
@@ -101,8 +101,14 @@ DRL·GP·Diffusion은 학습된 가중치가 없으므로 성능 우월성을 �
 1. 전역 계획기가 (계획용 오버레이가 반영된) costmap에서 목표까지 `Path`를 만든다.
 2. 마이크로스텝마다 에이전트별: 경로 위 선행점 → **지역 계획기**(기본 `orca`, 배치) → **안전 필터**(기본 `cbf`) → **제어기**(기본 `pid`) → `PlanarBody` 적분 → 위치 갱신.
 3. 위치는 연속이며 격자 위치는 반올림한 셀이다. 벽(정답 맵 점유·맵 밖)에 닿으면 위치를 되돌리고 `wall_hit`, 로봇 간 거리 < `2*radius`이면 `agent_hit`과
-   상대 속력(충격량 지표)을 낸다. 이 이벤트가 [015](015_SPEC_LARGE_SCALE_ENV.md)의 벽 충돌 패널티, 에이전트 충돌 패널티, 충돌 연쇄 셧다운에 쓰인다.
-4. 128대가 마이크로스텝마다 파이프라인을 돌리므로 지역 계획기·안전 필터·제어기는 **배치 API**를 써서 벡터화한다.
+   상대 속력(충격량 지표)을 낸다. 이 이벤트가 [환경 명세](large_scale/SPEC_LARGE_SCALE_ENV.md)의 벽 충돌 패널티, 에이전트 충돌 패널티, 충돌 연쇄 셧다운에 쓰인다.
+4. 128대가 마이크로스텝마다 파이프라인을 돌리므로 지역 계획기·안전 필터·제어기는 **배치 API**를 써서 벡터화한다(ORCA `compute_velocity_arrays`, CBF `filter_arrays`).
+5. **구현 지침(모듈 검토에서 확인된 사항):**
+   - ORCA는 밀집 상황에서 LP가 비가능일 수 있고 기본 `tau=3.0`은 `v_max=4`에 크다. 기본 `local_planner_kwargs`는 `{"tau": 1.5}`로 두고, 충돌 회피의 최종 방어선은 CBF다.
+   - CBF에는 이웃 속도를 **직전에 적용된 스텝의 값**으로 넘기고, 자기 자신을 이웃 행에 넣지 않으며, 초기 배치는 `h >= 0`(중심 거리 ≥ `r_i + r_j + margin`)이어야 한다. 정적 점 장애물은 반지름 0.5의 원판으로 모델링한다(셀 모서리는 완전히 덮지 못하는 한계가 있다).
+   - 셧다운·구동부 고장 에이전트는 `is_static=1`로 이웃 행에 넣고 그 속도는 무시된다(0으로 취급).
+   - GP 제어기는 연속된 `step()` 호출에서 잔차를 학습하므로 마이크로스텝마다 같은 배치로 호출하고 반환된 `u`(제한 적용)를 플랜트에 그대로 적용해야 한다. MPC(B=128, 입력 제한 활성 시 약 10 ms)와 GP(약 17 ms)는 지연이 커서 기본 제어기는 `pid`로 둔다.
+   - 충돌 이벤트의 속력 단위는 `impact_threshold`와 같은 셀/마이크로스텝이다.
 
 `ExecutionConfig(global_planner="astar", local_planner="orca", safety_filter="cbf", controller="pid", dt=0.25, limits=RobotLimits(), plant=None, seed=0)`.
 스모크: 기본 조합과 조합별 대표 몇 가지로 환경을 수십 스텝 돌려 NaN·관통(벽)·겹침이 없는지 확인한다.
@@ -110,4 +116,4 @@ DRL·GP·Diffusion은 학습된 가중치가 없으므로 성능 우월성을 �
 ## 8. 참고 문헌
 
 관련 문헌은 `archive/papers/`에서 먼저 찾고(`python archive/scripts/find_paper.py "<키워드>"`), 원문을 확인한 것만 인용한다. 확인하지 못한 항목은 "미확인"으로 표시한다.
-정리는 `docs/017_REPORT_RELATED_WORK.md`.
+정리는 `docs/large_scale/REPORT_RELATED_WORK.md`.

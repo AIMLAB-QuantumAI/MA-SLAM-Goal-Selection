@@ -41,6 +41,7 @@
 |---|---|
 | `docs/NAMING_CONVENTION.md`, `docs/VERSION.md`, `docs/QUICKSTART.md`, `docs/GUIDE.md` | 고정 이름(순번 없음) |
 | `docs/LOCAL_ENV_REPORT.md` | 기존 문서, 리네임하지 않음 |
+| `docs/large_scale/**` | 대규모 환경 문서 모음. **순번 없이** `CATEGORY_DESCRIPTION.md`(예: `SPEC_LARGE_SCALE_ENV.md`)로 쓰고 색인은 `docs/large_scale/README.md`에 둔다. 이 폴더는 `docs/` 순번 카운터에 넣지 않는다 |
 | `docs/legacy/**` | 보관 문서(`work-summary.md` 등), 리네임하지 않음 |
 | `docs/vendor/**` | 제3자 출처·무결성 기록, 기존 이름 유지 |
 | `docs/agents/**` | multi-agent 체계 문서(`AGENT_PREAMBLE.md` 등), 리네임하지 않음 |

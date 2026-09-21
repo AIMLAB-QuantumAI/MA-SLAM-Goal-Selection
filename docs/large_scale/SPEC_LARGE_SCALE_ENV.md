@@ -1,7 +1,7 @@
 # 대규모 다중에이전트 환경 확장 명세 (v0.2)
 
-`env.py`의 `MultiAgentExplorationEnv`를 1~128대, 250x150(5x5 타일) 맵, 장애 주입, 개선된 보상까지 확장한다. 계층형 경로계획·제어
-스택은 [016](016_SPEC_HIERARCHICAL_STACK.md)에 있다. **이번 마일스톤은 설계와 스모크까지이며 학습은 실행하지 않는다.**
+`env.py`의 `MultiAgentExplorationEnv`를 1~128대, 246x146(5x5 타일) 맵, 장애 주입, 개선된 보상까지 확장한다. 계층형 경로계획·제어
+스택은 [스택 명세](large_scale/SPEC_HIERARCHICAL_STACK.md)에 있다. **이번 마일스톤은 설계와 스모크까지이며 학습은 실행하지 않는다.**
 
 ## 0. 호환 규칙 (가장 먼저 지킨다)
 
@@ -10,7 +10,7 @@
    `tests/test_env_legacy_equivalence.py`가 한다.
 2. 새 기능은 전부 **옵트인**이다. 확장 설정은 프리셋(`RewardConfig.v2()` 등)과 CLI 옵션으로 켠다.
 3. `env.py`의 공개 API(`reset`, `step`, `get_action_masks`, `info["action_mask"]`, `agent_positions`, `map_width/height`)는 유지한다.
-4. 코드, 주석, 문서, 커밋 메시지 어디에도 작성 주체(AI, 에이전트)를 밝히는 표현을 쓰지 않는다. 신규·수정 마크다운 파일명은 대문자.
+4. 신규·수정 마크다운 파일명은 대문자로 쓴다.
 
 ## 1. 코드 구조와 담당
 
@@ -22,7 +22,9 @@
 | `sim2d/knn.py` | KNN 이웃 인코딩 |
 | `sim2d/faults.py` | 장애 상태·주입 |
 | `sim2d/comm.py` | 통신 그래프와 릴레이 지표 |
-| `sim2d/execution.py` | 키네마틱 실행 백엔드([016](016_SPEC_HIERARCHICAL_STACK.md) §7) |
+| `sim2d/kernels.py` | Numba 커널(정보이득, 이동 충돌 해소, 배치 라이다, 패널티, 로컬 관측) |
+| `sim2d/presets.py` | 보상·장애·통신 프리셋 |
+| `sim2d/execution.py` | 키네마틱 실행 백엔드([스택 명세](large_scale/SPEC_HIERARCHICAL_STACK.md) §7) |
 | `env.py`, `model.py`, `train.py` | 통합 |
 | `planners/`, `controllers/`, `safety/` | 계층형 스택 |
 
@@ -32,7 +34,7 @@
 MultiAgentExplorationEnv(
     num_agents=4,                 # 1..128, 그 밖이면 ValueError
     map_width=None, map_height=None,   # None이면 50*tiles_x, 30*tiles_y. 값을 주면 타일 크기와 맞아야 함(아니면 ValueError)
-    map_tiles=(1, 1),             # (tiles_x, tiles_y). (5, 5)이면 250x150
+    map_tiles=(1, 1),             # (tiles_x, tiles_y). (5, 5)이면 246x146
     map_config=None,              # sim2d.maps.MapConfig
     lidar_radius=5, lidar_rays=48, max_travel_per_decision=5, max_episode_steps=120,
     target_coverage=0.95, frontier_min_gain=1, spawn_mode="random",
@@ -54,25 +56,28 @@ MultiAgentExplorationEnv(
 
 ## 3. 맵: 5x5 타일링과 연결성 (`sim2d/maps.py`)
 
-기본 타일은 현재 50x30 맵이다(각 타일은 자기 외곽벽을 가진다). 5x5로 붙이면 이음매는 벽 두 겹(각 타일의 외곽벽)이 된다.
+기본 타일은 현재 50x30 맵이다. **이웃한 타일은 테두리 벽 한 겹을 공유한다.** 그래서 지도의 모든 벽(바깥 테두리, 이음매, 타일 안 방 벽)이 한 칸 두께로 같고 벽이 겹쳐 두꺼워지지 않는다. 타일 시작점이 가로 49칸, 세로 29칸 간격이라 `tiles=(tx, ty)`의 크기는 세로 `ty*29+1`, 가로 `tx*49+1`이다(5x5는 146x246, `maps.tiled_shape`).
 
 - `build_base_tile() -> int8[30, 50]`: 기존 `_build_obstacles`와 **완전히 같은** 격자(`OCCUPIED=-1`, 자유=0).
-- `MapConfig(doors_per_seam=2, door_width=2, min_door_spacing=8, tile_transform="none"|"flip", ensure_single_component=True)`.
+- `MapConfig(doors_vertical_seam=2, doors_horizontal_seam=3, door_width=2, min_door_spacing=8, tile_transform="none"|"flip", ensure_single_component=True, door_layout="even"|"random")`.
 - `build_map(tiles=(5, 5), config=MapConfig(), seed=0) -> MapBuildResult(gt_map, report)`.
   1. 타일을 복제 결합한다. `tile_transform="flip"`이면 타일마다 시드로 좌우/상하 뒤집기를 무작위 적용한다(기본 `none`은 순수 복제).
-  2. **정합(Stitching):** 이웃한 두 타일의 이음매마다 통로를 `doors_per_seam`개 이상 뚫는다. 통로는 이음매의 벽 두 겹을 통과하며 양쪽
-     끝이 자유 셀이어야 하고 서로 `min_door_spacing` 이상 떨어진다. 후보가 모자라면 간격을 줄여서라도 최소 2개를 보장하고, 그래도 안
-     되면 `ValueError`(조용히 실패 금지).
+  2. **정합(Stitching):** 이웃한 두 타일이 공유한 이음매 벽 한 줄에 통로를 뚫는다. **세로 벽**(좌우 타일 사이)에는 `doors_vertical_seam`개(기본 2),
+     **가로 벽**(위아래 타일 사이)에는 `doors_horizontal_seam`개(기본 3)다. 통로는 폭 `door_width`칸짜리 벽 틈이고 양쪽 끝이 자유 셀이어야 하며
+     `door_layout="even"`(기본)이면 통로가 이음매 길이를 같은 길이의 벽 구간으로 나누는 자리(세로 벽 30칸은 오프셋 9, 19 / 가로 벽 50칸은 11, 24, 37)에
+     놓이고 모든 세로 벽, 모든 가로 벽이 같은 배치라 무작위가 없다. `"random"`이면 서로 `min_door_spacing` 이상 떨어지게 시드로 뽑는다(균등 자리가
+     막힌 사용자 정의 타일에서는 `"even"`도 이쪽으로 대체된다). 벽이 만나는 모서리 줄에는 통로를 내지 않는다. 후보가 모자라면 간격을 줄여서라도 최소 2개를
+     보장하고, 그래도 안 되면 `ValueError`(조용히 실패 금지).
   3. **외곽벽:** 전체 맵의 가장자리 한 겹은 항상 `OCCUPIED`이며 통로 뚫기와 연결 보정이 절대 건드리지 않는다.
   4. **연결성(Percolation):** 자유 셀 전체가 4-연결 성분 하나가 되어야 한다. 남는 성분(타일 내부에 갇힌 섬)이 있으면 가장 짧은 벽
-     경로를 뚫어 주 성분에 잇는다(외곽벽 제외). `verify_map(gt_map, tiles) -> dict`가 성분 수, 외곽벽 무결성, 이음매별 통로 수를 돌려준다.
+     경로를 뚫어 주 성분에 잇는다(외곽벽 제외). `verify_map(gt_map, tiles) -> dict`가 성분 수, 외곽벽 무결성, 이음매별 통로 수(세로 벽 `doors_vertical`, 가로 벽 `doors_horizontal` 포함)를 돌려준다.
 - `tiles=(1, 1)`이면 `build_base_tile()`과 동일해야 한다(호환 규칙 0).
-- 시드는 `env.reset(seed=...)`와 무관하게 `MapConfig.seed`로 고정한다(맵은 에피소드 사이에 바뀌지 않는다).
+- 시드는 `env.reset(seed=...)`와 무관하게 `MapConfig.seed`(없으면 0)로 고정한다. 맵은 생성자에서 한 번 만들고 에피소드 사이에 바뀌지 않는다. `build_map`의 `ValueError`(이음매에 통로 2개를 둘 수 없음)는 잡지 않고 그대로 전파한다. 보고서(`report`)는 환경 생성 로그에 요약해 남긴다.
 
 ## 4. 관측 (`obs_mode`)
 
 **`"map"`(기본):** `[N, 5, H, W]` 그대로. 채널 0 알려진 장애물, 1 알려진 자유, 2 자기 위치, 3 이웃, 4 에이전트 인덱스 정규화.
-`neighbor_obs="knn"`이면 채널 3에는 KNN에 든 이웃만 그린다. 메모리는 `N*5*H*W*4` 바이트라 250x150에서 128대면 스텝당 96 MB이므로
+`neighbor_obs="knn"`이면 채널 3에는 KNN에 든 이웃만 그린다. 메모리는 `N*5*H*W*4` 바이트라 246x146에서 128대면 스텝당 92 MB이므로
 **큰 설정에서는 쓰지 않는다**(`train.py`가 롤아웃 버퍼 추정치가 8 GiB를 넘으면 거부한다).
 
 **`"local"`:** 각 에이전트 중심의 `local_window x local_window` 크롭 `[N, 5, w, w]`. 채널 의미는 같고 맵 밖은 장애물로 채운다(채널 0=1).
@@ -100,11 +105,11 @@ MultiAgentExplorationEnv(
 | 프런티어 | 프런티어 셀을 소스로 한 **다중 소스 BFS 한 번**으로 흐름장을 만들어 모든 에이전트가 공유 |
 | 도달성 | local 모드는 크롭 반경으로 제한한 BFS. map 모드는 기존 전체 BFS를 병렬화 |
 | 정보이득 | 알 수 없는 셀이 반경 안에 없는 셀은 즉시 0. 나머지는 `prange`. 맵 변경이 없으면 재사용 |
-| 이동 충돌 | 점유 격자 기반 Numba 커널(교환, 같은 칸 동시 진입, 정지 에이전트 차단). 기존 파이썬 함수와 결과가 같아야 함 |
+| 이동 충돌 | `sim2d.kernels.resolve_moves`(점유 격자 Numba 커널). 고장 에이전트(`immobile`)나 동적 오버레이가 있으면 `cascade=True`로 호출한다. 이유 코드 1 → `collision_wall_penalty`, 2·3·4 → `collision_agent_penalty`(`partner`와 함께 양쪽), 5 → 동적 장애물 |
 | 보상·관측 | 벡터화 |
 | 마스크 | 스텝당 한 번만 계산(`_build_info`와 공유) |
 
-**벤치마크 프로토콜** (`scripts/bench_env_fps.py`): 에이전트 수 `[4, 16, 64, 128]` × 맵 250x150 × `obs_mode` `map`/`local`(map은 64대까지),
+**벤치마크 프로토콜** (`scripts/bench_env_fps.py`): 에이전트 수 `[4, 16, 64, 128]` × 맵 246x146 × `obs_mode` `map`/`local`(map은 64대까지),
 무작위 유효 행동, 워밍업 3스텝 뒤 30스텝, 보고 항목은 env step/s, agent-step/s, 단계별 소요(마스크, 경로, 이동, 라이다, 관측). 소프트 목표:
 128대·local 모드에서 **5 step/s 이상**, 기본 설정(4대, 50x30)은 기존보다 느려지지 않을 것. 수치는 이 머신(16 스레드, 다른 작업 동시 실행) 기준이다.
 
@@ -159,21 +164,29 @@ MultiAgentExplorationEnv(
 - `PPOConfig`에 `map_tiles_x/y`, `obs_mode`, `local_window`, `neighbor_obs`, `knn_k`, `aux_obs`, `reward_preset`, `fault_preset`을 추가한다(기본은 기존 값).
 - 5채널·`cfg.map_*` 하드코딩을 없애고 관측 shape은 버퍼에서, 행동 폭은 `env.action_width`에서 읽는다. 롤아웃 버퍼가 `aux`와 `agent_active`를 저장하고
   `ppo_update`가 비활성 에이전트 행을 제외한다.
-- CLI: `--num-agents --map-tiles 5x5 --obs-mode --local-window --neighbor-obs --knn-k --aux-obs --reward-preset --fault-preset --minibatch-size
-  --ppo-epochs --hidden-dim --max-episode-steps --num-eval-episodes`. 기존 CLI 옵션은 그대로다.
-- 노트북 설정 셀에 같은 항목을 노출하고 기본 `DRY_RUN=True`를 유지한다.
+- CLI: `--num-agents --map-tiles 5x5 --obs-mode --local-window --neighbor-obs --knn-k --aux-obs --reward-preset --fault-preset --comm-preset
+  --minibatch-size --ppo-epochs --hidden-dim --max-episode-steps --num-eval-episodes`와 키네마틱 실행용
+  `--execution-mode grid|kinematic --global-planner --local-planner --safety-filter --controller`. 기존 CLI 옵션은 그대로다.
+  세부 설정은 프리셋 위에 얹는 JSON 재정의로 준다: `--reward-json '{"collision_wall_penalty": -1.5}'`, `--fault-json '{"schedule": [[10, 3, "shutdown"]]}'`,
+  `--comm-json '{"comm_range": 20}'`(키는 각 dataclass 필드 이름이며 모르는 키는 오류).
+- 프리셋은 `sim2d/presets.py`가 제공한다. `reward_preset(name)`: `legacy`, `v2`. `fault_preset(name)`: `none`(=`None`), `shutdown_light`(`shutdown_rate=5e-4`),
+  `actuator_light`(`actuator_rate=5e-4`), `collision`(`collision_breakdown=True`), `mixed`(위 셋을 합치고 `max_failed_fraction=0.25`).
+  `comm_preset(name)`: `ideal`(`enabled=False`), `mesh`(`enabled=True`, `comm_range=30`). 모르는 이름은 사용 가능한 이름을 알려 주는 `KeyError`.
+- 학습 시작 시 에이전트 수 검증(1~128), 롤아웃 버퍼 메모리 추정(map 관측이 8 GiB를 넘으면 거부, 넘지 않아도 추정치를 로그에 남김), 설정 요약(에이전트 ID 첫·끝, 맵 크기,
+  프리셋, 실행 모드)을 로그에 남긴다.
+- 노트북 설정 셀은 위 항목을 모두 노출하고 기본 `DRY_RUN=True`를 유지한다. 벤치마크(4/16/64/128대)와 2 update 스모크는 노트북 셀에서 실행할 수 있어야 한다.
 
 ## 10. 검증 계획
 
 | 검증 | 방법 |
 |---|---|
 | 기존 동작 보존 | `tests/test_env_legacy_equivalence.py`(골든 대조) |
-| 맵 | `tests/test_maps.py`: 250x150, 외곽벽, 이음매마다 통로 ≥ 2, 단일 연결 성분, 시드 재현성 |
+| 맵 | `tests/test_maps.py`: 246x146, 벽 한 칸 두께(겹침 없음), 세로 벽 통로 2개·가로 벽 통로 3개, 외곽벽, 단일 연결 성분, 시드 재현성 |
 | 커널 | 각 Numba 커널을 원본 파이썬/기존 함수와 무작위 입력으로 대조 |
 | 장애·통신·KNN | 단위 테스트와 시나리오(고장 로봇이 점유로 보이고 우회하는지, 릴레이가 성분을 잇는지) |
 | 통합 | `tests/test_env_scale.py`: 1, 4, 16, 64, 128대, 두 관측 모드, 장애 켠 상태로 수백 스텝 무결성 검사(NaN·중복 위치·마스크 비어 있음) |
 | 스모크 | `train.py`로 2 update(작은 롤아웃), 기존 설정과 확장 설정 각각 |
-| 벤치마크 | §5 프로토콜, 결과는 `docs/018_REPORT_SCALE_BENCHMARK.md`에 기록 |
+| 벤치마크 | §5 프로토콜, 결과는 `docs/large_scale/REPORT_SCALE_BENCHMARK.md`에 기록 |
 
 ## 11. 알려진 한계 (미리 밝혀 둔다)
 

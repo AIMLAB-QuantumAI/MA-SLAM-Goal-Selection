@@ -107,6 +107,25 @@ foreach ($s in 0,1,2) { & $RPY train.py --total-updates 2000 --seed $s }
 - `last`는 루프가 끝까지 돌았을 때만 저장된다. 도중에 Ctrl+C로 끊으면 `best`만 남는다.
 - 지금 저장된 체크포인트와 `runs/` 세 개는 모두 **2 update짜리 스모크 실행** 결과다(각 run의 train 행이 2개). 학습된 정책으로서 의미가 있는 것은 아직 없다. 같은 시드(7)로 2 update를 두 번 돌리면 지표가 완전히 같게 나온다(재현성 확인).
 
+### 2.4 대규모 설정(1~128대)과 노트북
+
+지도는 이웃한 타일이 벽 한 겹을 공유하는 246x146(5x5 타일)이고, 통로는 세로 벽 2개·가로 벽 3개가 균등 간격이다. 자세한 규칙은
+[docs/large_scale/README.md](large_scale/README.md)를 본다.
+
+- **환경**: conda `env_2dsimul`(Python 3.11, torch 2.13+cu126) 또는 프로젝트 `.venvs`. 만드는 명령은 [notebooks/README.md](../notebooks/README.md)에 있다.
+- **노트북**: `notebooks/01_train_2d_ippo.ipynb`를 위에서부터 실행한다(설정 → 지도·에이전트 그림 → 계획법·제어기 미리보기 → 스모크 → 학습).
+  기본은 `DRY_RUN = True`라 학습이 시작되지 않는다. **코드를 고친 뒤에는 커널을 재시작**해야 반영된다(셀 재실행으로는 옛 코드가 남는다).
+- **명령줄**: 노트북의 5절이 같은 명령을 출력해 준다.
+
+```powershell
+# 4대, 246x146 지도, 로컬 관측 + KNN + 보조 벡터, 보상 v2로 2 update 스모크          [검증] (CPU, 첫 실행 컴파일 포함 약 33초)
+python train.py --num-agents 4 --map-tiles 5x5 --obs-mode local --neighbor-obs knn --knn-k 8 --aux-obs --reward-preset v2 --total-updates 2 --rollout-steps 8 --minibatch-size 16 --eval-interval 1 --num-eval-episodes 1 --max-episode-steps 30 --no-cuda
+```
+
+- 큰 설정은 `--obs-mode local`을 쓴다. `map` 관측은 롤아웃 버퍼 추정이 8 GiB를 넘으면(기본 롤아웃에서 94대부터) `train.py`가 거부한다.
+- 스모크도 `checkpoints/`의 고정 이름 파일을 덮어쓴다. 노트북의 11절은 실행 전에 `checkpoints/backups/<시각>/`로 복사해 둔다.
+- 학습을 실제로 오래 돌린 결과는 아직 없다(스모크와 환경 시험만 했다).
+
 ---
 
 ## 3. 에피소드 시각화: `visualize_episode.py`

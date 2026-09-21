@@ -1,0 +1,17 @@
+# docs/large_scale
+
+1~128대 다중 에이전트로 확장한 2D 시뮬레이터(`env.py`, `sim2d/`)와 계층형 계획·제어 스택의 설계 문서 모음이다. 파일 이름에는 순번을 붙이지 않는다
+([NAMING_CONVENTION](../NAMING_CONVENTION.md)의 예외). `docs/` 전체 순번 카운터는 이 폴더의 문서를 세지 않고, 마지막으로 쓴 번호는 014다.
+
+| 문서 | 내용 |
+|---|---|
+| [SPEC_LARGE_SCALE_ENV.md](SPEC_LARGE_SCALE_ENV.md) | 환경 명세: 에이전트 1~128대와 ID, 246x146 타일 지도(벽 한 겹 공유, 세로 벽 통로 2개·가로 벽 통로 3개), 로컬 관측과 KNN, 장애 상태와 통신, 보상 v2, 하위 호환 규칙 |
+| [SPEC_HIERARCHICAL_STACK.md](SPEC_HIERARCHICAL_STACK.md) | 계층형 스택 명세: 전역 계획기 6종, 지역 계획기 4종, 제어기 10종, CBF 안전 필터와 실행기(키네마틱 백엔드) |
+| [REPORT_RELATED_WORK.md](REPORT_RELATED_WORK.md) | 관련 문헌 조사: 아카이브에서 원문으로 확인한 것과 확인하지 못한 것(미확인)을 구분한 표, 내려받을 후보 목록 |
+| [REPORT_SCALE_BENCHMARK.md](REPORT_SCALE_BENCHMARK.md) | 처리량 벤치마크와 병목 제거 기록. **수치는 지도가 250x150이던 때의 값**이라 새 지도(246x146)로 재측정해야 한다 |
+
+## 알아둘 것
+
+- 지도는 이웃한 타일이 테두리 벽 한 겹을 공유한다. 5x5 타일은 250x150이 아니라 **246x146**이다(`sim2d/maps.py`의 `tiled_shape`).
+- 통로는 `door_layout="even"`(기본)에서 균등 간격의 고정 위치다. 무작위 배치는 `door_layout="random"`으로 고른다.
+- 노트북에서의 사용법은 [notebooks/README.md](../../notebooks/README.md), 명령어는 [QUICKSTART](../QUICKSTART.md)를 본다.

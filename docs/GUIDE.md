@@ -10,7 +10,7 @@
 | 설치된 환경 내역, 업로드가 필요한 파일 | [LOCAL_ENV_REPORT.md](LOCAL_ENV_REPORT.md) |
 | 변경 이력 | [VERSION.md](VERSION.md) |
 | 문서 이름 규칙 | [NAMING_CONVENTION.md](NAMING_CONVENTION.md) |
-| 대규모 확장의 설계 | [015](015_SPEC_LARGE_SCALE_ENV.md), [016](016_SPEC_HIERARCHICAL_STACK.md) |
+| 대규모 확장의 설계 | [환경 명세](large_scale/SPEC_LARGE_SCALE_ENV.md), [스택 명세](large_scale/SPEC_HIERARCHICAL_STACK.md) |
 
 ## 1. 서브시스템별로 이 머신에서 되는 것
 

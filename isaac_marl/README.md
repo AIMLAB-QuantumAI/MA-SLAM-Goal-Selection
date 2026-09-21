@@ -17,7 +17,7 @@ Task id: **`Isaac-ActiveSLAM-LowLevel-MARL-Direct-v0`** (4 agents: LoCoBot×3 + 
 ```
 isaac_marl/
   isaac_marl/
-    shared_spec.py        # canonical constants re-exported from Deploy/marl/marl_explore/config.py
+    shared_spec.py        # canonical constants re-exported from deploy/marl/marl_explore/config.py
     world_sdf.py          # reconstruct tesla_world_ketg_4 SDF -> 3D Isaac box colliders
     tasks/active_slam_lowlevel/
       env.py              # ActiveSlamLowLevelEnv (DirectMARLEnv): low-level control + lidar + occupancy

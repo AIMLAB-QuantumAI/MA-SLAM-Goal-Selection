@@ -1,6 +1,6 @@
 """world_sdf.py — reconstruct the Deploy Gazebo world (``tesla_world_ketg_4``) as 3D Isaac geometry.
 
-The Deploy simulation world ships as an SDF (``Deploy/tesla_assets/worlds/tesla_world_ketg_4``).
+The Deploy simulation world ships as an SDF (``deploy/tesla_assets/worlds/tesla_world_ketg_4``).
 Its static collision geometry is ~98% inline ``<box>`` primitives (517 boxes, 82 models, only a few
 decorative meshes, no external includes). This module:
 
@@ -26,7 +26,7 @@ _HERE = Path(__file__).resolve()
 # isaac_marl/isaac_marl/world_sdf.py -> repo root = parents[2]
 _REPO = _HERE.parents[2]
 DEPLOY_WORLD_SDF = Path(
-    os.environ.get("DEPLOY_WORLD_SDF", _REPO / "Deploy" / "tesla_assets" / "worlds" / "tesla_world_ketg_4")
+    os.environ.get("DEPLOY_WORLD_SDF", _REPO / "deploy" / "tesla_assets" / "worlds" / "tesla_world_ketg_4")
 )
 
 Vec3 = tuple[float, float, float]
@@ -132,7 +132,7 @@ def parse_boxes(sdf_path: str | os.PathLike = DEPLOY_WORLD_SDF) -> list[BoxPrim]
         raise FileNotFoundError(
             f"Deploy world SDF not found: {sdf_path}\n"
             "Set the DEPLOY_WORLD_SDF env var, or place the Gazebo world at "
-            "Deploy/tesla_assets/worlds/tesla_world_ketg_4."
+            "deploy/tesla_assets/worlds/tesla_world_ketg_4."
         )
     root = ET.parse(sdf_path).getroot()
     world = root.find("world")

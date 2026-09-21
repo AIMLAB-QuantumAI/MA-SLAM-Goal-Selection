@@ -3,7 +3,7 @@
 ## Deploy world (included, no download needed)
 
 The 3D simulation world is the Deploy Gazebo world, reconstructed at runtime from
-`Deploy/tesla_assets/worlds/tesla_world_ketg_4` by
+`deploy/tesla_assets/worlds/tesla_world_ketg_4` by
 [`world_sdf.py`](../isaac_marl/world_sdf.py). It parses the 221 inline box colliders (composing
 model→link→collision poses) into 3D Isaac cuboids — no external mesh/USD assets are required.
 

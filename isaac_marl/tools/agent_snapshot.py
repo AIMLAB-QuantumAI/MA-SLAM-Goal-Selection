@@ -93,7 +93,7 @@ EXCLUDED_TOP_DIRS = {
     "logs",
     "visualizations",
     "analysis_outputs",
-    "Deploy",
+    "deploy",
     "backups",
 }
 

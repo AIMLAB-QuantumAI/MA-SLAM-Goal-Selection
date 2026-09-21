@@ -50,7 +50,7 @@ $IPY = "C:\Users\kylhs\miniconda3\envs\env_isaaclab\python.exe"     # Isaac Lab 
 | 9   | `& $IPY isaac_marl\scripts\play.py ...`                | 학습된 3D 체크포인트를 굴려 봄                                      | [업로드 필요]               |
 | 10  | `& $IPY -m pytest isaac_marl\tests -q`                 | `isaac_marl` 테스트 전체 실행                                       | [검증] (일부는 업로드 필요) |
 | 11  | `& $IPY isaac_marl\tools\diagnose_*.py`                | 합성 데이터로 할당 알고리즘 성능을 재는 진단 4종                    | [검증]                      |
-| 12  | `Deploy\*.sh`                                          | Docker+ROS+Gazebo 배포 파이프라인                                   | [불가]                      |
+| 12  | `deploy\*.sh`                                          | Docker+ROS+Gazebo 배포 파이프라인                                   | [불가]                      |
 
 ---
 
@@ -188,7 +188,7 @@ Claude Code에서는 `/spec-sync`, `/viz-compare`, `/train-run`, `/analyze-run`�
 
 ### 5.1 `spec-sync`: 물리 상수 일치 검사
 
-`Deploy/marl/marl_explore/config.py`(기준)와 `isaac_marl/shared_spec.py`가 ROBOT_TYPE, CELL, K, MAX_GOAL_COST, COVER_THRESH, COSTMAP, LIDAR, V_MAX, W_MAX, SPAWNS_WORLD에서 일치하는지 본다. 표준 라이브러리만 쓰므로 어느 파이썬으로도 된다.
+`deploy/marl/marl_explore/config.py`(기준)와 `isaac_marl/shared_spec.py`가 ROBOT_TYPE, CELL, K, MAX_GOAL_COST, COVER_THRESH, COSTMAP, LIDAR, V_MAX, W_MAX, SPAWNS_WORLD에서 일치하는지 본다. 표준 라이브러리만 쓰므로 어느 파이썬으로도 된다.
 
 ```powershell
 & $RPY .claude\skills\spec-sync\check_spec.py        # [검증] 결과: RESULT: in sync
@@ -405,7 +405,7 @@ Isaac Lab의 skrl `play.py`로 위임한다. 옵션은 `--task`, `--algorithm`, 
 
 ## 10. 이 머신에서 실행할 수 없는 것: Deploy 파이프라인 [불가]
 
-`Deploy\`의 셸 스크립트는 Linux + Docker + ROS Noetic + Gazebo를 전제로 한다. 이 머신에는 WSL2와 Docker가 없어서 실행할 수 없다(설치는 별도 결정 사항). 각 스크립트의 기능은 헤더 주석 기준이며 실행해 보지 않았다. 순서와 옵션은 [Deploy/README.md](../Deploy/README.md)를 따른다.
+`deploy\`의 셸 스크립트는 Linux + Docker + ROS Noetic + Gazebo를 전제로 한다. 이 머신에는 WSL2와 Docker가 없어서 실행할 수 없다(설치는 별도 결정 사항). 각 스크립트의 기능은 헤더 주석 기준이며 실행해 보지 않았다. 순서와 옵션은 [deploy/README.md](../deploy/README.md)를 따른다.
 
 | 스크립트                           | 실행 위치           | 기능                                                                                                                                                                                                                                                     |
 | ---------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -413,11 +413,11 @@ Isaac Lab의 skrl `play.py`로 위임한다. 옵션은 `--task`, `--algorithm`, 
 | `2_run_container.sh`               | 호스트              | 배포 컨테이너 생성·시작, 호스트 폴더를`/mnt`로 링크                                                                                                                                                                                                      |
 | `3_install_packages.sh`            | 컨테이너 내부(root) | 로봇 인프라(init.sh: LoCoBot + create3 + ros1_bridge + Gazebo 모델/월드, stretch_ros)와 MARL 패키지(ROS 의존 + PyTorch CPU) 설치. 수십 분, 네트워크 필요                                                                                                 |
 | `4_setup_marl.sh`                  | 컨테이너 내부       | Deploy 번들에서`~/catkin_ws_exploration`을 구성하고 `catkin_make`                                                                                                                                                                                        |
-| `5_run_marl.sh`                    | 컨테이너 내부       | 로봇 스택(Gazebo, LoCoBot 3대, Stretch, rtabmap SLAM, move_base)과 프론티어 파이프라인, 학습된 MARL 정책(`Deploy/marl/weights/agent_4000.pt`)을 실행. 옵션은 환경변수로 덮어씀. `DRY_RUN=true ./5_run_marl.sh`는 정책 결정만 로그에 남기고 주행하지 않음 |
+| `5_run_marl.sh`                    | 컨테이너 내부       | 로봇 스택(Gazebo, LoCoBot 3대, Stretch, rtabmap SLAM, move_base)과 프론티어 파이프라인, 학습된 MARL 정책(`deploy/marl/weights/agent_4000.pt`)을 실행. 옵션은 환경변수로 덮어씀. `DRY_RUN=true ./5_run_marl.sh`는 정책 결정만 로그에 남기고 주행하지 않음 |
 | `stop_marl.sh`                     | 컨테이너 내부       | Gazebo, 로봇 스택, 프론티어, marl_assigner, RViz, roscore까지 전부 정지                                                                                                                                                                                  |
 | `env\setup_4robots_exploration.sh` | 컨테이너 내부       | `roslaunch` 전에 `source`하는 ROS 경로 설정                                                                                                                                                                                                              |
 
-`Deploy\marl\marl_explore\`(2D 격자 환경, 프론티어, 플래너, 모델)와 학습된 가중치 `Deploy\marl\weights\agent_{3000,4000,5000}.pt`는 이 머신에 있다.
+`deploy\marl\marl_explore\`(2D 격자 환경, 프론티어, 플래너, 모델)와 학습된 가중치 `deploy\marl\weights\agent_{3000,4000,5000}.pt`는 이 머신에 있다.
 
 ---
 

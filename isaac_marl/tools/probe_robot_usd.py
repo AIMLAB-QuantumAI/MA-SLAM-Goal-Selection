@@ -39,7 +39,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SPEC = REPO_ROOT / "isaac_marl" / "configs" / "active_exploration" / "robot_spec_3d_v1.json"
 DEFAULT_INVENTORY = REPO_ROOT / "docs" / "agents" / "logs" / "TERRA" / "robot_usd_inventory.json"
-DEPLOY_CONFIG = REPO_ROOT / "Deploy" / "marl" / "marl_explore" / "config.py"
+DEPLOY_CONFIG = REPO_ROOT / "deploy" / "marl" / "marl_explore" / "config.py"
 
 # The two Deploy-fleet robot USDs (top-level reference crates that pull in configuration/*.usd).
 ROBOTS = [

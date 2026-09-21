@@ -410,8 +410,8 @@ def parse_shared_appendonly(root: Path) -> "set[str]":
             "docs/agents/STATUS_BOARD.md",
             "docs/agents/BLOCKERS.md",
             "docs/agents/CONTRACT_CHANGE_REQUESTS.md",
-            "docs/research/TASK_LOG_INDEX.md",
-            "docs/research/EXPERIMENT_LOG.md",
+            "docs/research/004_INDEX_TASK_LOG.md",
+            "docs/research/003_LOG_EXPERIMENT.md",
         }
     return shared
 

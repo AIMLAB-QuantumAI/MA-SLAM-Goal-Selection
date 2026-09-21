@@ -144,5 +144,5 @@ GPU가 잡혔는지는 학습 시작 로그의 `device=cuda`로 바로 확인 �
 - [AGENTS.md](AGENTS.md) — 소유권 경계, frozen research contract, 작업 로그 규칙.
 - [docs/agents/README.md](docs/agents/README.md), [STATUS_BOARD.md](docs/agents/STATUS_BOARD.md),
   [BLOCKERS.md](docs/agents/BLOCKERS.md) — 멀티 에이전트 작업 이력(다른 머신 포함).
-- [docs/research/PROJECT_SCOPE.md](docs/research/PROJECT_SCOPE.md),
-  [docs/research/DECISIONS.md](docs/research/DECISIONS.md) — active-exploration 연구 트랙 배경.
+- [docs/research/001_SPEC_PROJECT_SCOPE.md](docs/research/001_SPEC_PROJECT_SCOPE.md),
+  [docs/research/002_DECISION_DECISIONS.md](docs/research/002_DECISION_DECISIONS.md) — active-exploration 연구 트랙 배경.

@@ -44,7 +44,7 @@ remaining risk. Do not present inference as fact.
 ## 9. Task log and integrity records
 
 State the exact `docs/research/logs/` primary-log path and confirm the
-`docs/research/TASK_LOG_INDEX.md` row. List vendor snapshots and raw evidence, or state `None`.
+`docs/research/004_INDEX_TASK_LOG.md` row. List vendor snapshots and raw evidence, or state `None`.
 
 ## 10. Recommended next task
 

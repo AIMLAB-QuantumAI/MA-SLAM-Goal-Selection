@@ -216,3 +216,17 @@
 - 알려진 한계는 docstring과 테스트에 명시: DOB는 이득 불일치에서 불안정해질 수 있고, DRL 초기화는 90 % 상자 밖에서 정확하지 않으며, CBF의 정적 셀은 원형 근사다
 - 테스트 346개: `test_controllers_classical/modern/ai`, `test_safety_cbf`
 - 영향 경로: `controllers/`, `safety/`, `tests/`
+
+# v0.2.9
+
+## 2026-09-22
+
+### feat: integrate the large-scale environment, kinematic backend, model and trainer (08:28)
+- `env.py`: 에이전트 1~128대와 ID, 5x5 타일 지도, 로컬 관측(크롭)·KNN·보조 벡터, 장애 상태와 통신 그래프, 보상 v2, 배치 계산 커널, 실행 백엔드 선택(`grid` / `kinematic`)
+- `sim2d/presets.py`(보상·장애·통신 프리셋과 덮어쓰기), `sim2d/execution.py`(키네마틱 실행기: 전역 계획 → ORCA → CBF → 제어기 → 플랜트)
+- `model.py`: `aux_dim` 입력. `aux_dim=0`이면 기존 모델과 파라미터 이름·순서·초기값이 같고 기존 체크포인트가 그대로 로드된다. `train.py`: 대규모 옵션과 메모리 가드(map 관측 롤아웃 8 GiB 초과 거부), 비활성 에이전트를 PPO 손실에서 제외
+- `scripts/bench_env_fps.py`(처리량 벤치마크). 벤치마크 재측정과 전체 감사는 아직 실행하지 않았다
+- 하위 호환: 기본 인자 환경이 동결 오라클 기록(`tests/data/legacy_env_golden.npz`)과 관측·마스크 바이트 단위로 같고 보상은 atol 1e-5 안에서 같다
+- 알려진 결함은 `tests/test_spawn_safety.py`의 xfail(strict)로 추적: 알 수 없는 `spawn_mode`가 조용히 random으로 처리됨, 자유 셀보다 많은 clustered 에이전트, 고립 영역 스폰 검사 없음, 짝수 타일에서 clustered가 여러 타일로 갈라짐
+- 테스트 966개: `test_env_*`, `test_execution`, `test_stack_integration`, `test_presets`, `test_model_aux`, `test_train_loop`, `test_spawn_safety`, `test_bench_script`
+- 영향 경로: `env.py`, `model.py`, `train.py`, `sim2d/`, `scripts/bench_env_fps.py`, `tests/`

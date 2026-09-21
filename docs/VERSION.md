@@ -183,3 +183,14 @@
 - 명세 3절 갱신: 이웃한 타일이 테두리 벽 한 겹을 공유(5x5 타일 = 246x146), 세로 벽마다 통로 2개·가로 벽마다 통로 3개, 통로 배치 `door_layout` = `even`(균등 간격, 모든 이음매 동일, 기본) / `random`
 - `NAMING_CONVENTION.md`에 `docs/large_scale/**` 예외 행 추가(순번 없음, `docs/` 순번 카운터에 넣지 않음). `QUICKSTART.md`에 2.4절(대규모 설정, 스모크 명령은 실제 실행으로 확인), `GUIDE.md` 링크 갱신
 - 영향 경로: `docs/`
+
+# v0.2.6
+
+## 2026-09-22
+
+### feat: add map builder, fields, kernels, fault and comm models (08:28)
+- `sim2d/maps.py`: 이웃한 타일이 테두리 벽을 공유하는 타일링(`tiled_shape`, 5x5 = 246x146), 세로 벽 통로 2개·가로 벽 통로 3개(폭 2칸), `door_layout` even(균등 간격, 모든 이음매 동일)/random, 연결성 보정, `verify_map`, `door_mask`
+- `sim2d/fields.py`(배치 A*, 필드 캐시, 프런티어 흐름장), `sim2d/kernels.py`(이동 충돌 해결 `resolve_moves`와 사유 코드, 정보이득, 라이다, 로컬 관측, 지도 관측), `sim2d/knn.py`, `sim2d/ids.py`(`agent_001`..`agent_128`)
+- `sim2d/faults.py`(ACTIVE / ACTUATOR_FAILED / SHUTDOWN 상태 사다리, 확률·일정·충돌 기반 고장), `sim2d/comm.py`(통신 그래프와 지표)
+- 테스트 554개: `test_maps`, `test_fields`, `test_kernels`, `test_faults`, `test_comm_knn`
+- 영향 경로: `sim2d/`, `tests/`

@@ -16,6 +16,10 @@ import runpy
 import sys
 from pathlib import Path
 
+import h5py  # noqa: F401  must load before Kit boots: isaaclab_tasks pulls it in transitively via
+# isaaclab.utils.datasets, and Kit's own bundled DLLs shadow h5py's if h5py loads after Kit starts
+# (DLL load failed while importing _errors), silently disabling the isaaclab_tasks extension.
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import isaac_marl  # noqa: F401,E402  (registers Isaac-ActiveSLAM-LowLevel-MARL-Direct-v0)
 

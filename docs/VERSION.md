@@ -118,3 +118,14 @@
 - 경로 참조 갱신: `README.md` 구조 트리, `docs/NAMING_CONVENTION.md` 예외표(`docs/legacy/**` 항목), `isaac_marl/tools/agent_snapshot.py`의 추적 파일 목록
 - 이력 기록(`docs/agents/snapshots/`, v0.1.1 항목)의 옛 경로는 그대로 둔다
 - 영향 경로: `docs/legacy/`, `README.md`, `docs/NAMING_CONVENTION.md`, `isaac_marl/tools/agent_snapshot.py`, `docs/VERSION.md`
+
+# v0.2.0
+
+## 2026-09-21
+
+### feat: import USD assets (14:13)
+- 마일스톤 시작: 대규모 다중에이전트(1~128) 확장과 계층형 제어/경로계획 프레임워크(v0.2.x). 이 항목부터 minor 버전을 올린다
+- `C:\Users\kylhs\Downloads\usd\usd` 의 USD 23개 파일(60.6 MB)을 `isaac_marl/assets/usd/`로 복사. 원본과 복사본의 sha256이 파일마다 일치함을 확인
+- 재배포 허용 여부를 확인하지 못해 바이너리는 `.gitignore`로 추적 제외하고 `README.md`(출처, 내용, 사용법)와 `SHA256SUMS.txt`만 추적한다(`environment/`와 같은 방침)
+- `isaac_marl/assets/README.md`에 로컬 복사본 안내 추가. Isaac Lab에서 열어 확인하지는 않았고 `WHEEL_JOINTS`·라이다 `prim_path` 검증은 남아 있다
+- 영향 경로: `isaac_marl/assets/usd/`, `isaac_marl/assets/README.md`, `.gitignore`, `docs/VERSION.md`

@@ -28,6 +28,11 @@ isaac_marl/outputs/
 # Third-party upstream: include only after redistribution approval
 environment/
 
+# Third-party USD assets: include only after redistribution approval (see isaac_marl/assets/usd/README.md)
+isaac_marl/assets/usd/*
+!isaac_marl/assets/usd/README.md
+!isaac_marl/assets/usd/SHA256SUMS.txt
+
 # intelligence agent
 # file (pattern without a slash also matches isaac_marl/AGENTS.md)
 CLAUDE.md

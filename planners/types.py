@@ -88,7 +88,8 @@ class Obstacles:
 
     ``points``: ``[M, 2]`` static obstacle points (cell centres of blocked cells, or dead robots).
     ``agents``: ``[K, 6]`` other robots as ``(x, y, vx, vy, radius, is_static)``; ``is_static`` is 1.0 for robots that
-    cannot move (shut down), which never yield.
+    cannot move (shut down), which never yield; their velocity columns are ignored (treated as zero).
+    Static points are discs of radius 0.5 cell (the square cell's corners are not fully covered).
     """
 
     points: np.ndarray = field(default_factory=lambda: np.zeros((0, 2)))

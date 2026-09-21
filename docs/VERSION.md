@@ -194,3 +194,14 @@
 - `sim2d/faults.py`(ACTIVE / ACTUATOR_FAILED / SHUTDOWN 상태 사다리, 확률·일정·충돌 기반 고장), `sim2d/comm.py`(통신 그래프와 지표)
 - 테스트 554개: `test_maps`, `test_fields`, `test_kernels`, `test_faults`, `test_comm_knn`
 - 영향 경로: `sim2d/`, `tests/`
+
+# v0.2.7
+
+## 2026-09-22
+
+### feat: add global and local planners (08:28)
+- 전역 계획기 6종: A*, Dijkstra, 흐름장(Flow Field), RRT, RRT*, CBS (`planners/global/`). 레지스트리 이름으로만 임포트
+- 지역 계획기 4종: DWA, TEB, APF, ORCA(선택적 NH-ORCA 변형) (`planners/local/`)
+- 알려진 한계는 각 모듈 docstring과 테스트에 명시: DWA는 국소 최소에서 멈출 수 있고, ORCA는 밀집 군중에서 겹침이 남는다
+- 테스트 417개: `test_global_planners_a/b`, `test_local_planners_a`, `test_local_orca`
+- 영향 경로: `planners/`, `tests/`

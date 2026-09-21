@@ -139,3 +139,15 @@
 - `docs/016_SPEC_HIERARCHICAL_STACK.md`: 전역·지역 플래너, CBF 안전 필터, 제어기 10종의 인터페이스와 모듈별 수용 기준, 키네마틱 실행 백엔드
 - 호환 규칙: 기본 인자의 환경은 기존과 동일하게 동작하며 새 기능은 전부 옵트인
 - 영향 경로: `docs/015_SPEC_LARGE_SCALE_ENV.md`, `docs/016_SPEC_HIERARCHICAL_STACK.md`, `docs/VERSION.md`
+
+# v0.2.2
+
+## 2026-09-21
+
+### feat: add planner, controller and safety interfaces (14:24)
+- `planners/`(공용 타입 `Costmap`·`Path`·`Obstacles`·`RobotLimits`, 전역·지역 기본 인터페이스, 레지스트리), `controllers/`(`BaseController`, 트위스트 플랜트 `PlanarBody`, 레지스트리), `safety/`(`BaseSafetyFilter`), `sim2d/` 패키지 뼈대
+- `planners/global`은 파이썬 예약어 때문에 `import planners.global`이 불가능하다. 디렉토리는 그대로 두고 `get_global_planner`와 별칭 `planners.global_planners`로 접근한다(테스트로 고정)
+- 기존 `env.py` 동작의 골든 기록 `tests/data/legacy_env_golden.npz`(6개 설정 x 시드 3개, 재실행 결정적 확인)와 생성 스크립트 `tests/tools/make_legacy_golden.py`
+- `requirements.txt`에 코드가 임포트하는 `numba` 추가, `requirements-dev.txt` 신설(pytest, ipykernel)
+- 검증: `tests/test_skeleton.py` 9 통과(구현 전이라 계획기·제어기 등록 10건은 건너뜀)
+- 영향 경로: `planners/`, `controllers/`, `safety/`, `sim2d/`, `tests/`, `requirements*.txt`, `docs/VERSION.md`

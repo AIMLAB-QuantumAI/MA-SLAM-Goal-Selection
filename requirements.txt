@@ -3,3 +3,4 @@ torch
 gymnasium
 matplotlib
 pillow
+numba

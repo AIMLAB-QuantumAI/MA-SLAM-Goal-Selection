@@ -161,3 +161,14 @@
 - 명령 목록은 `QUICKSTART.md`에 위임해 이 문서는 서브시스템별 가능 여부, 머신 사양, 파이썬 환경 두 개, 작업 위치, 이 머신의 함정(`CUDA_VISIBLE_DEVICES=-1` 크래시, GPU 점유, IDE 폴더 감시로 인한 이름 변경 거부 등), 이력만 다룬다
 - `README.md`(구조 트리, 문서 표)와 `docs/NAMING_CONVENTION.md`(고정 이름 문서 목록)의 경로 참조 갱신
 - 영향 경로: `docs/GUIDE.md`, `README.md`, `docs/NAMING_CONVENTION.md`, `docs/VERSION.md`
+
+# v0.2.4
+
+## 2026-09-21
+
+### docs: keep root scripts in place and record why (14:51)
+- 루트 `env.py`, `model.py`, `train.py`, `visualize_episode.py`, `analyze_logs.py`를 `scripts/`로 옮기는 안을 독립 감사 두 건으로 검토해 **옮기지 않기로 결정**. 근거를 `scripts/README.md`에 기록(라이브러리와 진입점 분류, 참조 약 27개 파일·150줄, 노트북 3개 실패, 부트스트랩 필요, 산출물 오배치 위험, `env.py` 대폭 수정과의 충돌)
+- 분리가 꼭 필요해지면 라이브러리는 패키지로, 진입점은 `scripts/`로 옮기는 D안을 통합 종료 후 이름 변경 전용 커밋으로 진행한다는 조건을 남김
+- `scripts/`에 새로 두는 스크립트는 저장소 루트를 `sys.path`에 넣는 부트스트랩이 필요하다는 규칙 추가
+- 동결 오라클 `tests/legacy_env_reference.py`(기존 `env.py`의 복사본, 동등성 테스트 기준)를 추가하고, `tests/tools/make_legacy_golden.py`의 기본 입력을 재작성될 `env.py`가 아니라 이 오라클로 변경(순환 검증 방지)
+- 영향 경로: `scripts/README.md`, `tests/legacy_env_reference.py`, `tests/tools/make_legacy_golden.py`, `docs/VERSION.md`

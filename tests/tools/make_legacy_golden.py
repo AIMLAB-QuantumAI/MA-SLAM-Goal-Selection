@@ -5,8 +5,8 @@ import). ``tests/test_env_legacy_equivalence.py`` replays the same scripted poli
 run with its default arguments, reproduces observations, masks, rewards, positions and info counters.
 
 usage: python tests/tools/make_legacy_golden.py [path/to/legacy/env.py]
-Re-running it against the reworked env.py would make the test circular, so only regenerate from a legacy copy
-(``git show 5dacd05:env.py``).
+The default source is the frozen oracle tests/legacy_env_reference.py. Recording the reworked env.py would make the
+equivalence test circular, so only regenerate from a legacy copy (``git show 5dacd05:env.py``).
 """
 import hashlib
 import importlib.util
@@ -88,7 +88,8 @@ def record(env_cls) -> dict:
 
 
 if __name__ == "__main__":
-    src = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "env.py"
+    # Default to the frozen oracle: recording the reworked env.py would make the equivalence test circular.
+    src = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "tests" / "legacy_env_reference.py"
     data = record(load_env_class(src))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(OUT, **data)

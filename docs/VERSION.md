@@ -1,0 +1,83 @@
+<!-- 규칙: # 버전(Semantic Versioning) / ## 날짜 / ### 커밋 제목 (시각) / 본문은 변경 요약.
+     리팩토링의 각 커밋마다 patch 버전을 올리고 항목을 파일 끝에 append한다. 기존 항목은 수정하지 않는다.
+     커밋 해시는 적지 않는다. -->
+
+# v0.1.0
+
+## 2026-09-21
+
+### chore: commit uncommitted changes before refactor (12:28)
+- `isaac_marl.egg-info/SOURCES.txt` 갱신을 커밋(나머지 egg-info 2개는 줄바꿈 경고뿐이라 실질 변경 없음)
+- `GUIDE.md`, `outputs/` 추적 등록
+- 이 커밋을 `refactor-setup-projec`에 두고 `2d-simul-project` 브랜치를 분기, 이후 작업은 모두 그 브랜치에서 수행
+- 영향 경로: `isaac_marl/isaac_marl.egg-info/`, `GUIDE.md`, `outputs/`
+
+# v0.1.1
+
+## 2026-09-21
+
+### refactor: rename Deploy to deploy (13:14)
+- `Deploy/` → `deploy/` 폴더명 소문자 통일(89개 파일, 내용 변경 없음)
+- 경로 해석 코드 갱신: `shared_spec.py`, `world_sdf.py`, `probe_robot_usd.py`, `agent_snapshot.py`(제외 디렉토리 목록)
+- 문서의 경로 참조 치환: `GUIDE.md`, `docs/QUICKSTART.md`, `docs/work-summary.md`, `docs/LOCAL_ENV_REPORT.md`,
+  `isaac_marl/README.md`, `isaac_marl/assets/README.md` (QUICKSTART 경로 갱신을 이 커밋에 함께 처리)
+- git 추적에서 제외된 로컬 파일도 갱신(커밋 없음): `CLAUDE.md`, `.claude/`·`.agents/`의 `spec-sync` 스킬,
+  `docs/agents/contracts/C5·C6`
+- 유지: 개념어("Deploy 런타임" 등), 식별자(`DEPLOY_WORLD_SDF`, `/World/DeployWorld`), 산출물명(`deploy_world_*.png`),
+  이력 기록(`logs/`, `outputs/`의 과거 설정, `events.jsonl`, `snapshots/`, `TASK-002` 감사 문서),
+  `deploy/` 내부의 컨테이너 경로(`/mnt/MultiRRT/Deploy`, Linux 대소문자 구분)
+- 알려진 한계: git 트리는 `deploy/`이지만 이 머신의 디스크 폴더명은 `Deploy`로 남았다. `Deploy/src_overlay` 디렉토리에
+  다른 프로세스의 핸들이 걸려 이름 변경이 거부된다(Windows는 대소문자를 구분하지 않아 동작에는 영향 없음). 핸들이 풀린 뒤
+  `Deploy`를 `deploy`로 한 번 이름 변경하면 되며 git에는 변경으로 잡히지 않는다.
+- 검증: `spec-sync` in sync, pytest 763 통과/6 실패/70 오류로 리네임 전 기준선과 동일(실패는 `environment/` 부재 때문)
+- 영향 경로: `deploy/`, `isaac_marl/`(코드 4개, README 2개), `docs/`, `GUIDE.md`
+
+# v0.1.2
+
+## 2026-09-21
+
+### refactor: unify docs/research naming convention (13:18)
+- `docs/research/` 일반 문서 14개를 `NNN_CATEGORY_DESCRIPTION.md` 형식으로 `git mv`(001~014)
+- 옛 파일명 참조 32곳 갱신: `GUIDE.md`, `docs/research/` 내부 링크, `agent_snapshot.py` 폴백 경로
+- 로컬 파일 갱신(커밋 없음): `AGENTS.md`, `isaac_marl/AGENTS.md`, `docs/agents/{AGENT_PREAMBLE,AGENT_ROSTER,README}.md`,
+  `.agents/skills/active-exploration-*/SKILL.md` 3개
+- append-only 기록(`002`, `003`, `004`)은 이름만 변경, 내용은 그대로
+- 제외: `docs/research/audits/`, `bundles/`(TASK-NNN 증거), `docs/agents/`, 자율 실행 상태(`queue.json`, `events.jsonl`,
+  `snapshots/`, `queue_cli.py`의 시드 데이터). 이 이력 데이터에는 옛 파일명이 남아 있다
+- 영향 경로: `docs/research/*`, `GUIDE.md`, `isaac_marl/tools/agent_snapshot.py`
+
+# v0.1.3
+
+## 2026-09-21
+
+### feat: add notebooks directory (13:22)
+- `notebooks/` 신설: `01_train_2d_ippo`, `02_analyze_visualize`, `03_launch_isaac_mappo` 노트북과 `README.md`
+- 스크립트를 서브프로세스로 실행해 로그를 셀에 실시간 표시하고 `runs/active_exploration/notebook_logs/`에 저장,
+  `metrics.jsonl` 기반 학습 곡선을 제자리 갱신(`notebooks/_nb_utils.py`)
+- 검증: `nbformat` 유효성, 헬퍼 동작, 코드 셀 `DRY_RUN` 순차 실행. 실제 Jupyter 커널 실행과 학습 실행은 하지 않음
+- 영향 경로: `notebooks/`
+
+# v0.1.4
+
+## 2026-09-21
+
+### docs: define scripts directory roles (13:23)
+- `scripts/README.md` 추가: 루트 `scripts/`(프로젝트 전역, 현재 비어 있음)와 `isaac_marl/scripts/`(isaac_marl 전용)의 역할 구분
+- 영향 경로: `scripts/`
+
+# v0.1.5
+
+## 2026-09-21
+
+### docs: add naming convention spec (13:23)
+- `docs/NAMING_CONVENTION.md` 추가: `<NNN>_<CATEGORY>_<DESCRIPTION>.md`, 허용 카테고리 8종, `docs/` 전체 단일 순번(다음 015)
+- 예외 명시: 고정 이름 문서, `docs/agents/`, `audits/`·`bundles/`, 에이전트 작업 로그(`TASK-*`는 `AGENTS.md` 규칙)
+- 영향 경로: `docs/NAMING_CONVENTION.md`
+
+# v0.1.6
+
+## 2026-09-21
+
+### docs: add VERSION.md (13:24)
+- `docs/VERSION.md` 생성. v0.1.0~v0.1.5는 `git log` 커밋 시각으로 소급 기록
+- 영향 경로: `docs/VERSION.md`

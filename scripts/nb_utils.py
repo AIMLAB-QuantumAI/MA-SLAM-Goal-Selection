@@ -24,6 +24,38 @@ PYTHON = sys.executable
 
 _NATIVE_CRASH_CODES = {0xC0000005, -1073741819}
 
+# When this kernel first imported this helper (cell 1 of a notebook). Python keeps every imported module in memory, so
+# editing a project file afterwards changes nothing in a running kernel until it is restarted.
+_LOADED_AT = time.time()
+
+
+def stale_modules() -> list[str]:
+    """Names of project modules (under ``PROJECT_ROOT``, not the virtual environment) whose source file was modified
+    after this kernel started, i.e. the kernel still runs the old code of them."""
+    stale = []
+    for name, module in list(sys.modules.items()):
+        file = getattr(module, "__file__", None)
+        if not file:
+            continue
+        try:
+            path = Path(file).resolve()
+            if PROJECT_ROOT.resolve() not in path.parents or ".venvs" in path.parts or "site-packages" in path.parts:
+                continue
+            if path.stat().st_mtime > _LOADED_AT:
+                stale.append(name)
+        except OSError:
+            continue
+    return sorted(stale)
+
+
+def warn_if_stale() -> bool:
+    """Print a warning and return True when the kernel runs outdated project code (restart the kernel to fix it)."""
+    names = stale_modules()
+    if names:
+        print(f"! 이 커널이 코드를 불러온 뒤 파일이 바뀌었습니다: {', '.join(names[:6])}{' ...' if len(names) > 6 else ''}")
+        print("  셀을 다시 실행해도 옛 코드로 돌아갑니다. 커널을 다시 시작(Restart)한 뒤 위에서부터 실행하세요.")
+    return bool(names)
+
 
 def _pump(pipe, lines: "queue.Queue[str | None]") -> None:
     for line in iter(pipe.readline, ""):
@@ -205,14 +237,16 @@ def preflight(train_script: str = "train.py") -> None:
     import importlib.metadata as md
 
     print(f"python : {sys.version.split()[0]}  {sys.executable}")
-    if ".venvs" not in Path(sys.executable).parts:
-        print("  ! this kernel is not the project venv (.venvs/MA-SLAM-Goal-Selection); torch/gymnasium may be missing")
+    missing = []
     for pkg in ("numpy", "torch", "gymnasium", "matplotlib", "pillow", "numba"):
         try:
             version = md.version(pkg)
         except md.PackageNotFoundError:
             version = "MISSING"
+            missing.append(pkg)
         print(f"  {pkg:11s}{version}")
+    if missing:
+        print(f"  ! missing in this kernel: {', '.join(missing)}. Select a kernel that has them (conda env_2dsimul, or the project .venvs).")
 
     try:
         line = subprocess.run(
@@ -255,3 +289,41 @@ def preflight(train_script: str = "train.py") -> None:
     runs = [d for d in (PROJECT_ROOT / "runs").glob("*") if d.is_dir() and (d / "metrics.csv").exists()]
     logs = list((PROJECT_ROOT / "logs").glob("*.log"))
     print(f"  runs/: {len(runs)} run dirs with metrics, logs/: {len(logs)} files")
+
+
+def summarize_run(started_at: float | None = None) -> None:
+    """Print the outcome of the newest run started after ``started_at``: last train/eval rows, best eval, checkpoints."""
+    started_at = 0.0 if started_at is None else started_at
+    candidates = []
+    for p in (PROJECT_ROOT / "runs").glob("*/metrics.jsonl"):
+        try:
+            if p.stat().st_mtime >= started_at:
+                candidates.append(p)
+        except OSError:
+            pass
+    if not candidates:
+        print("no run found after the given start time")
+        return
+    path = max(candidates, key=lambda p: p.stat().st_mtime)
+    rows = _read_jsonl(path)
+    train = [r for r in rows if r.get("mode") == "train"]
+    evals = [r for r in rows if r.get("mode") == "eval"]
+    print(f"run dir : {path.parent.relative_to(PROJECT_ROOT)}  ({len(train)} train rows, {len(evals)} eval rows)")
+    if train:
+        last = train[-1]
+        print(f"last train update {last.get('update')}: reward {last.get('reward')}, coverage {last.get('coverage')}, "
+              f"invalid {last.get('invalid_goals')}, collisions {last.get('collisions')}")
+    if evals:
+        best = max(evals, key=lambda r: (_num(r.get("coverage")), _num(r.get("reward"))))
+        print(f"best eval (update {best.get('update')}): coverage {best.get('coverage')}, reward {best.get('reward')}")
+    for name in ("best_masked_ippo_frontier.pth", "last_masked_ippo_frontier.pth"):
+        f = PROJECT_ROOT / "checkpoints" / name
+        if f.exists():
+            print(f"checkpoint {name}: {f.stat().st_size:,} B, {datetime.fromtimestamp(f.stat().st_mtime):%Y-%m-%d %H:%M}")
+
+
+def _num(x) -> float:
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return float("-inf")

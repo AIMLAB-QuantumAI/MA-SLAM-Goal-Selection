@@ -230,3 +230,16 @@
 - 알려진 결함은 `tests/test_spawn_safety.py`의 xfail(strict)로 추적: 알 수 없는 `spawn_mode`가 조용히 random으로 처리됨, 자유 셀보다 많은 clustered 에이전트, 고립 영역 스폰 검사 없음, 짝수 타일에서 clustered가 여러 타일로 갈라짐
 - 테스트 966개: `test_env_*`, `test_execution`, `test_stack_integration`, `test_presets`, `test_model_aux`, `test_train_loop`, `test_spawn_safety`, `test_bench_script`
 - 영향 경로: `env.py`, `model.py`, `train.py`, `sim2d/`, `scripts/bench_env_fps.py`, `tests/`
+
+# v0.2.10
+
+## 2026-09-22
+
+### feat: notebook 01 with map, agent, planner and controller previews (08:28)
+- `notebooks/01_train_2d_ippo.ipynb`: 설정(에이전트 수·프리셋·관측·장애·통신·보상·계획법·제어기) → 지도 로딩 그림 → 에이전트 배치 그림(에이전트마다 다른 색과 번호) → 계획법·제어기 미리보기 → 벤치마크 → 체크포인트 백업과 2 update 스모크 → 학습. 모든 코드 셀에 한국어 주석, 기본 `DRY_RUN = True`
+- `scripts/nb_utils.py`(`notebooks/_nb_utils.py`에서 이동: 실시간 출력, 학습 곡선, 환경 점검, 체크포인트 백업, 커널 코드 변경 경고), `scripts/nb_settings.py`(`TrainSettings`: 검증·메모리 추정·`train.py` 명령줄 생성·프리셋 `legacy_4`, `large_4/16/64/128`, `resilient_128`), `scripts/viz_scene.py`(지도·에이전트·계획법·제어기 그림)
+- 통로는 자유 공간과 같은 색으로 그린다(주황 강조와 타일 경계선은 옵션). 코드를 고친 뒤 커널을 재시작하지 않으면 경고한다
+- 검증: 실제 Jupyter 커널(`env_2dsimul`)에서 코드 셀 전체를 실행, 스모크(2 update, CPU)와 소형 벤치를 실행, 체크포인트 백업 후 복원 해시 일치 확인. 스모크보다 긴 학습과 GPU 학습은 실행하지 않았다
+- conda 환경 `env_2dsimul`(Python 3.11, torch 2.13+cu126)을 만들고 `.venvs`와 같은 결과를 확인. `notebooks/README.md`, `scripts/README.md` 갱신
+- 테스트 109개: `test_nb_utils`, `test_notebook_train_settings`, `test_viz_scene`
+- 영향 경로: `notebooks/`, `scripts/`, `tests/`

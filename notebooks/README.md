@@ -14,31 +14,67 @@
 1 → 2 순서로 쓴다. 3은 독립적이며 로봇 USD(`LOCOBOT_USD`, `STRETCH_USD`)가 준비되기 전에는 실행하지 않는다.
 `DRY_RUN = True`이면 명령과 로그 경로만 출력하고 아무것도 실행하지 않는다.
 
-### 01번 학습 준비 흐름
+### 01번의 구성 — 학습은 노트북이, 부가 코드는 `scripts/`가
 
-전체를 위에서부터 실행해도 기본 `DRY_RUN = True`라서 학습은 시작되지 않는다.
+01번은 **설정과 실행 관리**만 맡는다. 반복되는 코드(지도·에이전트 그리기, 설정 검증, 서브프로세스 실행)는 모두
+[`scripts/`](../scripts/README.md)에 있고 노트북은 그것을 불러다 쓴다. 각 코드 셀 맨 위에는 무엇을 하는 셀인지,
+어떤 값을 바꿔도 되는지가 주석으로 적혀 있다. 전체를 위에서부터 실행해도 기본 `DRY_RUN = True`라서 학습은 시작되지 않는다.
+**셀 6~9는 서로 독립**이다(셀 5까지만 실행해 두면 원하는 것만 골라 돌릴 수 있다).
 
-| 단계 | 내용 |
+| 절 | 내용 | 바꾸는 값 |
+|---|---|---|
+| 1 | 환경 점검: 커널 파이썬·패키지, GPU 여유(4 GiB 미만이면 경고), `train.py` 임포트, 기존 `checkpoints/`·`runs/` | — |
+| 2 | 실행 스위치: `DRY_RUN`, `RUN_BENCH`, `RUN_SMOKE` | 세 스위치 |
+| 3 | 실험 규모: `SCALE_PRESET`(`legacy_4`, `large_4`, `large_16`, `large_64`, `large_128`, `resilient_128`; 4개 프리셋의 비교표가 노트북에 있다) 또는 에이전트 수 `NUM_AGENTS`(1~128), `MAP_TILES`, 관측 방식 | 에이전트 수, 지도 크기 |
+| 4 | 장애 주입·통신·보상 프리셋, **경로 계획법**(`GLOBAL_PLANNER`, `LOCAL_PLANNER`)과 **제어 기법**(`CONTROLLER`), 안전 필터 | 이름 문자열 |
+| 5 | PPO 하이퍼파라미터와 설정 확정(`TrainSettings.validate()`가 잘못된 값·메모리 초과를 실행 전에 알려 준다) | 학습 횟수 등 |
+| 6 | **지도 로딩**: 지도를 만들어 그린다(벽, 타일 경계, 통로) | `MAP_SEED` |
+| 7 | **에이전트 불러오기**: 코드에서 정한 수만큼 배치해 그린다. 에이전트마다 색이 다르고 번호가 표시된다. 시작 위치 규칙(`SPAWN_MODE`)도 여기에 적혀 있다 | `AGENT_SEED`, 표시 옵션 |
+| 8 | 경로 계획법 미리보기: 고른 전역 계획기로 실제 지도 위 경로를 그린다 | `PREVIEW_AGENT` |
+| 9 | 제어 기법 미리보기: 고른 제어기의 계단 응답을 그린다(오버슈트·정착 시간) | `PREVIEW_TARGET` |
+| 10 | 처리 속도 벤치마크(4/16/64/128대), `RUN_BENCH = True`일 때만 실행 | `BENCH_AGENTS` |
+| 11 | 체크포인트 보호와 2 update 스모크. `train.py`가 `checkpoints/{best,last}_masked_ippo_frontier.pth`를 **고정 이름**으로 덮어쓰므로 학습 전에 `checkpoints/backups/<시각>/`로 복사한다 | `RUN_SMOKE` |
+| 12–13 | 학습 실행(`DRY_RUN = False`일 때만), 결과 요약. 로그는 셀에 실시간으로 흐르고 곡선은 20초마다 제자리 갱신 | — |
+
+`TOTAL_UPDATES`가 `None`이면 `train.py` 기본값을 쓰는데 기본 `total_updates`가 **50000**이라 명시하는 편이 안전하다.
+
+에이전트 번호는 `agent_001`~`agent_128` 3자리 규칙이고 그림 위에는 숫자(`1`~`128`)만 적는다.
+전체 알고리즘 목록과 사용 시점은 노트북 셀에서 `print_algorithm_guide()`로 볼 수 있다.
+
+노트북이 불러다 쓰는 보조 모듈(모두 `scripts/`):
+
+| 모듈 | 내용 |
 |---|---|
-| 0. 환경 점검 | `nb.preflight()`: 커널 파이썬·패키지, GPU 사용량(여유가 4 GiB 미만이면 경고), `train.py`가 임포트되는지, `PPOConfig` 기본값, 기존 `checkpoints/`·`runs/` |
-| 1. 설정 | `TOTAL_UPDATES` 등. `None`이면 `train.py` 기본값을 쓰는데 기본 `total_updates`가 **50000**이라 명시하는 편이 안전하다. `SMOKE = True`는 2 update만 돌려 로그·곡선·저장 경로를 점검한다 |
-| 2. 체크포인트 보호 | `train.py`가 `checkpoints/{best,last}_masked_ippo_frontier.pth`를 **고정 이름**으로 덮어쓰므로, 학습 전에 `checkpoints/backups/<시각>/`로 복사한다 |
-| 3. 학습 실행 | `DRY_RUN = False`로 바꾸면 시작. 로그는 셀에 실시간으로 흐르고 곡선은 20초마다 제자리 갱신 |
-
-`_nb_utils.py`는 세 노트북이 공유하는 헬퍼다(`run_streaming`, `make_metrics_plot`).
+| `nb_utils.py` | 세 노트북이 공유하는 헬퍼(`run_streaming`, `make_metrics_plot`, `preflight`, `backup_checkpoints`, `summarize_run`) |
+| `nb_settings.py` | `TrainSettings`: 실험 설정을 한 곳에 모으고 검증하며 `train.py` 명령줄로 바꾼다 |
+| `viz_scene.py` | 지도·에이전트·경로 계획법·제어기 시각화 |
 
 ## 준비
 
-노트북 커널은 루트 2D 시뮬 환경(`.venvs/MA-SLAM-Goal-Selection`)을 쓴다. 커널 이름은 `maslam-2d`(표시 이름
-`MA-SLAM 2D (.venvs)`)이며 01·02번 노트북 메타데이터가 이 이름을 가리킨다. 새 머신에서는 처음 한 번만 설치한다
-(`DESKTOP-1L44A8S`에는 2026-09-21에 설치됨).
+노트북 커널은 두 가지 중 하나를 쓴다. 두 환경은 같은 버전(Python 3.11, torch 2.13.0+cu126, numpy 2.4.6, numba 0.67.0)이다.
+
+| 환경 | 커널 | 비고 |
+|---|---|---|
+| conda `env_2dsimul` | `env_2dsimul` (표시 이름 `MA-SLAM 2D (env_2dsimul)`) | VS Code의 Python 환경 선택 목록에 뜨고, 01번 노트북이 이 환경을 선택한 상태다 |
+| 프로젝트 `.venvs/MA-SLAM-Goal-Selection` | `maslam-2d` (표시 이름 `MA-SLAM 2D (.venvs)`) | 02번 노트북 메타데이터가 이 이름을 가리킨다 |
+
+새 머신에서는 처음 한 번만 만든다(`DESKTOP-1L44A8S`에는 2026-09-21에 둘 다 만들었다).
 
 ```powershell
+# conda 환경 (conda가 PATH에 없으면 miniconda3\Scripts\conda.exe 전체 경로로 실행)
+conda create -y -n env_2dsimul python=3.11
+$py = "$env:USERPROFILE\miniconda3\envs\env_2dsimul\python.exe"
+& $py -m pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cu126
+& $py -m pip install numpy==2.4.6 numba==0.67.0 matplotlib gymnasium pillow pytest ipykernel nbformat
+& $py -m ipykernel install --user --name env_2dsimul --display-name "MA-SLAM 2D (env_2dsimul)"
+
+# 또는 프로젝트 venv
 .\.venvs\MA-SLAM-Goal-Selection\Scripts\python.exe -m pip install ipykernel
 .\.venvs\MA-SLAM-Goal-Selection\Scripts\python.exe -m ipykernel install --user --name maslam-2d --display-name "MA-SLAM 2D (.venvs)"
 ```
 
-이 머신은 `python`이 다른 환경을 가리킬 수 있으므로 위처럼 가상환경의 `python.exe` 전체 경로로 실행한다.
+VS Code 선택 목록에 새 환경이 안 보이면 선택창의 새로고침 버튼을 누르거나 `Developer: Reload Window`를 실행한다(창이 오래 켜져 있으면 목록이 갱신되지 않는다).
+이 머신은 `python`이 다른 환경을 가리킬 수 있으므로 위처럼 `python.exe` 전체 경로로 실행한다.
 
 03번의 자식 프로세스는 `ISAAC_PYTHON` 환경변수가 가리키는 파이썬으로 실행된다(기본값은 `env_isaaclab`).
 `ISAACLAB_PATH`, `LOCOBOT_USD`, `STRETCH_USD`도 환경변수로 준다.
@@ -75,10 +111,10 @@
 확인한 것: 세 노트북의 `nbformat` 유효성, `run_streaming`의 실시간 출력·로그 저장·종료 코드·크래시 안내, 라이브 플롯의
 파싱(빈 값·잘린 마지막 줄·이전 실행 폴더 제외).
 
-실제 Jupyter 커널(`maslam-2d`)에서 확인한 것(2026-09-21): 01번 코드 셀 전체를 오류 없이 실행(환경 점검, 설정, 백업 dry-run,
-명령 출력), 출력이 프로세스가 내보낸 시점에 셀로 도착함(3초 간격으로 출력한 줄이 3초 간격으로 도착), 곡선이 첫 호출은
-`display_data`, 이후는 `update_display_data`로 제자리 갱신됨. 커널의 파이썬이 `.venvs`의 것임. 체크포인트 백업의 실제
-복사는 임시 폴더에서 확인했다(내용 일치, 원본 유지).
+실제 Jupyter 커널에서 확인한 것(2026-09-21, 01번, `env_2dsimul` 커널):
+- 기본 스위치(`DRY_RUN = True`)로 코드 셀 전체를 오류 없이 실행했다. 지도(250x150), 에이전트 4대(색·번호), A* 경로, PID 응답 그림이 나온다.
+- `RUN_SMOKE = True`, `NO_CUDA = True`로 스모크를 끝까지 실행했다. 2 update가 CPU에서 약 13초에 끝나고, `aux_dim=46`인 정책이 학습·평가·저장까지 돈다.
+  실행 전에 노트북이 체크포인트를 `checkpoints/backups/<시각>/`로 복사했고, 그 백업에서 원본을 복원하면 해시가 시험 전과 같았다(덮어쓰기 방지 동작 확인).
+- `RUN_BENCH = True`로 소형 벤치(4대, 6스텝)를 실행해 결과 표와 JSON 저장을 확인했다. 4/16/64/128대 전체 측정은 하지 않았다.
 
-확인하지 않은 것: 실제 `train.py` 학습 실행(그 출력 스트림과 실제 `metrics.jsonl` 기반 곡선), 02번의 롤아웃 실행,
-03번의 Isaac Lab 실행 경로.
+확인하지 않은 것: 스모크보다 긴 실제 학습(그 곡선과 `metrics.jsonl` 기반 라이브 플롯의 장시간 동작), GPU 학습, `execution_mode='kinematic'` 학습, 02번의 롤아웃 실행, 03번의 Isaac Lab 실행 경로.

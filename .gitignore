@@ -27,3 +27,15 @@ isaac_marl/outputs/
 
 # Third-party upstream: include only after redistribution approval
 environment/
+
+# intelligence agent
+# file (pattern without a slash also matches isaac_marl/AGENTS.md)
+CLAUDE.md
+AGENTS.md
+
+# folder
+docs/agents/
+
+# tool
+.agents
+.claude

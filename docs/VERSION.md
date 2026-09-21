@@ -151,3 +151,13 @@
 - `requirements.txt`에 코드가 임포트하는 `numba` 추가, `requirements-dev.txt` 신설(pytest, ipykernel)
 - 검증: `tests/test_skeleton.py` 9 통과(구현 전이라 계획기·제어기 등록 10건은 건너뜀)
 - 영향 경로: `planners/`, `controllers/`, `safety/`, `sim2d/`, `tests/`, `requirements*.txt`, `docs/VERSION.md`
+
+# v0.2.3
+
+## 2026-09-21
+
+### docs: move GUIDE to docs and refresh it (14:36)
+- `GUIDE.md` → `docs/GUIDE.md`(파일명은 대문자 유지)로 이동하고 2026-09-21 기준으로 다시 썼다. 초판(2026-09-05)의 "`env_isaaclab` 없음", "Isaac Lab 미설치" 등 낡은 서술을 `LOCAL_ENV_REPORT.md`와 이번에 확인한 사실로 바로잡았다
+- 명령 목록은 `QUICKSTART.md`에 위임해 이 문서는 서브시스템별 가능 여부, 머신 사양, 파이썬 환경 두 개, 작업 위치, 이 머신의 함정(`CUDA_VISIBLE_DEVICES=-1` 크래시, GPU 점유, IDE 폴더 감시로 인한 이름 변경 거부 등), 이력만 다룬다
+- `README.md`(구조 트리, 문서 표)와 `docs/NAMING_CONVENTION.md`(고정 이름 문서 목록)의 경로 참조 갱신
+- 영향 경로: `docs/GUIDE.md`, `README.md`, `docs/NAMING_CONVENTION.md`, `docs/VERSION.md`

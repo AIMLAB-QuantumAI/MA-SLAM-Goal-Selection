@@ -12,6 +12,7 @@ import pytest
 from env import DecisionOutcome, MultiAgentExplorationEnv, RewardConfig
 from sim2d.comm import CommConfig
 from sim2d.faults import FaultConfig
+from sim2d.relay_policy import AgentRole, GreedyCDSPolicy, NoOpRelayPolicy
 from sim2d.kernels import crop_to_global, global_to_crop, ig_map_fast
 from sim2d.maps import MapConfig, build_base_tile, build_map
 from tests.legacy_env_reference import estimate_ig_map_numba
@@ -603,6 +604,34 @@ def test_comm_disabled_means_a_complete_graph_and_no_metrics():
     info = state_info(env)
     assert "comm" not in info
     assert info["knn"][0, :, 4].tolist() == [1.0, 1.0]  # (20, 3) at 10 and (12, 20) at 17, both inside radius 25
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# relay policy (docs/large_scale/SPEC_QUANTUM_MESH_INTEGRATION.md stage 1: observation only)
+# ---------------------------------------------------------------------------------------------------------------------
+def test_relay_policy_none_by_default_means_no_agent_role_key():
+    env = make_scene([(10, 3), (20, 3), (12, 20)])
+    assert "agent_role" not in state_info(env)
+
+
+def test_no_op_relay_policy_reports_only_the_hardware_relay():
+    env = make_scene([(10, 3), (20, 3), (12, 20)], comm_config=CommConfig(enabled=True, comm_range=12.0),
+                      relay_policy=NoOpRelayPolicy())
+    env.inject_fault(1, "actuator")
+    info = state_info(env)
+    assert info["agent_role"].dtype == np.int8
+    assert info["agent_role"].tolist() == [AgentRole.NORMAL, AgentRole.RELAY, AgentRole.NORMAL]
+
+
+def test_greedy_cds_relay_policy_adds_active_relays_without_touching_masks():
+    pos = [(10, 3), (20, 3), (30, 3), (12, 20)]  # agent_004 is its own isolated component (see comm test above)
+    comm_config = CommConfig(enabled=True, comm_range=12.0)
+    baseline = state_info(make_scene(pos, comm_config=comm_config))
+    env = make_scene(pos, comm_config=comm_config, relay_policy=GreedyCDSPolicy())
+    info = state_info(env)
+    # stage 1 is observation-only: masks (and therefore what the agent can do) are untouched by the policy
+    assert np.array_equal(info["action_mask"], baseline["action_mask"])
+    assert info["agent_role"].tolist() == [AgentRole.NORMAL, AgentRole.RELAY, AgentRole.NORMAL, AgentRole.NORMAL]
 
 
 # ---------------------------------------------------------------------------------------------------------------------

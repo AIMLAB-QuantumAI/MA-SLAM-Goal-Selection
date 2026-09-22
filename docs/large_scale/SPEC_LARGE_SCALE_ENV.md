@@ -22,6 +22,7 @@
 | `sim2d/knn.py` | KNN 이웃 인코딩 |
 | `sim2d/faults.py` | 장애 상태·주입 |
 | `sim2d/comm.py` | 통신 그래프와 릴레이 지표 |
+| `sim2d/relay_policy.py` | 릴레이 역할 배정 정책(`AgentRole`, `RelayAssignmentPolicy`, `NoOpRelayPolicy`, `GreedyCDSPolicy`) — [양자 메쉬 연동 설계](large_scale/SPEC_QUANTUM_MESH_INTEGRATION.md) |
 | `sim2d/kernels.py` | Numba 커널(정보이득, 이동 충돌 해소, 배치 라이다, 패널티, 로컬 관측) |
 | `sim2d/presets.py` | 보상·장애·통신 프리셋 |
 | `sim2d/execution.py` | 키네마틱 실행 백엔드([스택 명세](large_scale/SPEC_HIERARCHICAL_STACK.md) §7) |
@@ -45,6 +46,7 @@ MultiAgentExplorationEnv(
     knn_k=8, knn_radius=None,     # None이면 2 * lidar_radius
     aux_obs=False,                # True이면 info["knn"], info["aux"] 제공
     fault_config=None, comm_config=None,
+    relay_policy=None,            # sim2d.relay_policy.RelayAssignmentPolicy. None이면 추가 배정 없음(NoOpRelayPolicy와 동일, 바이트 단위로 기존 동작)
     execution_mode="grid",        # "grid" | "kinematic"
     execution_config=None,
 )
@@ -53,6 +55,9 @@ MultiAgentExplorationEnv(
 - `env.map_width/map_height`는 항상 전체 크기다. `env.action_width`는 행동 인덱스의 폭(map 모드는 `map_width`, local 모드는 `local_window`).
 - 에이전트 ID: `env.agent_ids == ["agent_001", ...]`(3자리, 1부터). `info["agent_ids"]`, `info["agent_status"]`(int8 `[N]`),
   `info["agent_active"]`(bool `[N]`, 상태가 ACTIVE인 에이전트)를 항상 제공한다.
+- `relay_policy`가 `None`이 아닐 때만 `info["agent_role"]`(int8 `[N]`, `sim2d.relay_policy.AgentRole`)을 제공한다 — `ACTUATOR_FAILED`이거나
+  정책이 추가로 고른 로봇이 `RELAY`, 그 외 `NORMAL`. 마스크·보상·관측에는 아직 반영하지 않는다(관측 전용 1단계, [양자 메쉬 연동
+  설계](large_scale/SPEC_QUANTUM_MESH_INTEGRATION.md) 참고).
 
 ## 3. 맵: 5x5 타일링과 연결성 (`sim2d/maps.py`)
 

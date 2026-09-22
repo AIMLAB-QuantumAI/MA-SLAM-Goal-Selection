@@ -42,6 +42,7 @@ from sim2d import comm as _comm
 from sim2d import fields as _fields
 from sim2d import kernels as _kernels
 from sim2d import knn as _knn
+from sim2d import relay_policy as _relay_policy
 from sim2d.faults import AgentStatus, FaultConfig, FaultEvent, FaultInjector
 from sim2d.ids import agent_ids as _make_agent_ids
 from sim2d.ids import validate_num_agents
@@ -391,7 +392,7 @@ class _Derived:
 
     __slots__ = (
         "positions", "status", "global_map", "dyn_version", "overlay", "planning", "ig", "flow", "masks", "comm_state",
-        "knn_idx", "knn", "aux",
+        "knn_idx", "knn", "aux", "assigned_relay",
     )
 
 
@@ -430,6 +431,7 @@ class MultiAgentExplorationEnv(gym.Env):
         aux_obs: bool = False,
         fault_config: Optional[FaultConfig] = None,
         comm_config: Optional[_comm.CommConfig] = None,
+        relay_policy: Optional[_relay_policy.RelayAssignmentPolicy] = None,
         execution_mode: str = "grid",
         execution_config: Optional[Any] = None,
         strict_moves: Optional[bool] = None,
@@ -497,6 +499,11 @@ class MultiAgentExplorationEnv(gym.Env):
             raise TypeError(f"fault_config must be a FaultConfig or None, got {type(fault_config).__name__}")
         if comm_config is not None and not isinstance(comm_config, _comm.CommConfig):
             raise TypeError(f"comm_config must be a CommConfig or None, got {type(comm_config).__name__}")
+        if relay_policy is not None and not isinstance(relay_policy, _relay_policy.RelayAssignmentPolicy):
+            raise TypeError(
+                f"relay_policy must be None or expose assign(comm_state, positions, statuses, agent_ids), "
+                f"got {type(relay_policy).__name__}"
+            )
         if strict_moves is not None and not isinstance(strict_moves, (bool, np.bool_)):
             raise ValueError(f"strict_moves must be True, False or None, got {strict_moves!r}")
         faults_on = fault_config is not None and fault_config.enabled
@@ -512,6 +519,7 @@ class MultiAgentExplorationEnv(gym.Env):
         self.aux_dim = _knn.aux_dim(self.knn_k) if self.aux_obs else 0
         self.fault_config = fault_config
         self.comm_config = comm_config
+        self.relay_policy = relay_policy
         self.execution_mode = execution_mode
         self.execution_config = execution_config
 
@@ -1361,11 +1369,18 @@ class MultiAgentExplorationEnv(gym.Env):
         d.knn_idx = None
         d.knn = None
         d.aux = None
+        d.assigned_relay = None
         comm_on = self.comm_config is not None and self.comm_config.enabled
         need_knn = self.neighbor_obs == "knn" or self.aux_obs
-        if comm_on or need_knn:
+        relay_on = self.relay_policy is not None
+        if comm_on or need_knn or relay_on:
             cfg = self.comm_config if self.comm_config is not None else _comm.CommConfig(enabled=False)
             d.comm_state = _comm.comm_graph(pos, d.status, cfg, self.gt_map)
+        if relay_on:
+            assigned = np.asarray(self.relay_policy.assign(d.comm_state, pos, d.status, self.agent_ids))
+            if assigned.shape != (n,):
+                raise ValueError(f"relay_policy.assign must return bool[{n}], got shape {assigned.shape}")
+            d.assigned_relay = assigned.astype(np.bool_)
         if need_knn:
             can = d.status != _SHUTDOWN
             idx, rel, dist = _knn.knn_neighbors(pos, can, d.comm_state.component_id, self.knn_k, self.knn_radius)
@@ -1497,6 +1512,8 @@ class MultiAgentExplorationEnv(gym.Env):
         }
         if self.comm_config is not None and self.comm_config.enabled:
             info["comm"] = _comm.metrics(d.comm_state, self.agent_ids)
+        if self.relay_policy is not None:
+            info["agent_role"] = _relay_policy.resolve_agent_roles(status, d.assigned_relay)
         if self._executor is not None:
             info["execution"] = dict(execution) if execution else {
                 "backend": "kinematic",

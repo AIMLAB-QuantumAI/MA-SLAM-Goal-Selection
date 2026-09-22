@@ -45,7 +45,7 @@
 
 | 모듈 | 내용 |
 |---|---|
-| `nb_utils.py` | 세 노트북이 공유하는 헬퍼(`run_streaming`, `make_metrics_plot`, `preflight`, `backup_checkpoints`, `summarize_run`) |
+| `nb_utils.py` | 세 노트북이 공유하는 헬퍼(`run_streaming`, `make_metrics_plot`, `preflight`, `backup_checkpoints`, `summarize_run`, `list_checkpoints`/`resolve_checkpoint`) |
 | `nb_settings.py` | `TrainSettings`: 실험 설정을 한 곳에 모으고 검증하며 `train.py` 명령줄로 바꾼다 |
 | `viz_scene.py` | 지도·에이전트·경로 계획법·제어기 시각화 |
 
@@ -117,4 +117,17 @@ VS Code 선택 목록에 새 환경이 안 보이면 선택창의 새로고침 �
   실행 전에 노트북이 체크포인트를 `checkpoints/backups/<시각>/`로 복사했고, 그 백업에서 원본을 복원하면 해시가 시험 전과 같았다(덮어쓰기 방지 동작 확인).
 - `RUN_BENCH = True`로 소형 벤치(4대, 6스텝)를 실행해 결과 표와 JSON 저장을 확인했다. 4/16/64/128대 전체 측정은 하지 않았다.
 
-확인하지 않은 것: 스모크보다 긴 실제 학습(그 곡선과 `metrics.jsonl` 기반 라이브 플롯의 장시간 동작), GPU 학습, `execution_mode='kinematic'` 학습, 02번의 롤아웃 실행, 03번의 Isaac Lab 실행 경로.
+실제 학습 결과로 확인한 것(2026-09-22, `runs/masked_ippo_frontier_20260922_115326/`, GPU): 2000/2000 update가 오류·경고 없이 끝까지
+돌았다(로그 544줄 전수 확인, traceback 없음). `metrics.csv`/`metrics.jsonl`을 직접 열어 대조한 결과 최고 평가(update 1425) coverage
+97.36%·reward 67.01·invalid 0·collision 0, 마지막 평가(update 2000) coverage 96.38%(반올림에 따라 "~96.4%")·reward 66.68·평균
+10.6스텝이었고, 체크포인트(`best_masked_ippo_frontier.pth`)에 저장된 `eval_stats`가 이 최고 평가 행과 소수점까지 일치했다. 다만 이
+실행이 쓴 설정(맵 50x30·`obs_mode=map`·`reward_preset=legacy`, `legacy_4`에 해당)은 01번 노트북의 현재 기본값(`SCALE_PRESET='large_4'`)과
+다르다 — 노트북을 거치지 않고 `train.py`를 직접 실행한 결과로 보인다. 01번을 통한 장시간 실제 학습의 라이브 플롯 동작은 여전히 미확인이다.
+
+02번(`02_analyze_visualize.ipynb`) 롤아웃 셀 확인(2026-09-22, 모델 선택·재생 속도·로그 출력 추가 후): `CHECKPOINT="best"`가 위
+체크포인트를 정확히 골랐고(`nb.resolve_checkpoint`), `--speed`·`--log-every`를 붙인 `visualize_episode.py`가 매 스텝 로그를 셀에
+실시간으로 흘리면서 종료 코드 0으로 끝나 지정한 배율로 재생되는 `episode.gif`를 만들었다. 같은 `run_streaming` 경로를 스크립트로 직접
+실행해 확인했고, 실제 Jupyter 프런트엔드에서 이미지·GIF가 표시되는지는 아직 눈으로 보지 않았다.
+
+확인하지 않은 것: 01번 노트북을 거쳐 실행한(직접 `train.py` 호출이 아닌) 스모크보다 긴 실제 학습과 그 라이브 플롯의 장시간 동작, 01번의
+실제 GPU 학습, `execution_mode='kinematic'` 학습, 실제 Jupyter 프런트엔드에서의 02번 이미지·GIF 표시, 03번의 Isaac Lab 실행 경로.

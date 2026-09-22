@@ -228,6 +228,46 @@ def backup_checkpoints(enabled: bool = True, dry_run: bool = False) -> Path | No
     return dest
 
 
+def resolve_checkpoint(spec: str, checkpoints_dir: Path | None = None) -> Path:
+    """A checkpoint path from ``spec``: an explicit path, or the shorthand ``"best"``/``"last"``, which picks the
+    most recently modified ``checkpoints/{best,last}_*.pth``. Mirrors ``visualize_episode.resolve_checkpoint`` --
+    duplicated here (not imported) so this module stays torch-free (see :func:`preflight`'s docstring)."""
+    checkpoints_dir = Path(checkpoints_dir) if checkpoints_dir is not None else PROJECT_ROOT / "checkpoints"
+    if spec in ("best", "last"):
+        matches = sorted(checkpoints_dir.glob(f"{spec}_*.pth"), key=lambda p: p.stat().st_mtime, reverse=True)
+        if not matches:
+            raise FileNotFoundError(f"no {spec}_*.pth checkpoint under {checkpoints_dir}")
+        return matches[0]
+    return Path(spec)
+
+
+def list_checkpoints(checkpoints_dir: Path | None = None) -> list[dict]:
+    """Print the checkpoints under ``checkpoints/`` (top-level only, not ``backups/``) with size/mtime, tagging
+    whichever one ``"best"``/``"last"`` would resolve to -- so a notebook's ``CHECKPOINT`` variable can be set by
+    reading this list, either to one of those two shorthands or to an explicit file name. Returns the same rows as
+    a list of dicts. File metadata only: no torch import in this kernel."""
+    checkpoints_dir = Path(checkpoints_dir) if checkpoints_dir is not None else PROJECT_ROOT / "checkpoints"
+    files = sorted(checkpoints_dir.glob("*.pth")) if checkpoints_dir.is_dir() else []
+    if not files:
+        print(f"체크포인트가 없습니다: {checkpoints_dir}")
+        return []
+    tags: dict[Path, list[str]] = {}
+    for shorthand in ("best", "last"):
+        try:
+            tags.setdefault(resolve_checkpoint(shorthand, checkpoints_dir), []).append(shorthand)
+        except FileNotFoundError:
+            pass
+    rows = []
+    print(f"{'name':40s}  {'size':>12s}  mtime")
+    for f in files:
+        stat = f.stat()
+        rows.append({"name": f.name, "path": f, "size": stat.st_size, "mtime": datetime.fromtimestamp(stat.st_mtime)})
+        tag = f"  <- {'/'.join(tags[f])}" if f in tags else ""
+        print(f"{f.name:40s}  {stat.st_size:>10,d} B  {datetime.fromtimestamp(stat.st_mtime):%Y-%m-%d %H:%M}{tag}")
+    print('CHECKPOINT = "best" 또는 "last"로 지정하면 위에서 표시된 파일을 자동으로 고른다. 직접 경로도 그대로 쓸 수 있다.')
+    return rows
+
+
 def preflight(train_script: str = "train.py") -> None:
     """Print what a training launch from this kernel would run on, without starting one.
 

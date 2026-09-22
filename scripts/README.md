@@ -18,7 +18,7 @@
 
 | 모듈 | 내용 | 테스트 |
 |---|---|---|
-| `nb_utils.py` | `run_streaming`(서브프로세스 출력을 셀에 실시간 표시하며 파일에도 저장), `make_metrics_plot`(`metrics.jsonl` 라이브 곡선), `preflight`, `backup_checkpoints`, `summarize_run` | — |
+| `nb_utils.py` | `run_streaming`(서브프로세스 출력을 셀에 실시간 표시하며 파일에도 저장), `make_metrics_plot`(`metrics.jsonl` 라이브 곡선), `preflight`, `backup_checkpoints`, `summarize_run`, `list_checkpoints`/`resolve_checkpoint`(체크포인트 선택 — `"best"`/`"last"`/직접 경로) | — |
 | `nb_settings.py` | `TrainSettings`: 에이전트 수·지도 크기·관측 방식·장애·통신·보상·계획기·제어기·PPO 값을 모으고 `validate()`로 검증, `to_args()`로 `train.py` 명령줄 생성, `smoke()`로 2 update 사본 | `tests/test_notebook_train_settings.py` |
 | `viz_scene.py` | `load_map`·`plot_map`(지도), `load_agents`·`plot_agents`(에이전트별 색·번호), `preview_global_planner`, `preview_controller`, `print_algorithm_guide` | `tests/test_viz_scene.py` |
 

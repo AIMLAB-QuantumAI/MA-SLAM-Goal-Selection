@@ -1,4 +1,5 @@
-"""scripts/nb_utils.py: detection of project code that changed after the notebook kernel loaded it."""
+"""scripts/nb_utils.py: detection of project code that changed after the notebook kernel loaded it, and checkpoint
+selection for the visualization notebook (model picker: "best"/"last"/an explicit path)."""
 import importlib
 import os
 import sys
@@ -48,4 +49,59 @@ def test_modules_outside_the_project_root_are_ignored(fake_project, monkeypatch)
     names = nb_utils.stale_modules()
     assert "stale_probe_mod" in names                      # inside the (fake) root
     assert "os" not in names and "pytest" not in names     # standard library / site-packages are never project code
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# resolve_checkpoint / list_checkpoints
+# ---------------------------------------------------------------------------------------------------------------------
+def _touch(path: Path, mtime: float) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"\0")
+    os.utime(path, (mtime, mtime))
+
+
+def test_resolve_checkpoint_shorthand_picks_the_most_recently_modified_match(tmp_path):
+    now = time.time()
+    _touch(tmp_path / "best_run_a.pth", now - 100)
+    _touch(tmp_path / "best_run_b.pth", now)  # newer: train.py just overwrote it with a fresh run
+    assert nb_utils.resolve_checkpoint("best", tmp_path) == tmp_path / "best_run_b.pth"
+
+
+def test_resolve_checkpoint_shorthand_raises_when_nothing_matches(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        nb_utils.resolve_checkpoint("best", tmp_path)
+    (tmp_path / "last_run_a.pth").write_bytes(b"\0")  # a "last" file must not satisfy a "best" lookup
+    with pytest.raises(FileNotFoundError):
+        nb_utils.resolve_checkpoint("best", tmp_path)
+
+
+def test_resolve_checkpoint_explicit_path_passes_through_unchanged(tmp_path):
+    spec = str(tmp_path / "some" / "explicit.pth")  # need not exist: the caller decides what to do with it
+    assert nb_utils.resolve_checkpoint(spec, tmp_path) == Path(spec)
+
+
+def test_resolve_checkpoint_defaults_to_project_root_checkpoints_dir(fake_project, monkeypatch):
+    root, _ = fake_project
+    root = root.parent  # fake_project's PROJECT_ROOT, see the fixture above
+    _touch(root / "checkpoints" / "best_run.pth", time.time())
+    assert nb_utils.resolve_checkpoint("best") == root / "checkpoints" / "best_run.pth"
+
+
+def test_list_checkpoints_reports_files_and_tags_best_and_last(tmp_path, capsys):
+    now = time.time()
+    _touch(tmp_path / "best_masked_ippo_frontier.pth", now)
+    _touch(tmp_path / "last_masked_ippo_frontier.pth", now)
+    rows = nb_utils.list_checkpoints(tmp_path)
+    assert {r["name"] for r in rows} == {"best_masked_ippo_frontier.pth", "last_masked_ippo_frontier.pth"}
+    assert all(r["size"] == 1 for r in rows)  # the 1-byte stub written by _touch
+    out = capsys.readouterr().out
+    assert "<- best" in out and "<- last" in out
+
+
+def test_list_checkpoints_empty_or_missing_directory_returns_nothing(tmp_path, capsys):
+    assert nb_utils.list_checkpoints(tmp_path / "checkpoints") == []
+    assert "checkpoints" in capsys.readouterr().out
+    assert nb_utils.list_checkpoints(tmp_path) == []  # exists but empty
+    out = capsys.readouterr().out
+    assert out  # still prints something, not silently empty
 

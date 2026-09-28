@@ -4,6 +4,8 @@ semantics of section 6 and the reward terms of section 8, each isolated in a sma
 Scenes start from ``reset`` and then place agents and edit the known map directly; every derived quantity (masks,
 planning map, KNN) follows the edits because the env validates its cache against the state on each use.
 """
+import copy
+import math
 from collections import deque
 
 import numpy as np
@@ -819,6 +821,60 @@ def test_random_faults_are_deterministic_per_seed_and_capped():
     assert e1 != e3
     assert max(f1) <= 4 and max(f3) <= 4  # floor(0.25 * 16)
     assert sum(len(e) for e in e1) >= 1 and all(c == "random" for es in e1 for _, _, c in es)
+
+
+def test_hazard_growth_reaches_step_random_via_max_episode_steps():
+    n = 20
+    flat_cfg = FaultConfig(enabled=True, shutdown_rate=0.1, max_failed_fraction=1.0, protect_last_active=False)
+    grown_cfg = FaultConfig(enabled=True, shutdown_rate=0.1, hazard_growth=1.0, max_failed_fraction=1.0,
+                             protect_last_active=False)
+    env_flat = MultiAgentExplorationEnv(num_agents=n, fault_config=flat_cfg, max_episode_steps=50, target_coverage=2.0)
+    env_flat.reset(seed=0)
+    env_grown = MultiAgentExplorationEnv(num_agents=n, fault_config=grown_cfg, max_episode_steps=50, target_coverage=2.0)
+    env_grown.reset(seed=0)
+    # snapshot each injector's actual post-reset rng stream (fault_config differs, so `_fork_fault_rng`'s derivation
+    # -- forked from np_random, not literally seeded 0 -- lands each env on its own stream; a fresh independent
+    # default_rng(0) would not reproduce it) before consuming it, so the copy sees the same draws step_random will
+    flat_draws = copy.deepcopy(env_flat._faults.rng).random((2, n))
+    grown_draws = copy.deepcopy(env_grown._faults.rng).random((2, n))
+    ev_flat = env_flat._start_of_step_faults(49)                          # last decision of a 50-step episode
+    ev_grown = env_grown._start_of_step_faults(49)
+    assert len(ev_flat) == int((flat_draws[0] < 0.1).sum())
+    assert len(ev_grown) == int((grown_draws[0] < 0.1 * (1.0 + 1.0 * 49 / 50)).sum())
+    assert len(ev_grown) >= len(ev_flat)
+
+
+def test_wall_collision_adds_wear_and_can_escalate_the_agent():
+    escalates = FaultConfig(enabled=True, wear_enabled=True, wear_per_wall_hit=0.5, wear_actuator_threshold=0.5,
+                             max_failed_fraction=1.0, protect_last_active=False)
+    env = make_scene([(3, 3), (30, 20)], fault_config=escalates)
+    env.gt_map[3, 6] = OCC  # the known map says free, the ground truth says wall: the path meets it at micro-step 2
+    _, _, _, _, info = env.step([(9, 3), (30, 20)])
+    assert [e["cause"] for e in info["fault_events"]] == ["wall"]
+    assert info["agent_status"][0] == 1  # ACTUATOR_FAILED
+    assert "wear" not in info  # the tally is internal bookkeeping, never part of the observation/info contract
+
+    below_threshold = FaultConfig(enabled=True, wear_enabled=True, wear_per_wall_hit=0.5, wear_actuator_threshold=5.0,
+                                   wear_shutdown_threshold=10.0, max_failed_fraction=1.0, protect_last_active=False)
+    env2 = make_scene([(3, 3), (30, 20)], fault_config=below_threshold)
+    env2.gt_map[3, 6] = OCC
+    _, _, _, _, info2 = env2.step([(9, 3), (30, 20)])
+    assert info2["fault_events"] == [] and info2["agent_status"][0] == 0
+    assert env2._faults.wear[0] == pytest.approx(0.5)  # accumulated silently
+
+    off = make_scene([(3, 3), (30, 20)], fault_config=FaultConfig(enabled=True, wear_enabled=False))
+    off.gt_map[3, 6] = OCC
+    _, _, _, _, info3 = off.step([(9, 3), (30, 20)])
+    assert info3["fault_events"] == [] and off._faults.wear[0] == 0.0
+
+
+def test_agent_collision_adds_wear_to_both_parties():
+    cfg = FaultConfig(enabled=True, wear_enabled=True, wear_per_agent_hit=0.6, wear_actuator_threshold=0.5,
+                       max_failed_fraction=1.0, protect_last_active=False)
+    env = make_scene(HEAD_ON, fault_config=cfg)
+    _, _, _, _, info = env.step([(8, 3), (1, 3), (30, 20), (40, 10)])
+    escalated = {int(e["agent_id"][-3:]) - 1 for e in info["fault_events"] if e["cause"] == "agent"}
+    assert escalated == {0, 1}  # both colliding parties accumulate wear and cross the threshold together
 
 
 def test_protect_last_active_keeps_one_agent_alive():

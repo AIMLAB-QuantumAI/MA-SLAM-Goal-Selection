@@ -138,7 +138,12 @@ MultiAgentExplorationEnv(
   전이(영구). (d) 공개 API `env.inject_fault(agent, kind)`(인덱스 또는 ID).
 - 안전장치: `max_failed_fraction`(기본 0.5)이 (b)(c)로 인한 고장 수를 제한하고 마지막 ACTIVE 에이전트는 (b)(c)로 고장내지 않는다. 스케줄된 고장은 예외.
   ACTIVE가 0이 되면 `truncated=True`, `info["fleet_lost"]=True`.
-- `info["fault_events"]`: 이번 스텝의 `{step, agent_id, kind, cause}` 목록, `info["fault_counts"]`: 누적 상태별 대수.
+- **(옵트인, 기본 무동작)** 이력 의존적 장애 경로 둘: (e) `hazard_growth`가 (b)의 확률을 에피소드 경과 비율에 따라 선형으로 키운다(끝에서
+  `1+hazard_growth`배), (f) `wear_enabled`이면 벽·로봇 충돌(그리드·키네마틱 백엔드 공통, 고정 증분)이 숨은 손상치로 쌓이다 `wear_actuator_threshold`/
+  `wear_shutdown_threshold`를 넘으면 (b)(c)와 같은 방식으로 전이한다(손상치 자체는 `info`에 절대 노출 안 됨). 설계·하드웨어 그라운딩은
+  [SPEC_AGENT_WEAR_AND_HAZARD_MODEL.md](SPEC_AGENT_WEAR_AND_HAZARD_MODEL.md).
+- `info["fault_events"]`: 이번 스텝의 `{step, agent_id, kind, cause}` 목록(`cause`는 `"scheduled"`/`"random"`/`"collision"`/`"wall"`/`"agent"`),
+  `info["fault_counts"]`: 누적 상태별 대수.
 - 기본은 `fault_config=None`(장애 없음).
 
 ## 7. 통신과 릴레이 (`sim2d/comm.py`)

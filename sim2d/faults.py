@@ -7,10 +7,26 @@ rewards) is the environment's job.
 
 Fault sources and the caps that apply to them
 - explicit ``inject`` and the ``schedule`` bypass every cap;
-- random faults (``step_random``) and collision breakdown (``on_collisions``) obey ``max_failed_fraction`` (at most
-  ``floor(fraction * N)`` agents may be non-ACTIVE) and ``protect_last_active`` (the last ACTIVE agent is never failed).
-  A blocked ACTIVE -> failed transition increments ``events_suppressed``. Escalating an ACTUATOR_FAILED agent to SHUTDOWN
-  changes neither the failed nor the active count, so it is never blocked.
+- random faults (``step_random``), collision breakdown (``on_collisions``) and wear escalation (``accumulate_wear``)
+  obey ``max_failed_fraction`` (at most ``floor(fraction * N)`` agents may be non-ACTIVE) and ``protect_last_active``
+  (the last ACTIVE agent is never failed). A blocked ACTIVE -> failed transition increments ``events_suppressed``.
+  Escalating an ACTUATOR_FAILED agent to SHUTDOWN changes neither the failed nor the active count, so it is never
+  blocked.
+
+Two opt-in mechanisms extend the legacy memoryless model (default off, byte-identical to before when off; design
+rationale and hardware grounding in docs/large_scale/SPEC_AGENT_WEAR_AND_HAZARD_MODEL.md, citing the real LoCoBot
+specs collected at docs/equipment/LoCoBot/ -- a finite, depleting battery motivates ``hazard_growth``, but no official
+motor wear/degradation curve exists anywhere, so the wear magnitudes below are explicit modeling assumptions, not
+spec-derived numbers):
+- ``hazard_growth`` (``step_random``): the per-step random-fault rate grows linearly over the episode
+  (``rate * (1 + hazard_growth * elapsed_fraction)``), modelling a robot that is more likely to fail the longer it has
+  been running, on top of the flat baseline rate.
+- ``wear_enabled`` (``accumulate_wear``): every wall or robot-robot collision (counted, not weighted by impact speed --
+  a fixed increment per hit, deliberately conservative and identical for both execution backends, see env.py) adds to a
+  hidden per-agent wear tally; crossing ``wear_actuator_threshold``/``wear_shutdown_threshold`` escalates the agent the
+  same way a random or collision fault would. The tally is internal bookkeeping only -- it is never exposed to the
+  policy (an agent cannot observe its own accumulated damage, matching how a real machine's internal wear is not
+  self-evident without inspection).
 """
 from __future__ import annotations
 
@@ -81,9 +97,15 @@ class FaultConfig:
     schedule: list = field(default_factory=list)      # [(step, agent_index, kind), ...]
     shutdown_rate: float = 0.0                        # per agent and step
     actuator_rate: float = 0.0                        # per agent and step
+    hazard_growth: float = 0.0                        # step_random rate multiplier grows to (1+hazard_growth) by episode end
     collision_breakdown: bool = False
     impact_threshold: float = 1.5                     # relative speed [cells / micro-step]
     breakdown_mode: str = "faster"                    # "faster" | "both" | "random_one"
+    wear_enabled: bool = False                        # accumulate a hidden per-hit damage tally (see module docstring)
+    wear_per_wall_hit: float = 0.1                     # tally added for each wall/obstacle hit, either backend
+    wear_per_agent_hit: float = 0.1                    # tally added for each robot-robot contact, either backend
+    wear_actuator_threshold: float = 0.5              # tally at/above this escalates ACTIVE -> ACTUATOR_FAILED
+    wear_shutdown_threshold: float = 1.0              # tally at/above this escalates straight to SHUTDOWN
     max_failed_fraction: float = 0.5
     protect_last_active: bool = True
 
@@ -92,10 +114,23 @@ class FaultConfig:
             value = float(getattr(self, name))
             if not 0.0 <= value <= 1.0:  # also rejects NaN
                 raise ValueError(f"{name} must be in [0, 1], got {getattr(self, name)!r}")
+        if not np.isfinite(float(self.hazard_growth)) or float(self.hazard_growth) < 0.0:
+            raise ValueError(f"hazard_growth must be a finite value >= 0, got {self.hazard_growth!r}")
         if not float(self.impact_threshold) >= 0.0:
             raise ValueError(f"impact_threshold must be >= 0, got {self.impact_threshold!r}")
         if self.breakdown_mode not in BREAKDOWN_MODES:
             raise ValueError(f"breakdown_mode must be one of {BREAKDOWN_MODES}, got {self.breakdown_mode!r}")
+        for name in ("wear_per_wall_hit", "wear_per_agent_hit"):
+            if not float(getattr(self, name)) >= 0.0:
+                raise ValueError(f"{name} must be >= 0, got {getattr(self, name)!r}")
+        for name in ("wear_actuator_threshold", "wear_shutdown_threshold"):
+            if not float(getattr(self, name)) > 0.0:
+                raise ValueError(f"{name} must be > 0, got {getattr(self, name)!r}")
+        if float(self.wear_shutdown_threshold) < float(self.wear_actuator_threshold):
+            raise ValueError(
+                f"wear_shutdown_threshold ({self.wear_shutdown_threshold!r}) must be >= "
+                f"wear_actuator_threshold ({self.wear_actuator_threshold!r})"
+            )
         normalised = []
         for entry in self.schedule:
             try:
@@ -146,14 +181,17 @@ class FaultInjector:
             if agent >= self.num_agents:
                 raise ValueError(f"schedule entry at step {step} names agent index {agent}, fleet has {self.num_agents}")
         self._status = np.zeros(self.num_agents, dtype=np.int8)
+        self._wear = np.zeros(self.num_agents, dtype=np.float32)
         self.history: list[FaultEvent] = []
         self.events_suppressed = 0
         self.reset()
 
     # ------------------------------------------------------------------ state
     def reset(self) -> None:
-        """Back to an all-ACTIVE fleet with empty history. The generator is left alone (the caller owns its seed)."""
+        """Back to an all-ACTIVE fleet with empty history and zero wear. The generator is left alone (the caller owns
+        its seed)."""
         self._status = np.zeros(self.num_agents, dtype=np.int8)
+        self._wear = np.zeros(self.num_agents, dtype=np.float32)
         self.history = []
         self.events_suppressed = 0
 
@@ -238,19 +276,28 @@ class FaultInjector:
                     events.append(event)
         return events
 
-    def step_random(self, step: int) -> list[FaultEvent]:
+    def step_random(self, step: int, max_steps: Optional[int] = None) -> list[FaultEvent]:
         """Independent per-agent, per-step Bernoulli faults; SHUTDOWN wins when both would fire.
 
         Hits are applied in ascending order of their uniform draw, so when a cap binds the survivors are a uniform
-        random subset rather than the lowest indices.
+        random subset rather than the lowest indices. ``max_steps`` (the episode horizon) enables
+        ``config.hazard_growth``: the effective rate is scaled by ``1 + hazard_growth * min(1, step / max_steps)``, so
+        it grows linearly from the flat baseline at the first step to ``rate * (1 + hazard_growth)`` at the last one.
+        Omitting ``max_steps`` (or ``hazard_growth == 0``) reproduces the flat legacy rate exactly.
         """
         cfg = self.config
         if not cfg.enabled or (cfg.shutdown_rate <= 0.0 and cfg.actuator_rate <= 0.0):
             return []
+        if cfg.hazard_growth > 0.0 and max_steps:
+            growth = 1.0 + cfg.hazard_growth * min(1.0, max(0.0, step / float(max_steps)))
+        else:
+            growth = 1.0
+        shutdown_rate = min(1.0, cfg.shutdown_rate * growth)
+        actuator_rate = min(1.0, cfg.actuator_rate * growth)
         draws = self.rng.random((2, self.num_agents))
         alive = self._status != AgentStatus.SHUTDOWN
-        hit_shutdown = alive & (draws[0] < cfg.shutdown_rate)
-        hit_actuator = (self._status == AgentStatus.ACTIVE) & ~hit_shutdown & (draws[1] < cfg.actuator_rate)
+        hit_shutdown = alive & (draws[0] < shutdown_rate)
+        hit_actuator = (self._status == AgentStatus.ACTIVE) & ~hit_shutdown & (draws[1] < actuator_rate)
         candidates = np.flatnonzero(hit_shutdown | hit_actuator)
         keys = np.where(hit_shutdown, draws[0], draws[1])[candidates]
         events = []
@@ -305,3 +352,48 @@ class FaultInjector:
             return (lo, hi)
         faster, slower = (lo, hi) if speeds[lo] > speeds[hi] else (hi, lo)
         return (faster, slower) if both else (faster,)
+
+    @property
+    def wear(self) -> np.ndarray:
+        """``float32[N]`` hidden per-agent damage tally, as an independent copy (mutating it cannot affect the
+        injector's own state). Internal bookkeeping only -- this is deliberately never exposed through ``info`` (an
+        agent cannot observe its own accumulated wear, see module docstring)."""
+        return self._wear.copy()
+
+    def accumulate_wear(self, step: int, amounts: np.ndarray, cause: str) -> list[FaultEvent]:
+        """Add ``amounts`` (``float[N]``, one non-negative increment per agent) to the hidden wear tally and escalate
+        any agent whose tally now reaches a threshold, subject to the usual caps.
+
+        A no-op unless both ``config.enabled`` and ``config.wear_enabled`` are set. Already-SHUTDOWN agents keep
+        accumulating (the tally is bookkeeping, not itself the visible status) but obviously cannot escalate further.
+        An agent whose tally reaches ``wear_shutdown_threshold`` goes straight to SHUTDOWN even if it never spent a
+        step at ACTUATOR_FAILED first (a bad-enough beating skips the intermediate state, like a single hard
+        collision would).
+        """
+        cfg = self.config
+        if not cfg.enabled or not cfg.wear_enabled:
+            return []
+        amounts = np.asarray(amounts, dtype=np.float32).reshape(-1)
+        if amounts.shape[0] != self.num_agents:
+            raise ValueError(f"amounts must have one entry per agent ({self.num_agents}), got {amounts.shape[0]}")
+        if not np.all(np.isfinite(amounts)):
+            raise ValueError("wear amounts must be finite")
+        if np.any(amounts < 0.0):
+            raise ValueError("wear amounts must be non-negative")
+        self._wear += amounts
+        events: list[FaultEvent] = []
+        reaches_shutdown = self._wear >= cfg.wear_shutdown_threshold
+        for idx in np.flatnonzero(reaches_shutdown):
+            event = self._apply_capped(int(idx), AgentStatus.SHUTDOWN, step, cause)
+            if event is not None:
+                events.append(event)
+        # excludes reaches_shutdown agents even if their SHUTDOWN attempt above was capped/suppressed: retrying the
+        # same agent for the lesser status would double-count it in events_suppressed for what is really one blocked
+        # escalation, not two
+        for idx in np.flatnonzero(
+            ~reaches_shutdown & (self._status == AgentStatus.ACTIVE) & (self._wear >= cfg.wear_actuator_threshold)
+        ):
+            event = self._apply_capped(int(idx), AgentStatus.ACTUATOR_FAILED, step, cause)
+            if event is not None:
+                events.append(event)
+        return events

@@ -960,10 +960,16 @@ class MultiAgentExplorationEnv(gym.Env):
         if wall.any():
             rewards[wall] += cfg.collision_wall_penalty or cfg.collision_penalty
             counts["wall"] = int(wall.sum())
+            if self._wear_enabled():
+                self._accumulate_wear(np.flatnonzero(wall), self._faults.config.wear_per_wall_hit, "wall")
         pairs = kin.pairs
         if len(pairs):
             self._charge_pairs(pairs, cfg.collision_agent_penalty or cfg.collision_penalty, rewards)
             counts["agent"] = int(len(pairs))
+            if self._wear_enabled():
+                # np.unique so a robot in two pairs this decision (e.g. sandwiched between two others) is charged
+                # once, matching the grid backend's union1d dedup below and the "one hit = one increment" contract
+                self._accumulate_wear(np.unique(pairs.reshape(-1)), self._faults.config.wear_per_agent_hit, "agent")
         outcome.collisions = counts["wall"] + counts["agent"]
 
         prev = start_cells
@@ -1148,6 +1154,14 @@ class MultiAgentExplorationEnv(gym.Env):
             aborted |= rejected & (reason == 5)
             if cfg.wall_hit_abort:
                 aborted |= rejected & (reason == 1)
+            if self._wear_enabled():
+                # true walls only (reason 1) count as wall wear; a wreck (reason 5, a dead robot standing as a static
+                # obstacle) is not a wall, so its mover is wear-charged as an agent contact instead, just below --
+                # matching the kinematic backend, where running into a frozen wreck is just another entry in `pairs`
+                self._accumulate_wear(np.flatnonzero(rejected & (reason == 1)), self._faults.config.wear_per_wall_hit, "wall")
+                wreck_movers = np.flatnonzero(rejected & (reason == 5))
+                if wreck_movers.size:
+                    self._accumulate_wear(wreck_movers, self._faults.config.wear_per_agent_hit, "agent")
         if not agent.any():
             return
 
@@ -1161,6 +1175,11 @@ class MultiAgentExplorationEnv(gym.Env):
             rewards[unpaired] += cfg.collision_agent_penalty
         else:
             rewards[who] += cfg.collision_penalty
+
+        if self._wear_enabled():
+            # every agent that was part of a rejected agent-agent move this micro-step, plus its known partner
+            touched = who if not known.any() else np.union1d(who, other[known])
+            self._accumulate_wear(touched, self._faults.config.wear_per_agent_hit, "agent")
 
         if self._breakdown_enabled() and known.any():
             pairs = self._unique_pairs(who[known], other[known])
@@ -1178,6 +1197,22 @@ class MultiAgentExplorationEnv(gym.Env):
     def _breakdown_enabled(self) -> bool:
         faults = self._faults
         return faults is not None and faults.config.enabled and faults.config.collision_breakdown
+
+    def _wear_enabled(self) -> bool:
+        faults = self._faults
+        return faults is not None and faults.config.enabled and faults.config.wear_enabled
+
+    def _accumulate_wear(self, agent_indices: np.ndarray, per_hit: float, cause: str) -> None:
+        """Credit ``per_hit`` to every agent in ``agent_indices`` (repeats counted once each) toward the hidden wear
+        tally (docs/large_scale/SPEC_LARGE_SCALE_ENV.md section 6, ``sim2d.faults.FaultInjector.accumulate_wear``). A
+        no-op unless wear is enabled; never touches ``rewards`` or ``info`` -- the tally itself is never observed by
+        the policy, only its eventual status-escalation side effect is (through the usual overlay/relay channels)."""
+        if per_hit == 0.0 or agent_indices.size == 0 or not self._wear_enabled():
+            return
+        amounts = np.zeros(self.num_agents, dtype=np.float32)
+        np.add.at(amounts, agent_indices, np.float32(per_hit))
+        events = self._faults.accumulate_wear(self.step_count - 1, amounts, cause)
+        self._register_events(events)
 
     def _collision_breakdown(self, pairs: np.ndarray, impacts: np.ndarray, speeds: np.ndarray) -> None:
         """Collision cascade shutdown (docs/large_scale/SPEC_LARGE_SCALE_ENV.md section 6): hand the contacts of this decision to the fault injector.
@@ -1258,7 +1293,7 @@ class MultiAgentExplorationEnv(gym.Env):
         if faults is None:
             return []
         events = faults.scheduled(step_index)
-        events += faults.step_random(step_index)
+        events += faults.step_random(step_index, self.max_episode_steps)
         return events
 
     def _register_events(self, events: Sequence[FaultEvent]) -> None:

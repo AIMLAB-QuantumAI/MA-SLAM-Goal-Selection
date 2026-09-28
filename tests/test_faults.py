@@ -281,6 +281,25 @@ def test_max_failed_fraction_limits_random_faults_and_counts_suppressed_attempts
     assert inj.num_failed == inj.max_failed == 5
 
 
+def test_hazard_growth_scales_the_rate_linearly_over_the_episode_and_defaults_to_flat():
+    n, base = 100, 0.1
+    draws = np.random.default_rng(3).random((2, n))
+    flat = make(n, seed=3, shutdown_rate=base, max_failed_fraction=1.0, protect_last_active=False)
+    assert len(flat.step_random(0, max_steps=100)) == int((draws[0] < base).sum())        # default hazard_growth=0.0
+    at_start = make(n, seed=3, shutdown_rate=base, hazard_growth=1.0, max_failed_fraction=1.0, protect_last_active=False)
+    assert len(at_start.step_random(0, max_steps=100)) == int((draws[0] < base).sum())    # step=0 -> growth factor 1.0
+    at_end = make(n, seed=3, shutdown_rate=base, hazard_growth=1.0, max_failed_fraction=1.0, protect_last_active=False)
+    assert len(at_end.step_random(100, max_steps=100)) == int((draws[0] < 2 * base).sum())  # step==max_steps -> rate doubled
+    no_horizon = make(n, seed=3, shutdown_rate=base, hazard_growth=5.0, max_failed_fraction=1.0, protect_last_active=False)
+    assert len(no_horizon.step_random(50)) == int((draws[0] < base).sum())                # max_steps omitted -> flat rate
+
+
+def test_hazard_growth_rate_is_capped_at_one():
+    inj = make(30, seed=1, shutdown_rate=0.9, hazard_growth=5.0, max_failed_fraction=1.0, protect_last_active=False)
+    events = inj.step_random(100, max_steps=100)                                  # growth=6 -> 0.9*6=5.4, capped to 1.0
+    assert len(events) == 30 and inj.fleet_lost
+
+
 def test_cap_floors_and_a_single_agent_fleet_never_fails_randomly():
     assert make(7, max_failed_fraction=0.5).max_failed == 3
     assert make(4, max_failed_fraction=0.3).max_failed == 1
@@ -324,6 +343,63 @@ def test_random_draw_count_does_not_depend_on_the_statuses():
     a.step_random(0)
     b.step_random(0)
     assert a.rng.random() == b.rng.random()
+
+
+# ---------------------------------------------------------------- wear (cumulative damage)
+def test_wear_accumulates_silently_until_a_threshold_is_crossed():
+    inj = make(3, wear_enabled=True, wear_actuator_threshold=1.0, wear_shutdown_threshold=2.0,
+               max_failed_fraction=1.0, protect_last_active=False)
+    assert inj.accumulate_wear(0, [0.4, 0.0, 0.0], "wall") == []
+    assert inj.wear.tolist() == pytest.approx([0.4, 0.0, 0.0])
+    assert inj.statuses.tolist() == [0, 0, 0]                                  # below threshold: no visible effect
+    assert inj.accumulate_wear(1, [0.4, 0.0, 0.0], "wall") == []               # 0.8 total, still below 1.0
+    events = inj.accumulate_wear(2, [0.3, 0.0, 0.0], "wall")                   # 1.1 total -> crosses 1.0
+    assert [(e.agent_index, e.kind, e.cause, e.step) for e in events] == [(0, ACT, "wall", 2)]
+    assert inj.statuses.tolist() == [1, 0, 0]
+
+
+def test_wear_crossing_the_shutdown_threshold_in_one_call_skips_actuator_failed():
+    inj = make(2, wear_enabled=True, wear_actuator_threshold=0.5, wear_shutdown_threshold=1.0,
+               max_failed_fraction=1.0, protect_last_active=False)
+    events = inj.accumulate_wear(0, [1.5, 0.0], "agent")                       # one big hit clears both thresholds at once
+    assert [(e.agent_index, e.kind) for e in events] == [(0, DOWN)]
+    assert inj.statuses.tolist() == [2, 0]
+
+
+def test_wear_is_gated_by_both_enabled_and_wear_enabled():
+    disabled_fleet = FaultInjector(
+        FaultConfig(enabled=False, wear_enabled=True, wear_actuator_threshold=0.1), 2, np.random.default_rng(0))
+    assert disabled_fleet.accumulate_wear(0, [10.0, 10.0], "wall") == [] and disabled_fleet.wear.tolist() == [0.0, 0.0]
+    wear_off = make(2, wear_enabled=False, wear_actuator_threshold=0.1)
+    assert wear_off.accumulate_wear(0, [10.0, 10.0], "wall") == [] and wear_off.wear.tolist() == [0.0, 0.0]
+
+
+def test_wear_escalation_respects_the_usual_caps():
+    inj = make(4, wear_enabled=True, wear_actuator_threshold=0.5, max_failed_fraction=0.5, protect_last_active=False)
+    events = inj.accumulate_wear(0, [1.0, 1.0, 1.0, 1.0], "wall")
+    assert len(events) == 2 and inj.num_failed == 2 and inj.events_suppressed == 2
+
+
+def test_wear_property_is_an_isolated_copy_and_reset_clears_it():
+    inj = make(2, wear_enabled=True)
+    inj.accumulate_wear(0, [0.3, 0.1], "wall")
+    snapshot = inj.wear
+    snapshot[0] = 5.0                       # mutating the returned array must not reach back into the injector
+    assert inj.wear == pytest.approx([0.3, 0.1])
+    inj.reset()
+    assert inj.wear.tolist() == [0.0, 0.0]
+
+
+def test_accumulate_wear_validates_amounts():
+    inj = make(3, wear_enabled=True)
+    with pytest.raises(ValueError):
+        inj.accumulate_wear(0, [0.1, 0.1], "wall")                             # wrong length
+    with pytest.raises(ValueError):
+        inj.accumulate_wear(0, [-0.1, 0.0, 0.0], "wall")                       # negative
+    with pytest.raises(ValueError):
+        inj.accumulate_wear(0, [float("nan"), 0.0, 0.0], "wall")               # NaN would silently poison the tally
+    with pytest.raises(ValueError):
+        inj.accumulate_wear(0, [float("inf"), 0.0, 0.0], "wall")               # inf is not a valid hit increment
 
 
 # ---------------------------------------------------------------- determinism
@@ -541,13 +617,17 @@ def test_capped_runs_never_exceed_the_limits_for_random_and_collision_faults():
 
 def test_config_validation():
     for kw in (dict(breakdown_mode="both_or_none"), dict(shutdown_rate=-0.1), dict(actuator_rate=1.5),
-               dict(max_failed_fraction=1.1), dict(impact_threshold=-1.0), dict(shutdown_rate=float("nan"))):
+               dict(max_failed_fraction=1.1), dict(impact_threshold=-1.0), dict(shutdown_rate=float("nan")),
+               dict(hazard_growth=-0.1), dict(wear_per_wall_hit=-0.1), dict(wear_per_agent_hit=-0.1),
+               dict(wear_actuator_threshold=0.0), dict(wear_shutdown_threshold=0.0),
+               dict(wear_actuator_threshold=1.0, wear_shutdown_threshold=0.5)):
         with pytest.raises(ValueError):
             FaultConfig(**kw)
     cfg = FaultConfig()
-    assert (cfg.enabled, cfg.schedule, cfg.shutdown_rate, cfg.actuator_rate, cfg.collision_breakdown, cfg.impact_threshold,
-            cfg.breakdown_mode, cfg.max_failed_fraction, cfg.protect_last_active) == (
-        False, [], 0.0, 0.0, False, 1.5, "faster", 0.5, True)
+    assert (cfg.enabled, cfg.schedule, cfg.shutdown_rate, cfg.actuator_rate, cfg.hazard_growth, cfg.collision_breakdown,
+            cfg.impact_threshold, cfg.breakdown_mode, cfg.wear_enabled, cfg.wear_per_wall_hit, cfg.wear_per_agent_hit,
+            cfg.wear_actuator_threshold, cfg.wear_shutdown_threshold, cfg.max_failed_fraction, cfg.protect_last_active) == (
+        False, [], 0.0, 0.0, 0.0, False, 1.5, "faster", False, 0.1, 0.1, 0.5, 1.0, 0.5, True)
     assert FaultConfig().schedule is not FaultConfig().schedule
     with pytest.raises(ValueError):
         FaultInjector(cfg, 0, np.random.default_rng(0))

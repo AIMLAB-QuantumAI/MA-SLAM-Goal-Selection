@@ -165,9 +165,11 @@ MultiAgentExplorationEnv(
 | `progress_coef` | 0 | 0.02 | 결정 하나에서 목표 방향 비용장 거리 감소량(셀)에 비례. 최단거리·최단시간 이동 유도 |
 | `individual_discovery_coef` | 0 | 0.01 | 새로 밝힌 알 수 없는 셀 수에 비례(동시 발견 시 균등 분배) |
 | `shutdown_penalty` | 0 | 0 | 셧다운된 그 에이전트에 부여 |
+| `team_scaling_mode` | `"none"` | `"none"` | `"none"` \| `"inv_n"` \| `"inv_sqrt_n"`. `"none"`이면 기존 동작과 바이트 단위로 같다. 설계는 [SPEC_REWARD_AGENT_COUNT_SCALING.md](SPEC_REWARD_AGENT_COUNT_SCALING.md) |
+| `team_scaling_terms` | `("success_bonus",)` | `("success_bonus",)` | `team_scaling_mode`가 `"none"`이 아닐 때만 이 튜플에 든 항목(`success_bonus`/`frontier_utility_coef`/`progress_coef`/`social_margin_bonus` 중)의 계수에 스케일링을 적용 |
 
 `RewardConfig.legacy()`는 인자 없는 `RewardConfig()`와 같다. 시간 경과 페널티(`step_penalty`)와 팀 커버리지 달성 보너스(`success_bonus`)는 기존 항목을 쓴다.
-`RewardConfig.v2()`는 위 표의 v2 값을 채운 프리셋이다.
+`RewardConfig.v2()`는 위 표의 v2 값을 채운 프리셋이다(`team_scaling_mode`는 `v2()`에서도 `"none"`으로 유지된다 — 스케일링은 별도로 옵트인한다).
 
 ## 9. 학습 루프 (`train.py`, `notebooks/01_train_2d_ippo.ipynb`)
 

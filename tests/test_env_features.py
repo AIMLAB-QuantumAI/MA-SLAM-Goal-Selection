@@ -1027,6 +1027,8 @@ def test_reward_presets_and_defaults():
     assert (v2.progress_coef, v2.individual_discovery_coef, v2.shutdown_penalty, v2.wall_hit_abort) == (0.02, 0.01, 0.0, True)
     assert v2.collision_penalty == legacy.collision_penalty and v2.success_bonus == legacy.success_bonus
     assert RewardConfig.v2(progress_coef=0.5).progress_coef == 0.5
+    assert legacy.team_scaling_mode == v2.team_scaling_mode == "none"
+    assert legacy.team_scaling_terms == v2.team_scaling_terms == ("success_bonus",)
 
 
 def wall_scene(cfg):
@@ -1187,6 +1189,47 @@ def test_individual_discovery_credit_is_shared_between_simultaneous_discoverers(
     _, rs, _, _, isolo = solo.step([goal])
     _, rr, *_ = ref.step([goal])
     assert (rs - rr)[0] == pytest.approx(coef * (isolo["new_free"] + isolo["new_obstacles"]), abs=1e-5)
+
+
+def test_team_scaling_mode_and_terms_are_validated():
+    with pytest.raises(ValueError):
+        RewardConfig(team_scaling_mode="bogus")
+    with pytest.raises(ValueError):
+        RewardConfig(team_scaling_terms=("not_a_term",))
+
+
+def test_team_scaling_shrinks_the_opted_in_term_to_a_fixed_team_total():
+    """docs/large_scale/SPEC_REWARD_AGENT_COUNT_SCALING.md: with team_scaling_mode="inv_n", the team-wide total paid out
+    for a term in team_scaling_terms no longer grows with N (unlike the legacy, unscaled behaviour, where every one of
+    the N agents earns the full coefficient)."""
+    bonus = RewardConfig().success_bonus
+    for n in (2, 6):
+        pos = [(3 + 2 * i, 3) for i in range(n)]
+        plain = make_scene(pos, target_coverage=1e-6, reward_config=RewardConfig())
+        scaled = make_scene(
+            pos, target_coverage=1e-6,
+            reward_config=RewardConfig(team_scaling_mode="inv_n", team_scaling_terms=("success_bonus",)),
+        )
+        _, r0, terminated0, _, _ = plain.step(stay(plain))
+        _, r1, terminated1, _, _ = scaled.step(stay(scaled))
+        assert terminated0 and terminated1
+        # only success_bonus differs between the two configs, so the team-wide diff isolates its contribution
+        assert r0.sum() - r1.sum() == pytest.approx(bonus * (n - 1), abs=1e-3)
+
+
+def test_team_scaling_inv_sqrt_n_divides_by_the_square_root_of_n():
+    bonus = RewardConfig().success_bonus
+    for n in (4, 9):  # perfect squares keep the expected value exact
+        pos = [(3 + 2 * i, 3) for i in range(n)]
+        plain = make_scene(pos, target_coverage=1e-6, reward_config=RewardConfig())
+        scaled = make_scene(
+            pos, target_coverage=1e-6,
+            reward_config=RewardConfig(team_scaling_mode="inv_sqrt_n", team_scaling_terms=("success_bonus",)),
+        )
+        _, r0, terminated0, _, _ = plain.step(stay(plain))
+        _, r1, terminated1, _, _ = scaled.step(stay(scaled))
+        assert terminated0 and terminated1
+        assert r0.sum() - r1.sum() == pytest.approx(bonus * (n - math.sqrt(n)), abs=1e-3)
 
 
 # ---------------------------------------------------------------------------------------------------------------------

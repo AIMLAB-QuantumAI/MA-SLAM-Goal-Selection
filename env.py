@@ -80,6 +80,12 @@ except (AttributeError, TypeError):  # pragma: no cover - interpreters without s
     _POOLED_FREE_REFCOUNT = None
 
 
+TEAM_SCALING_ELIGIBLE_TERMS = frozenset(
+    {"success_bonus", "frontier_utility_coef", "progress_coef", "social_margin_bonus"}
+)  # reward terms with no built-in cross-agent split whose team-wide total scales ~linearly with agent count
+   # (docs/large_scale/SPEC_REWARD_AGENT_COUNT_SCALING.md); eligible for RewardConfig.team_scaling_terms.
+
+
 @dataclass
 class RewardConfig:
     step_penalty: float = -0.03
@@ -106,6 +112,25 @@ class RewardConfig:
     individual_discovery_coef: float = 0.0  # per newly discovered cell, split evenly between simultaneous discoverers
     shutdown_penalty: float = 0.0         # paid by the agent that is shut down
     wall_hit_abort: bool = False          # a wall hit cancels the rest of that decision's path (grid backend only)
+    # Terms added by docs/large_scale/SPEC_REWARD_AGENT_COUNT_SCALING.md. ``team_scaling_mode="none"`` (default) keeps the
+    # legacy behaviour: every term below is added to ``rewards`` at its raw coefficient, exactly as before this option
+    # existed. Set it to shrink the terms named in ``team_scaling_terms`` as the team grows, so that a milestone which
+    # isn't N times harder to reach with N agents doesn't pay out N times as much team-wide.
+    team_scaling_mode: str = "none"       # "none" | "inv_n" (divide by N) | "inv_sqrt_n" (divide by sqrt(N))
+    team_scaling_terms: Tuple[str, ...] = ("success_bonus",)  # subset of TEAM_SCALING_ELIGIBLE_TERMS; ignored when mode="none"
+
+    def __post_init__(self) -> None:
+        self.team_scaling_terms = tuple(self.team_scaling_terms)  # e.g. a list from a JSON --reward-json override
+        if self.team_scaling_mode not in ("none", "inv_n", "inv_sqrt_n"):
+            raise ValueError(
+                f"team_scaling_mode must be one of ('none', 'inv_n', 'inv_sqrt_n'), got {self.team_scaling_mode!r}"
+            )
+        unknown = set(self.team_scaling_terms) - TEAM_SCALING_ELIGIBLE_TERMS
+        if unknown:
+            raise ValueError(
+                f"team_scaling_terms has unknown entries {sorted(unknown)}; eligible terms are "
+                f"{sorted(TEAM_SCALING_ELIGIBLE_TERMS)}"
+            )
 
     @classmethod
     def legacy(cls) -> "RewardConfig":
@@ -683,6 +708,17 @@ class MultiAgentExplorationEnv(gym.Env):
             raise ValueError(f"Expected {n} actions, got {len(actions)}")
 
         cfg = self.reward_config
+        if cfg.team_scaling_mode == "none":
+            _team_scale = 1.0
+        elif cfg.team_scaling_mode == "inv_n":
+            _team_scale = 1.0 / n
+        else:  # "inv_sqrt_n" (the only remaining option; RewardConfig.__post_init__ rejects anything else)
+            _team_scale = 1.0 / math.sqrt(n)
+
+        def _team_scaled(coef: float, term: str) -> float:
+            """``coef``, shrunk by the team-scaling factor when ``term`` opted in (docs/large_scale/SPEC_REWARD_AGENT_COUNT_SCALING.md)."""
+            return coef * _team_scale if term in cfg.team_scaling_terms else coef
+
         t0 = self._t0()
         step_index = self.step_count  # the fault schedule counts steps already taken, so entry 0 hits the first step
         self.step_count += 1
@@ -715,7 +751,8 @@ class MultiAgentExplorationEnv(gym.Env):
         rewards[stuck] += cfg.no_progress_penalty
         if moving_path.any():
             gain = d.ig[goal_xy[moving_path, 1], goal_xy[moving_path, 0]].astype(np.float64)
-            rewards[moving_path] += (cfg.frontier_utility_coef * np.minimum(gain, 40.0)).astype(np.float32)
+            frontier_coef = _team_scaled(cfg.frontier_utility_coef, "frontier_utility_coef")
+            rewards[moving_path] += (frontier_coef * np.minimum(gain, 40.0)).astype(np.float32)
             rewards[moving_path] += (cfg.path_length_coef * (path_len[moving_path] - 1).astype(np.float64)).astype(
                 np.float32
             )
@@ -728,7 +765,8 @@ class MultiAgentExplorationEnv(gym.Env):
         active_end = status == _ACTIVE
         pos = self.agent_positions
         if cfg.progress_coef != 0.0:
-            rewards += (cfg.progress_coef * out.path_progress.astype(np.float64)).astype(np.float32)
+            progress_coef = _team_scaled(cfg.progress_coef, "progress_coef")
+            rewards += (progress_coef * out.path_progress.astype(np.float64)).astype(np.float32)
         if cfg.individual_discovery_coef != 0.0:
             rewards += (cfg.individual_discovery_coef * out.discovery_share.astype(np.float64)).astype(np.float32)
 
@@ -736,8 +774,9 @@ class MultiAgentExplorationEnv(gym.Env):
             pos, active_end, 2.0, 4.0, cfg.proximity_penalty_close, cfg.proximity_penalty_near
         )
         if cfg.social_margin_bonus != 0.0:
+            social_margin_bonus = _team_scaled(cfg.social_margin_bonus, "social_margin_bonus")
             rewards += _kernels.social_margin_bonus(
-                pos, active_end, cfg.social_sense_dist, cfg.social_margin_dist, cfg.social_margin_bonus
+                pos, active_end, cfg.social_sense_dist, cfg.social_margin_dist, social_margin_bonus
             )
 
         rows = np.arange(n)
@@ -759,7 +798,7 @@ class MultiAgentExplorationEnv(gym.Env):
         fleet_lost = not bool(active_end.any())
         truncated = bool(self.step_count >= self.max_episode_steps) or fleet_lost
         if terminated:
-            rewards += cfg.success_bonus
+            rewards += _team_scaled(cfg.success_bonus, "success_bonus")
 
         rewards[failed_at_start] = 0.0  # an agent that was down for the whole decision earns nothing
         rewards += self._shutdown_pen

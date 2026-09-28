@@ -15,7 +15,7 @@ import json
 import math
 from dataclasses import fields
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import matplotlib
 matplotlib.use("Agg")
@@ -26,7 +26,8 @@ from PIL import Image
 
 from env import MultiAgentExplorationEnv
 from model import MARLActorCriticMasked
-from train import PPOConfig, flat_to_xy
+from sim2d import kernels as _kernels
+from train import PPOConfig, build_model, flat_to_xy, make_env
 
 GridPos = Tuple[int, int]
 
@@ -39,15 +40,12 @@ def cfg_from_dict(raw: Dict[str, object]) -> PPOConfig:
     return PPOConfig(**kwargs)
 
 
-def make_env_from_cfg(cfg: PPOConfig, spawn_mode: Optional[str] = None) -> MultiAgentExplorationEnv:
-    return MultiAgentExplorationEnv(
-        num_agents=cfg.num_agents,
-        map_width=cfg.map_width,
-        map_height=cfg.map_height,
-        max_episode_steps=cfg.max_episode_steps,
-        target_coverage=cfg.target_coverage,
-        spawn_mode=spawn_mode or cfg.spawn_mode,
-    )
+def make_env_from_cfg(cfg: PPOConfig) -> MultiAgentExplorationEnv:
+    """The exact environment train.py builds for ``cfg`` (docs/large_scale/SPEC_LARGE_SCALE_ENV.md): map tiling,
+    obs_mode/local_window, KNN/aux, faults, comm and execution backend all come from the config, so a checkpoint
+    trained with any of those enabled evaluates on the environment it was actually trained on, instead of silently
+    falling back to the legacy 50x30 single-tile map."""
+    return make_env(cfg)
 
 
 def resolve_checkpoint(spec: str, checkpoints_dir: Path = Path("checkpoints")) -> Path:
@@ -63,19 +61,26 @@ def resolve_checkpoint(spec: str, checkpoints_dir: Path = Path("checkpoints")) -
     return Path(spec)
 
 
-def load_model(checkpoint_path: Path, device: torch.device) -> Tuple[MARLActorCriticMasked, PPOConfig, Dict[str, object]]:
+def load_checkpoint(checkpoint_path: Path, device: torch.device) -> Tuple[Any, Dict[str, object], PPOConfig]:
+    """The raw checkpoint object, its dict metadata (``{}`` for a bare state_dict checkpoint) and the ``PPOConfig``
+    it was trained with (defaults if the checkpoint predates config snapshots)."""
     if not checkpoint_path.exists():
         raise FileNotFoundError(f"Checkpoint not found: {checkpoint_path}")
     checkpoint = torch.load(checkpoint_path, map_location=device)
-    if isinstance(checkpoint, dict) and "config" in checkpoint:
-        cfg = cfg_from_dict(checkpoint["config"])
-    else:
-        cfg = PPOConfig()
-    model = MARLActorCriticMasked(cfg.map_width, cfg.map_height, cfg.hidden_dim).to(device)
+    meta = checkpoint if isinstance(checkpoint, dict) else {}
+    cfg = cfg_from_dict(meta["config"]) if "config" in meta else PPOConfig()
+    return checkpoint, meta, cfg
+
+
+def build_trained_model(env: MultiAgentExplorationEnv, cfg: PPOConfig, checkpoint: Any,
+                         device: torch.device) -> MARLActorCriticMasked:
+    """The policy network sized for ``env`` (map or local-window input, ``env.aux_dim`` auxiliary input -- the same
+    shapes ``train.build_model`` used while training), with the checkpoint's weights loaded."""
+    model = build_model(env, cfg).to(device)
     state = checkpoint.get("model_state_dict", checkpoint) if isinstance(checkpoint, dict) else checkpoint
     model.load_state_dict(state)
     model.eval()
-    return model, cfg, checkpoint if isinstance(checkpoint, dict) else {}
+    return model
 
 
 def valid_random_actions(mask: np.ndarray, rng: np.random.Generator) -> np.ndarray:
@@ -87,6 +92,25 @@ def valid_random_actions(mask: np.ndarray, rng: np.random.Generator) -> np.ndarr
         else:
             actions.append(int(rng.choice(candidates)))
     return np.asarray(actions, dtype=np.int64)
+
+
+def flat_to_goal_xy(env: MultiAgentExplorationEnv, agent_id: int, flat: int) -> GridPos:
+    """Global ``(x, y)`` goal cell for one agent's flat mask index: the map cell in map mode, or the crop cell
+    shifted by that agent's position in local mode (mirrors ``env._decode_actions`` / ``sim2d.kernels.crop_to_global``
+    -- the mask row is ``local_window**2`` cells centred on the agent there, not the whole map)."""
+    if env.obs_mode == "local":
+        x, y = _kernels.crop_to_global(env.agent_positions[agent_id], int(flat), env.local_window)
+        return int(x), int(y)
+    return int(flat) % env.map_width, int(flat) // env.map_width
+
+
+def decode_goal_xy(env: MultiAgentExplorationEnv, action_flat: np.ndarray) -> List[GridPos]:
+    """Global ``(x, y)`` goal cell for every agent's flat action index (batched ``flat_to_goal_xy``, for plotting /
+    logging only -- ``env.step`` takes the raw flat indices directly and does this conversion itself internally)."""
+    if env.obs_mode == "local":
+        gx, gy = _kernels.crop_to_global(env.agent_positions, np.asarray(action_flat), env.local_window)
+        return [(int(x), int(y)) for x, y in zip(gx, gy)]
+    return flat_to_xy(action_flat, env.map_width)
 
 
 def frontier_greedy_actions(env: MultiAgentExplorationEnv, mask: np.ndarray) -> np.ndarray:
@@ -107,9 +131,7 @@ def frontier_greedy_actions(env: MultiAgentExplorationEnv, mask: np.ndarray) -> 
         best_score = -float("inf")
         # A full scan is fine for 50x30 maps and visualization use.
         for flat in candidates:
-            x = int(flat) % env.map_width
-            y = int(flat) // env.map_width
-            goal = (x, y)
+            goal = flat_to_goal_xy(env, agent_id, int(flat))
             gain = float(env._estimate_information_gain(goal))
             path = env._a_star(start, goal)
             distance = float(len(path) - 1) if len(path) > 1 else 0.0
@@ -121,11 +143,13 @@ def frontier_greedy_actions(env: MultiAgentExplorationEnv, mask: np.ndarray) -> 
     return np.asarray(actions, dtype=np.int64)
 
 
-def trained_actions(model: MARLActorCriticMasked, obs: np.ndarray, mask: np.ndarray, device: torch.device, stochastic: bool) -> np.ndarray:
+def trained_actions(model: MARLActorCriticMasked, obs: np.ndarray, mask: np.ndarray, device: torch.device,
+                     stochastic: bool, aux: Optional[np.ndarray] = None) -> np.ndarray:
     obs_t = torch.as_tensor(obs, dtype=torch.float32, device=device)
     mask_t = torch.as_tensor(mask, dtype=torch.bool, device=device)
+    aux_t = torch.as_tensor(aux, dtype=torch.float32, device=device) if aux is not None else None
     with torch.no_grad():
-        logits, _ = model(obs_t, mask_t)
+        logits, _ = model(obs_t, mask_t, aux_t)
         if stochastic:
             dist = torch.distributions.Categorical(logits=logits)
             actions = dist.sample()
@@ -152,7 +176,8 @@ def select_actions(
     if policy == "trained":
         if model is None:
             raise ValueError("policy='trained' requires a checkpoint/model")
-        return trained_actions(model, obs, mask, device, stochastic=stochastic)
+        aux = info.get("aux") if getattr(model, "aux_dim", 0) > 0 else None
+        return trained_actions(model, obs, mask, device, stochastic=stochastic, aux=aux)
     raise ValueError(f"Unknown policy: {policy}")
 
 
@@ -210,9 +235,12 @@ def draw_frame(
             ax.scatter(fx, fy, s=8, marker=".", c="cyan", alpha=0.45, label="IG>0 candidate")
 
     if mask_agent is not None:
-        mask = np.asarray(info["action_mask"], dtype=bool)[mask_agent].reshape(env.map_height, env.map_width)
+        mask = np.asarray(info["action_mask"], dtype=bool)[mask_agent].reshape(env.action_height, env.action_width)
         my, mx = np.where(mask)
         if len(mx) > 0:
+            if env.obs_mode == "local":
+                # the mask is a local_window crop centred on the agent -- shift crop cells to global map coordinates
+                mx, my = _kernels.crop_to_global(env.agent_positions[mask_agent], my * env.action_width + mx, env.local_window)
             ax.scatter(mx, my, s=10, marker="s", facecolors="none", edgecolors="yellow", alpha=0.55, label=f"valid mask a{mask_agent}")
 
     for agent_id, path in enumerate(trajectories):
@@ -339,12 +367,12 @@ def main() -> None:
     frames_dir = out_dir / "frames"
     frames_dir.mkdir(parents=True, exist_ok=True)
 
-    model = None
+    checkpoint_raw: Any = None
     checkpoint_meta: Dict[str, object] = {}
     resolved_checkpoint: Optional[Path] = None
     if args.policy == "trained":
         resolved_checkpoint = resolve_checkpoint(args.checkpoint)
-        model, cfg, checkpoint_meta = load_model(resolved_checkpoint, device)
+        checkpoint_raw, checkpoint_meta, cfg = load_checkpoint(resolved_checkpoint, device)
     else:
         cfg = PPOConfig(seed=args.seed)
 
@@ -354,7 +382,8 @@ def main() -> None:
     if args.spawn_mode is not None:
         cfg.spawn_mode = args.spawn_mode
 
-    env = make_env_from_cfg(cfg, spawn_mode=args.spawn_mode)
+    env = make_env_from_cfg(cfg)
+    model = build_trained_model(env, cfg, checkpoint_raw, device) if args.policy == "trained" else None
     obs, info = env.reset(seed=args.seed)
     rng = np.random.default_rng(args.seed)
     trajectories: List[List[GridPos]] = [[tuple(map(int, p))] for p in env.agent_positions]
@@ -364,7 +393,7 @@ def main() -> None:
 
     for step in range(cfg.max_episode_steps):
         action_flat = select_actions(args.policy, env, obs, info, rng, model, device, stochastic=args.stochastic)
-        goals_xy = flat_to_xy(action_flat, env.map_width)
+        goals_xy = decode_goal_xy(env, action_flat)  # global coords, for plotting only -- env.step takes the raw flat indices
         start_positions = [(int(p[0]), int(p[1])) for p in env.agent_positions]
         frame_name = f"step_{step:03d}_00.png" if args.smooth_frames else f"step_{step:03d}.png"
         frame_path = frames_dir / frame_name
@@ -374,7 +403,7 @@ def main() -> None:
         )
         frame_paths.append(frame_path)
 
-        obs, rewards, terminated, truncated, info = env.step(goals_xy)
+        obs, rewards, terminated, truncated, info = env.step(action_flat)
         episode_reward += float(np.mean(rewards))
         end_positions = [(int(p[0]), int(p[1])) for p in env.agent_positions]
         sub_paths = [path_after(env, start_positions[a], end_positions[a]) for a in range(env.num_agents)]

@@ -637,6 +637,69 @@ def test_greedy_cds_relay_policy_adds_active_relays_without_touching_masks():
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# RELAY role cost/bonus (docs/large_scale/SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md section 3, P0-P2)
+# ---------------------------------------------------------------------------------------------------------------------
+def test_relay_bonus_and_exploration_scale_default_to_a_no_op():
+    pos = [(10, 3), (20, 3), (12, 20)]
+    comm_config = CommConfig(enabled=True, comm_range=12.0)
+    plain = make_scene(pos, reward_config=RewardConfig())
+    relay_aware = make_scene(pos, comm_config=comm_config, relay_policy=NoOpRelayPolicy(), reward_config=RewardConfig())
+    goals = [(x, y) for x, y in pos]
+    _, r0, *_ = plain.step(goals)
+    _, r1, *_ = relay_aware.step(goals)
+    assert np.array_equal(r0, r1)  # default coef/scale never even look at agent_role
+
+
+def test_relay_bonus_coef_pays_only_relay_role_agents():
+    # a policy-assigned ACTIVE relay, not a forced ACTUATOR_FAILED one: an agent that was already down for the whole
+    # decision has its entire reward zeroed by the failed_at_start rule below, relay_bonus_coef included, so it can't
+    # show this term in isolation.
+    pos = [(10, 3), (20, 3), (12, 20)]
+    comm_config = CommConfig(enabled=True, comm_range=12.0)
+
+    def run(coef):
+        env = make_scene(pos, comm_config=comm_config, relay_policy=GreedyCDSPolicy(),
+                          reward_config=RewardConfig(relay_bonus_coef=coef))
+        return env.step(pos)  # every agent just stays put
+
+    _, r0, *_ = run(0.0)
+    _, r1, _, _, info = run(2.0)
+
+    relay = int(np.flatnonzero(info["agent_role"] == AgentRole.RELAY)[0])
+    others = [i for i in range(len(pos)) if i != relay]
+    assert r1[relay] - r0[relay] == pytest.approx(2.0, abs=1e-6)  # only the relay-role agent gets the bonus
+    for i in others:
+        assert r1[i] == pytest.approx(r0[i], abs=1e-6)
+
+
+def test_relay_exploration_scale_shrinks_frontier_reward_for_the_relay_role_agent_only():
+    pos = [(20, 3), (24, 3)]
+    comm_config = CommConfig(enabled=True, comm_range=12.0)
+
+    def run(scale):
+        env = make_scene(pos, comm_config=comm_config, relay_policy=GreedyCDSPolicy(),
+                          reward_config=RewardConfig(frontier_utility_coef=0.1, relay_exploration_scale=scale))
+        env.global_map[:] = UNKNOWN
+        env.global_map[3, 18:31] = FREE  # a known corridor to walk on, everything around it unknown (nonzero ig)
+        env._prev_explored_free = int(np.count_nonzero(env.global_map == FREE))
+        return env.step([(22, 3), (26, 3)])
+
+    _, r_full, _, _, info = run(1.0)
+    _, r_zero, *_ = run(0.0)
+    relay = int(np.flatnonzero(info["agent_role"] == AgentRole.RELAY)[0])
+    other = 1 - relay
+    assert r_zero[relay] < r_full[relay]  # the relay-role agent lost its frontier reward
+    assert r_zero[other] == pytest.approx(r_full[other], abs=1e-6)  # the other agent is untouched
+
+
+def test_relay_exploration_scale_is_validated():
+    with pytest.raises(ValueError):
+        RewardConfig(relay_exploration_scale=1.5)
+    with pytest.raises(ValueError):
+        RewardConfig(relay_exploration_scale=-0.1)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 # faults
 # ---------------------------------------------------------------------------------------------------------------------
 def test_inject_fault_by_index_and_by_id_and_without_config():

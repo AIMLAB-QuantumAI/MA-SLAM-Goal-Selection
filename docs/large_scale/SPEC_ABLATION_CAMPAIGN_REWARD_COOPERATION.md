@@ -75,44 +75,51 @@ total_updates=2000, seed=7`.
   검증된다**(잘못된 항목을 넣으면 mode와 무관하게 즉시 `ValueError`) — "무동작"은 보상 계산 얘기지 입력
   검증까지 건너뛴다는 뜻은 아니다(독립 검토로 재확인).
 
-## 3. Stage 1b(RELAY 보너스) 구현 공백 — 이번 캠페인의 선결 과제
+## 3. Stage 1b(RELAY 보너스) 구현 — P0~P3 완료(2026-09-29), P4는 남음
 
-`env.py`를 직접 확인한 결과, RELAY 어블레이션은 **오늘 코드로 실행 불가능**하다:
+이 절을 처음 쓸 당시 `env.py`를 확인한 결과 RELAY 어블레이션은 **그때 코드로는 실행 불가능**했다.
+아래는 그 공백을 메운 기록이다:
 
-- `info["agent_role"] = resolve_agent_roles(...)`는 `self.relay_policy is not None`일 때만 채워진다
-  (`env.py:1554-1555`). `train.py`의 `make_env()`는 `MultiAgentExplorationEnv(...)` 생성자에 `relay_policy`를
-  **전혀 넘기지 않는다**(`train.py` 전체에 `relay` 문자열 0건, grep으로 확인). 즉 오늘 `train.py`로 돌리면
-  `AgentRole` 개념 자체가 `info`에 노출되지 않는다 — `ACTUATOR_FAILED` 로봇의 강제 릴레이조차 보이지 않는다.
-- 필요한 선결 구현(설계만 제시, 구현은 이 문서의 범위 밖 — Stage 1b 자체가 "결정만 완료, 미구현" 상태이므로):
-  0. **P0(사용자 재질문 필요, 독립 검토에서 지적됨)** 지금 `RELAY` 배정은 순수한 그래프 이론적 라벨이다 —
-     통신 그래프의 간선, 이동, 관측 공유를 전혀 게이팅하지 않는다(`env.py`의 `assigned_relay`는 정보 계산에만
-     쓰이고, `neighbor_obs="all"`이면 릴레이 여부와 무관하게 모든 이웃·전체 맵이 그대로 관측에 들어간다).
-     즉 `relay_bonus_coef`를 그냥 더하면 **"릴레이로 배정된 로봇에게 보너스를 준다"**는 되지만, 브레인스토밍
-     2번이 노리는 "역할을 맡느라 뭔가(탐사 기회 등)를 희생하는 로봇에게 보상한다"는 되지 않는다 — 지금 구조에서
-     RELAY 라벨은 그 로봇의 능력·정보량을 조금도 줄이지 않으므로 "희생"이 없다. P1~P4를 구현하기 전에
-     **RELAY 역할이 실제로 어떤 기능적 비용(이동 제약, 탐사 범위 축소, 관측 축소 등)을 지우는지**를 먼저
-     정해야 한다 — 아니면 이 어블레이션은 "아무 대가 없는 라벨에 보너스를 얹었더니 학습이
-     그 라벨을 좋아하게 됐다"는, 협업 신용 배분과 무관한 결과만 낼 위험이 있다.
-  1. **P1** `RewardConfig`에 `relay_bonus_coef: float = 0.0`(옵트인 신규 필드). `team_scaling_terms`가 다루는
-     "팀 합계가 N배 되는 항"과는 성격이 다르므로(원래도 "RELAY로 배정된 로봇 수"에만 비례해야 함)
-     `TEAM_SCALING_ELIGIBLE_TERMS`에는 넣지 않는다.
-  2. **P2** `env.py`의 `step()`에서 `resolve_agent_roles(status, d.assigned_relay)`가 `RELAY`로 표시하는 슬롯에
-     한해 `individual_discovery_coef`와 같은 자리(에이전트별 보상 배열)에 `relay_bonus_coef`를 더한다.
-     `d.assigned_relay` 계산(`_ensure_derived`, `step()` 최상단)이 보상 조립보다 먼저이므로 선후 관계 문제는 없다.
-  3. **P3** `train.py`에 `--relay-policy {none,greedy_cds}` 플래그를 추가하고 `make_env()`에서
-     `none→None`, `greedy_cds→_relay_policy.GreedyCDSPolicy()`로 매핑한다(현재 0건).
-  4. **P4** `comm_preset="ideal"`에서는 고장이 없는 N=4가 완전그래프를 이루므로 `GreedyCDSPolicy`의
-     `_greedy_cds`가 매번 **정확히 같은 로봇 1대**(차수 동률 시 최소 인덱스)를 고른다 — "가능성이 높다"가
-     아니라 결정론적으로 그렇다(독립 검토로 `_grow_dominating_set`/`_connect_clusters` 알고리즘까지
-     추적해 재확인). 역할 분담을 의미 있게 관찰하려면 `comm_preset="mesh"`(`comm_range=30.0`, 50x30 맵의
-     대각선은 약 58.3)가 최소한 필요하지만, 이것만으로 충분하다는 보장도 없다 — mesh에서도 컴포넌트가
-     완전그래프이거나 한 로봇이 허브가 되면 같은 퇴화가 재발하고, 컴포넌트가 로봇 1대뿐이면 아무도 배정되지
-     않는다(`relay_policy.py`, 컴포넌트별 독립 처리). N=4·comm_range=30 조합에서 릴레이 배정이 에피소드마다·
-     여러 로봇에 걸쳐 실제로 유의미하게 변화하는지는 **측정한 적이 없다** — 학습 예산을 쓰기 전에 무작위
-     정책으로 30~50스텝 굴려 `info["agent_role"]` 분포를 로그하는 사전 점검 스크립트로 먼저 확인해야 한다.
+- **P0(결정, 2026-09-29)**: 그때까지 `RELAY` 배정은 순수한 그래프 이론적 라벨이라, 통신 그래프의
+  간선·이동·관측 공유를 전혀 게이팅하지 않았다(`assigned_relay`는 정보 계산에만 쓰이고, `neighbor_obs="all"`
+  이면 릴레이 여부와 무관하게 모든 이웃·전체 맵이 그대로 관측에 들어간다) — 그냥 보너스만 더하면 "아무
+  대가 없는 라벨에 보너스를 얹었더니 학습이 그 라벨을 좋아하게 됐다"는, 협업 신용 배분과 무관한 결과만
+  낼 위험이 있었다. **"탐색 보상 축소"를 기능적 비용으로 채택**했다 — RELAY 역할을 맡은 스텝
+  동안 `frontier_utility_coef`/`individual_discovery_coef`를 줄여, "역할을 맡느라 탐사 기회를 희생한다"는
+  것을 직접 표현한다(이동·관측 구성 자체는 건드리지 않음 — 구현 위험이 가장 낮은 경로를 택함).
+- **P1(구현됨)** `RewardConfig`에 두 옵트인 필드 — `relay_bonus_coef: float = 0.0`(RELAY 역할 에이전트에게
+  결정마다 더해지는 보너스, `TEAM_SCALING_ELIGIBLE_TERMS`에는 넣지 않음 — "팀 합계가 N배" 항과 성격이
+  다르고 원래도 "RELAY로 배정된 로봇 수"에만 비례해야 하므로), `relay_exploration_scale: float = 1.0`
+  (RELAY 역할 에이전트의 `frontier_utility_coef`/`individual_discovery_coef`에 곱하는 배율, `[0,1]`로
+  검증됨). 둘 다 기본값에서 완전 무동작.
+- **P2(구현됨)** `env.py`의 `step()`이 `d = self._ensure_derived()` 직후(보상 조립보다 먼저) `relay_mask =
+  resolve_agent_roles(status, assigned) == AgentRole.RELAY`를 한 번 계산해(`relay_bonus_coef`나
+  `relay_exploration_scale`가 기본값이 아닐 때만 — 기본 경로는 이 계산 자체를 건너뛴다) `frontier_utility_coef`·
+  `individual_discovery_coef` 적용부와 새 `relay_bonus_coef` 가산부에서 공유해 쓴다. `d.assigned_relay`가
+  `None`(relay_policy 미설정)이어도 `ACTUATOR_FAILED`는 여전히 강제 릴레이로 잡힌다 — 다만 그런 로봇은
+  `failed_at_start`면 결정 전체 보상이 0으로 지워지므로(기존 규칙, 그대로 둠), 보너스를 관찰하려면
+  **정책이 배정한, 아직 살아있는** RELAY가 필요하다(`tests/test_env_features.py`의 신규 테스트가 바로 이
+  차이를 근거로 시나리오를 골랐다).
+- **P3(구현됨)** `train.py`에 `--relay-policy {none,greedy_cds}` 플래그 추가, `PPOConfig.relay_policy`
+  (기본 `"none"`) → `make_env()`에서 `none→None`, `greedy_cds→GreedyCDSPolicy()`로 매핑
+  (`_relay_policy_instance`). 기본값은 여전히 `None`이라 기존 동작에 영향 없음.
+- **검증**: `tests/test_env_features.py`에 4개 신규 테스트(기본값 무동작, `relay_bonus_coef`가 RELAY
+  역할 에이전트에게만 지급됨, `relay_exploration_scale`이 RELAY 역할 에이전트의 frontier 보상만 줄임,
+  범위 검증), `tests/test_train_loop.py`에 2개(기본 `None`/`greedy_cds` 매핑, 잘못된 이름 거부). 전체
+  스위트 재실행, 회귀 없음.
+- **P4(아직 안 함)** `comm_preset="ideal"`에서는 고장이 없는 N=4가 완전그래프를 이루므로 `GreedyCDSPolicy`의
+  `_greedy_cds`가 매번 **정확히 같은 로봇 1대**(차수 동률 시 최소 인덱스)를 고른다 — "가능성이 높다"가
+  아니라 결정론적으로 그렇다(독립 검토로 `_grow_dominating_set`/`_connect_clusters` 알고리즘까지
+  추적해 재확인). 역할 분담을 의미 있게 관찰하려면 `comm_preset="mesh"`(`comm_range=30.0`, 50x30 맵의
+  대각선은 약 58.3)가 최소한 필요하지만, 이것만으로 충분하다는 보장도 없다 — mesh에서도 컴포넌트가
+  완전그래프이거나 한 로봇이 허브가 되면 같은 퇴화가 재발하고, 컴포넌트가 로봇 1대뿐이면 아무도 배정되지
+  않는다(`relay_policy.py`, 컴포넌트별 독립 처리). N=4·comm_range=30 조합에서 릴레이 배정이 에피소드마다·
+  여러 로봇에 걸쳐 실제로 유의미하게 변화하는지는 **아직 측정하지 않았다** — 학습 예산을 쓰기 전에 무작위
+  정책으로 30~50스텝 굴려 `info["agent_role"]` 분포를 로그하는 사전 점검 스크립트를 먼저 돌려야 한다.
 
-**결론**: Stage 1b는 이 캠페인의 **Phase 3**로 분리하고, P1~P4가 구현·검증된 뒤에만 착수한다(사용자 사전
-승인 순서 A→B→C를 그대로 따름). Phase 1·2(Stage 1a, 보상 스케일링)는 오늘 코드로 바로 실행 가능하다.
+**결론**: Stage 1b(이 캠페인의 **Phase 3**)는 P0~P3가 구현·검증돼 코드상으로는 바로 실행 가능해졌지만,
+P4(사전 점검)를 아직 안 돌렸으므로 실제 학습 예산 투입 전에 그것부터 해야 한다. Phase 1·2(Stage 1a,
+보상 스케일링)는 오늘 코드로 바로 실행 가능하다.
 
 ## 4. Phase 1 — Stage 1a 스크리닝 그리드 (오늘 바로 실행 가능)
 

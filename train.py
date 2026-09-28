@@ -32,6 +32,20 @@ _RUN_NAME_FORBIDDEN = set('<>:"/\\|?*')
 _DEFAULT_MAP_WIDTH = 50
 _DEFAULT_MAP_HEIGHT = 30
 
+RELAY_POLICIES = ("none", "greedy_cds")
+
+
+def _relay_policy_instance(name: str):
+    """A ``sim2d.relay_policy`` instance for ``PPOConfig.relay_policy``, or ``None`` for ``"none"`` (today's default:
+    only hardware-forced relays, no policy-assigned ones)."""
+    if name == "none":
+        return None
+    if name == "greedy_cds":
+        from sim2d.relay_policy import GreedyCDSPolicy
+
+        return GreedyCDSPolicy()
+    raise ValueError(f"relay_policy must be one of {RELAY_POLICIES}, got {name!r}")
+
 
 @dataclass
 class PPOConfig:
@@ -84,6 +98,7 @@ class PPOConfig:
     safety_filter: str = "cbf"  # "none" switches the filter off
     controller: str = "pid"
     robot_limits_json: Optional[str] = None  # RobotLimits (planners/types.py) overrides; kinematic mode only
+    relay_policy: str = "none"  # "none" | "greedy_cds" (docs/large_scale/SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md P3)
 
 
 class RolloutBuffer:
@@ -352,6 +367,7 @@ def make_env(cfg: PPOConfig) -> MultiAgentExplorationEnv:
         comm_config=comm,
         execution_mode=cfg.execution_mode,
         execution_config=execution_config,
+        relay_policy=_relay_policy_instance(cfg.relay_policy),
     )
 
 
@@ -404,7 +420,8 @@ def validate_config(cfg: PPOConfig) -> Dict[str, float]:
     """
     check_run_name(cfg.run_name)
     validate_num_agents(cfg.num_agents)
-    for name, allowed in (("obs_mode", OBS_MODES), ("neighbor_obs", NEIGHBOR_OBS_MODES), ("execution_mode", EXECUTION_MODES)):
+    for name, allowed in (("obs_mode", OBS_MODES), ("neighbor_obs", NEIGHBOR_OBS_MODES), ("execution_mode", EXECUTION_MODES),
+                          ("relay_policy", RELAY_POLICIES)):
         if getattr(cfg, name) not in allowed:
             raise ValueError(f"{name} must be one of {allowed}, got {getattr(cfg, name)!r}")
     for name in ("total_updates", "rollout_steps", "ppo_epochs", "minibatch_size", "hidden_dim", "eval_interval",
@@ -473,7 +490,8 @@ def format_config_summary(cfg: PPOConfig, env: MultiAgentExplorationEnv, memory:
     if env.obs_mode == "local":
         obs_line += f" (window {env.local_window})"
     obs_line += f", neighbours={env.neighbor_obs}, knn_k={env.knn_k}, aux_dim={env.aux_dim}"
-    presets_line = f"presets       : reward={cfg.reward_preset}, fault={cfg.fault_preset}, comm={cfg.comm_preset}"
+    presets_line = (f"presets       : reward={cfg.reward_preset}, fault={cfg.fault_preset}, comm={cfg.comm_preset}, "
+                     f"relay={cfg.relay_policy}")
     overrides = [f"{key}={value}" for key, value in
                  (("reward_json", cfg.reward_json), ("fault_json", cfg.fault_json), ("comm_json", cfg.comm_json),
                   ("robot_limits_json", cfg.robot_limits_json)) if value]
@@ -927,6 +945,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--controller", default=d.controller, help="kinematic mode: controllers registry name")
     parser.add_argument("--robot-limits-json", type=_json_object("--robot-limits-json"), default=d.robot_limits_json,
                         help='RobotLimits overrides, e.g. \'{"v_max": 0.46, "radius": 0.164}\' (kinematic mode only)')
+    parser.add_argument("--relay-policy", choices=list(RELAY_POLICIES), default=d.relay_policy,
+                        help='"none": only hardware-forced (ACTUATOR_FAILED) relays. "greedy_cds": also assigns '
+                             "healthy robots to extend the relay set into a connected dominating set")
     return parser
 
 
@@ -968,6 +989,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> PPOConfig:
         safety_filter=args.safety_filter,
         controller=args.controller,
         robot_limits_json=args.robot_limits_json,
+        relay_policy=args.relay_policy,
     )
 
 

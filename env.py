@@ -112,6 +112,13 @@ class RewardConfig:
     individual_discovery_coef: float = 0.0  # per newly discovered cell, split evenly between simultaneous discoverers
     shutdown_penalty: float = 0.0         # paid by the agent that is shut down
     wall_hit_abort: bool = False          # a wall hit cancels the rest of that decision's path (grid backend only)
+    # RELAY role cost/bonus (docs/large_scale/SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md section 3, P0-P2). Both
+    # default to a no-op: relay_bonus_coef=0.0 adds nothing, relay_exploration_scale=1.0 leaves frontier_utility_coef
+    # and individual_discovery_coef untouched. A robot's RELAY-role status (env.py's relay_policy, or simply being
+    # ACTUATOR_FAILED) carries no cost on its own -- P0 found that pairing a bonus with no cost would just reward an
+    # empty label, not the "gave up exploration to relay" sacrifice cooperation-credit ablations are meant to study.
+    relay_bonus_coef: float = 0.0            # added once per decision to every RELAY-role agent's reward
+    relay_exploration_scale: float = 1.0     # frontier_utility_coef/individual_discovery_coef x= this for RELAY-role agents
     # Terms added by docs/large_scale/SPEC_REWARD_AGENT_COUNT_SCALING.md. ``team_scaling_mode="none"`` (default) keeps the
     # legacy behaviour: every term below is added to ``rewards`` at its raw coefficient, exactly as before this option
     # existed. Set it to shrink the terms named in ``team_scaling_terms`` as the team grows, so that a milestone which
@@ -131,6 +138,8 @@ class RewardConfig:
                 f"team_scaling_terms has unknown entries {sorted(unknown)}; eligible terms are "
                 f"{sorted(TEAM_SCALING_ELIGIBLE_TERMS)}"
             )
+        if not 0.0 <= float(self.relay_exploration_scale) <= 1.0:  # also rejects NaN
+            raise ValueError(f"relay_exploration_scale must be in [0, 1], got {self.relay_exploration_scale!r}")
 
     @classmethod
     def legacy(cls) -> "RewardConfig":
@@ -735,6 +744,13 @@ class MultiAgentExplorationEnv(gym.Env):
         masks = d.masks
         t0 = self._tick("masks", t0)
 
+        relay_mask = None
+        if cfg.relay_bonus_coef != 0.0 or cfg.relay_exploration_scale != 1.0:
+            assigned = d.assigned_relay if d.assigned_relay is not None else np.zeros(n, dtype=np.bool_)
+            relay_mask = _relay_policy.resolve_agent_roles(
+                self._status_array(), assigned
+            ) == _relay_policy.AgentRole.RELAY
+
         rewards = np.full(n, cfg.step_penalty, dtype=np.float32)
         goal_xy, mask_flat, decoded = self._decode_actions(actions)
         cand = np.flatnonzero(decoded & active)
@@ -752,7 +768,10 @@ class MultiAgentExplorationEnv(gym.Env):
         if moving_path.any():
             gain = d.ig[goal_xy[moving_path, 1], goal_xy[moving_path, 0]].astype(np.float64)
             frontier_coef = _team_scaled(cfg.frontier_utility_coef, "frontier_utility_coef")
-            rewards[moving_path] += (frontier_coef * np.minimum(gain, 40.0)).astype(np.float32)
+            frontier_reward = (frontier_coef * np.minimum(gain, 40.0)).astype(np.float32)
+            if relay_mask is not None and cfg.relay_exploration_scale != 1.0:
+                frontier_reward[relay_mask[moving_path]] *= cfg.relay_exploration_scale
+            rewards[moving_path] += frontier_reward
             rewards[moving_path] += (cfg.path_length_coef * (path_len[moving_path] - 1).astype(np.float64)).astype(
                 np.float32
             )
@@ -768,7 +787,12 @@ class MultiAgentExplorationEnv(gym.Env):
             progress_coef = _team_scaled(cfg.progress_coef, "progress_coef")
             rewards += (progress_coef * out.path_progress.astype(np.float64)).astype(np.float32)
         if cfg.individual_discovery_coef != 0.0:
-            rewards += (cfg.individual_discovery_coef * out.discovery_share.astype(np.float64)).astype(np.float32)
+            discovery_reward = (cfg.individual_discovery_coef * out.discovery_share.astype(np.float64)).astype(np.float32)
+            if relay_mask is not None and cfg.relay_exploration_scale != 1.0:
+                discovery_reward[relay_mask] *= cfg.relay_exploration_scale
+            rewards += discovery_reward
+        if cfg.relay_bonus_coef != 0.0 and relay_mask is not None:
+            rewards[relay_mask] += cfg.relay_bonus_coef
 
         rewards += _kernels.pairwise_proximity_penalty(
             pos, active_end, 2.0, 4.0, cfg.proximity_penalty_close, cfg.proximity_penalty_near

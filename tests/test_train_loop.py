@@ -320,6 +320,19 @@ def test_unknown_stack_names_are_refused_for_kinematic_mode_only():
     train.validate_config(PPOConfig(global_planner="nope", controller="nope"))  # not looked at in grid mode
 
 
+def test_relay_policy_defaults_to_none_and_maps_greedy_cds_by_name():
+    from sim2d.relay_policy import GreedyCDSPolicy
+
+    assert train.make_env(PPOConfig()).relay_policy is None
+    env = train.make_env(PPOConfig(relay_policy="greedy_cds"))
+    assert isinstance(env.relay_policy, GreedyCDSPolicy)
+
+
+def test_unknown_relay_policy_name_is_a_value_error():
+    with pytest.raises(ValueError, match="relay_policy"):
+        train.validate_config(PPOConfig(relay_policy="bogus"))
+
+
 def test_flat_indices_decode_with_the_action_width_of_the_environment():
     env = train.make_env(PPOConfig(num_agents=3, obs_mode="local", local_window=17))
     _, info = env.reset(seed=1)

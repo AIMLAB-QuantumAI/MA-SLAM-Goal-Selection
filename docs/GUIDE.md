@@ -63,7 +63,7 @@ Isaac Lab에서 열어 확인하지는 않았고 `WHEEL_JOINTS`·라이다 `prim
 | 스크립트를 직접 실행 | [QUICKSTART.md](QUICKSTART.md)의 명령 |
 | 테스트 | 루트 패키지는 `& $RPY -m pytest tests -q`, `isaac_marl`은 `& $IPY -m pytest isaac_marl\tests -q` |
 | 스크립트를 어디에 둘지 | [scripts/README.md](../scripts/README.md) |
-| 새 문서를 만들 때 | [NAMING_CONVENTION.md](NAMING_CONVENTION.md)(`<NNN>_<CATEGORY>_<DESCRIPTION>.md`, 대문자) |
+| 새 문서를 만들 때 | [NAMING_CONVENTION.md](NAMING_CONVENTION.md)(주제 폴더에 두고, 순번은 그 폴더 안에서만: `docs/research/`는 카테고리 하위 폴더 안에 `docs/research/<category>/<NNN>_<DESCRIPTION>.md`, `docs/large_scale/`·`docs/handoff/`는 각자 규칙) |
 
 ## 5. 이 머신에서 겪은 함정
 

@@ -242,7 +242,7 @@ $py = 'C:\Users\minjs\anaconda3\envs\env_isaaclab\python.exe'
 Checkpoint 실제 실행 녹화 모듈은 이미 구현돼 있다.
 `isaac_marl/tools/record_isaac3d_joint_q_checkpoint.py`가 held-out physical replay와 H.264/PNG
 trace를 만들고, `verify_isaac3d_checkpoint_recording.py`가 독립 검증한다. 인자와 산출물 계약은
-`docs/research/007_GUIDE_CHECKPOINT_PHYSICAL_RECORDING.md`에 있다. TERRA-051 VA000 corrected replay는
+`docs/research/guide/007_CHECKPOINT_PHYSICAL_RECORDING.md`에 있다. TERRA-051 VA000 corrected replay는
 두 source action, coverage/reward/travel, 998 PhysX step, 244 RGB frame과 H.264 계약을 정확히
 재현해 runner와 independent verifier가 모두 PASS했다.
 

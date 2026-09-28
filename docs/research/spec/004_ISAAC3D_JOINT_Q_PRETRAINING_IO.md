@@ -236,12 +236,12 @@ TERRA-059 실행 전 pure regression/spec/vendor/preflight는 TERRA-058에서 �
 `TERRA-059_FULLR2_20260825-143400KST`가 240/60 물리 protocol을 완주했다. held-out mean final
 coverage는 `0.6717015`, 0.99 성공은 `0/60`이므로 0.80 gate 미달 결과를 `PARTIAL`로 유지한다.
 후속 단일 변경은 exact-matching Double DQN이며 상세 근거와 전체 결과 표는
-`009_REPORT_EXACT_MATCHING_JOINT_Q_TRAINING.md:13절`에 있다. TERRA-072에서 구현과 pure
+`docs/research/report/009_EXACT_MATCHING_JOINT_Q_TRAINING.md:13절`에 있다. TERRA-072에서 구현과 pure
 regression을 완료한 뒤 fresh 240/60 physical run도 완주했다. held-out mean final coverage는
 `0.6804323`, 0.99 success는 `0/60`으로 0.80 gate를 통과하지 못했다. train control interval
 하나의 `0.259702 m` displacement outlier로 `<0.25 m` execution check도 실패했지만 기록된
 root-pose teleport는 0이다. DQN 대비 상세 coverage/IDLE/motion/option/Q/TD/gradient 비교와
-`REVISE` 판정은 `009_REPORT_EXACT_MATCHING_JOINT_Q_TRAINING.md:14절`에 있다.
+`REVISE` 판정은 `docs/research/report/009_EXACT_MATCHING_JOINT_Q_TRAINING.md:14절`에 있다.
 
 ## 10. TERRA-078 ideal-path 학습 variant
 
@@ -255,4 +255,4 @@ physical TERRA-072의 후속 결과가 아니라 별도 kinematic ablation이다
 모델 입력/출력 shape, 32 shared candidates + 4 private IDLE exact matching, reward, 0.99 success,
 12-decision/96-second horizon, 240/60 split, fresh Double-DQN initialization과 0.80 held-out mean
 coverage gate는 유지된다. 구현·smoke·실행 명령·비교 주의사항은
-`010_SPEC_IDEAL_PATH_TRAINING_ENV.md`가 authoritative다.
+`docs/research/spec/010_IDEAL_PATH_TRAINING_ENV.md`가 authoritative다.

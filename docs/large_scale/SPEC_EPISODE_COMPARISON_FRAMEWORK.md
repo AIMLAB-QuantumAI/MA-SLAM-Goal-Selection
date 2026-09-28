@@ -117,21 +117,25 @@
 - 양자 확장(`QuantumRelayPolicy`)은 이 프레임워크와 무관 — 언급하지 않는다.
 - `results/compare_episodes/`는 실험 산출물이라 저장소에 커밋하지 않는다(`results/`가 이미 `.gitignore`에 있음, 추가 조치 불필요).
 
-## 6. 체크리스트 (구현 단계용 — 이 문서는 설계만, 아직 하나도 구현하지 않았다)
+## 6. 체크리스트 (구현 완료, 2026-09-29)
 
-1. [ ] `episode_runtime.py` 생성: §2의 12개 함수 이동, `visualize_episode.py`가 명시적으로 재임포트.
-2. [ ] `tests/test_visualize_episode.py` 8개 + `tests/test_env_legacy_equivalence.py` 재실행해 리팩터가 무해함을 확인.
-3. [ ] `scripts/compare_episodes.py` 작성: §3.1~3.4의 CLI(`--agent-counts`, `--fault-presets`, `--map-tiles`, `--seeds-per-cell`, `--tag`, `--out-dir`, `--execution-mode`, `--render-worst-n`, `--policy`, `--checkpoint`)와 출력 3종(`episodes.jsonl`/`summary.json`/`summary.csv`) + `grid.json`.
-4. [ ] 맵 크기 축과 체크포인트 `obs_mode` 호환성 사전 검증 — §0 정정에 따라 이제 "불일치 시 에러"가 아니라 "적합성 경고"(다른 맵 크기에서의 일반화는 별도 검증 필요)로 의미가 바뀐다.
-5. [ ] `expected_fault_events_nominal`(명목상 근사치로 표기)/`underpowered`(셀 전체 시드 합산 기준)/`high_variance` 플래그 계산·기록 + 관측된 실제 고장 이벤트 수·시점 기록.
-6. [ ] `strict_moves` 값과 `outcome`(success/truncated_horizon/fleet_lost) 플래그를 `episodes.jsonl`에 기록.
-7. [ ] 에이전트별 상태 점유는 N x 3 누적 카운터로 구현(단순 `np.bincount`가 아님).
-8. [ ] 방법 B(`path_after`) 재구성 실패 시 `[end]` 폴백을 감지해 `path_after_reconstruction_failed` 플래그로 남기고, 이동거리 필드명에 `_approx` 표기.
-9. [ ] 단위 테스트: 그리드 파싱, 프리셋 이름 검증(`*_PRESET_NAMES` 참조), 집계 함수(평균/표준편차), `obs_mode`/맵 크기 조합 경고, 최소 1개 셀에 대한 엔드투엔드 스모크(초소형 그리드·1시드·`max_episode_steps` 작게).
-10. [ ] 실측: 27셀 x 10시드 1회 전체 실행 시간(정책 선택·A* 비용 포함)을 재고 §3.2.1/§3.5의 추정치를 실측치로 갱신.
-11. [ ] `visualize_episode.py`에 `--fault-preset`/`--map-tiles`/에이전트 수 오버라이드와 `--stochastic` 재현을 위한 Torch RNG 시드 고정 추가(`--render-worst-n`을 쓸 경우 필수).
-12. [ ] (후속, v1 범위 밖) 셀별 시드 수 오버라이드 문법, 에이전트별 "마지막 기여 스텝" 지표(`discovery_share` 노출 필요), 이동거리 방법 A(`env.py` 카운터)로 전환 여부 재검토, `sim2d/presets.py`에 없는 `available_*_presets()`를 참조하는 `scripts/nb_settings.py::describe_options()`의 죽은 코드 정리(이 문서와 별개 이슈).
-13. [ ] `docs/large_scale/README.md` 색인에 이 문서 행 추가(완료 — 아래).
+1. [x] `episode_runtime.py` 생성: §2의 12개 함수 이동, `visualize_episode.py`가 명시적으로 재임포트.
+2. [x] `tests/test_visualize_episode.py`(31개, 초안의 "8개" 추정보다 늘어나 있었다) + `tests/test_env_legacy_equivalence.py` 재실행 — 전부 통과, 리팩터는 무해했다.
+3. [x] `scripts/compare_episodes.py` 작성: §3.1~3.4의 CLI(`--agent-counts`, `--fault-presets`, `--map-tiles`, `--seeds-per-cell`, `--tag`, `--out-dir`, `--execution-mode`, `--render-worst-n`, `--policy`, `--checkpoint`)와 출력 3종(`episodes.jsonl`/`summary.json`/`summary.csv`) + `grid.json`.
+4. [x] 맵 크기 축과 체크포인트 `obs_mode` 호환성 사전 검증 — "불일치 시 에러"가 아니라 콘솔 경고(적합성 미검증 안내)로 구현. `episodes.jsonl`에는 별도 필드를 추가하지 않았다(§3.4가 정의한 스키마에 없는 필드라 스키마를 벗어나지 않는 쪽을 택함).
+5. [x] `expected_fault_events_nominal`/`underpowered`(셀 전체 시드 합산 기준, `fault_preset="none"`은 제외)/`high_variance`(coverage 변동계수 > 0.15) 플래그 계산·기록 + `observed_fault_events`(실제 관측된 이벤트의 step/agent_id/kind/cause) 기록.
+6. [x] `strict_moves` 값과 `outcome`(success/truncated_horizon/fleet_lost)을 `episodes.jsonl`에 기록.
+7. [x] 에이전트별 상태 점유는 N x 3 누적 카운터(`status_counts[np.arange(n), agent_status] += 1`)로 구현.
+8. [x] 방법 B(`path_after`) 재구성 실패 감지: 맨해튼 거리 > 1인데 반환 경로 길이가 1이면 `path_after_reconstruction_failed=True`로 표시. 이동거리 필드는 `agent_travel_cells_approx`(`_approx` 접미사 포함).
+9. [x] 단위 테스트(`tests/test_compare_episodes.py`, 21개): 그리드 파싱 6개, 기대 이벤트 수 계산 2개, 집계 함수(평균/표준편차/high_variance/underpowered) 4개, CSV 왕복 1개, 엔드투엔드 스모크 1개(나머지는 각 함수의 경계 케이스).
+10. [x] 실측(전체 27x10=270 에피소드가 아니라 대표 표본 2개로 실측 — 전체 실행은 학습 예산 밖 시간이 걸려 이번엔 생략): trained 체크포인트 기준 (a) N=4·1x1맵·5시드 = 5.8초(에피소드당 약 1.2초, 평균 12스텝 만에 목표 커버리지 도달), (b) N=64·5x5맵(246x146)·2시드 = 46.3초(에피소드당 약 23초, obs_mode="map"이라 관측 텐서가 매우 커서 훨씬 느림 — §3.5가 우려한 그대로다). **27x10 전체 그리드 시간은 이 두 표본만으로 정확히 추정할 수 없다**(맵·에이전트 수 조합마다 비용이 크게 다르다) — 실제 캠페인 실행 전 전체 그리드로 한 번 더 재보길 권한다.
+11. [x] `visualize_episode.py`에 `--num-agents`/`--fault-preset`/`--map-tiles` 오버라이드와 `--stochastic` 재현을 위한 `torch.manual_seed(args.seed)` 추가. 수동 스모크로 확인(단위 테스트는 추가하지 않음 — 이 파일의 `main()` 자체가 기존에도 직접 테스트되지 않고 있었다).
+12. [ ] (후속, v1 범위 밖) 셀별 시드 수 오버라이드 문법, 에이전트별 "마지막 기여 스텝" 지표(`discovery_share` 노출 필요), 이동거리 방법 A(`env.py` 카운터)로 전환 여부 재검토, `sim2d/presets.py`에 없는 `available_*_presets()`를 참조하는 `scripts/nb_settings.py::describe_options()`의 죽은 코드 정리(이 문서와 별개 이슈), `--stress`(128대/collision·mixed 비교차 부가 셀) 플래그(§3.2가 언급했으나 v1 CLI에는 넣지 않음).
+13. [x] `docs/large_scale/README.md` 색인에 이 문서 행 추가(완료).
+
+## 7. 실행 확인 (2026-09-29)
+
+`--policy trained`로 실제 체크포인트를 다른 맵 크기(3x3, 148x88)에서 평가해보니 **coverage가 0.962(학습한 1x1)에서 0.846(미학습 3x3, 120스텝 horizon 도달)으로 떨어지는 실제 일반화 성능 저하가 관측됐다** — §0이 예견한 "아키텍처는 호환되지만 일반화는 별개 질문"이라는 구분이 실측으로 확인된 사례다. `--fault-presets shutdown_light`(N=4, 2시드)는 예상대로 `UNDERPOWERED` 플래그가 떴다(기대 이벤트 수 0.06 x 2 = 0.12 &lt; 5).
 
 ## 7. 이 문서의 검증 상태 (2026-09-28)
 

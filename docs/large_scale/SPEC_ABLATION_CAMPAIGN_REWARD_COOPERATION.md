@@ -1,0 +1,405 @@
+# 보상 스케일링 · 협업 보너스 학습 어블레이션 캠페인 설계 (Stage 3)
+
+브레인스토밍 5개 포인트 중 1번(보상 스케일링, [SPEC_REWARD_AGENT_COUNT_SCALING.md](SPEC_REWARD_AGENT_COUNT_SCALING.md))과
+2번(협업 신용 배분, `RELAY` 역할 보너스)의 설계를 실제 학습으로 검증하는 어블레이션 캠페인 명세다. 3번(다축 비교
+프레임워크)은 이 문서 작성과 같은 시점에 [SPEC_EPISODE_COMPARISON_FRAMEWORK.md](SPEC_EPISODE_COMPARISON_FRAMEWORK.md)로
+**설계는 나왔지만 아직 코드(`scripts/compare_episodes.py`)로 구현되지는 않았다** — 그 문서 자체의 체크리스트가
+"설계만, 아직 하나도 구현하지 않았다"고 명시한다. 따라서 이 캠페인은 지금 당장은 `evaluate()`/`MetricWriter`가
+이미 내는 지표만으로 축소된 비교를 쓰고, 부족한 부분을 6절에 공백으로 남긴다 — `compare_episodes.py`가
+구현되면 7절(교차-N 확인)과 6절의 공백 일부를 그 스크립트로 대체할 수 있다.
+
+## 0. 전제와 하드 규칙
+
+- 기본 인자 경로(신규 옵션 전부 꺼짐)는 항상 골든 기록과 바이트 단위로 동일해야 한다 — 이 문서의 모든 조건은
+  `--reward-json` 옵트인으로만 동작을 바꾼다.
+- 문헌은 원문(`archive/papers/`) 또는
+  이미 원문으로 검증된 이 프로젝트의 `docs/large_scale/REPORT_RELATED_WORK_*.md`만 인용한다.
+- **[2차 검토, 신규·필수] 순차 실행은 체크포인트 유실 문제를 해결하지 않는다.** `train.py`는
+  `--run-name`과 무관하게 항상 `checkpoints/best_masked_ippo_frontier.pth`/`last_masked_ippo_frontier.pth`
+  고정 경로에 저장한다(`train.py:821-825`). 동시 실행만 막으면 안전하다는 뜻이 아니다 — Phase 1의 18개 런과
+  Phase 2의 10개 런을 순서대로 돌려도, **각 런이 끝날 때마다 바로 앞 런의 체크포인트를 덮어쓴다.** 실행 한
+  번짜리 사전 백업(`backup_checkpoints()`)은 "캠페인 시작 직전의 상태"만 보호할 뿐, 캠페인 도중의 28개 런
+  각각을 보호하지 못한다 — 과거 사고를 부분적으로만 반복 방지하는 셈이다. 또한 "사소한 update 수의 스모크는
+  예외"라는 구분도 틀렸다 — 실제 사고를 일으킨 것 자체가 `eval_interval=1`인 2-update 스모크였다(어떤
+  `total_updates`든 평가가 한 번이라도 돌면 저장이 일어난다). **따라서 이 캠페인의 모든 학습 실행(스모크
+  포함)은 다음 절차를 따른다**: (1) 실행 직전 `backup_checkpoints()` 호출, (2) 실행이 끝나면 **그 런의
+  설정·시드·소스 커밋 해시로 이름 붙인 불변 경로**(예: `checkpoints/campaign/<run_name>_<git_short_hash>/`)로
+  `best`/`last` 파일을 즉시 이동 또는 복사하고 해시로 무결성 확인, (3) 이후 평가·분석은 이 불변 경로만
+  참조하고 `checkpoints/best_*.pth`(가변 별칭)는 참조하지 않는다. 이 절차가 구현되기 전에는 Phase 1/2를
+  시작하지 않는다.
+- 양자 확장(`QuantumRelayPolicy`)은 이 캠페인의 범위가 전혀 아니다.
+
+## 1. 실측 근거: 2026-09-22 런 (`runs/masked_ippo_frontier_20260922_115326/`)
+
+`config.json`: `num_agents=4, map 50x30(map_tiles 1x1), reward_preset=legacy, obs_mode=map, rollout_steps=128,
+ppo_epochs=4, minibatch_size=512, hidden_dim=96, max_episode_steps=120, eval_interval=25, num_eval_episodes=5,
+total_updates=2000, seed=7`.
+
+`train.log` 타임스탬프를 직접 읽었다(요약 인용 아님): 시작 `2026-09-22 11:53:26.156`, 마지막 eval(업데이트 2000)
+`2026-09-22 13:02:40.577`. 총 `4154.421`초, 업데이트당 평균 **2.0772초**(2000개 업데이트 기준 — "약 69분"과 일치).
+
+`metrics.csv`의 eval 행에서 coverage/reward의 수렴 곡선(업데이트→coverage, reward):
+
+| update | coverage | reward |
+|---:|---:|---:|
+| 25 | 0.927 | -16.73 |
+| 50 | 0.963 | 55.03 |
+| 100 | 0.962 | 62.13 |
+| 200 | 0.956 | 55.47 |
+| 300 | 0.966 | 65.18 |
+| 400 | 0.957 | 65.77 |
+| 600 | 0.960 | 66.26 |
+| 1000 | 0.960 | 66.48 |
+| 1200 | 0.967 | 67.14 |
+| 1600 | 0.965 | 66.95 |
+| 2000 | 0.964 | 66.68 |
+
+**해석**: coverage는 update 50 근처에서 이미 0.96대에 도달하고, reward는 update ~300~500 구간에서 플래토(65~67)에
+들어간 뒤 남은 1500개 업데이트 동안은 노이즈 수준(대략 ±1~2, 최대 폭 48→67은 update 25~125의 초기 불안정 구간에
+집중)으로만 흔들린다. 이 곡선은 `reward_preset=legacy`(v2가 아님)로 측정됐다는 점을 4절에서 다시 짚는다.
+
+## 2. `--reward-json` 메커니즘 확인 (`train.py`, `scripts/nb_settings.py`)
+
+- `PPOConfig.reward_json`(문자열) → `_json_overrides()`가 JSON object로 파싱 → `_presets.apply_overrides(reward, overrides)`가
+  `reward_preset`(예: v2) 위에 필드 단위로 덮어씀 → `validate_config()`가 **디렉터리·로그 파일을 만들기 전에** 이 전체 과정을
+  한 번 실행해 잘못된 필드명/값을 조기에 잡는다(`train.py:413`).
+- `TrainSettings.reward_overrides`(dict)는 `to_args()`가 `json.dumps(overrides, separators=(",",":"))`로 그대로
+  `--reward-json`에 넣는다(`scripts/nb_settings.py:218-221`) — 이 문서의 모든 Stage 1a 조건은
+  `TrainSettings.from_preset("legacy_4", reward_preset="v2", reward_overrides={...}, total_updates=..., seed=...)`
+  형태로 바로 실행 가능하다.
+- `team_scaling_mode`/`team_scaling_terms`는 `RewardConfig.__post_init__`에서 즉시 검증되고(`("none","inv_n","inv_sqrt_n")`,
+  `TEAM_SCALING_ELIGIBLE_TERMS`의 부분집합만 허용) `step()`의 4개 지점(`frontier_utility_coef`/`progress_coef`/
+  `social_margin_bonus`/`success_bonus`)에 이미 적용되어 있다(`env.py`, `SPEC_REWARD_AGENT_COUNT_SCALING.md` 3·4절) —
+  `env.py`를 다시 읽어 재확인했다(독립 재확인, 사전 결론 없이). **`team_scaling_mode="none"`이면
+  배율은 항상 1.0이라 계산에는 완전히 무동작이지만, `team_scaling_terms` 값 자체는 `none`일 때도 그대로
+  검증된다**(잘못된 항목을 넣으면 mode와 무관하게 즉시 `ValueError`) — "무동작"은 보상 계산 얘기지 입력
+  검증까지 건너뛴다는 뜻은 아니다(독립 검토로 재확인).
+
+## 3. Stage 1b(RELAY 보너스) 구현 공백 — 이번 캠페인의 선결 과제
+
+`env.py`를 직접 확인한 결과, RELAY 어블레이션은 **오늘 코드로 실행 불가능**하다:
+
+- `info["agent_role"] = resolve_agent_roles(...)`는 `self.relay_policy is not None`일 때만 채워진다
+  (`env.py:1554-1555`). `train.py`의 `make_env()`는 `MultiAgentExplorationEnv(...)` 생성자에 `relay_policy`를
+  **전혀 넘기지 않는다**(`train.py` 전체에 `relay` 문자열 0건, grep으로 확인). 즉 오늘 `train.py`로 돌리면
+  `AgentRole` 개념 자체가 `info`에 노출되지 않는다 — `ACTUATOR_FAILED` 로봇의 강제 릴레이조차 보이지 않는다.
+- 필요한 선결 구현(설계만 제시, 구현은 이 문서의 범위 밖 — Stage 1b 자체가 "결정만 완료, 미구현" 상태이므로):
+  0. **P0(사용자 재질문 필요, 독립 검토에서 지적됨)** 지금 `RELAY` 배정은 순수한 그래프 이론적 라벨이다 —
+     통신 그래프의 간선, 이동, 관측 공유를 전혀 게이팅하지 않는다(`env.py`의 `assigned_relay`는 정보 계산에만
+     쓰이고, `neighbor_obs="all"`이면 릴레이 여부와 무관하게 모든 이웃·전체 맵이 그대로 관측에 들어간다).
+     즉 `relay_bonus_coef`를 그냥 더하면 **"릴레이로 배정된 로봇에게 보너스를 준다"**는 되지만, 브레인스토밍
+     2번이 노리는 "역할을 맡느라 뭔가(탐사 기회 등)를 희생하는 로봇에게 보상한다"는 되지 않는다 — 지금 구조에서
+     RELAY 라벨은 그 로봇의 능력·정보량을 조금도 줄이지 않으므로 "희생"이 없다. P1~P4를 구현하기 전에
+     **RELAY 역할이 실제로 어떤 기능적 비용(이동 제약, 탐사 범위 축소, 관측 축소 등)을 지우는지**를 먼저
+     정해야 한다 — 아니면 이 어블레이션은 "아무 대가 없는 라벨에 보너스를 얹었더니 학습이
+     그 라벨을 좋아하게 됐다"는, 협업 신용 배분과 무관한 결과만 낼 위험이 있다.
+  1. **P1** `RewardConfig`에 `relay_bonus_coef: float = 0.0`(옵트인 신규 필드). `team_scaling_terms`가 다루는
+     "팀 합계가 N배 되는 항"과는 성격이 다르므로(원래도 "RELAY로 배정된 로봇 수"에만 비례해야 함)
+     `TEAM_SCALING_ELIGIBLE_TERMS`에는 넣지 않는다.
+  2. **P2** `env.py`의 `step()`에서 `resolve_agent_roles(status, d.assigned_relay)`가 `RELAY`로 표시하는 슬롯에
+     한해 `individual_discovery_coef`와 같은 자리(에이전트별 보상 배열)에 `relay_bonus_coef`를 더한다.
+     `d.assigned_relay` 계산(`_ensure_derived`, `step()` 최상단)이 보상 조립보다 먼저이므로 선후 관계 문제는 없다.
+  3. **P3** `train.py`에 `--relay-policy {none,greedy_cds}` 플래그를 추가하고 `make_env()`에서
+     `none→None`, `greedy_cds→_relay_policy.GreedyCDSPolicy()`로 매핑한다(현재 0건).
+  4. **P4** `comm_preset="ideal"`에서는 고장이 없는 N=4가 완전그래프를 이루므로 `GreedyCDSPolicy`의
+     `_greedy_cds`가 매번 **정확히 같은 로봇 1대**(차수 동률 시 최소 인덱스)를 고른다 — "가능성이 높다"가
+     아니라 결정론적으로 그렇다(독립 검토로 `_grow_dominating_set`/`_connect_clusters` 알고리즘까지
+     추적해 재확인). 역할 분담을 의미 있게 관찰하려면 `comm_preset="mesh"`(`comm_range=30.0`, 50x30 맵의
+     대각선은 약 58.3)가 최소한 필요하지만, 이것만으로 충분하다는 보장도 없다 — mesh에서도 컴포넌트가
+     완전그래프이거나 한 로봇이 허브가 되면 같은 퇴화가 재발하고, 컴포넌트가 로봇 1대뿐이면 아무도 배정되지
+     않는다(`relay_policy.py`, 컴포넌트별 독립 처리). N=4·comm_range=30 조합에서 릴레이 배정이 에피소드마다·
+     여러 로봇에 걸쳐 실제로 유의미하게 변화하는지는 **측정한 적이 없다** — 학습 예산을 쓰기 전에 무작위
+     정책으로 30~50스텝 굴려 `info["agent_role"]` 분포를 로그하는 사전 점검 스크립트로 먼저 확인해야 한다.
+
+**결론**: Stage 1b는 이 캠페인의 **Phase 3**로 분리하고, P1~P4가 구현·검증된 뒤에만 착수한다(사용자 사전
+승인 순서 A→B→C를 그대로 따름). Phase 1·2(Stage 1a, 보상 스케일링)는 오늘 코드로 바로 실행 가능하다.
+
+## 4. Phase 1 — Stage 1a 스크리닝 그리드 (오늘 바로 실행 가능)
+
+공통 베이스(`SCALE_PRESETS["legacy_4"]`에서 `reward_preset`만 `v2`로 교체 — legacy는 `progress_coef=0`,
+`social_margin_bonus=0`이라 토론 후보 항의 스케일링 효과 자체가 0이 되어 검증이 안 된다):
+`num_agents=4, map_tiles=1x1(50x30), obs_mode=map, neighbor_obs=all, aux_obs=False, execution_mode=grid,
+spawn_mode=random, rollout_steps=128, ppo_epochs=4, minibatch_size=512, hidden_dim=96, max_episode_steps=120,
+eval_interval=25, num_eval_episodes=5, lr=3e-4(기본값)`.
+
+| ID | 목적 | `team_scaling_mode` | `team_scaling_terms` | `--reward-json` |
+|---|---|---|---|---|
+| C0 | 기준선(현재 동작) | none(기본) | — | (플래그 생략) |
+| C0b | **통제군**: success_bonus 자체의 효과(스케일링과 무관) 격리 — MAPF 논문의 "완료 보너스 추가 시 악화" 경고 방향 확인 | none | — | `{"success_bonus":0.0}` |
+| C1 | inv_n × 확정 후보만 | inv_n | `("success_bonus",)`(기본값) | `{"team_scaling_mode":"inv_n"}` |
+| C2 | inv_sqrt_n × 확정 후보만 | inv_sqrt_n | `("success_bonus",)`(기본값) | `{"team_scaling_mode":"inv_sqrt_n"}` |
+| C3 | inv_n × 토론 후보 포함 전체 | inv_n | 확정+토론 후보 4개 전부 | `{"team_scaling_mode":"inv_n","team_scaling_terms":["success_bonus","frontier_utility_coef","progress_coef","social_margin_bonus"]}` |
+| C4 | inv_sqrt_n × 토론 후보 포함 전체 | inv_sqrt_n | 확정+토론 후보 4개 전부 | `{"team_scaling_mode":"inv_sqrt_n","team_scaling_terms":["success_bonus","frontier_utility_coef","progress_coef","social_margin_bonus"]}` |
+
+**시드**: `7, 13, 29`(3개). 근거: 이 랩의 "1-seed로 결론 내지 않는다" 관행과 예산(4.2시간, 8절) 사이의 절충 —
+스크리닝은 confirm으로 넘길 후보를 거르는 것이 목적이라 confirm보다 적은 시드를 쓴다.
+
+**`total_updates=400`**: 1절 곡선에서 reward가 update ~300~500 구간에 이미 플래토에 들어가고 이후
+1500개 업데이트는 노이즈 수준 변동만 보이기 때문. **단, 이 근거는 독립 검토로 두 가지가 확인되면서
+약해졌으므로 파일럿을 "권고"가 아니라 필수로 올린다.**
+
+1. `ppo_update()`의 학습률·엔트로피 계수는 `update_idx`가 아니라 `update_idx / cfg.total_updates`(진행률)로
+   스케줄링된다(`train.py`, `frac = 1 - (update_idx-1)/total_updates`). 즉 **`total_updates=400`으로 잡은
+   런은 2000짜리 런의 앞 400스텝을 잘라낸 것이 아니라, 400스텝 안에 학습률·엔트로피가 전부 감쇠하도록
+   완전히 다른 스케줄로 도는 별개의 런이다**(재계산: 2000-스케줄 기준 update 400 시점의 lr은
+   0.00024, 반면 400-스케줄 런은 업데이트 400에서 이미 lr 0.00003까지 다 감쇠해 있다). 1절의 "update
+   300~500에서 플래토"라는 관찰은 2000-스케줄 런 안에서 나온 것이라, 400-스케줄로 새로 도는 런이 같은
+   지점에서 같은 모습으로 플래토에 들어간다는 보장이 없다.
+2. 같은 2000-스케줄 런에서 `steps`(에피소드 길이, 효율성 지표)는 update ~400 부근(약 20.7스텝)에서
+   update 1100~1200(약 11.8스텝)까지 **꽤 크게 계속 줄어든다** — reward/coverage는 일찍 평평해져도
+   행동 자체(더 짧은 경로로 커버리지 달성)는 한참 더 개선된다는 뜻이다. 400업데이트 스크리닝이 reward/coverage
+   기준으로는 "플래토"처럼 보여도 steps 기준으로는 아직 수렴 전일 수 있다는 caveat을 남긴다.
+
+**따라서 그리드 실행 전 파일럿(seed=7, C0, v2 프리셋, 400 업데이트 그대로 — 스케줄까지 같아야 비교가 되므로
+500이 아니라 실제 스크리닝과 동일한 400으로 돈다, ~13.9분)을 반드시 먼저 실행**해 이 조건에서 reward/coverage가
+실제로 안정 구간에 들어가는지, steps가 조건 간 비교에 영향을 줄 만큼 계속 변하고 있지는 않은지 확인한다.
+
+**[2차 검토, 신규] 같은 스케줄-결합 문제가 Phase 2의 1200-update 확인 런에도 그대로 적용된다** —
+`total_updates`가 바뀌면 lr/엔트로피 스케줄 전체가 다시 잡히므로(위 근거 1), 1절의 2000-update 곡선에서
+관찰한 "update 1200~2000 구간은 노이즈 수준"이라는 근거는 **1200-스케줄로 새로 도는 confirm 런에 그대로
+적용되지 않는다.** Phase 1 파일럿과 별개로, confirm 승격이 일어나면 **1200-update 파일럿(seed=7, 승격
+조건, ~41.5분)도 확인 없이 곧바로 5-seed 확인 실행에 들어가지 않는다** — 시간·자원이 부족하면 최소한 이
+사실을 8절의 예산·한계에 명시한다.
+
+**[2차 검토, 신규] 실행 전 소스 스냅샷을 고정한다.** "오늘 코드로 바로 실행 가능하다"는 이 문서의
+전제는 **현재 미커밋 상태의 워킹트리**를 가리킨다(`RewardConfig.team_scaling_mode`/`team_scaling_terms` 등이
+아직 커밋되지 않았다). 0단계가 제안한 격리된 스크래치 디렉터리에서 **깨끗한 체크아웃**으로 캠페인을 돌리면
+이 기능 자체가 빠진 채로 실행될 위험이 있다 — 캠페인 실행 전 (a) 이 기능을 먼저 커밋하거나, (b) 정확히 이
+워킹트리 상태(커밋 해시 + `git status --short` dirty diff)를 실행 환경에 복사해 쓰는지 확인한다. 어느
+쪽이든 §0의 "런별 불변 체크포인트" 절차에 소스 상태(커밋 해시/diff)도 함께 기록한다.
+
+**실행 명령 예시**(C1, seed 7):
+
+```
+python train.py --num-agents 4 --map-tiles 1x1 --obs-mode map --neighbor-obs all \
+  --reward-preset v2 --fault-preset none --comm-preset ideal --execution-mode grid \
+  --spawn-mode random --total-updates 400 --rollout-steps 128 --ppo-epochs 4 \
+  --minibatch-size 512 --hidden-dim 96 --eval-interval 25 --num-eval-episodes 5 \
+  --seed 7 --run-name reward_ablation_C1_seed7 --reward-json "{\"team_scaling_mode\":\"inv_n\"}"
+```
+
+다른 조건·시드는 `--reward-json`과 `--seed`/`--run-name`만 표의 값으로 바꾼다(C0은 `--reward-json` 자체를 생략).
+
+## 5. Phase 2 — 확인(confirm) 실행
+
+**독립 검토로 아래 규칙 전체를 다시 썼다 — 원래 초안은 (a) eval reward로 승격 조건을 고르는데
+success_bonus 자체가 조건마다 다른 값(35/0/8.75/17.5)으로 eval reward에 그대로 더해지므로 "더 나은 탐사"가
+아니라 "더 큰 보상 정의"를 승격시킬 위험이 있었고, (b) 5절의 "승격 없음=차이 없음"과 6절의 "겹치면 판정
+불가"가 서로 모순이었다. 두 문제를 아래처럼 고친다.**
+
+- **승격 1차 기준은 eval reward가 아니라 eval coverage로 바꾼다.** coverage는 보상 가중치와 무관하게
+  "지도를 얼마나 덮었는가"만 재는 과제 성능 지표라 조건 간 비교가 왜곡되지 않는다(`evaluate()`가 별도
+  reward_config 없이 학습에 쓴 것과 같은 `cfg`로 eval env를 만든다는 것을 `train.py`에서 재확인 —
+  eval reward는 학습에 쓴 보상 함수 그대로 다시 합산한 값이라 조건마다 잣대가 다르다). eval reward는 "학습이
+  실제로 진행되고 있는가"를 보는 진단용 2차 지표로만 쓰고, 승격 판단에는 쓰지 않는다.
+- **[2차 검토, 신규 반영] coverage 단독 승격도 조작 가능하다 — 종료 조건 때문이다.** 에피소드는
+  coverage가 `target_coverage=0.95`에 도달하는 즉시 종료된다(`train.py:42`, `env.py:796-801`). 따라서 "성공한
+  에피소드들" 사이에서 "최종 coverage가 더 높다"는 게 "더 나은 탐사"가 아니라 마지막 스텝에서 더 크게
+  오버슈트했을 뿐일 수 있다 — 오히려 더 적은 스텝으로 끝낸 정책이 실질적으로 더 나을 수 있다. 실측 데이터
+  자체가 이를 보여준다: update 1425는 coverage 0.9736(14.0스텝), update 2000은 coverage 0.9637이지만
+  **10.6스텝으로 더 빨리 끝났다**(`metrics.csv:1483,2081`). 따라서 승격 판단은 coverage 단독이 아니라
+  **coverage(성공 기준 충족 여부) + steps(달성 소요 시간) + collisions를 함께 제약**해야 한다: 두 조건 모두
+  coverage 목표를 달성했다면 steps가 짧은 쪽을, coverage 자체가 다르면 coverage를 우선하되 steps 차이가
+  크면(예: paired steps 차이의 부호가 coverage 차이와 반대) 판정을 "판정 불가"로 보류한다. 이 규칙은 §6에서
+  정확한 절차로 정의한다.
+- **판정은 조건-간 독립집단 비교가 아니라 시드별 짝지은 차이(paired difference)로 한다.** 모든 조건·모든
+  시드가 같은 시드값 집합(예: 7/13/29)을 쓰므로(4절), 시드 7의 C1 런과 시드 7의 C0 런은 같은 초기 가중치·
+  같은 환경 RNG·같은 eval 에피소드 5개(`train.py`의 `evaluate()`에서 확인: eval 리셋 시드가
+  `cfg.seed + 10000 + ep`라 조건이 달라도 `cfg.seed`가 같으면 매 체크포인트 정확히 같은 5개 시나리오를 되풀이
+  한다)에서 갈라진 쌍이다. 조건별로 독립적인 mean±std 구간을 따로 구해 겹침을 보는 것보다, 시드마다
+  `Δ(seed) = coverage(조건, seed) − coverage(C0, seed)`를 먼저 구하고 그 Δ들의 mean±std를 보는 쪽이 짝지은
+  변동을 상쇄해 훨씬 정밀하다 — 6절에서 이 방식으로 다시 정의한다.
+- **승격 조건**: `mean(Δcoverage) > 0`이고 `[mean(Δ) − std(Δ), mean(Δ) + std(Δ)]` 구간이 0을 포함하지 않을 때만
+  승격 후보로 본다(방향까지 명시 — 원래 "겹치지 않으면 승격"은 방향을 안 봐서 더 나빠진 조건도 통과할 수
+  있었다). 후보가 여럿이면 `mean(Δcoverage)`가 가장 큰 조건 1개만 승격한다.
+- 승격 조건이 없으면(모든 조건의 구간이 0을 포함) — **"이 캠페인의 예산 안에서는 차이를 구분하지 못했다"로
+  기록하고 Phase 2를 생략한다.** 이는 "조건들이 동등하다"는 과학적 결론이 아니라 자원 배분상의 정지 규칙이다
+  (n=3 스크리닝은 애초에 차이를 확정하기보다 후보를 거르기 위한 것 — 5절/6절의 모순을 없애기 위해 이 구분을
+  명시한다). 결과를 보고할 때도 이 구분을 그대로 전달한다.
+- 승격 시: `{C0, 승격조건}` × **완전히 새로운 5 seed** `{101,103,107,109,113}` × `total_updates=1200`(2000이
+  아님 — 1절 표에서 update 1200~2000 구간이 66.2~67.1 사이 노이즈 수준 변동만 보여 마지막 800개 업데이트가
+  결론을 바꾸지 않는다; 8절 참고). **스크리닝에 쓴 7/13/29를 confirm에 재사용하지 않는다** — 그 시드들은
+  이미 승격 여부를 정하는 데 쓰였으므로 같은 시드로 다시 "확인"하면 승격 결정에 쓰인 증거를 스스로 재확인하는
+  순환 논증(선택 편향)이 된다(검토 지적 — 이 랩이 이미 겪은 "사후 문턱 재정의류" 편향과 같은 계열의 위험).
+- C0b(통제군)는 Phase 1 스크리닝 결과만으로 MAPF 논문 경고([REPORT_RESEARCH_POSITIONING.md](REPORT_RESEARCH_POSITIONING.md)
+  §3-3, arXiv:2509.22130 — "팀 전원 완료 시 +20 보너스 추가 후 성능 악화") 방향성 판단에 충분하다고 보고
+  기본적으로 confirm에서 제외한다. 단, 스크리닝에서 C0b의 Δcoverage 구간이 0을 포함하면(판정 불가) confirm에
+  포함한다 — 이 경우 8절의 예산이 늘어난다.
+
+## 6. 비교 방법 (시드별 짝지은 차이의 mean ± std)
+
+- **1차 지표(승격 판단용)**: eval coverage **와** eval steps(§5의 조작-가능성 정정에 따라 둘을 함께 본다).
+  confirm(1200 업데이트) 기준 마지막 5개 eval 체크포인트(update 1100, 1125, 1150, 1175, 1200)의 평균을 그
+  시드의 대표값으로 삼는다. 스크리닝(400 업데이트)은 마지막 2개 체크포인트(update 375, 400)로 같은 절차를
+  쓴다.
+- **비교 절차(paired)**: 조건마다, 그리고 시드마다 위 대표값을 구한 뒤 `Δcoverage(seed)`와 `Δsteps(seed)`를
+  각각 계산한다(조건 대표값 − C0 대표값, 같은 시드끼리). 조건의 성과는 `mean(Δ) ± std(Δ)`(시드에 대한
+  평균·표준편차, ddof=1)로 보고한다 — **이 `std`는 포멀한 신뢰구간이 아니라 소표본(n=3~5) 스크리닝용 서술
+  통계일 뿐이며, 문서·보고서 어디에서도 "95% 신뢰구간"처럼 통계적 보증이 있는 것처럼 표현하지 않는다**(검토
+  지적). 5절의 승격 기준이 `Δcoverage`를 1차로, `Δsteps`를 제약 조건으로 쓴다.
+- **2차 지표(진단용, 승격 판단에는 안 씀)**: eval reward(보상 함수 자체가 조건마다 달라 절대값은 비교 불가 —
+  "학습이 발산하지 않았는지"만 확인), `invalid_goals`, `collisions`.
+- **n=3~5의 한계와 "판정 불가"의 정확한 의미**: 포멀한 유의성 검정(t검정 등)의 p-value는 과신하지 않는다 —
+  이 랩이 과거에 반복한 "1-seed 결론", "사후 문턱 재정의" 실수 패턴을 되풀이하지 않기 위한 보수적 기준이다.
+  `mean(Δ)±std(Δ)` 구간이 0을 포함하면 "판정 불가(추가 시드 필요)"로 명시하고 임의로 승/패를 가르지 않는다.
+  **다만 "판정 불가"를 "조건들이 동등하다"로 오독해서는 안 된다 — 일관되게 나쁜 방향(모든 시드에서 음수인
+  Δ)인데 표준편차가 커서 구간이 0을 포함하는 경우는 "이 휴리스틱 기준으로 이미 나쁜 징후가 관측됐다"는 뜻이지
+  "구분이 안 됐다"는 뜻이 아니다**(검토 지적) — 보고서는 이 둘을 구분해서 기록한다.
+- **confirm 시드의 독립성 한계**: `evaluate()`의 eval 리셋 시드는 `cfg.seed + 10000 + ep`다(`train.py:662`).
+  새 confirm 시드 `{101,103,107,109,113}` x eval 에피소드 5개(`ep=0..4`)는 학습 시드는 전부 다르지만,
+  **eval 시나리오 자체는 25개 슬롯 중 17개만 서로 다르다**(일부 `seed+10000+ep` 조합이 겹침) — 완전히
+  독립적인 25개 시나리오가 아니라는 점을 감안해 결과를 해석한다.
+- **C3/C4가 켜는 나머지 3개 스케일링 항목은 success_bonus만큼 테스트되지 않았다**: `tests/test_env_features.py`의
+  팀스케일링 테스트(1139~1177행)는 `success_bonus`만 직접 검증한다 — `frontier_utility_coef`/`progress_coef`/
+  `social_margin_bonus`의 스케일링 적용 경로는 구현은 존재하지만(`env.py`) 이 세 항목에 대한 전용 회귀
+  테스트는 아직 없다. C3/C4 결과를 해석하거나 커밋을 정리할 때 이 격차를 명시한다.
+- **이번 캠페인이 다루지 못하는 축(Stage 2 부재로 인한 공백)**: (a) 에이전트 수를 바꿔가며 팀 총합 보상이
+  실제로 불변해지는지 보는 교차-N 검증(7절, 별도 캠페인), (b) 로봇별 실제 이동거리 — `evaluate()`(`train.py`)를
+  직접 읽었으나 `reward/coverage/steps/invalid_goals/collisions`만 반환하고 거리 필드 자체가 없다(코드 확인,
+  브레인스토밍 3번이 요구하는 지표이지만 현재 계측되지 않음), (c) 고장 상태 축(이번 캠페인은 `fault_preset=none`
+  고정).
+
+## 7. Phase 2.5 — 교차-N 확인 (재학습 없이 먼저, 재학습은 선택)
+
+목적은 그대로다: 승격된 스케일링 설정이 브레인스토밍 1번의 원래 취지("에이전트가 많아질수록 인색해져야
+한다")를 실제로 달성하는지 N=4 대 다른 N으로 비교. 다만 [SPEC_EPISODE_COMPARISON_FRAMEWORK.md](SPEC_EPISODE_COMPARISON_FRAMEWORK.md)
+§0이 확인한 사실(`model.py`의 `MARLActorCriticMasked.__init__`은 `num_agents`를 받지 않는 완전 합성곱·파라미터
+공유 정책이라 배치 차원(에이전트 수)에 자유롭다 — `model.py`를 다시 읽어 독립적으로 재확인함)
+덕분에, **재학습 없이 N=4로 학습한 체크포인트를 그대로 N=16에서 평가만 하는 제로샷 검증이 먼저 가능하다.**
+(**정정, 2차 검토**: 이전 초안은 여기서 "`obs_mode="map"` 체크포인트는 맵 크기를 못 바꾼다"고 썼으나
+이는 틀렸다 — `model.py`는 완전 합성곱이라 맵 크기 자체는 아키텍처 제약이 아니다. 이 문단이 다루는 것은
+**에이전트 수** 축만 바꾸는 것이므로 애초에 맵 크기와는 무관하며, `num_agents=16`으로 바꿔도 `map_tiles`는
+그대로 1x1(50x30) 두는 것이 맞다 — 정정 대상은 "맵을 못 바꾼다"는 근거였지, "여기서는 맵을 안 바꾼다"는
+설계 자체가 아니다.)
+
+- **Phase 2.5a(권고, 거의 무료)**: Phase 2 승격 체크포인트(및 C0 체크포인트, 비교 기준)를 `num_agents=16`으로
+  바꿔 `evaluate()`류 추론만 돌린다(학습 없음 — PPO 갱신 없이 순전파만, 초 단위~분 단위). **[2차 검토,
+  중요 정정] "팀 총합이 N과 무관하게 유지되는가"는 coverage/eval reward를 그대로 비교해서는 검증할 수 없다.**
+  `evaluate()`(`train.py:678`)는 `mean(rewards)`를 로그하지 `sum(rewards)`가 아니다 — `success_bonus=35`에
+  `inv_n`을 적용하면 팀 총합은 N=4든 16이든 35로 같지만, 로그되는 평균값은 8.75 대 2.1875로 다르게 찍힌다.
+  게다가 episode reward에는 스케일링 대상이 아닌 항(`env.py:754-801`의 나머지 항)도 섞여 있고 궤적 자체도
+  달라진다 — 유사한 총 reward가 나와도 불변성의 증거가 아니고, 다른 reward가 나와도 반증이 아니다. 이 검증을
+  실제로 하려면 **스케일링 대상 항(예: `success_bonus`)의 팀 합계를 별도로 집계**하고, N=4/16 각각에서 그
+  합계가 비슷한지를 직접 비교해야 한다(에이전트별 평균이나 episode reward 총합이 아니라). 또한 이 불변성은
+  "장애 없음" 전제에서 유도된 것이다 — `env.py:803`이 스텝 시작 시 이미 실패한 에이전트의 보상 슬롯을 0으로
+  지우는데, 스케일링 나눗셈은 여전히 설정된 N으로 하므로, 장애가 섞이면 같은 불변성이 그대로 성립하지 않는다
+  (고장 상태 축은 이번 캠페인 범위 밖이지만, Stage 2/C와 결합할 때 재확인이 필요하다). coverage는 "N=16에서
+  처음부터 학습했을 때도 똑같이 잘 수렴하는지(학습 가능성)"를 보는 별개의 질문으로만 쓴다 — 이것도 원래
+  검증하지 못하는 것으로 명시돼 있었다. `scripts/compare_episodes.py`(위 문서, 아직 미구현)가 완성되면 이
+  제로샷 스윕을 그 스크립트로 대체할 수 있다(에이전트 수 축이 바로 그 스크립트의 핵심 그리드 축이다).
+- **Phase 2.5b(선택, 비용 큼): N=16에서 처음부터 재학습.** 학습 가능성까지 확인하려면 필요하지만, N=16
+  학습의 업데이트당 wall-clock은 **실측치가 없다**. [REPORT_SCALE_BENCHMARK.md](REPORT_SCALE_BENCHMARK.md)의
+  `env.step()`만의 처리량으로 거칠게 추정하면 grid/map 4대→16대가 491→220 step/s(약 2.2배 느림)이지만, 이는
+  ①구 250x150 지도 기준(현재 246x146과 다름, 다만 map_tiles=1x1인 4대 설정 자체는 지도 크기 변경의 영향
+  밖), ②`env.step()`만 잰 값이라 PPO 갱신(배치 크기 = rollout_steps×N이 4배)의 순전파·역전파 비용 증가는
+  포함하지 않는다 — 실제 업데이트당 시간은 이 2.2배보다 클 수 있다. **추정치이지 측정치가 아니다.** 실행 전
+  반드시 50~100업데이트 타이밍 보정런으로 실측 s/update를 구한 뒤 이 단계의 예산을 다시 계산한다.
+- 2.5a는 비용이 거의 없으므로 여유가 되면 8절 예산에 추가해도 좋지만(수 분~수십 분 수준), 2.5b는 별도
+  캠페인으로 분리하고 8절의 예산(11.1시간)에는 포함하지 않는다.
+
+## 8. 총 예상 wall-clock과 축소안
+
+단일 GPU 순차 실행 기준(2.0772초/업데이트, 1절 실측):
+
+| 단계 | 조건 수 | 시드 | 업데이트 | 런 수 | 시간 |
+|---|---:|---:|---:|---:|---:|
+| Phase 1 | 6 | 3 | 400 | 18 | 6×3×400×2.0772s = 14,956s ≈ **4.15시간** |
+| Phase 2 | 2(C0+승격1) | 5 | 1200 | 10 | 2×5×1200×2.0772s = 24,926s ≈ **6.92시간** |
+| **합계** | | | | **28런** | **≈ 11.1시간** |
+
+**독립 검토가 이 절의 산수를 다시 계산해 오류를 잡았다** — 원안(Phase 2를 2000 업데이트 그대로
+5seed×2config로 돌리면 2×5×2000×2.0772s=41,544s≈**11.54시간**, Phase 1 4.15시간을 더하면 **≈15.69시간**)
+대비 **약 29%(1-11.08/15.69) 축소**다. 초안에 있던 "17.3시간/21.5시간/48%"는 Phase 2 원안을 3-config
+(C0+통제군+승격1)로 잘못 계산한 값이 남아 있던 산수 오류였다(2-config 대비만 8절 표와 일치) — Phase 2만 놓고
+보면 40% 절감(1200/2000)은 원래 맞다.
+
+**C0b가 스크리닝에서 판정 불가로 나와 confirm에 포함되는 경우**(5절): 3-config(C0+C0b+승격1) × 5 seed ×
+1200 업데이트 = 15런 = 3×5×1200×2.0772s = 37,390s ≈ **10.39시간**, Phase 1과 합쳐 **≈14.54시간**.
+
+추가로 줄여야 하면:
+
+- (a) Phase 1에서 토론 후보 조건(C3/C4)을 1차 스크리닝에서 빼고, C1/C2 중 승격된 스케일링 함수에 한해서만
+  "토론 후보 포함 여부"를 2차로 추가 테스트(조건 6개→4개, Phase 1을 4.15→2.77시간으로 축소).
+- (b) Phase 1 시드 3→2 — **비권고**: mean±std 신뢰도가 급격히 떨어지고 이 랩이 이미 겪은 1-seed류 실수와
+  같은 방향의 위험.
+- (c) ~~GPU 2개 이상 병렬화~~ — **독립 검토로 안전하지 않음이 확인됨**: `train.py`는 `--run-name`과
+  무관하게 항상 고정 경로 `checkpoints/{best,last}_masked_ippo_frontier.pth`에 저장한다(`train.py:821-825`,
+  3절의 "알려진 사고"와 같은 근본 원인). 같은 머신에서 두 런을 동시에 돌리면 서로의 체크포인트를 덮어써
+  두 런 다 `evaluate()`가 저장하는 "best" 가중치가 오염된다. `--run-name`은 `runs/`와 `logs/`만 분리하지
+  `checkpoints/`는 분리하지 않는다. 병렬화하려면 (i) `train.py`에 체크포인트 출력 경로를 받는 플래그를
+  먼저 추가하거나, (ii) 저장소를 런마다 별도 워킹 디렉터리(예: `git worktree`)로 복제해 완전히 격리해야
+  한다 — 둘 다 이 문서의 범위 밖이라, **이번 캠페인은 단일 GPU 순차 실행을 기본 가정으로 둔다.**
+
+## 9. 실행 체크리스트
+
+1. [ ] **(필수, 신규)** 소스 스냅샷 고정: team_scaling 기능 커밋 또는 정확한 워킹트리 상태(커밋 해시+dirty
+   diff)를 실행 환경에 복사해 쓰는지 확인(§4 정정).
+2. [ ] **(필수, 신규)** 런별 불변 체크포인트 보존 절차(§0 정정 — `checkpoints/campaign/<run_name>_<hash>/`
+   로 즉시 이동/복사 + 해시 검증) 구현·확인. 이게 없으면 Phase 1/2를 시작하지 않는다.
+3. [ ] **(필수, 4절)** v2 프리셋 파일럿 1회(seed 7, C0, **400 업데이트** — 스크리닝과 같은 스케줄) 실행,
+   reward/coverage 안정화와 steps 잔여 변화 확인
+4. [ ] 학습 실행 전 `scripts/nb_utils.backup_checkpoints()` 호출 확인(3절 참고 사고 재발 방지) — 매 런마다
+   2번 절차와 함께 수행
+5. [ ] Phase 1: 6조건 × 3seed(7,13,29) = 18런 순차 실행(8절 — 병렬화 금지, 체크포인트 경로 충돌), 결과
+   (마지막 2개 eval 평균, coverage+steps) 집계
+6. [ ] 6절(paired Δcoverage, Δsteps 제약) 기준으로 승격 조건 결정 — 없으면 5절대로 Phase 2 생략하고
+   "판정 불가"(vs "일관되게 나쁨"을 구분해) 보고
+7. [ ] **(필수, 신규)** 승격 시 Phase 2 착수 전 1200-update 파일럿(seed 7, 승격 조건) 먼저 실행해 스케줄
+   재확인(§4 정정)
+8. [ ] Phase 2: 승격 시 2configs × **새 5seed(101,103,107,109,113)** × 1200업데이트 = 10런(C0b 포함 시 15런,
+   8절 참고)
+9. [ ] 결과를 `docs/large_scale/REPORT_*.md`로 정리(이 문서 범위 밖, 별도 산출물) — mean±std를 신뢰구간처럼
+   표현하지 않는다(6절)
+10. [ ] Stage 1b는 P0(3절 — RELAY 라벨의 기능적 비용 정의)부터 다시 정한 뒤 P1~P4 구현 착수
+    (A→B→C 순서 유지, 이 캠페인과는 별도 단계)
+11. [ ] (선택) Phase 2.5는 별도 캠페인으로 타이밍 보정 런부터 시작 — 2.5a는 팀 총합(스케일링 대상 항만)을
+    직접 집계해서 비교(6절/7절 정정, `episode reward`나 `coverage` 비교로 대체하지 않는다)
+
+## 10. 근거 문서
+
+- [SPEC_REWARD_AGENT_COUNT_SCALING.md](SPEC_REWARD_AGENT_COUNT_SCALING.md) — team_scaling 설계 원본
+- [SPEC_EPISODE_COMPARISON_FRAMEWORK.md](SPEC_EPISODE_COMPARISON_FRAMEWORK.md) — 다축 비교 프레임워크 설계(Stage 2, 설계만·미구현), 7절의 제로샷 교차-N 근거(`model.py`)
+- [REPORT_RESEARCH_POSITIONING.md](REPORT_RESEARCH_POSITIONING.md) §3 — success_bonus 위험 신호(MAPF 논문)
+- [REPORT_RELATED_WORK_COOPERATION_CREDIT.md](REPORT_RELATED_WORK_COOPERATION_CREDIT.md) — RELAY 보너스 방향의 문헌 근거
+- [REPORT_SCALE_BENCHMARK.md](REPORT_SCALE_BENCHMARK.md) — N별 처리량(구 지도 기준, 7절의 거친 추정에만 사용)
+- `runs/masked_ippo_frontier_20260922_115326/{config.json,metrics.csv,train.log}` — 1절의 실측 근거 원본
+- `train.py`, `scripts/nb_settings.py`, `env.py`, `sim2d/relay_policy.py` — 2·3절의 코드 확인 원본
+
+## 11. 독립 검토 반영 기록
+
+이 초안은 발행 전 독립 검토를
+한 차례 거쳤다. 감사는 이 문서를 신뢰하지 않고 `env.py`/`train.py`/`sim2d/presets.py`/`sim2d/relay_policy.py`/
+`runs/.../train.log`/`metrics.csv`를 직접 다시 읽어 감사 요청 항목 8개(RELAY 공백, team_scaling 무동작 범위,
+legacy/v2 계수, evaluate() 거리 미계측, wall-clock 재계산, `--reward-json` 유효성, ideal/mesh 퇴화, 설계 전반
+판단)를 재검증하고, 감사 자신의 별도 "추가 발견" 항목으로 이 문서가 스스로 지적하지 못한 결함을 더 찾아냈다.
+아래는 감사가 찾은 것과 이 문서에 반영된 결과의 대응표다(요약만
+기록한다).
+
+| 감사 지적 | 반영 |
+|---|---|
+| 1~4번(RELAY 공백, team_scaling 무동작 범위, legacy/v2 계수, evaluate() 거리 미계측) | **CONFIRMED/PARTIALLY-CORRECT** — 원 서술이 대체로 맞았음을 확인, 2절에 "무동작은 계산 얘기지 검증까지 건너뛰는 게 아니다" 한 문장만 보강 |
+| 5번: Phase 2 원안 대비 절감률 "48%"가 산수 오류(3-config 값이 섞여 들어감) | 8절 수치를 29%(2-config 기준, 15.69h→11.08h)로 정정, C0b 포함 시나리오(14.54h)를 새로 추가 |
+| 7번: `comm_preset="ideal"`에서 릴레이 1대 수렴이 "가능성이 높다"가 아니라 결정론적 | 3절 P4를 "결정론적으로 그렇다"로 정정 |
+| 8-a: eval reward로 승격 조건을 고르면 success_bonus 크기 차이 자체가 순위를 좌우(조건마다 승격 잣대가 다름) | 5·6절 전면 재작성 — 1차 지표를 eval coverage로 교체, reward는 진단용으로 강등 |
+| 8-b: `total_updates`가 lr/entropy 스케줄 자체를 바꾸므로 400업데이트 런은 2000업데이트 런의 앞부분이 아님, steps 지표는 update 400 이후에도 계속 개선 | 4절에 스케줄 결합 설명과 파일럿을 "필수"로 격상, steps 잔여개선 caveat 추가 |
+| 8-c: 5절(승격 없음=차이 없음)과 6절(겹치면 판정 불가)이 서로 모순 | 5절에서 "승격 없음"을 과학적 결론이 아니라 예산상 정지 규칙으로 재정의해 모순 해소 |
+| 8-d: eval 시드가 조건마다 동일(같은 5개 시나리오 반복)한데 독립집단 mean±std로 비교해 짝지은 정보를 버림, confirm이 스크리닝 시드를 재사용해 선택 편향 위험 | 6절을 시드별 짝지은 차이(Δcoverage) 방식으로 전면 교체, 5절에서 confirm 시드를 전부 새 시드(101,103,107,109,113)로 교체 |
+| 8-e(P0급): RELAY 라벨이 통신·이동·관측을 전혀 게이팅하지 않아 "역할 수행의 대가"가 없음 — Stage 1b가 라벨에만 보너스를 주는 꼴이 될 위험 | 3절에 P0(재결정 필요 항목)로 신설 |
+| 8-f: `--run-name`이 `checkpoints/{best,last}_masked_ippo_frontier.pth`를 분리하지 않아 병렬 실행 시 체크포인트 충돌(3절의 알려진 사고와 같은 근본 원인) | 8절 (c)의 "GPU 병렬화" 제안을 철회하고 위험 설명으로 교체, 단일 GPU 순차 실행을 기본 가정으로 명시 |
+
+감사가 다루지 않은 부분(문서 구조·표현, 0·1·3·7·9·10·11절의 서술 자체)은 이번 정정에 포함하지 않았다.
+
+**후속 2차 감사(2026-09-28)**: 이
+문서 + 나머지 4단계 전체를 대상으로 한 **교차-단계(cross-stage) 통합 감사**를 진행했다(감사에서
+`env.py`/`train.py`/`sim2d/relay_policy.py`/`SPEC_REWARD_AGENT_COUNT_SCALING.md` 등을 직접 재확인). 이번에
+새로 찾아 위 절들에 반영한 것: (1) coverage 단독 승격이 조기 종료 때문에 조작 가능함(5절, 실측
+update 1425 vs 2000 사례로 확인) — steps를 제약 조건으로 추가, (2) Phase 2.5a의 "팀 총합 불변" 검증이
+`evaluate()`의 `mean(rewards)` 로그로는 성립하지 않음(7절) — 스케일링 대상 항의 팀 합계를 별도 집계하도록
+수정, (3) **순차 실행이 체크포인트 유실을 막지 못함**(0절, 28개 런이 전부 같은 경로를 씀) — 런별 불변
+보존 절차를 신설, (4) 2·3단계 문서가 공유하던 "obs_mode=map은 맵 크기를 못 바꾼다"는 전제가 틀렸음(7절
+정정 — `SPEC_EPISODE_COMPARISON_FRAMEWORK.md` 쪽에도 동일 정정 반영), (5) confirm 시드의 eval 시나리오가
+완전히 독립적이지 않음(25슬롯 중 17개만 고유, 6절), (6) 1200-update confirm 런에도 같은 스케줄-결합
+문제가 적용됨(4절) — 별도 파일럿을 필수 항목으로 추가, (7) 미커밋 상태의 워킹트리를 캠페인이 그대로
+가정하고 있어 소스 스냅샷 고정이 필요함(4절). 감사가 `train.py`의 `make_env()`가 `relay_policy`를 넘기지
+않는다는 3절의 핵심 주장, team_scaling 구현이 이 문서 서술과 일치한다는 점, 8절의 산수 자체는 다시 계산해도
+맞다는 점은 전부 **재확인(CONFIRMED)**했다.

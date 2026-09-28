@@ -21,14 +21,45 @@ MAP_OBS_LIMIT_GIB = 8.0  # train.py refuses map-mode rollouts above this estimat
 
 # Quick-start scale presets. Large runs use the local (cropped) observation because the map observation of every agent
 # would need 92 MB per step for 128 agents on the 246x146 map (docs/large_scale/SPEC_LARGE_SCALE_ENV.md section 4).
+_LEGACY = dict(map_tiles=(1, 1), obs_mode="map", neighbor_obs="all", aux_obs=False, reward_preset="legacy")
 _LARGE = dict(map_tiles=(5, 5), obs_mode="local", local_window=33, neighbor_obs="knn", knn_k=8, aux_obs=True, reward_preset="v2")
 SCALE_PRESETS = {
-    "legacy_4": dict(num_agents=4),
+    "legacy_4": dict(_LEGACY, num_agents=4),
+    "legacy_16": dict(_LEGACY, num_agents=16),
+    "legacy_64": dict(_LEGACY, num_agents=64),
+    "legacy_128": dict(_LEGACY, num_agents=128),
     "large_4": dict(_LARGE, num_agents=4),
     "large_16": dict(_LARGE, num_agents=16),
     "large_64": dict(_LARGE, num_agents=64),
     "large_128": dict(_LARGE, num_agents=128),
     "resilient_128": dict(_LARGE, num_agents=128, fault_preset="mixed", comm_preset="mesh"),
+}
+
+# RobotLimits (planners/types.py) overrides for a LoCoBot-grounded "realistic" kinematic run -- opt-in only, no
+# scale preset sets this. planners/RobotLimits has no declared cell-to-meter scale of its own (the default
+# v_max=4.0 cells/s / radius=0.35 cells are a generic abstraction, unconnected to any real robot -- confirmed via
+# docs/large_scale/SPEC_AGENT_WEAR_AND_HAZARD_MODEL.md sect.2). Using this preset therefore means adopting an
+# explicit assumption this project did not have before: 1 cell = 1 meter (chosen for simplicity on 2026-09-29 as a
+# starting point, not derived from any spec). Under that scale:
+#   v_max  = 0.460 m/s  (Interbotix/iRobot Create3 real top speed, docs/equipment/LoCoBot/SPEC_MOBILE_BASE_CREATE3.md
+#            sect.1, 2nd-hand source; safety margin removed (2026-09-29 decision) -- see deploy/marl/marl_explore/config.py)
+#   radius = 0.164 m    (Create3 chassis collision radius, same doc sect.2, 1st-party URDF)
+#   w_max  = 2 * v_max / track_width = 2*0.460/0.233 (differential-drive geometry, track_width from
+#            docs/equipment/LoCoBot/SPEC_MASS_SIMULATION.md sect.8) -- a calculated estimate, not a spec value
+#            (iRobot never publishes a Create3 spin-rate spec)
+#   a_max / alpha_max: no real acceleration spec exists either (motor torque/current is undocumented). Kept at the
+#            same ratio to v_max/w_max as the sim's generic defaults (a_max/v_max=2.0, alpha_max/w_max=4.0) rather
+#            than inventing new absolute numbers -- an explicit modeling choice, not a hardware figure.
+# CAUTION: switching a run to this preset changes the effective map scale and top speed by ~4-9x relative to the
+# generic defaults every existing checkpoint/preset was trained under -- episode length (max_episode_steps) and
+# rollout sizing need separate re-tuning before this is usable for actual training. Not wired into any
+# SCALE_PRESETS entry on purpose, so no existing preset changes behavior.
+REALISTIC_LOCOBOT_LIMITS = {
+    "v_max": 0.460,
+    "radius": 0.164,
+    "w_max": 2 * 0.460 / 0.233,
+    "a_max": 0.460 * 2.0,
+    "alpha_max": (2 * 0.460 / 0.233) * 4.0,
 }
 
 
@@ -86,6 +117,7 @@ class TrainSettings:
     local_planner: str = "orca"
     safety_filter: str = "cbf"
     controller: str = "pid"
+    robot_limits_overrides: Optional[dict] = None  # RobotLimits field overrides (see REALISTIC_LOCOBOT_LIMITS); kinematic only
     # PPO
     total_updates: Optional[int] = None
     rollout_steps: Optional[int] = None
@@ -97,6 +129,7 @@ class TrainSettings:
     max_episode_steps: Optional[int] = None
     seed: Optional[int] = None
     spawn_mode: str = "random"
+    run_name: Optional[str] = None
     no_cuda: bool = False
     extra_args: list = field(default_factory=list)
 
@@ -198,7 +231,9 @@ class TrainSettings:
 
     # ---- command line --------------------------------------------------------------------------------------------
     def to_args(self) -> list:
-        """Arguments for ``train.py`` (see docs/large_scale/SPEC_LARGE_SCALE_ENV.md section 9). ``None`` fields keep the train.py default."""
+        """String arguments for ``train.py`` (see docs/large_scale/SPEC_LARGE_SCALE_ENV.md section 9), ready for
+        ``subprocess.run(["python", "train.py"] + settings.to_args())`` without a caller-side ``str()`` pass.
+        ``None`` fields keep the train.py default."""
         args: list = ["--num-agents", self.num_agents, "--map-tiles", f"{self.map_tiles[0]}x{self.map_tiles[1]}",
                       "--obs-mode", self.obs_mode, "--neighbor-obs", self.neighbor_obs, "--knn-k", self.knn_k,
                       "--reward-preset", self.reward_preset, "--fault-preset", self.fault_preset,
@@ -215,16 +250,18 @@ class TrainSettings:
         if self.execution_mode == "kinematic":
             args += ["--global-planner", self.global_planner, "--local-planner", self.local_planner,
                      "--safety-filter", self.safety_filter, "--controller", self.controller]
+            if self.robot_limits_overrides:
+                args += ["--robot-limits-json", json.dumps(self.robot_limits_overrides, separators=(",", ":"))]
         for flag, value in (("--total-updates", self.total_updates), ("--rollout-steps", self.rollout_steps),
                             ("--minibatch-size", self.minibatch_size), ("--ppo-epochs", self.ppo_epochs),
                             ("--hidden-dim", self.hidden_dim), ("--eval-interval", self.eval_interval),
                             ("--num-eval-episodes", self.num_eval_episodes), ("--max-episode-steps", self.max_episode_steps),
-                            ("--seed", self.seed)):
+                            ("--seed", self.seed), ("--run-name", self.run_name)):
             if value is not None:
                 args += [flag, value]
         if self.no_cuda:
             args.append("--no-cuda")
-        return args + list(self.extra_args)
+        return [str(a) for a in args + list(self.extra_args)]
 
     def smoke(self) -> "TrainSettings":
         """A copy that runs 2 updates with a tiny rollout: checks the whole pipeline, not learning."""
@@ -249,6 +286,7 @@ class TrainSettings:
             f"presets       : reward={self.reward_preset}, fault={self.fault_preset}, comm={self.comm_preset}",
             f"execution     : {self.execution_mode}"
             + (f" (global={self.global_planner}, local={self.local_planner}, safety={self.safety_filter}, controller={self.controller})"
+               + (f", robot_limits={self.robot_limits_overrides}" if self.robot_limits_overrides else "")
                if self.execution_mode == "kinematic" else ""),
             f"rollout memory: ~{mem['total_gib']:.2f} GiB ({mem['cells_per_agent']} cells/agent, "
             f"{self.rollout_steps if self.rollout_steps is not None else 'default'} steps)",

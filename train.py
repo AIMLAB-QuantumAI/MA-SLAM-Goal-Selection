@@ -83,6 +83,7 @@ class PPOConfig:
     local_planner: str = "orca"
     safety_filter: str = "cbf"  # "none" switches the filter off
     controller: str = "pid"
+    robot_limits_json: Optional[str] = None  # RobotLimits (planners/types.py) overrides; kinematic mode only
 
 
 class RolloutBuffer:
@@ -308,15 +309,24 @@ def _env_configs(cfg: PPOConfig, warn: bool = True):
 
 
 def _execution_config(cfg: PPOConfig):
-    from sim2d.execution import ExecutionConfig  # only the kinematic backend needs the whole planning stack
+    from planners.types import RobotLimits  # only the kinematic backend needs the whole planning stack
+    from sim2d.execution import ExecutionConfig
 
     safety = None if str(cfg.safety_filter).lower() in ("none", "") else cfg.safety_filter
+    limits_over = _json_overrides(cfg.robot_limits_json, "robot_limits_json")
+    limits = RobotLimits()
+    if limits_over is not None:
+        try:
+            limits = _presets.apply_overrides(limits, limits_over)
+        except (ValueError, TypeError) as exc:
+            raise ValueError(f"robot_limits_json: {exc}") from None
     return ExecutionConfig(
         global_planner=cfg.global_planner,
         local_planner=cfg.local_planner,
         safety_filter=safety,
         controller=cfg.controller,
         seed=cfg.seed,
+        limits=limits,
     )
 
 
@@ -413,6 +423,7 @@ def validate_config(cfg: PPOConfig) -> Dict[str, float]:
     _env_configs(cfg, warn=False)  # unknown preset names and bad JSON surface here, before any directory exists
     if cfg.execution_mode == "kinematic":
         _check_stack_names(cfg)
+        _execution_config(cfg)  # bad robot_limits_json surfaces here, before any directory exists
 
     memory = estimate_rollout_memory(cfg)
     if memory["total_gib"] > ROLLOUT_LIMIT_GIB:
@@ -464,7 +475,8 @@ def format_config_summary(cfg: PPOConfig, env: MultiAgentExplorationEnv, memory:
     obs_line += f", neighbours={env.neighbor_obs}, knn_k={env.knn_k}, aux_dim={env.aux_dim}"
     presets_line = f"presets       : reward={cfg.reward_preset}, fault={cfg.fault_preset}, comm={cfg.comm_preset}"
     overrides = [f"{key}={value}" for key, value in
-                 (("reward_json", cfg.reward_json), ("fault_json", cfg.fault_json), ("comm_json", cfg.comm_json)) if value]
+                 (("reward_json", cfg.reward_json), ("fault_json", cfg.fault_json), ("comm_json", cfg.comm_json),
+                  ("robot_limits_json", cfg.robot_limits_json)) if value]
     if overrides:
         presets_line += " (" + ", ".join(overrides) + ")"
     execution = f"execution     : {env.execution_mode}"
@@ -913,6 +925,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--local-planner", default=d.local_planner, help="kinematic mode: planners registry name")
     parser.add_argument("--safety-filter", default=d.safety_filter, help="kinematic mode: safety registry name or 'none'")
     parser.add_argument("--controller", default=d.controller, help="kinematic mode: controllers registry name")
+    parser.add_argument("--robot-limits-json", type=_json_object("--robot-limits-json"), default=d.robot_limits_json,
+                        help='RobotLimits overrides, e.g. \'{"v_max": 0.46, "radius": 0.164}\' (kinematic mode only)')
     return parser
 
 
@@ -953,6 +967,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> PPOConfig:
         local_planner=args.local_planner,
         safety_filter=args.safety_filter,
         controller=args.controller,
+        robot_limits_json=args.robot_limits_json,
     )
 
 

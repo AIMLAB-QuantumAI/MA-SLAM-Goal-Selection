@@ -138,6 +138,13 @@ def test_every_scale_preset_builds_and_validates(name):
     assert s.num_agents == SCALE_PRESETS[name]["num_agents"]
 
 
+def test_legacy_presets_differ_only_in_the_agent_count():
+    ref = dict(SCALE_PRESETS["legacy_4"])
+    for name in ("legacy_16", "legacy_64", "legacy_128"):
+        other = dict(SCALE_PRESETS[name])
+        assert {k: v for k, v in other.items() if k != "num_agents"} == {k: v for k, v in ref.items() if k != "num_agents"}
+
+
 def test_large_presets_differ_only_in_the_agent_count():
     ref = dict(SCALE_PRESETS["large_16"])
     for name in ("large_4", "large_64", "large_128"):

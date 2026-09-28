@@ -83,8 +83,15 @@ HYSTERESIS_RADIUS = 3.0     # committed goal 매칭 반경 [m]
 
 # ---- semi-MDP 옵션 ----
 DT = 0.2                    # 옵션 내부 follower 적분 step [s]
-V_MAX = {TYPE_LOCOBOT: 0.30, TYPE_STRETCH: 0.25}   # 선속도 상한 [m/s]
-W_MAX = {TYPE_LOCOBOT: 1.0,  TYPE_STRETCH: 0.8}    # 각속도 상한 [rad/s]
+# LoCoBot: 실측 최고속도(iRobot Create3, 0.460 m/s) 그대로 채택 — 기존 0.30은 정책 안전마진이었으나
+# 2026-09-29 결정으로 제거. docs/equipment/LoCoBot/SPEC_MOBILE_BASE_CREATE3.md §1(2차 출처).
+V_MAX = {TYPE_LOCOBOT: 0.460, TYPE_STRETCH: 0.25}   # 선속도 상한 [m/s]
+_LOCOBOT_TRACK_WIDTH_M = 0.233   # 차동구동 좌우 바퀴 간격 [m] — Interbotix 공식 URDF,
+                                 # docs/equipment/LoCoBot/SPEC_MASS_SIMULATION.md §8
+# LoCoBot 각속도 상한: iRobot이 Create3 스핀 스펙을 공개하지 않아(§ 위 문서 §3) 실측치가 없다.
+# 차동구동 기하학 역산값(ω_max = 2·v_max / track_width, 양쪽 바퀴가 서로 반대로 v_max 회전할 때의
+# 제자리 회전각속도) — 계산 추정치이며 제조사 스펙이 아니다. 2026-09-29 결정.
+W_MAX = {TYPE_LOCOBOT: 2 * V_MAX[TYPE_LOCOBOT] / _LOCOBOT_TRACK_WIDTH_M, TYPE_STRETCH: 0.8}   # 각속도 상한 [rad/s]
 OPTION_TIMEOUT_S = 30.0     # 한 옵션 최대 주행 시간 [s]
 STUCK_PROGRESS_EPS = 0.10   # 이 거리[m] 미만 전진이 STUCK_WINDOW 동안이면 stuck
 STUCK_WINDOW_S = 4.0

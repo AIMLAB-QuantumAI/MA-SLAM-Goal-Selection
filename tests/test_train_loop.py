@@ -284,6 +284,34 @@ def test_kinematic_settings_become_an_execution_config(monkeypatch):
     assert seen["execution_mode"] == "grid" and seen["execution_config"] is None
 
 
+def test_kinematic_mode_without_robot_limits_json_reproduces_the_generic_default():
+    from planners.types import RobotLimits
+
+    env = train.make_env(extended_config(robot_limits_json=None))
+    assert env._executor.limits == RobotLimits()
+
+
+def test_robot_limits_json_overrides_the_generic_default():
+    env = train.make_env(extended_config(robot_limits_json='{"v_max": 0.46, "radius": 0.164}'))
+    limits = env._executor.limits
+    assert (limits.v_max, limits.radius) == (0.46, 0.164)
+    assert (limits.w_max, limits.a_max, limits.alpha_max) == (3.0, 8.0, 12.0)  # untouched fields keep the default
+
+
+def test_robot_limits_json_is_ignored_in_grid_mode():
+    # grid mode never builds a kinematic executor at all, so a bad value here is simply inert -- unlike
+    # fault/reward/comm_json, which apply regardless of execution_mode
+    env = train.make_env(PPOConfig(execution_mode="grid", robot_limits_json='{"not_a_field": 1}'))
+    assert env.execution_mode == "grid"
+
+
+def test_bad_robot_limits_json_raises_value_error_naming_the_option():
+    with pytest.raises(ValueError, match="robot_limits_json"):
+        train.make_env(extended_config(robot_limits_json='{"not_a_field": 1}'))
+    with pytest.raises(ValueError, match="robot_limits_json"):
+        train.validate_config(extended_config(robot_limits_json="{oops"))
+
+
 def test_unknown_stack_names_are_refused_for_kinematic_mode_only():
     for field in ("global_planner", "local_planner", "safety_filter", "controller"):
         with pytest.raises(ValueError, match="available"):

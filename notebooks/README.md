@@ -25,7 +25,7 @@
 |---|---|---|
 | 1 | 환경 점검: 커널 파이썬·패키지, GPU 여유(4 GiB 미만이면 경고), `train.py` 임포트, 기존 `checkpoints/`·`runs/` | — |
 | 2 | 실행 스위치: `DRY_RUN`, `RUN_BENCH`, `RUN_SMOKE` | 세 스위치 |
-| 3 | 실험 규모: `SCALE_PRESET`(`legacy_4`, `large_4`, `large_16`, `large_64`, `large_128`, `resilient_128`; 4개 프리셋의 비교표가 노트북에 있다) 또는 에이전트 수 `NUM_AGENTS`(1~128), `MAP_TILES`, 관측 방식 | 에이전트 수, 지도 크기 |
+| 3 | 실험 규모: `SCALE_PRESET`(`legacy_4/16/64/128`, `large_4/16/64/128`, `resilient_128`; `legacy`·`large` 시리즈별 비교표와 차이 비교표가 노트북에 있다) 또는 에이전트 수 `NUM_AGENTS`(1~128), `MAP_TILES`, 관측 방식 | 에이전트 수, 지도 크기 |
 | 4 | 장애 주입·통신·보상 프리셋, **경로 계획법**(`GLOBAL_PLANNER`, `LOCAL_PLANNER`)과 **제어 기법**(`CONTROLLER`), 안전 필터 | 이름 문자열 |
 | 5 | PPO 하이퍼파라미터와 설정 확정(`TrainSettings.validate()`가 잘못된 값·메모리 초과를 실행 전에 알려 준다) | 학습 횟수 등 |
 | 6 | **지도 로딩**: 지도를 만들어 그린다(벽, 타일 경계, 통로) | `MAP_SEED` |

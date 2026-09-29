@@ -216,9 +216,9 @@ def plot_map(scene: MapScene, show_tile_grid: bool = False, show_doors: bool = F
     fig, ax = plt.subplots(figsize=figsize)
     _draw_map(ax, scene.gt_map, scene.door_cells, None, scene.tiles, show_tile_grid, show_doors)
     n_doors = int(scene.door_cells.sum())
-    ax.set_title(title or f"지도 {w}x{h} (타일 {scene.tiles[0]}x{scene.tiles[1]}, 통로 셀 {n_doors}개)")
-    ax.set_xlabel("x (열)")
-    ax.set_ylabel("y (행)")
+    ax.set_title(title or f"Map {w}x{h} (tiles {scene.tiles[0]}x{scene.tiles[1]}, door cells {n_doors})")
+    ax.set_xlabel("x (col)")
+    ax.set_ylabel("y (row)")
     fig.tight_layout()
     return fig, ax
 
@@ -380,10 +380,10 @@ def plot_agents(scene: AgentScene, show_known: bool = False, show_ids: bool = Tr
         # 범례: 번호와 전체 ID를 색과 함께 보여 준다(대수가 많으면 번호만 원 안에 적는다).
         handles = [Line2D([0], [0], marker="o", color="w", markerfacecolor=scene.colors[i], markeredgecolor="black", markersize=9,
                           label=f"{i + 1}: {scene.agent_ids[i]}") for i in range(n)]
-        ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=8, title="에이전트")
-    ax.set_title(title or f"에이전트 {n}대 배치 (시드 {scene.seed}, 지도 {w}x{h})")
-    ax.set_xlabel("x (열)")
-    ax.set_ylabel("y (행)")
+        ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=8, title="Agent")
+    ax.set_title(title or f"{n} agents placed (seed {scene.seed}, map {w}x{h})")
+    ax.set_xlabel("x (col)")
+    ax.set_ylabel("y (row)")
     return fig, ax
 
 
@@ -443,12 +443,13 @@ def preview_global_planner(name: str, gt_map: np.ndarray, start: Optional[Sequen
     fig, ax = plt.subplots(figsize=figsize)
     _draw_map(ax, gt_map, None, None, tiles, False, False)
     if len(path) > 0:
-        ax.plot(path.points[:, 0], path.points[:, 1], color="#d62728", lw=2.0, zorder=4, label=f"{name} 경로")
-    ax.scatter([start[0]], [start[1]], c="#2ca02c", s=90, marker="o", edgecolors="black", zorder=5, label="시작")
-    ax.scatter([goal[0]], [goal[1]], c="#1f77b4", s=110, marker="*", edgecolors="black", zorder=5, label="목표")
+        ax.plot(path.points[:, 0], path.points[:, 1], color="#d62728", lw=2.0, zorder=4, label=f"{name} path")
+    ax.scatter([start[0]], [start[1]], c="#2ca02c", s=90, marker="o", edgecolors="black", zorder=5, label="start")
+    ax.scatter([goal[0]], [goal[1]], c="#1f77b4", s=110, marker="*", edgecolors="black", zorder=5, label="goal")
     ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=8)
     status = "성공" if path.success else f"실패({path.info})"
-    ax.set_title(f"{name}: {status}, 점 {len(path)}개, 길이 {path.length():.1f}, 비용 {path.cost:.1f}, {elapsed_ms:.1f} ms")
+    status_en = "success" if path.success else f"failed({path.info})"  # image title: English-only (labels convention); status keeps 한글 for the console print below
+    ax.set_title(f"{name}: {status_en}, {len(path)} points, length {path.length():.1f}, cost {path.cost:.1f}, {elapsed_ms:.1f} ms")
     fig.tight_layout()
     print(f"[{name}] {status} | 경로 점 {len(path)}개 | 유클리드 길이 {path.length():.1f} | 이동 비용 {path.cost:.1f} | 계산 시간 {elapsed_ms:.1f} ms")
     return fig, ax, path
@@ -507,17 +508,17 @@ def preview_controller(name: str, target=(1.0, 0.0, 0.5), duration: float = 3.0,
                "스텝당 계산 시간(ms)": round(elapsed_ms, 3)}
 
     fig, axes = plt.subplots(1, 3, figsize=figsize or (14.0, 3.6))
-    for a, label, color in zip(range(3), ("vx", "vy", "회전속도"), ("#d62728", "#2ca02c", "#1f77b4")):
-        axes[0].plot(t, twist_log[:, a], color=color, label=f"{label} 응답")
+    for a, label, color in zip(range(3), ("vx", "vy", "yaw_rate"), ("#d62728", "#2ca02c", "#1f77b4")):
+        axes[0].plot(t, twist_log[:, a], color=color, label=f"{label} response")
         axes[0].axhline(target[a], color=color, ls="--", lw=0.8)
         axes[1].plot(t, u_log[:, a], color=color, label=label)
     axes[2].plot(t, error, color="black")
     axes[2].axhline(0.05, color="gray", ls=":", lw=0.8)
-    axes[0].set_title(f"{name}: 목표(점선)와 응답")
-    axes[1].set_title("제어 입력(가속도 명령)")
-    axes[2].set_title("목표 속도와의 오차 노름")
+    axes[0].set_title(f"{name}: target (dashed) vs response")
+    axes[1].set_title("Control input (acceleration command)")
+    axes[2].set_title("Error norm vs target velocity")
     for a in axes:
-        a.set_xlabel("시간 (초)")
+        a.set_xlabel("Time (s)")
         a.grid(alpha=0.3)
     axes[0].legend(fontsize=7)
     axes[1].legend(fontsize=7)

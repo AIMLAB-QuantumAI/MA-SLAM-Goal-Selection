@@ -255,7 +255,7 @@ def test_preview_global_planner_reports_a_blocked_goal_without_raising():
     gt = viz.load_map((1, 1)).gt_map
     wall = tuple(int(v) for v in np.argwhere(gt == viz.OCCUPIED)[0][::-1])
     _, ax, path = viz.preview_global_planner("astar", gt, start=(2, 2), goal=wall)
-    assert not path.success and "실패" in ax.get_title()
+    assert not path.success and "failed" in ax.get_title()
 
 
 def test_preview_global_planner_unknown_name_is_a_clear_error():

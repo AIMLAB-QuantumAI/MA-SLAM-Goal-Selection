@@ -1,5 +1,11 @@
 """Visualize one decentralized Active-SLAM episode.
 
+By default the episode is NOT cut off at a fixed step count: it runs until coverage reaches target_coverage,
+until a coverage plateau is detected (--stop-on-plateau, on by default), or until it hits the --max-steps safety
+cap (default 2000) -- whichever comes first. This matters for large maps with few agents, where a short fixed
+length would cut the replay off long before exploration is actually finished (or has clearly stalled). Pass
+--steps for the old fixed-length behavior.
+
 Examples:
   python visualize_episode.py --checkpoint best --policy trained --gif
   python visualize_episode.py --checkpoint checkpoints/best_masked_ippo_frontier.pth --policy trained --gif --speed 2.0 --log-every 5
@@ -185,7 +191,25 @@ def main() -> None:
                               "(most recently modified checkpoints/{best,last}_*.pth).")
     parser.add_argument("--policy", choices=["trained", "frontier", "random"], default="trained")
     parser.add_argument("--out-dir", default="visualizations/episode", help="Output directory.")
-    parser.add_argument("--steps", type=int, default=None, help="Override max episode steps.")
+    parser.add_argument("--steps", type=int, default=None,
+                         help="Fixed max episode steps, overriding both the checkpoint's own value and --max-steps. "
+                              "Use this for a short, deterministic-length replay; leave it unset to let the episode "
+                              "run until coverage reaches target_coverage or --stop-on-plateau detects no further "
+                              "progress (recommended for large maps/low agent counts, where a fixed short length "
+                              "cuts the replay off before exploration is actually done -- see --max-steps).")
+    parser.add_argument("--max-steps", type=int, default=2000,
+                         help="Hard safety cap on episode length used when --steps is not given (default 2000; "
+                              "never shrinks below the checkpoint's own trained episode length). The episode "
+                              "normally ends well before this, either via target_coverage or --stop-on-plateau.")
+    parser.add_argument("--no-stop-on-plateau", dest="stop_on_plateau", action="store_false", default=True,
+                         help="Disable early stopping on a coverage plateau; run until target_coverage/fleet_lost/"
+                              "--max-steps instead (by default, plateau detection is on -- see --plateau-window/"
+                              "--plateau-eps).")
+    parser.add_argument("--plateau-window", type=int, default=100,
+                         help="Number of steps to look back for --stop-on-plateau (default 100).")
+    parser.add_argument("--plateau-eps", type=float, default=0.005,
+                         help="Minimum coverage gain required over --plateau-window steps to NOT count as a "
+                              "plateau (default 0.005 = 0.5 percentage points).")
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--spawn-mode", choices=["random", "clustered"], default=None)
     parser.add_argument("--num-agents", type=int, default=None, help="Override the checkpoint's/default agent count.")
@@ -233,6 +257,11 @@ def main() -> None:
 
     if args.steps is not None:
         cfg.max_episode_steps = int(args.steps)
+    else:
+        # Default replay length is a generous safety cap, not the target -- the loop below normally ends much
+        # earlier via target_coverage or --stop-on-plateau. max() never shrinks a checkpoint that was itself
+        # trained with a longer horizon than --max-steps.
+        cfg.max_episode_steps = max(cfg.max_episode_steps, int(args.max_steps))
     cfg.seed = args.seed
     if args.spawn_mode is not None:
         cfg.spawn_mode = args.spawn_mode
@@ -260,6 +289,8 @@ def main() -> None:
     frame_paths: List[Path] = []
     records: List[Dict[str, object]] = []
     episode_reward = 0.0
+    coverage_history: List[float] = []
+    plateau_hit = False
 
     for step in range(cfg.max_episode_steps):
         action_flat = select_actions(args.policy, env, obs, info, rng, model, device, stochastic=args.stochastic)
@@ -317,16 +348,30 @@ def main() -> None:
             **{f"goal{a}_x": int(goals_xy[a][0]) for a in range(env.num_agents)},
             **{f"goal{a}_y": int(goals_xy[a][1]) for a in range(env.num_agents)},
         })
+        coverage_history.append(float(info.get("coverage", 0.0)))
+        if (args.stop_on_plateau and not terminated and len(coverage_history) > args.plateau_window
+                and coverage_history[-1] - coverage_history[-1 - args.plateau_window] < args.plateau_eps):
+            plateau_hit = True
         if args.log_every > 0 and (step + 1) % args.log_every == 0:
             r = records[-1]
             print(
                 f"step {r['step']:03d}/{cfg.max_episode_steps} | reward {r['mean_reward']:+.3f} | "
                 f"epR {r['episode_reward']:+.2f} | coverage {r['coverage']:.3f} | "
-                f"invalid {r['invalid_goals']} | collisions {r['collisions']}",
+                f"invalid {r['invalid_goals']} | collisions {r['collisions']}"
+                + (" | plateaued" if plateau_hit else ""),
                 flush=True,
             )
-        if terminated or truncated:
+        if terminated or truncated or plateau_hit:
             break
+
+    if terminated:
+        stop_reason = "target_coverage"
+    elif plateau_hit:
+        stop_reason = "coverage_plateau"
+    elif info.get("fleet_lost", False):
+        stop_reason = "fleet_lost"
+    else:
+        stop_reason = "max_steps"
 
     final_path = out_dir / "final_map.png"
     last_goals = [tuple(map(int, p)) for p in env.agent_positions]
@@ -343,6 +388,7 @@ def main() -> None:
         "seed": args.seed,
         "spawn_mode": cfg.spawn_mode,
         "steps": len(records),
+        "stop_reason": stop_reason,
         "episode_reward": episode_reward,
         "final_coverage": float(info.get("coverage", 0.0)),
         "final_explored_free": int(info.get("explored_free", 0)),

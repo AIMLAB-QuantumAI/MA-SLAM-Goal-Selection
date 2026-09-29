@@ -94,12 +94,26 @@ def run_one(run_name: str, overrides: Dict[str, Any], out_dir: Path, python: str
 
     git_hash = _git_short_hash()
     immutable_dir = CAMPAIGN_DIR / f"{run_name}_{git_hash}"
+    if any(immutable_dir.glob("*_masked_ippo_frontier.pth")):
+        raise FileExistsError(
+            f"{run_name}: {immutable_dir} already holds a protected checkpoint from an earlier run of this same "
+            f"run_name at this same commit -- refusing to overwrite it. Use a different --run-name (e.g. add a "
+            f"suffix) if this is intentionally a repeat run."
+        )
     immutable_dir.mkdir(parents=True, exist_ok=True)
     hashes: Dict[str, str] = {}
     for kind in ("best", "last"):
         src = CHECKPOINTS_DIR / f"{kind}_masked_ippo_frontier.pth"
         if not src.exists():
             raise FileNotFoundError(f"{run_name}: expected {src} after training, not found")
+        if src.stat().st_mtime < t0:
+            # train.py only writes "best" on an eval update (total_updates < eval_interval never triggers one) and
+            # writes "last" only at the very end -- either missing means this file is left over from a previous run,
+            # not this one's actual output, and archiving it under this run's name would silently mislabel it
+            raise RuntimeError(
+                f"{run_name}: {src.name} was not modified during this run (mtime predates the training start) -- "
+                f"refusing to archive a stale checkpoint under this run's name. Check total_updates >= eval_interval."
+            )
         dst = immutable_dir / src.name
         shutil.copy2(src, dst)
         src_hash, dst_hash = _sha256(src), _sha256(dst)

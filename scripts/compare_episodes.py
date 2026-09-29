@@ -140,17 +140,21 @@ def run_episode(
     fault_events: List[Dict[str, Any]] = []
     collision_counts = {"wall": 0, "agent": 0, "dynamic": 0}
     episode_reward = 0.0
+    collisions_total = 0
     steps = 0
     invalid_goals_total = 0
 
     while True:
-        status_counts[np.arange(n), np.asarray(info["agent_status"])] += 1
         action_flat = select_actions(policy, env, obs, info, rng, model, device, stochastic=False)
         start_positions = [(int(p[0]), int(p[1])) for p in env.agent_positions]
         obs, rewards, terminated, truncated, info = env.step(action_flat)
         steps += 1
+        # counted after step(), not before: this is the status each decision actually left the fleet in, so a robot
+        # shut down by its own last decision is credited that decision instead of never being counted as such
+        status_counts[np.arange(n), np.asarray(info["agent_status"])] += 1
         episode_reward += float(np.mean(rewards))
         invalid_goals_total += int(info.get("invalid_goals", 0))
+        collisions_total += int(info.get("collisions", 0))
         for k in collision_counts:
             collision_counts[k] += int(info.get("collision_counts", {}).get(k, 0))
         for ev in info.get("fault_events", []):
@@ -185,7 +189,7 @@ def run_episode(
         "final_coverage": float(info.get("coverage", 0.0)),
         "final_explored_free": int(info.get("explored_free", 0)),
         "total_invalid_goals": invalid_goals_total,
-        "total_collisions": int(info.get("collisions", 0)),
+        "total_collisions": collisions_total,
         "collision_counts": collision_counts,
         "outcome": outcome,
         "strict_moves": bool(env.strict_moves),
@@ -221,7 +225,11 @@ def aggregate_cell(cell_key: str, episodes: List[Dict[str, Any]], seeds_per_cell
     fault_preset = episodes[0]["fault_preset"]
     expected_total = episodes[0]["expected_fault_events_nominal"] * seeds_per_cell
     entry["expected_fault_events_total_nominal"] = expected_total
-    entry["underpowered"] = fault_preset != "none" and expected_total < UNDERPOWERED_THRESHOLD
+    # "collision" has no shutdown_rate/actuator_rate at all (it fires from impact_threshold instead), so the nominal
+    # rate-based formula is always 0 for it -- that is not evidence of being underpowered, just a formula mismatch;
+    # exempt it the same way "none" is exempt. "mixed" has real nonzero rates on top of collision_breakdown, so it
+    # keeps the flag (still an incomplete count, but not always-zero).
+    entry["underpowered"] = fault_preset not in ("none", "collision") and expected_total < UNDERPOWERED_THRESHOLD
     cov_mean = entry["coverage"]["mean"]
     cv = (entry["coverage"]["std"] / cov_mean) if cov_mean > 0 else 0.0
     entry["high_variance"] = cv > HIGH_VARIANCE_CV
@@ -269,6 +277,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Optional[List[str]] = None) -> None:
     args = build_parser().parse_args(argv)
+    if args.seeds_per_cell < 1:
+        raise ValueError(f"--seeds-per-cell must be a positive integer, got {args.seeds_per_cell}")
     agent_counts = _parse_int_list(args.agent_counts, "--agent-counts")
     fault_presets = _parse_fault_presets(args.fault_presets)
     map_tiles = _parse_map_tiles(args.map_tiles)

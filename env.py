@@ -117,7 +117,10 @@ class RewardConfig:
     # and individual_discovery_coef untouched. A robot's RELAY-role status (env.py's relay_policy, or simply being
     # ACTUATOR_FAILED) carries no cost on its own -- P0 found that pairing a bonus with no cost would just reward an
     # empty label, not the "gave up exploration to relay" sacrifice cooperation-credit ablations are meant to study.
-    relay_bonus_coef: float = 0.0            # added once per decision to every RELAY-role agent's reward
+    # Added once per decision to each RELAY-role agent's reward -- in practice only a policy-assigned, still-ACTIVE
+    # relay ever collects it: an agent that was ACTUATOR_FAILED (a forced relay) at the start of this decision is
+    # `failed_at_start`, and its entire reward -- this bonus included -- is zeroed below, matching every other term.
+    relay_bonus_coef: float = 0.0
     relay_exploration_scale: float = 1.0     # frontier_utility_coef/individual_discovery_coef x= this for RELAY-role agents
     # Terms added by docs/large_scale/SPEC_REWARD_AGENT_COUNT_SCALING.md. ``team_scaling_mode="none"`` (default) keeps the
     # legacy behaviour: every term below is added to ``rewards`` at its raw coefficient, exactly as before this option

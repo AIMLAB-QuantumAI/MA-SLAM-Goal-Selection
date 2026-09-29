@@ -173,8 +173,12 @@ def moving_average(values: np.ndarray, window: int) -> np.ndarray:
     if window <= 1 or len(values) < 2:
         return values
     window = min(window, len(values))
-    kernel = np.ones(window, dtype=np.float64) / float(window)
-    return np.convolve(values, kernel, mode="same")
+    kernel = np.ones(window, dtype=np.float64)
+    # divide by how many real samples fall inside the window: a plain mode="same" convolution zero-pads the ends and
+    # drags the first/last window//2 points toward 0 (a finished run looked like it collapsed on its last update)
+    sums = np.convolve(np.asarray(values, dtype=np.float64), kernel, mode="same")
+    counts = np.convolve(np.ones(len(values), dtype=np.float64), kernel, mode="same")
+    return sums / counts
 
 
 def numeric_xy(rows: Sequence[Dict[str, object]], mode: str, y_key: str):

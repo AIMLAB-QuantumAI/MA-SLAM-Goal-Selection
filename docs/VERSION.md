@@ -428,3 +428,18 @@
 - `nb_utils.start_training()`과 `run_campaign.run_grid()`(`main()`의 반복문에서 분리, 중단 후 재실행 시 이미 끝난 런을 건너뛰는 `skip_existing` 포함) 추가 — 노트북의 단일 런(12절)과 새 그리드/캠페인 절(14절) 모두 실시간 로그·학습 곡선을 같은 방식으로 내고, 학습 시작 지점이 각각 한 줄이라 주석 처리로 쉽게 끌 수 있다
 - 이전에 백그라운드 셸로 캠페인 러너를 띄웠던 방식을 대체한다
 - 영향 경로: `scripts/nb_utils.py`, `scripts/run_campaign.py`, `notebooks/01_train_2d_ippo.ipynb`, `notebooks/README.md`, `tests/`
+
+# v0.2.32
+
+## 2026-09-30
+
+### feat: unattended large_64 training queue, per-model outputs folder in notebook 02 (01:40)
+- `scripts/run_queue.py` 신설: JSON 큐를 `run_campaign.run_one()`으로 하나씩 돌리고 끝날 때마다 `archive_run.archive_run()`으로 `model/<run>_<커밋>/`에 보관(불변 보호 사본에서 복사). 매 run 전 큐 파일 재읽기, 보관된 run 건너뛰기(커밋 무관), 보호만 되고 보관이 안 된 run은 재학습 없이 보관, 실패 1회 재시도 후 다음 항목, `STOP` 파일로 정지, 다른 작업(프로세스·잠금 폴더) 종료 대기, GPU 여유 메모리 대기, Windows 절전 방지
+- `docs/large_scale/campaign_large64_queue.json`: large64 C0/C3/shutdown/mesh + large16 C0(seed 7, 2000 update). 작업 스케줄러로 예약, FGA Gate A 큐 종료 후 시작(보고서 006)
+- `archive_run.archive_run()`에 `checkpoints_dir` 인자 추가(기본은 기존대로 `checkpoints/` 별칭)
+- `notebooks/02_analyze_visualize.ipynb`: `MODEL_LABEL` 한 줄로 run·로그 경로를 manifest에서 파생, 모든 그림·표를 `outputs/<학습시작일시>_<WxH>_<N>agents[_<run>]/{training,episode,agents,compare_grid}/`에 저장, 결과가 있으면 다시 만들지 않고 표시(`REGENERATE`), 에피소드 재생은 커버리지 정체까지·CPU 기본, 에이전트별 비교 표(4.5) 추가, 64대에서도 그림이 읽히게 처리, 그리드 스윕은 `RUN_COMPARE_GRID=True`일 때만
+- `visualize_episode.py`: 지도 눈금을 지도 크기에 맞춰 12개 이하 정수 칸으로(246x146에서 라벨이 겹치던 문제), 16대 초과면 에이전트별 범례 생략
+- `analyze_logs.py`: 이동평균이 양 끝을 0으로 채워 학습 곡선의 처음·끝 3점이 0쪽으로 끌려가던 버그 수정(끝난 run이 마지막 update에 무너진 것처럼 보였다)
+- 보고서 004의 최고 평가 커버리지 update 번호 정정(825→800, 표 전체가 25씩 밀려 있었음), 결정론적 재현 확인 추가. 보고서 006(큐 계획) 신설
+- `.gitignore`에 `outputs/` 추가, `requirements.txt`에 `psutil` 추가
+- 영향 경로: `scripts/run_queue.py`, `scripts/archive_run.py`, `analyze_logs.py`, `visualize_episode.py`, `notebooks/02_analyze_visualize.ipynb`, `docs/large_scale/`, `docs/research/report/`, `docs/QUICKSTART.md`, `tests/`, `.gitignore`, `requirements.txt`

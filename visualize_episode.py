@@ -51,6 +51,15 @@ from sim2d.maps import tiled_shape
 from train import PPOConfig
 
 AGENT_COLORS = ["tab:blue", "tab:orange", "tab:green", "tab:red", "tab:purple", "tab:brown", "tab:pink", "tab:olive"]
+LEGEND_MAX_AGENTS = 16  # beyond this a per-agent legend no longer fits beside the map
+
+
+def tick_step(extent_cells: int, max_labels: int = 12) -> int:
+    """Smallest of 5/10/20/25/50/100/... cells giving at most ``max_labels`` labelled ticks along ``extent_cells``."""
+    for step in (5, 10, 20, 25, 50, 100, 200, 250, 500):
+        if extent_cells / step <= max_labels:
+            return step
+    return int(np.ceil(extent_cells / max_labels))
 
 
 def map_rgb(env: MultiAgentExplorationEnv, reveal_gt: bool = False) -> np.ndarray:
@@ -105,20 +114,29 @@ def draw_frame(
             ys = [p[1] for p in path]
             ax.plot(xs, ys, linewidth=1.6, color=color, alpha=0.8)
         x, y = map(int, env.agent_positions[agent_id])
-        ax.scatter([x], [y], s=90, marker="o", color=color, edgecolors="black", linewidths=1.0, label=f"agent {agent_id}")
+        label = f"agent {agent_id}" if env.num_agents <= LEGEND_MAX_AGENTS else None
+        ax.scatter([x], [y], s=90, marker="o", color=color, edgecolors="black", linewidths=1.0, label=label)
         if agent_id < len(goals_xy):
             gx, gy = goals_xy[agent_id]
             ax.scatter([gx], [gy], s=120, marker="*", color=color, edgecolors="black", linewidths=0.8)
             ax.plot([x, gx], [y, gy], linestyle=":", linewidth=1.0, color=color, alpha=0.6)
 
     coverage = float(info.get("coverage", 0.0))
-    ax.set_title(f"step={step} | coverage={coverage:.3f} | ep_reward={episode_reward:.2f}")
+    agents_note = f" | {env.num_agents} agents" if env.num_agents > LEGEND_MAX_AGENTS else ""
+    ax.set_title(f"step={step} | coverage={coverage:.3f} | ep_reward={episode_reward:.2f}{agents_note}")
     ax.set_xlim(-0.5, env.map_width - 0.5)
     ax.set_ylim(env.map_height - 0.5, -0.5)
-    ax.set_xticks(np.arange(-0.5, env.map_width, 5), minor=False)
-    ax.set_yticks(np.arange(-0.5, env.map_height, 5), minor=False)
-    ax.grid(True, which="major", linewidth=0.25, alpha=0.25)
-    ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=8)
+    # labelled ticks on whole cells, few enough to stay readable on a 246x146 map; the faint 5-cell grid is kept as
+    # unlabelled minor ticks on the cell boundaries
+    step_cells = tick_step(max(env.map_width, env.map_height))
+    ax.set_xticks(np.arange(0, env.map_width, step_cells))
+    ax.set_yticks(np.arange(0, env.map_height, step_cells))
+    ax.set_xticks(np.arange(-0.5, env.map_width, 5), minor=True)
+    ax.set_yticks(np.arange(-0.5, env.map_height, 5), minor=True)
+    ax.tick_params(which="minor", length=0)
+    ax.grid(True, which="minor", linewidth=0.25, alpha=0.25)
+    if ax.get_legend_handles_labels()[0]:
+        ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=8)
     if show_coverage_badge:
         # anchored in axes fraction coords (not data coords), so it stays top-right whatever the map size; the
         # legend lives outside the axes (bbox_to_anchor above), so this never overlaps it.

@@ -4,3 +4,4 @@ gymnasium
 matplotlib
 pillow
 numba
+psutil

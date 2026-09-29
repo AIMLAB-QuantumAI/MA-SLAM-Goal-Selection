@@ -27,6 +27,7 @@ model/
 logs/
 analysis_outputs/
 visualizations/
+outputs/
 backups/
 isaac_marl/outputs/
 

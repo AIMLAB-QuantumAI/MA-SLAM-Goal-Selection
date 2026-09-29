@@ -88,8 +88,12 @@ def default_label(cfg: Dict[str, Any]) -> str:
     return "_".join(str(p) for p in parts)
 
 
-def archive_run(run_dir: Path, label: Optional[str] = None, model_dir: Path = MODEL_DIR) -> Dict[str, Any]:
+def archive_run(run_dir: Path, label: Optional[str] = None, model_dir: Path = MODEL_DIR,
+                checkpoints_dir: Optional[Path] = None) -> Dict[str, Any]:
+    """``checkpoints_dir`` defaults to the live ``checkpoints/`` alias; ``run_queue.py`` passes the run's immutable
+    ``checkpoints/campaign/<run>_<hash>/`` copy instead, which cannot have been overwritten by a later run."""
     run_dir = Path(run_dir)
+    checkpoints_dir = Path(checkpoints_dir) if checkpoints_dir is not None else CHECKPOINTS_DIR
     config_path = run_dir / "config.json"
     if not config_path.exists():
         raise FileNotFoundError(f"{config_path} not found -- is {run_dir} a real runs/<name>/ directory?")
@@ -110,7 +114,7 @@ def archive_run(run_dir: Path, label: Optional[str] = None, model_dir: Path = MO
     dest.mkdir(parents=True)
     try:
         for kind in ("best", "last"):
-            src = CHECKPOINTS_DIR / f"{kind}_masked_ippo_frontier.pth"
+            src = checkpoints_dir / f"{kind}_masked_ippo_frontier.pth"
             if not src.exists():
                 continue  # "last" is only written if the run completed all its updates (train.py)
             if src.stat().st_mtime < run_start:
@@ -127,7 +131,7 @@ def archive_run(run_dir: Path, label: Optional[str] = None, model_dir: Path = MO
             copied.append(kind)
         if not copied:
             raise FileNotFoundError(
-                f"neither best_*.pth nor last_*.pth exists under {CHECKPOINTS_DIR}, or both predate this run"
+                f"neither best_*.pth nor last_*.pth exists under {checkpoints_dir}, or both predate this run"
             )
         shutil.copy2(config_path, dest / "config.json")
 

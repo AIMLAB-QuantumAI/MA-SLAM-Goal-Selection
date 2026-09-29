@@ -173,7 +173,7 @@ self.visit_counts = np.zeros((self.num_agents, self.map_height, self.map_width),
 
 ## 6. `004` 보고서와의 관계
 
-`004_LARGE4_5X5_2000UPDATE_COVERAGE_PLATEAU.md`는 coverage가 update 825 이후 0.46 근처에서 정체된
+`004_LARGE4_5X5_2000UPDATE_COVERAGE_PLATEAU.md`는 coverage가 update 800 이후 0.46 근처에서 정체된
 원인을 "4대가 246x146 맵 크기에 비해 구조적으로 부족했을 가능성"으로 지목했다. 이번 분석은 그 정체에
 **추가로 기여했을 수 있는 구체적 메커니즘 하나**를 제공한다: 4대 중 2대가 탐사 영역의 약 4분의 1을
 서로 중복해서 돌았다면, 이 에피소드는 사실상 "3대 남짓의 실효 인력"으로 246x146 맵을 훑은 셈이 되어

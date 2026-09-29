@@ -194,6 +194,18 @@ Numba로 만든 2D 격자 세계에서 로봇 여러 대(1~128대, 기본 4대)�
 
 CLI에는 `--grid`/`--run-name`/`--out-dir`/`--python` 네 옵션만 있다. 노트북 14절이 쓰는 `stream=True`(실시간 로그·라이브 플롯), `dry_run=CAMPAIGN_DRY_RUN`, `skip_existing=True`(이미 이 커밋에서 보호된 `run_name`은 건너뛰어, 그리드가 중간에 끊겨도 같은 셀을 다시 실행하면 이어서 돈다)는 `run_campaign.run_grid()`를 직접 파이썬에서 부를 때만 쓸 수 있고, CLI(`main()`)에는 없다 — 그래서 그리드/캠페인은 CLI보다 노트북 14절 쪽이 더 안전하고 편하다(2.1절).
 
+**지켜보지 않는 긴 학습 큐(예외적으로 백그라운드를 허용할 때만): `scripts/run_queue.py`.** 같은 형식의 JSON
+큐를 `run_campaign.run_one()`으로 하나씩 돌리고, 끝날 때마다 `model/<run_name>_<커밋>/`에 보관해 노트북 02에서
+바로 볼 수 있게 한다. 매 run 전에 큐 파일을 다시 읽고(대기 중인 항목 수정 가능), 이미 보관된 run은 건너뛰며,
+실패하면 한 번 재시도 후 다음 항목으로 넘어가고, `<out-dir>/STOP` 파일이 생기면 다음 run 전에 멈춘다. 다른
+프로젝트의 GPU 학습과 겹치지 않게 `--wait-for-exit`(그 학습의 스크립트 경로 조각)·`--wait-for-absent`(그 큐의 잠금
+폴더)·`--min-free-gpu-mib`로 기다릴 수 있다. 실제 사용 예와 운영 방법은
+`docs/research/report/006_LARGE64_TRAINING_QUEUE_PLAN.md`에 있다.
+
+```powershell
+& $RPY scripts\run_queue.py --queue docs\large_scale\campaign_large64_queue.json --out-dir logs\campaign_large64 --min-free-gpu-mib 7500     [옵션]
+```
+
 ### 2.6 대규모 설정 예시
 
 대규모(다수 에이전트) 설정은 `--obs-mode local`을 쓴다. `--obs-mode map`은 지도 전체를 에이전트마다 통째로 담으므로, 롤아웃 버퍼 추정이 `ROLLOUT_LIMIT_GIB`(8 GiB)를 넘으면 `train.py`가 시작 전에 거부한다. 246x146 지도(`--map-tiles 5x5`)·기본 롤아웃(`--rollout-steps 128`) 기준으로 `train.py`의 `estimate_rollout_memory`를 직접 계산해 확인한 값은: 88대(약 7.91 GiB)까지는 통과하고 **89대(약 8.00 GiB)부터 거부**된다.

@@ -49,7 +49,7 @@ footprint/contact/동역학에 의한 충돌 반응만 적용하지 않는다는
 
 추론 지도는 checkpoint recorder의 `--inference-map-viz`로 저장한다. 왼쪽은 policy의 공유
 병합 belief, 오른쪽 네 패널은 그 공유 belief의 robot-centred crop이다. 독립된 robot local
-SLAM map 네 개가 아니다. 상세 사용법은 `CHECKPOINT_PHYSICAL_RECORDING_GUIDE.md` 9절에 있다.
+SLAM map 네 개가 아니다. 상세 사용법은 `007_GUIDE_CHECKPOINT_PHYSICAL_RECORDING.md` 9절에 있다.
 
 ## 4. 모델 입력과 출력
 
@@ -525,7 +525,7 @@ update가 clipping됐고 loss/TD error 감소와 달리 Q scale/raw gradient는 
 현재 증거는 단순 추가 epoch 반복을 지지하지 않는다.
 
 상세 한국어 결과, 그래프 6개와 재현 가능한 수치/해시는
-`docs/research/TERRA-085_LONG2_RESULT_KO.md` 및
+`docs/research/013_REPORT_TERRA085_LONG2_RESULT.md` 및
 `results/active_exploration/isaac3d_all_room_result_visualizations/TERRA-092_TERRA-085_LONG2_20260826-152211KST/`
 에 있다. 이 결과는 TERRA-078/TERRA-085의 ideal-BFS-path **kinematic ablation**이며 물리
 wheel/PD navigation 증거가 아니다. TERRA-078과의 비교도 reward/success 정의가 달라

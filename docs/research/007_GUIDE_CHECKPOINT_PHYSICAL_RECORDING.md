@@ -16,7 +16,7 @@
 
 녹화의 source는 corrected baseline `TERRA-051_20260825-120000KST`이다. 전체 학습 결과의
 정확한 해석과 그래프는
-`docs/research/EXACT_MATCHING_JOINT_Q_FULL_TRAINING_REPORT.md`를 기준으로 한다.
+`docs/research/009_REPORT_EXACT_MATCHING_JOINT_Q_TRAINING.md`를 기준으로 한다.
 
 | 항목 | 결과 | 해석 |
 |---|---:|---|

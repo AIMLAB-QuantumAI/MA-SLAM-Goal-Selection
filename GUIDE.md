@@ -76,7 +76,7 @@ CLAUDE.md §1의 5개 서브시스템 기준.
 | # | 서브시스템 | 이 머신에서 | 비고 |
 |---|---|---|---|
 | 1 | **Root 2D 시뮬** (`env.py`/`train.py`/`model.py`) | ✅ 즉시 가능, GPU 사용 | 오늘 고친 부분. 아래 §4 참고 |
-| 2 | **Deploy 런타임** (`Deploy/marl/marl_explore/`, Docker+ROS Noetic+Gazebo) | ⚠️ 정책 추론 자체는 CPU 코드라 별도 파이썬 환경만 있으면 로컬에서 단독 테스트 가능하지만, **실제 배포 파이프라인**(`Deploy/*.sh`)은 Linux+Docker 전제라 이 Windows 머신엔 WSL2/Docker가 없어 그대로는 못 돌림 | 필요하면 WSL2 Ubuntu + Docker Desktop 설치부터 (별도 큰 작업) |
+| 2 | **Deploy 런타임** (`deploy/marl/marl_explore/`, Docker+ROS Noetic+Gazebo) | ⚠️ 정책 추론 자체는 CPU 코드라 별도 파이썬 환경만 있으면 로컬에서 단독 테스트 가능하지만, **실제 배포 파이프라인**(`deploy/*.sh`)은 Linux+Docker 전제라 이 Windows 머신엔 WSL2/Docker가 없어 그대로는 못 돌림 | 필요하면 WSL2 Ubuntu + Docker Desktop 설치부터 (별도 큰 작업) |
 | 3 | **기존 Isaac Lab idealized task** (`C:\IsaacLab\...\active_slam_marl\`) | ❌ | 이 경로 자체가 이 머신에 없음. 다른 머신(STATUS_BOARD/AGENTS 기록에 나오는 개발 머신)의 Isaac Lab 설치를 가리킴 |
 | 4 | **`isaac_marl`** (저수준 물리, Isaac Lab 필요) | ❌ | `env_isaaclab` conda env 없음. Isaac Lab/Isaac Sim 자체가 미설치 |
 | 5 | **`environment/rrt_marl` + `isaac_marl/.../active3d`** (joint-Q, active3d) | 부분적 | `NullIsaacBackend`/`active3d/synthetic.py` 경로는 Isaac 없이도 도는 설계(AGENTS.md 참고)라 코드 리딩·유닛테스트 수준은 가능해 보이나, `isaac_marl/tests`를 실제로 돌리려면 결국 `env_isaaclab`이 있어야 함(pytest는 그 conda 인터프리터로 돌리라고 CLAUDE.md에 명시) |
@@ -126,7 +126,7 @@ GPU가 잡혔는지는 학습 시작 로그의 `device=cuda`로 바로 확인 �
   `isaacsim`/`torch`/`gymnasium`을 이미 제공한다고 가정) — Isaac Lab 설치 없이 `pip install -e
   isaac_marl`만 해봐야 의미 없다.
 - Deploy 배포 파이프라인(서브시스템 #2)을 로컬에서 돌리려면 별도로 WSL2 + Ubuntu 배포판 +
-  Docker Desktop이 필요하다(`Deploy/README.md` 참고).
+  Docker Desktop이 필요하다(`deploy/README.md` 참고).
 
 ## 6. 알아두면 좋은 것
 
@@ -144,5 +144,5 @@ GPU가 잡혔는지는 학습 시작 로그의 `device=cuda`로 바로 확인 �
 - [AGENTS.md](AGENTS.md) — 소유권 경계, frozen research contract, 작업 로그 규칙.
 - [docs/agents/README.md](docs/agents/README.md), [STATUS_BOARD.md](docs/agents/STATUS_BOARD.md),
   [BLOCKERS.md](docs/agents/BLOCKERS.md) — 멀티 에이전트 작업 이력(다른 머신 포함).
-- [docs/research/PROJECT_SCOPE.md](docs/research/PROJECT_SCOPE.md),
-  [docs/research/DECISIONS.md](docs/research/DECISIONS.md) — active-exploration 연구 트랙 배경.
+- [docs/research/001_SPEC_PROJECT_SCOPE.md](docs/research/001_SPEC_PROJECT_SCOPE.md),
+  [docs/research/002_DECISION_DECISIONS.md](docs/research/002_DECISION_DECISIONS.md) — active-exploration 연구 트랙 배경.

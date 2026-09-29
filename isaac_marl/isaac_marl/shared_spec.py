@@ -1,10 +1,10 @@
-"""shared_spec.py — re-export the canonical physical constants from Deploy/.../config.py.
+"""shared_spec.py — re-export the canonical physical constants from deploy/.../config.py.
 
 Single source of truth for the robot fleet, LiDAR specs, max speeds, spawn poses, cell size, and
 coverage threshold, so the Isaac Lab low-level env never re-declares physical reality. The
 ``/spec-sync`` skill verifies this link still holds.
 
-Loads ``Deploy/marl/marl_explore/config.py`` directly from file (stdlib only — no torch/numba), so
+Loads ``deploy/marl/marl_explore/config.py`` directly from file (stdlib only — no torch/numba), so
 this module imports cleanly even outside Isaac.
 """
 from __future__ import annotations
@@ -16,14 +16,14 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve()
 _REPO = _HERE.parents[2]  # isaac_marl/isaac_marl/shared_spec.py -> repo root
-_CONFIG_PY = Path(os.environ.get("MARL_CONFIG", _REPO / "Deploy" / "marl" / "marl_explore" / "config.py"))
+_CONFIG_PY = Path(os.environ.get("MARL_CONFIG", _REPO / "deploy" / "marl" / "marl_explore" / "config.py"))
 
 
 def _load_config():
     if not _CONFIG_PY.exists():
         raise FileNotFoundError(
             f"Canonical Deploy config not found: {_CONFIG_PY}\n"
-            "Set the MARL_CONFIG env var to point at Deploy/marl/marl_explore/config.py."
+            "Set the MARL_CONFIG env var to point at deploy/marl/marl_explore/config.py."
         )
     spec = importlib.util.spec_from_file_location("deploy_marl_config", _CONFIG_PY)
     mod = importlib.util.module_from_spec(spec)
@@ -51,7 +51,7 @@ K: int = _C.K                          # frontier candidate slots (legacy semi-M
 MAX_GOAL_COST: float = _C.MAX_GOAL_COST
 COVER_THRESH: float = _C.COVER_THRESH  # success coverage fraction
 
-# ---- agent naming (must match Deploy/.../env_skrl.AGENTS order) --------------------------------
+# ---- agent naming (must match deploy/.../env_skrl.AGENTS order) --------------------------------
 AGENTS: list[str] = ["locobot_0", "locobot_1", "locobot_2", "stretch_0"]
 assert len(AGENTS) == R == len(ROBOT_TYPE), "agent/robot-type count mismatch vs canonical config"
 

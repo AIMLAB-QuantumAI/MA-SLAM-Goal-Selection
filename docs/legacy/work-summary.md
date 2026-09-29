@@ -16,17 +16,17 @@ Gazebo 월드를 Isaac Lab에서 재현하고 로봇을 렌더링**하는 작업
 | 서브시스템 | 위치 | 시뮬 | RL | 액션 / 관측 |
 |---|---|---|---|---|
 | 루트 2D 시뮬 | `env.py`/`train.py`/`model.py` | Numba 2D 그리드월드 | Masked IPPO | MultiDiscrete 셀 목표 · map obs `[A,5,H,W]` |
-| Deploy 런타임 | `Deploy/marl/marl_explore/` | 2D 그리드월드(벡터화) | MAPPO/CTDE (skrl) | K=32 프론티어 + IDLE · 470-d obs |
+| Deploy 런타임 | `deploy/marl/marl_explore/` | 2D 그리드월드(벡터화) | MAPPO/CTDE (skrl) | K=32 프론티어 + IDLE · 470-d obs |
 | 기존 Isaac 과제 | `C:\IsaacLab\...\direct\active_slam_marl\` | Isaac, **이상화 내비**(물리 없음) | IPPO/MAPPO | 목표 `(x,y,θ)` · 141-d obs |
 | **`isaac_marl` (신규)** | 저장소 `isaac_marl/` | Isaac, **실제 물리** | MAPPO (skrl) | **저수준** base `[v,ω]` · lidar/occupancy obs |
 
-- 물리 상수의 정전(正典, single source of truth)은 [Deploy/marl/marl_explore/config.py](../Deploy/marl/marl_explore/config.py).
-- `Deploy/README.md` §1.11이 "2D 학습 → Isaac Sim 학습"을 권고하며, 신규 `isaac_marl`가 그 저수준 물리 버전입니다.
+- 물리 상수의 정전(正典, single source of truth)은 [deploy/marl/marl_explore/config.py](../../deploy/marl/marl_explore/config.py).
+- `deploy/README.md` §1.11이 "2D 학습 → Isaac Sim 학습"을 권고하며, 신규 `isaac_marl`가 그 저수준 물리 버전입니다.
 
 ### 주요 발견
 - **이미 성숙한 Isaac Lab 과제가 존재**했음: `Isaac-ActiveSLAM-Frontier-4A-Direct-v0` (이상화 goal-only).
   사용자 결정에 따라 이를 직접 수정하지 않고, 저수준 물리 버전을 **저장소 내 독립 패키지**로 신규 구축.
-- **Deploy 월드 에셋은 번들되어 있음**: `Deploy/tesla_assets/worlds/tesla_world_ketg_4` (확장자 없는 SDF).
+- **Deploy 월드 에셋은 번들되어 있음**: `deploy/tesla_assets/worlds/tesla_world_ketg_4` (확장자 없는 SDF).
 - **로봇 3D 메시는 저장소/디스크에 없음**: LoCoBot/Stretch 메시는 컨테이너에 설치되는 ROS 패키지에만 존재.
 - 이 PC는 **Omniverse 에셋 서버/인터넷 오프라인**이라 클라우드 USD(GroundPlane, Jetbot 등)를 받을 수 없음.
 
@@ -34,7 +34,7 @@ Gazebo 월드를 Isaac Lab에서 재현하고 로봇을 렌더링**하는 작업
 
 ## 2. CLAUDE.md (저장소 루트)
 
-[CLAUDE.md](../CLAUDE.md) 작성 — 공식 가이드 형식(간결, 자동 로드). 포함 내용:
+[CLAUDE.md](../../CLAUDE.md) 작성 — 공식 가이드 형식(간결, 자동 로드). 포함 내용:
 - 4개 서브시스템 개요 + Isaac 이행 목표
 - 환경 설정(루트 시뮬용 / Isaac용 `env_isaaclab`), 자주 쓰는 명령
 - 아키텍처 포인터, 코드 컨벤션, **shared-spec 규칙**(물리 상수는 `config.py`가 정전)
@@ -48,7 +48,7 @@ Gazebo 월드를 Isaac Lab에서 재현하고 로봇을 렌더링**하는 작업
 
 | 스킬 | 용도 |
 |---|---|
-| `spec-sync` | 루트/Deploy/`isaac_marl` 사이 **물리 상수 드리프트 검사**. `check_spec.py` 동봉. **검증: in sync** |
+| `spec-sync` | 루트/deploy/`isaac_marl` 사이 **물리 상수 드리프트 검사**. `check_spec.py` 동봉. **검증: in sync** |
 | `train-run` | `train.py` 학습 실행(시드/스폰모드/프리셋, 런 명명 표준화) |
 | `viz-compare` | `visualize_episode.py`로 trained/frontier/random 정책 비교(GIF + 표). `run_compare.py` 동봉 |
 | `analyze-run` | `analyze_logs.py`로 `runs/` 요약·학습곡선 플롯 |
@@ -100,9 +100,9 @@ GUI 모드 Isaac Lab에서 실제로 렌더링·캡처해 산출:
 | `deploy_fleet_top.png` | 탑뷰, LoCoBot ×3 vs Stretch ×1 구분 |
 | `deploy_stretch.png` | Stretch 근접(리프트 마스트 + 암) |
 
-![전체 맵 탑뷰](../isaac_marl/outputs/deploy_world_top.png)
+![전체 맵 탑뷰](../../isaac_marl/outputs/deploy_world_top.png)
 
-![로봇 hero 뷰](../isaac_marl/outputs/deploy_world_proxy.png)
+![로봇 hero 뷰](../../isaac_marl/outputs/deploy_world_proxy.png)
 
 ### 실행 명령
 ```bat

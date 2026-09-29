@@ -12,7 +12,7 @@
 | #   | 서브시스템                                    | 이 머신 상태                                                | 근거                                                                                      |
 | --- | --------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | 1   | 루트 2D 시뮬 (`env.py`/`train.py`/`model.py`) | 실행 가능 (GPU)                                             | 2 update 학습 스모크 통과(`device=cuda`, `invalid_goals=0`), 프론티어 시각화 30 step 통과 |
-| 2   | Deploy 런타임 (`Deploy/marl/marl_explore/`)   | 코드·가중치는 있음. 실제 배포 파이프라인(Docker+ROS)은 불가 | `Deploy/marl/weights/agent_{3000,4000,5000}.pt` 존재. WSL2/Docker 미설치                  |
+| 2   | Deploy 런타임 (`deploy/marl/marl_explore/`)   | 코드·가중치는 있음. 실제 배포 파이프라인(Docker+ROS)은 불가 | `deploy/marl/weights/agent_{3000,4000,5000}.pt` 존재. WSL2/Docker 미설치                  |
 | 3   | Isaac Lab 이상화 태스크 (`active_slam_marl`)  | 불가                                                        | 해당 폴더가 이 머신에 없음(업로드 필요, 6.3절)                                            |
 | 4   | `isaac_marl` 저수준 물리 태스크               | 부분 가능                                                   | 오프라인 월드 렌더 성공. 학습은 로봇 USD가 없어 환경 생성 단계에서 중단(6.2절)            |
 | 5   | 벤더 2D + joint-Q / active3d                  | 부분 가능                                                   | pytest 763 통과, 6 실패·70 오류(원인은 전부`environment/` 부재로 확인·추정, 7절)          |
@@ -296,7 +296,7 @@ Get-Content docs\vendor\environment_snapshot.sha256 | ForEach-Object {
 ### 8.1 미해결
 
 - `torchaudio` 미설치 (3.4절).
-- Deploy 배포 파이프라인(`Deploy/*.sh`, Docker+ROS Noetic+Gazebo)은 WSL2와 Docker Desktop이 없어 실행 불가. 파일이 아니라 인프라 문제라 업로드 대상이 아니다.
+- Deploy 배포 파이프라인(`deploy/*.sh`, Docker+ROS Noetic+Gazebo)은 WSL2와 Docker Desktop이 없어 실행 불가. 파일이 아니라 인프라 문제라 업로드 대상이 아니다.
 - 서브시스템 #3·#4의 실제 로봇 스폰·학습은 위 업로드 후에야 검증할 수 있다.
 - hermes-agent venv에서 원래 있던 문서 라이브러리 22개가 사라진 상태다(8.2절). 이 프로젝트 자체와는 무관하지만 이 머신의 다른 작업에 영향을 준다.
 

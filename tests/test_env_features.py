@@ -11,7 +11,7 @@ from collections import deque
 import numpy as np
 import pytest
 
-from env import DecisionOutcome, MultiAgentExplorationEnv, RewardConfig
+from env import TEAM_SCALING_ELIGIBLE_TERMS, DecisionOutcome, MultiAgentExplorationEnv, RewardConfig
 from sim2d.comm import CommConfig
 from sim2d.faults import FaultConfig
 from sim2d.relay_policy import AgentRole, GreedyCDSPolicy, NoOpRelayPolicy
@@ -1293,6 +1293,44 @@ def test_team_scaling_inv_sqrt_n_divides_by_the_square_root_of_n():
         _, r1, terminated1, _, _ = scaled.step(stay(scaled))
         assert terminated0 and terminated1
         assert r0.sum() - r1.sum() == pytest.approx(bonus * (n - math.sqrt(n)), abs=1e-3)
+
+
+def test_track_scaling_terms_defaults_off_and_omits_the_info_key():
+    """docs/large_scale/SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md section 7: the diagnostic must not change the
+    default path at all, so off (the default) omits the key entirely rather than reporting zeros."""
+    env = make_scene([(3, 3), (5, 3)], target_coverage=1e-6, reward_config=RewardConfig())
+    assert env.track_scaling_terms is False
+    _, _, _, _, info = env.step(stay(env))
+    assert "scaling_term_sums" not in info
+
+
+def test_track_scaling_terms_reports_the_team_wide_success_bonus_regardless_of_n():
+    """The team-wide success_bonus this step, already team-scaled -- summing every agent's post-scaling share should
+    reproduce the invariance the scaling is meant to buy, independently of the arithmetic in _team_scaled itself."""
+    for n in (2, 6):
+        pos = [(3 + 2 * i, 3) for i in range(n)]
+        env = make_scene(
+            pos, target_coverage=1e-6, track_scaling_terms=True,
+            reward_config=RewardConfig(team_scaling_mode="inv_n", team_scaling_terms=("success_bonus",)),
+        )
+        _, rewards, terminated, _, info = env.step(stay(env))
+        assert terminated
+        sums = info["scaling_term_sums"]
+        assert set(sums) == TEAM_SCALING_ELIGIBLE_TERMS
+        # the team-wide success_bonus is unaffected by N: inv_n's 1/N exactly cancels paying it to all N agents
+        assert sums["success_bonus"] == pytest.approx(RewardConfig().success_bonus, abs=1e-3)
+
+
+def test_track_scaling_terms_zeroes_a_failed_at_start_agent_like_its_reward():
+    """An agent that was already down before this decision earns nothing (env.py's failed_at_start rule) -- the
+    per-term team sums must reflect that exclusion the same way the total reward does, not just at the total level."""
+    env = make_scene([(3, 3), (5, 3)], target_coverage=1e-6, track_scaling_terms=True, reward_config=RewardConfig())
+    env.inject_fault(0, "actuator")  # queued now, applied as failed_at_start on the next step()
+    _, rewards, terminated, _, info = env.step(stay(env))
+    assert terminated
+    assert rewards[0] == 0.0
+    # only agent 1 is active-at-start, so the team sum should match the unscaled per-agent bonus exactly
+    assert info["scaling_term_sums"]["success_bonus"] == pytest.approx(RewardConfig().success_bonus, abs=1e-3)
 
 
 # ---------------------------------------------------------------------------------------------------------------------

@@ -63,9 +63,22 @@ team_scaling_terms: Tuple[str, ...] = ("success_bonus",)  # TEAM_SCALING_ELIGIBL
 4. [~] 실제 학습 실행으로 `inv_n` vs `inv_sqrt_n` × 항목 조합 ablation — Phase 1 스크리닝(18런, `train.py`/
    `scripts/run_campaign.py`, 비교 프레임워크 없이 직접 실행) 완료, 결과는
    [SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md](SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md) §4.1 —
-   효과는 있어 보이나 승격을 확정할 만큼 강하지 않아 보류 상태. 교차-N 검증(§4.1이 언급하는 Phase 2.5)은
-   `scripts/compare_episodes.py`로 아직 진행 전.
-5. [ ] `shutdown_penalty`의 N-의존성(발생 빈도)을 `FaultInjector` 코드로 확인 — 필요하면 이 문서에 절 추가.
+   효과는 있어 보이나 승격을 확정할 만큼 강하지 않아 보류 상태. 교차-N 검증(§4.1이 언급하는 Phase 2.5a)은
+   `scripts/compare_episodes.py`에 팀 합계 집계 기능을 추가한 뒤 2026-09-29에 진단 1회(C3_seed7 체크포인트,
+   N=4 vs 16, GPU 불필요) 실행함 — 같은 문서 §7.1. 시사적인 결과(스텝당 정규화 시 `frontier_utility_coef`/
+   `progress_coef` 팀 합이 1~8% 차이로 근사 불변, `success_bonus`는 에피소드 총합 기준 정확히 불변)이지만
+   체크포인트 1개·3시드뿐이라 결론은 아니다.
+5. [x] `shutdown_penalty`의 N-의존성(발생 빈도)을 `FaultInjector` 코드로 확인함(2026-09-29, GPU 불필요한
+   코드 추적만으로 결론): `sim2d/faults.py`의 `shutdown_rate`/`actuator_rate`는 필드 주석 그대로 "에이전트당,
+   스텝당"(`# per agent and step`) 고정 확률이고, `step_random()`이 `draws = self.rng.random((2, self.num_agents))`로
+   매 에이전트에 독립적으로 같은 확률을 적용한다 — `growth`(hazard_growth)는 `step`/`max_steps`에만 좌우되고
+   `num_agents`와 무관하다(295~300행). 즉 **에이전트 1명이 이번 스텝에 고장 날 확률 자체는 N과 무관하게
+   고정**이지만, N명이 각자 같은 확률로 독립 시행하므로 **팀 전체에서 이번 스텝에 발생하는 기대 고장 건수는
+   N에 거의 비례해서 늘어난다**(`max_failed_fraction`의 상한도 `floor(fraction * N)`으로 N에 비례해 같이
+   늘어나므로 이 결론을 바꾸지 않는다, 208행). 이 자체가 버그는 아니다 — `shutdown_penalty`는 이미 §2 표의
+   "대상 아님(벌점류)" 분류다: 팀이 커질수록 총 벌점도 커지는 것은 "실수 하나의 비용이 싸지면 안 된다"는
+   설계 의도와 같은 방향이라, 확정 후보(`success_bonus`)나 토론 후보처럼 스케일링이 필요한 경우가 아니다.
+   추가 구현 없이 종결한다.
 
 ## 8. 지켜야 할 규칙
 

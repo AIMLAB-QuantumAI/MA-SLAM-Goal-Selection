@@ -69,10 +69,12 @@ def test_expected_fault_events_nominal_matches_the_documented_worked_example():
 
 # -------------------------------------------------------------------------------------------------------- aggregation
 def _fake_episode(coverage, reward=10.0, steps=50, outcome="success", travel=(5.0, 5.0)):
+    zero_terms = {term: 0.0 for term in compare_episodes.TEAM_SCALING_ELIGIBLE_TERMS}
     return {
         "final_coverage": coverage, "episode_reward": reward, "steps": steps, "total_invalid_goals": 0,
         "total_collisions": 0, "agent_travel_cells_approx": list(travel), "outcome": outcome,
         "fault_preset": "none", "expected_fault_events_nominal": 0.0,
+        "scaling_term_sums": dict(zero_terms), "scaling_term_sums_per_step": dict(zero_terms),
     }
 
 

@@ -7,7 +7,11 @@ gradient updates), and writes per-episode + per-cell aggregate statistics. Entir
 
 Output layout, under ``--out-dir/--tag`` (default ``results/compare_episodes/<policy>_<timestamp>``):
   grid.json       -- the grid, seed count, policy/checkpoint, execution_mode, git commit hash, start time
-  episodes.jsonl  -- one line per (cell, seed): raw per-episode metrics
+  episodes.jsonl  -- one line per (cell, seed): raw per-episode metrics, including ``scaling_term_sums`` (the
+                     episode-summed, already team-scaled team total of each ``env.TEAM_SCALING_ELIGIBLE_TERMS``
+                     entry -- ``env.py``'s ``track_scaling_terms`` instrumentation, docs/large_scale/
+                     SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md section 7). Comparing this across an
+                     ``--agent-counts`` sweep is the cross-N invariance check that ``mean(rewards)`` alone cannot do.
   summary.json    -- one entry per cell: mean/std/min/max of the core metrics + underpowered/high_variance flags
   summary.csv     -- summary.json flattened to a table (stdlib csv, no pandas)
 
@@ -35,6 +39,7 @@ sys.dont_write_bytecode = True
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
+from env import TEAM_SCALING_ELIGIBLE_TERMS  # noqa: E402
 from episode_runtime import (  # noqa: E402
     build_trained_model,
     load_checkpoint,
@@ -129,6 +134,9 @@ def run_episode(
                         "map_tiles_y": cell.map_tiles[1], "map_width": width, "map_height": height,
                         "fault_preset": cell.fault_preset, "execution_mode": execution_mode, "seed": seed})
     env = make_env_from_cfg(cfg)
+    env.track_scaling_terms = True  # cheap (a few float64[N] arrays/step); lets us verify cross-N team-sum
+    # invariance of the scaling-eligible terms directly (docs/large_scale/SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md
+    # section 7) instead of mean(rewards), which cannot distinguish a flat team total from one scaling with N.
     model = build_trained_model(env, cfg, checkpoint_raw, device) if policy == "trained" else None
     obs, info = env.reset(seed=seed)
     rng = np.random.default_rng(seed)
@@ -143,6 +151,7 @@ def run_episode(
     collisions_total = 0
     steps = 0
     invalid_goals_total = 0
+    scaling_term_sums = {term: 0.0 for term in TEAM_SCALING_ELIGIBLE_TERMS}
 
     while True:
         action_flat = select_actions(policy, env, obs, info, rng, model, device, stochastic=False)
@@ -157,6 +166,8 @@ def run_episode(
         collisions_total += int(info.get("collisions", 0))
         for k in collision_counts:
             collision_counts[k] += int(info.get("collision_counts", {}).get(k, 0))
+        for term, value in info.get("scaling_term_sums", {}).items():
+            scaling_term_sums[term] += float(value)
         for ev in info.get("fault_events", []):
             fault_events.append({"step": ev["step"], "agent_id": ev["agent_id"], "kind": str(ev["kind"]), "cause": ev["cause"]})
         end_positions = [(int(p[0]), int(p[1])) for p in env.agent_positions]
@@ -198,6 +209,11 @@ def run_episode(
         "agent_status_fraction": status_fraction,
         "expected_fault_events_nominal": expected_fault_events_nominal(cell.agent_count, cfg.max_episode_steps, cell.fault_preset),
         "observed_fault_events": fault_events,
+        "scaling_term_sums": scaling_term_sums,
+        # episodes terminate as soon as coverage hits target_coverage, and that happens in far fewer steps at higher
+        # agent counts -- comparing raw per-episode totals across --agent-counts confounds the scaling-invariance
+        # question with this episode-length effect. Dividing by steps controls for it (section 7 interpretation note).
+        "scaling_term_sums_per_step": {term: value / max(steps, 1) for term, value in scaling_term_sums.items()},
     }
 
 
@@ -221,6 +237,13 @@ def aggregate_cell(cell_key: str, episodes: List[Dict[str, Any]], seeds_per_cell
         "collisions": _stats([float(e["total_collisions"]) for e in episodes]),
         "travel_cells_avg": _stats([float(np.mean(e["agent_travel_cells_approx"])) for e in episodes]),
         "outcomes": {o: sum(1 for e in episodes if e["outcome"] == o) for o in ("success", "truncated_horizon", "fleet_lost")},
+        "scaling_term_sums": {
+            term: _stats([float(e["scaling_term_sums"][term]) for e in episodes]) for term in TEAM_SCALING_ELIGIBLE_TERMS
+        },
+        "scaling_term_sums_per_step": {
+            term: _stats([float(e["scaling_term_sums_per_step"][term]) for e in episodes])
+            for term in TEAM_SCALING_ELIGIBLE_TERMS
+        },
     }
     fault_preset = episodes[0]["fault_preset"]
     expected_total = episodes[0]["expected_fault_events_nominal"] * seeds_per_cell
@@ -248,6 +271,12 @@ def write_summary_csv(summary: List[Dict[str, Any]], path: Path) -> None:
                 row[f"{metric}_{stat}"] = value
         for outcome, count in entry["outcomes"].items():
             row[f"outcome_{outcome}"] = count
+        for term, term_stats in entry["scaling_term_sums"].items():
+            for stat, value in term_stats.items():
+                row[f"scaling_{term}_{stat}"] = value
+        for term, term_stats in entry["scaling_term_sums_per_step"].items():
+            for stat, value in term_stats.items():
+                row[f"scaling_{term}_per_step_{stat}"] = value
         rows.append(row)
     with path.open("w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))

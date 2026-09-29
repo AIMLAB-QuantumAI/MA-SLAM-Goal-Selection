@@ -49,12 +49,18 @@ MultiAgentExplorationEnv(
     relay_policy=None,            # sim2d.relay_policy.RelayAssignmentPolicy. None이면 추가 배정 없음(NoOpRelayPolicy와 동일, 바이트 단위로 기존 동작)
     execution_mode="grid",        # "grid" | "kinematic"
     execution_config=None,
+    track_scaling_terms=False,    # True이면 info["scaling_term_sums"] 제공(아래 참고). 기본 False는 기존 동작과 바이트 단위로 같음
 )
 ```
 
 - `env.map_width/map_height`는 항상 전체 크기다. `env.action_width`는 행동 인덱스의 폭(map 모드는 `map_width`, local 모드는 `local_window`).
 - 에이전트 ID: `env.agent_ids == ["agent_001", ...]`(3자리, 1부터). `info["agent_ids"]`, `info["agent_status"]`(int8 `[N]`),
   `info["agent_active"]`(bool `[N]`, 상태가 ACTIVE인 에이전트)를 항상 제공한다.
+- `track_scaling_terms=True`일 때만 `info["scaling_term_sums"]`(`Dict[str, float]`, `env.TEAM_SCALING_ELIGIBLE_TERMS`의
+  네 항목: `success_bonus`/`frontier_utility_coef`/`progress_coef`/`social_margin_bonus`)를 제공한다 — 해당 스텝에
+  이미 팀 스케일링이 적용되고 `failed_at_start` 제로화까지 반영된, 팀 전체 합계. `RewardConfig.team_scaling_mode`와
+  무관하게 항상 계산되므로(`"none"`이면 원래 계수 그대로) 스케일링 유무와 무관한 비교 기준으로도 쓸 수 있다.
+  진단 전용이며 `scripts/compare_episodes.py`가 사용한다(docs/large_scale/SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md §7).
 - `relay_policy`가 `None`이 아닐 때만 `info["agent_role"]`(int8 `[N]`, `sim2d.relay_policy.AgentRole`)을 제공한다 — `ACTUATOR_FAILED`이거나
   정책이 추가로 고른 로봇이 `RELAY`, 그 외 `NORMAL`. 마스크·보상·관측에는 아직 반영하지 않는다(관측 전용 1단계, [양자 메쉬 연동
   설계](large_scale/SPEC_QUANTUM_MESH_INTEGRATION.md) 참고).

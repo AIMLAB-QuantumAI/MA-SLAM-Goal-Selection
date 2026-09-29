@@ -472,6 +472,7 @@ class MultiAgentExplorationEnv(gym.Env):
         execution_mode: str = "grid",
         execution_config: Optional[Any] = None,
         strict_moves: Optional[bool] = None,
+        track_scaling_terms: bool = False,
     ):
         """Arguments are described in docs/large_scale/SPEC_LARGE_SCALE_ENV.md section 2. ``strict_moves`` is not part of that table:
 
@@ -494,6 +495,12 @@ class MultiAgentExplorationEnv(gym.Env):
         ``RewardConfig.wall_hit_abort`` has no effect (the executor always stops a robot after a wall hit). With
         ``collision_breakdown`` a decision is executed in several calls so that a victim stops at its contact
         (``_run_kinematic``).
+
+        ``track_scaling_terms`` (default ``False``, no effect on ``rewards``/observations either way) makes
+        ``step()`` additionally report ``info["scaling_term_sums"]``: the team-wide sum (post team-scaling, after
+        the ``failed_at_start`` zeroing) of each term in ``TEAM_SCALING_ELIGIBLE_TERMS`` this step. It exists for
+        cross-N invariance checks (docs/large_scale/SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md section 7) where
+        ``mean(rewards)`` cannot tell a team total that stayed flat from one that scaled with N.
         """
         super().__init__()
         self.num_agents = validate_num_agents(num_agents)
@@ -554,6 +561,7 @@ class MultiAgentExplorationEnv(gym.Env):
         self.knn_radius = radius
         self.aux_obs = bool(aux_obs)
         self.aux_dim = _knn.aux_dim(self.knn_k) if self.aux_obs else 0
+        self.track_scaling_terms = bool(track_scaling_terms)
         self.fault_config = fault_config
         self.comm_config = comm_config
         self.relay_policy = relay_policy
@@ -731,6 +739,11 @@ class MultiAgentExplorationEnv(gym.Env):
             """``coef``, shrunk by the team-scaling factor when ``term`` opted in (docs/large_scale/SPEC_REWARD_AGENT_COUNT_SCALING.md)."""
             return coef * _team_scale if term in cfg.team_scaling_terms else coef
 
+        track_terms = self.track_scaling_terms
+        term_deltas: Dict[str, np.ndarray] = (
+            {term: np.zeros(n, dtype=np.float64) for term in TEAM_SCALING_ELIGIBLE_TERMS} if track_terms else {}
+        )
+
         t0 = self._t0()
         step_index = self.step_count  # the fault schedule counts steps already taken, so entry 0 hits the first step
         self.step_count += 1
@@ -775,6 +788,8 @@ class MultiAgentExplorationEnv(gym.Env):
             if relay_mask is not None and cfg.relay_exploration_scale != 1.0:
                 frontier_reward[relay_mask[moving_path]] *= cfg.relay_exploration_scale
             rewards[moving_path] += frontier_reward
+            if track_terms:
+                term_deltas["frontier_utility_coef"][moving_path] += frontier_reward.astype(np.float64)
             rewards[moving_path] += (cfg.path_length_coef * (path_len[moving_path] - 1).astype(np.float64)).astype(
                 np.float32
             )
@@ -788,7 +803,10 @@ class MultiAgentExplorationEnv(gym.Env):
         pos = self.agent_positions
         if cfg.progress_coef != 0.0:
             progress_coef = _team_scaled(cfg.progress_coef, "progress_coef")
-            rewards += (progress_coef * out.path_progress.astype(np.float64)).astype(np.float32)
+            progress_reward = (progress_coef * out.path_progress.astype(np.float64)).astype(np.float32)
+            rewards += progress_reward
+            if track_terms:
+                term_deltas["progress_coef"] += progress_reward.astype(np.float64)
         if cfg.individual_discovery_coef != 0.0:
             discovery_reward = (cfg.individual_discovery_coef * out.discovery_share.astype(np.float64)).astype(np.float32)
             if relay_mask is not None and cfg.relay_exploration_scale != 1.0:
@@ -802,9 +820,12 @@ class MultiAgentExplorationEnv(gym.Env):
         )
         if cfg.social_margin_bonus != 0.0:
             social_margin_bonus = _team_scaled(cfg.social_margin_bonus, "social_margin_bonus")
-            rewards += _kernels.social_margin_bonus(
+            margin_reward = _kernels.social_margin_bonus(
                 pos, active_end, cfg.social_sense_dist, cfg.social_margin_dist, social_margin_bonus
             )
+            rewards += margin_reward
+            if track_terms:
+                term_deltas["social_margin_bonus"] += margin_reward.astype(np.float64)
 
         rows = np.arange(n)
         revisit = self.visit_counts[rows, pos[:, 1], pos[:, 0]].astype(np.int64)
@@ -825,9 +846,15 @@ class MultiAgentExplorationEnv(gym.Env):
         fleet_lost = not bool(active_end.any())
         truncated = bool(self.step_count >= self.max_episode_steps) or fleet_lost
         if terminated:
-            rewards += _team_scaled(cfg.success_bonus, "success_bonus")
+            success_bonus = _team_scaled(cfg.success_bonus, "success_bonus")
+            rewards += success_bonus
+            if track_terms:
+                term_deltas["success_bonus"] += success_bonus
 
         rewards[failed_at_start] = 0.0  # an agent that was down for the whole decision earns nothing
+        if track_terms:
+            for arr in term_deltas.values():
+                arr[failed_at_start] = 0.0  # matches the zeroing above -- a term an agent never actually collected
         rewards += self._shutdown_pen
         t0 = self._tick("reward", t0)
 
@@ -838,6 +865,9 @@ class MultiAgentExplorationEnv(gym.Env):
             new_obstacles=out.new_obstacles,
             collision_counts=out.collision_counts,
             execution=out.execution,
+            scaling_term_sums=(
+                {term: float(arr.sum()) for term, arr in term_deltas.items()} if track_terms else None
+            ),
         )
         self._last_info = info
         obs = self._get_obs()
@@ -1585,6 +1615,7 @@ class MultiAgentExplorationEnv(gym.Env):
         new_obstacles: int,
         collision_counts: Optional[Dict[str, int]] = None,
         execution: Optional[Dict[str, Any]] = None,
+        scaling_term_sums: Optional[Dict[str, float]] = None,
     ) -> Dict[str, object]:
         t0 = self._t0()
         d = self._ensure_derived()  # the masks are computed here once and reused by the next step
@@ -1611,6 +1642,8 @@ class MultiAgentExplorationEnv(gym.Env):
             "fault_counts": {s.name: int(counts[int(s)]) for s in AgentStatus},
             "fleet_lost": not bool((status == _ACTIVE).any()),
         }
+        if scaling_term_sums is not None:
+            info["scaling_term_sums"] = scaling_term_sums
         if self.comm_config is not None and self.comm_config.enabled:
             info["comm"] = _comm.metrics(d.comm_state, self.agent_ids)
         if self.relay_policy is not None:

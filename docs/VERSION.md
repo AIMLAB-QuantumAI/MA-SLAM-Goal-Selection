@@ -243,3 +243,188 @@
 - conda 환경 `env_2dsimul`(Python 3.11, torch 2.13+cu126)을 만들고 `.venvs`와 같은 결과를 확인. `notebooks/README.md`, `scripts/README.md` 갱신
 - 테스트 109개: `test_nb_utils`, `test_notebook_train_settings`, `test_viz_scene`
 - 영향 경로: `notebooks/`, `scripts/`, `tests/`
+
+# v0.2.11
+
+## 2026-09-22
+
+### feat: add relay role assignment as an extension point for future quantum mesh policies (17:20)
+- `sim2d/relay_policy.py` 신설: `AgentRole`(NORMAL/RELAY), `RelayAssignmentPolicy` 인터페이스, `NoOpRelayPolicy`(기본, 추가 배정 없음), `GreedyCDSPolicy`(연결 지배 집합 기반 릴레이 선정)
+- `env.py`에 `relay_policy` 생성자 인자 추가. `None`(기본값)이면 기존 동작과 바이트 단위로 같다. 설정 시에만 `info["agent_role"]` 제공
+- 이번 단계는 관측 전용이다 — 마스크·보상·행동에는 아직 반영하지 않는다(보상 반영은 v0.2.21)
+- 영향 경로: `sim2d/relay_policy.py`, `env.py`, `tests/`
+
+# v0.2.12
+
+## 2026-09-22
+
+### fix: plot the real A* corridor between decision steps instead of a straight line (17:21)
+- `visualize_episode.py`가 에이전트의 결정 지점 사이를 직선으로 그리던 것을, 실제로 이동한 A* 경로를 재구성해 그리도록 수정
+- 영향 경로: `visualize_episode.py`
+
+# v0.2.13
+
+## 2026-09-22
+
+### docs: add literature review for reward design, cooperation credit, fault tolerance and evaluation methodology (17:21)
+- `docs/large_scale/REPORT_RELATED_WORK_REWARD_DESIGN.md`, `REPORT_RELATED_WORK_COOPERATION_CREDIT.md`, `REPORT_RELATED_WORK_FAULT_TOLERANCE.md`, `REPORT_RELATED_WORK_EVALUATION_METHODOLOGY.md` 신설 — `archive/papers/` 원문으로 확인한 인용만 포함하고, 확인 못한 주장은 미확인으로 표시
+- 이후 진행한 보상 스케일링·RELAY 협업 보너스 설계(v0.2.17, v0.2.21)의 문헌적 근거
+- 영향 경로: `docs/large_scale/`
+
+# v0.2.14
+
+## 2026-09-29
+
+### docs: reorganize numbered docs into category subfolders (00:35)
+- `docs/research/`의 번호 매긴 문서들을 카테고리별 하위 폴더로 재배치
+- 영향 경로: `docs/research/`
+
+# v0.2.15
+
+## 2026-09-29
+
+### fix: rebuild the eval env/model with train.py's own config-driven builders (00:35)
+- `visualize_episode.py`가 자체적으로 환경·모델을 새로 만들던 것을, `train.py`의 `make_env`/`build_model`을 그대로 재사용하도록 수정. 그전에는 기본값이 아닌 설정(맵 타일링, 관측 모드, aux)으로 학습한 체크포인트를 평가하면 조용히 잘못된 환경에서 평가되고 있었다
+- 영향 경로: `visualize_episode.py`
+
+# v0.2.16
+
+## 2026-09-29
+
+### feat: add opt-in time-hazard and collision-wear fault dynamics (00:36)
+- `FaultConfig`에 `hazard_growth`(에피소드 진행에 따라 고장 확률이 선형 증가)와 `wear_enabled`/`wear_per_wall_hit`/`wear_per_agent_hit`/`wear_actuator_threshold`/`wear_shutdown_threshold`(충돌 누적 마모가 ACTIVE→ACTUATOR_FAILED→SHUTDOWN을 승격시킴) 추가
+- 둘 다 기본값이 꺼짐/0이라 옵트인 전에는 기존 동작과 바이트 단위로 같다
+- 영향 경로: `sim2d/faults.py`, `tests/`
+
+# v0.2.17
+
+## 2026-09-29
+
+### feat: add opt-in team-reward scaling by agent count (00:36)
+- `RewardConfig.team_scaling_mode`("none"/"inv_n"/"inv_sqrt_n")와 `team_scaling_terms`(`TEAM_SCALING_ELIGIBLE_TERMS` = success_bonus/frontier_utility_coef/progress_coef/social_margin_bonus의 부분집합) 추가
+- 브레인스토밍 1번 대응: 일부 보상 항의 팀 전체 합계가 에이전트 수(N)에 그대로 비례해 불어나는 문제 — 과제 자체는 에이전트가 많을수록 구조적으로 쉬워지는데도
+- 기본값 `team_scaling_mode="none"`은 기존 동작과 바이트 단위로 같음(`tests/test_env_legacy_equivalence.py` 23/23 재확인)
+- 영향 경로: `env.py`, `tests/`
+
+# v0.2.18
+
+## 2026-09-29
+
+### docs: concretize Stage 2/3 comparison and ablation specs (00:37)
+- `SPEC_EPISODE_COMPARISON_FRAMEWORK.md`, `SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md` 초판(이후 독립 검토로 방법론이 크게 정정됨, v0.2.27/28 참고)
+- 영향 경로: `docs/large_scale/`
+
+# v0.2.19
+
+## 2026-09-29
+
+### docs: document fault dynamics; flesh out analysis and isaac-launch notebooks (00:37)
+- 장애 원인 동역학(v0.2.16) 문서화, `02_analyze_visualize.ipynb`·`03_launch_isaac_mappo.ipynb` 보강
+- 영향 경로: `docs/`, `notebooks/`
+
+# v0.2.20
+
+## 2026-09-29
+
+### feat: ground V_MAX/W_MAX, wheel geometry and RobotLimits in real LoCoBot specs (00:38)
+- `deploy/marl/marl_explore/config.py`: `V_MAX[LOCOBOT]` 0.30 → 0.460 m/s(Create3 실측 최고속도, 기존 값은 의도적 안전마진), `W_MAX[LOCOBOT]`은 트랙 폭 기반 차동구동 기하 역산값으로 재계산
+- `isaac_marl` `robots.py`: `WHEEL_RADIUS`/`WHEEL_BASE`를 Interbotix 공식 URDF 값으로 교체
+- 루트 2D 시뮬: 새 옵트인 `RobotLimits` 오버라이드 경로(`REALISTIC_LOCOBOT_LIMITS`, "1칸=1미터" 전제) 추가 — 기본 `RobotLimits()`는 그대로, 아직 어떤 학습에도 쓰이지 않음
+- 영향 경로: `deploy/marl/marl_explore/config.py`, `isaac_marl/isaac_marl/tasks/active_slam_lowlevel/robots.py`, `train.py`, `scripts/nb_settings.py`, `docs/large_scale/`
+
+# v0.2.21
+
+## 2026-09-29
+
+### feat: add a functional cost for the RELAY role (Stage 1b P0-P3) (00:58)
+- `RewardConfig.relay_bonus_coef`(정책이 배정한 RELAY 역할 에이전트에게 매 결정마다 더하는 고정 보너스)와 `relay_exploration_scale`(RELAY 역할 에이전트의 `frontier_utility_coef`/`individual_discovery_coef`에 곱하는 배율) 추가. 둘 다 기본값이 무동작(0.0/1.0)
+- v0.2.11에서 관측 전용이던 RELAY 역할(`sim2d/relay_policy.py`)이 이제 실제로 보상에 반영된다
+- 영향 경로: `env.py`, `tests/`
+
+# v0.2.22
+
+## 2026-09-29
+
+### feat: add the RELAY-assignment diversity pre-check (P4) (01:02)
+- `scripts/check_relay_assignment.py`: mesh 통신 반경에서 `GreedyCDSPolicy`가 항상 같은 로봇만 고르는 식으로 퇴화하지 않는지 확인(10 에피소드, 로봇 4대 중 5가지 서로 다른 RELAY 조합) — "ideal" 통신 프리셋(완전 그래프)에서는 결정론적으로 항상 같은 로봇이 뽑히는 것과 대비
+- 영향 경로: `scripts/check_relay_assignment.py`
+
+# v0.2.23
+
+## 2026-09-29
+
+### feat: implement the multi-axis episode comparison framework (Stage 2) (01:15)
+- `episode_runtime.py` 신설: `visualize_episode.py`의 matplotlib 비의존 순수 로직 12개 함수를 분리(헤드리스 스윕이 matplotlib을 불러오지 않도록)
+- `scripts/compare_episodes.py` 신설: (에이전트 수 × 장애 프리셋 × 맵 크기) 그리드를 시드 여러 개로 완주시켜 `grid.json`/`episodes.jsonl`/`summary.json`/`summary.csv`를 기록
+- 영향 경로: `episode_runtime.py`, `scripts/compare_episodes.py`, `visualize_episode.py`, `tests/`
+
+# v0.2.24
+
+## 2026-09-29
+
+### feat: add the checkpoint-protected campaign runner (Stage 3 prereq) (01:18)
+- `scripts/run_campaign.py` 신설: `train.py`가 `--run-name`과 무관하게 항상 고정 경로(`checkpoints/best_*.pth`/`last_*.pth`)에 저장해, 여러 설정을 연달아 돌리면 앞 런의 결과를 보호되기도 전에 덮어쓰는 문제를 막는다. `run_one()`이 실행 전 백업 → 실행 → `checkpoints/campaign/<run_name>_<git커밋>/`로 복사 + sha256 검증까지 마친 뒤에야 다음 런으로 넘어간다
+- 영향 경로: `scripts/run_campaign.py`, `tests/`
+
+# v0.2.25
+
+## 2026-09-29
+
+### docs: record the Stage 1a pilot result; add the screening grid config (01:40)
+- `docs/large_scale/campaign_stage1a_grid.json`: C0/C0b/C1/C2/C3/C4 × 시드{7,13,29} 18런 스크리닝 그리드
+- 영향 경로: `docs/large_scale/`
+
+# v0.2.26
+
+## 2026-09-29
+
+### docs: record Stage 1a Phase 1 screening results (18/18 runs) (05:14)
+- 18런 스크리닝 캠페인 완주, 최초 결과 해석 기록(이후 잘못된 비교 절차를 썼던 것으로 드러나 v0.2.28에서 정정)
+- 영향 경로: `docs/large_scale/`, `results/campaign/`
+
+# v0.2.27
+
+## 2026-09-29
+
+### fix: address findings from an independent review of the Stage 0-3 work (10:03)
+- Stage 0~3 작업 전체를 코드/통계 검토 2건과 문서 정합성 검토 1건으로 교차 검증
+- `compare_episodes.py`의 버그 2개 수정: `total_collisions`가 마지막 스텝의 `info`만 읽던 것을 매 스텝 누적하도록, 에이전트 상태를 `env.step()` 전이 아니라 후에 세도록
+- `run_campaign.py`의 버그 2개 수정: `total_updates < eval_interval`일 때 이전 런의 낡은 "best" 체크포인트를 그대로 보호 경로에 잘못 복사할 수 있던 것을 mtime 검사로 차단, 같은 `run_name`을 재사용하면 이미 보호된 체크포인트를 조용히 덮어쓸 수 있던 것을 차단
+- 영향 경로: `scripts/compare_episodes.py`, `scripts/run_campaign.py`, `env.py`, `tests/`
+
+# v0.2.28
+
+## 2026-09-29
+
+### docs: correct staleness and methodology found in an independent review (10:04)
+- v0.2.26의 결론("커버리지는 사실상 변화 없다")이 틀렸음을 확인 — 사전등록한 절차(시드별 짝지은 Δ, update 375·400 평균, 표본표준편차)를 쓰지 않고 update 400 시점의 독립적인 조건별 평균만 비교한 탓이었다. 올바른 절차로 재계산하면 5개 비-기준 조건 전부가 C0보다 일관된 방향으로 낫다 — 다만 효과 크기가 로그 정밀도 수준이라 시사적일 뿐 확정적이지 않다고 명시하고, 승격 판단은 보류했다
+- 같은 감사가 찾은 다른 문서 7개의 오래된 서술도 함께 정정
+- 영향 경로: `docs/large_scale/`
+
+# v0.2.29
+
+## 2026-09-29
+
+### feat: add cross-N team-sum diagnostics for reward scaling (10:45)
+- `env.py`에 옵트인 `track_scaling_terms` 계측 추가(기본 꺼짐, 기존 동작과 바이트 단위로 같음) — `info["scaling_term_sums"]`로 `TEAM_SCALING_ELIGIBLE_TERMS` 각 항목의 팀 전체(이미 스케일 적용된) 합계를 스텝마다 보고
+- `compare_episodes.py`가 이를 에피소드 누적/스텝당 정규화 두 형태로 기록
+- 실제 진단(C3 대 C0, N=4→16 제로샷)에서 `success_bonus`는 에피소드 총합 기준 정확히 불변, `frontier_utility_coef`/`progress_coef`는 스텝당으로 정규화해야만 근사 불변임을 확인(에피소드 길이 자체가 N에 따라 줄어들어 단순 에피소드 총합 비교는 착시를 만든다)
+- 영향 경로: `env.py`, `scripts/compare_episodes.py`, `tests/`, `docs/large_scale/`
+
+# v0.2.30
+
+## 2026-09-29
+
+### docs: record Phase 1 promotion decision, prepare Phase 2 grid (14:16)
+- 사전등록한 기계적 규칙(전 조건이 승격 조건을 만족하면 짝지은 Δ 평균이 가장 큰 조건 1개만 승격)을 적용해 C3(inv_n 팀 스케일링을 4개 대상 항 전부에 적용)를 승격
+- `campaign_stage2_pilot_grid.json`(1200-update 스케줄 재확인 파일럿 1런), `campaign_stage2_confirm_grid.json`(C0 대 C3 × 새 시드 5개 × 1200-update 확인 캠페인 10런) 준비
+- 영향 경로: `docs/large_scale/`
+
+# v0.2.31
+
+## 2026-09-29
+
+### feat: manage all training from 01_train_2d_ippo.ipynb, not a background shell (14:40)
+- `nb_utils.start_training()`과 `run_campaign.run_grid()`(`main()`의 반복문에서 분리, 중단 후 재실행 시 이미 끝난 런을 건너뛰는 `skip_existing` 포함) 추가 — 노트북의 단일 런(12절)과 새 그리드/캠페인 절(14절) 모두 실시간 로그·학습 곡선을 같은 방식으로 내고, 학습 시작 지점이 각각 한 줄이라 주석 처리로 쉽게 끌 수 있다
+- 이전에 백그라운드 셸로 캠페인 러너를 띄웠던 방식을 대체한다
+- 영향 경로: `scripts/nb_utils.py`, `scripts/run_campaign.py`, `notebooks/01_train_2d_ippo.ipynb`, `notebooks/README.md`, `tests/`

@@ -56,99 +56,189 @@ $IPY = "C:\Users\kylhs\miniconda3\envs\env_isaaclab\python.exe"     # Isaac Lab 
 
 ## 2. 루트 2D 시뮬 학습: `train.py`
 
-Numba로 만든 2D 격자 세계에서 로봇 4대가 지도를 탐사한다. 정책이 고른 목표 지점으로 A\*가 이동시키고, 파라미터를 공유하는 마스킹 IPPO로 학습한다. 행동은 "알려진 자유 공간에서 도달 가능하고 정보 이득이 있는 프론티어 칸"으로만 제한된다(자세한 설계는 [README.md](../README.md)).
+Numba로 만든 2D 격자 세계에서 로봇 여러 대(1~128대, 기본 4대)가 지도를 탐사한다. 기본 실행 방식(`--execution-mode grid`)에서는 정책이 고른 목표 지점으로 A\*가 로봇을 이동시키고, 파라미터를 공유하는 마스킹 IPPO로 학습한다. 행동은 "알려진 자유 공간에서 도달 가능하고 정보 이득이 있는 프론티어 칸"으로만 제한된다. `--execution-mode kinematic`을 쓰면 전역 계획기 → 지역 계획기 → 안전 필터 → 저수준 제어기로 이어지는 계층형 스택이 로봇을 실제로 움직인다 — 이때 로봇의 속도 상태는 세계 좌표계 기준 평면 트위스트 `(vx, vy, ω)`(선속도 `vx, vy`와 각속도 `ω`)이며, `planners/types.py`의 `RobotLimits`가 `(vx, vy)`의 크기를 `v_max`로, `ω`를 `w_max`로 제한한다(2.2절 라. 참고). 장애 주입, 통신 제약, 통신 릴레이 정책까지 포함한 전체 설계는 [README.md](../README.md)와 [docs/large_scale/](large_scale/README.md)를 본다.
 
-### 2.1 옵션
+### 2.1 학습 시작 지점 — 노트북이 기본, `train.py` 직접 실행은 참고용
 
-| 옵션                             | 기본값     | 의미                                                                                   |
-| -------------------------------- | ---------- | -------------------------------------------------------------------------------------- |
-| `--total-updates N`              | **50000**  | 학습 update 횟수. 1 update = 환경 128 스텝 수집 + PPO 4 epoch 갱신. README 예시는 2000 |
-| `--rollout-steps N`              | 128        | update마다 수집할 스텝 수                                                              |
-| `--eval-interval K`              | 25         | K update마다 평가 에피소드 5개를 돌려`eval` 지표 기록                                  |
-| `--seed S`                       | 7          | 난수 시드                                                                              |
-| `--spawn-mode random\|clustered` | random     | 시작 위치.`clustered`는 로봇이 한 곳에 몰려 시작하는 더 어려운 설정                    |
-| `--no-cuda`                      | (GPU 사용) | CPU 강제. 지정하지 않으면 CUDA가 있으면 GPU                                            |
+이 프로젝트의 현재 정책은 **학습을 터미널에서 `train.py`를 백그라운드로 직접 돌리지 않고, `notebooks/01_train_2d_ippo.ipynb`를 통해 시작하는 것**이다.
 
-학습률·엔트로피 계수 등 나머지 하이퍼파라미터는 명령줄 옵션이 없다. `train.py`의 `PPOConfig`(21~50행)를 직접 고친다.
+- 설정 하나로 런 한 번을 돌릴 때는 노트북 **12절**(`nb.start_training(settings, dry_run=DRY_RUN)`).
+- 여러 조건·시드를 그리드로 순서대로 돌릴 때는 노트북 **14절**(`camp.run_grid(campaign_grid, CAMPAIGN_OUT_DIR, stream=True, dry_run=CAMPAIGN_DRY_RUN, skip_existing=True)`) — 내부적으로 `scripts/run_campaign.py`를 부른다(2.5절).
+- 12절과 14절은 이 노트북 안에서 실제로 `train.py`를 실행하는 유이한 두 지점이다. 둘 다 같은 `checkpoints/best_masked_ippo_frontier.pth`/`last_masked_ippo_frontier.pth` 고정 경로를 쓰므로, **둘을 동시에 켜 두지 않는다** — 쓰지 않는 쪽의 학습 시작 줄(각각 `nb.start_training(...)`, `camp.run_grid(...)`)을 주석 처리한다.
+- 두 절 다 `DRY_RUN`/`CAMPAIGN_DRY_RUN` 스위치를 따른다: `True`면 실제로 실행될 `train.py` 명령만 출력하고 아무것도 실행하지 않고, `False`면 실제로 시작한다. 이 관례 덕분에 실행 전에 정확한 명령줄을 눈으로 먼저 확인할 수 있다.
+- 노트북 경로를 쓰는 이유: 실행 전 체크포인트 자동 백업(`nb.backup_checkpoints`), 셀에 실시간으로 흐르는 로그와 20초마다 갱신되는 커버리지·보상 라이브 플롯, 설정 검증(`TrainSettings.validate()`)을 코드 수정 없이 한 번에 얻을 수 있기 때문이다. 절 구성 전체는 [notebooks/README.md](../notebooks/README.md)를 본다.
 
-### 2.2 명령
+`train.py`를 셸에서 직접 부르는 방법은 여전히 그대로 동작한다(노트북이 실제로 하는 일도 이 호출이다). 아래 2.2~2.4는 참고용으로 남겨 둔다.
+
+### 2.2 `train.py` 명령줄 옵션 전체
+
+아래는 `train.py`의 `build_parser()`에 있는 `add_argument` 호출 전부다(총 32개). 학습률·엔트로피 계수·GAE·클립 계수·target KL 등 나머지 PPO 하이퍼파라미터는 명령줄 옵션이 없고, `train.py`의 `PPOConfig`(50~101행)를 직접 고쳐야 한다.
+
+**가. 학습 루프**
+
+| 옵션 | 기본값 | 의미 |
+| --- | --- | --- |
+| `--total-updates N` | 50000 | 총 update 횟수. 1 update = 환경 `--rollout-steps` 스텝 수집 + PPO `--ppo-epochs` epoch 갱신 |
+| `--rollout-steps N` | 128 | update마다 수집할 환경 스텝 수 |
+| `--ppo-epochs N` | 4 | 한 번 모은 데이터를 몇 epoch 반복해 학습할지 |
+| `--minibatch-size N` | 512 | PPO 갱신 시 미니배치 크기 |
+| `--hidden-dim N` | 96 | 정책·가치망 은닉 차원. 8의 배수가 아니면 학습 시작 전 오류(`validate_config`, 신경망이 GroupNorm 8그룹을 씀) |
+| `--eval-interval K` | 25 | K update마다 평가 에피소드를 돌려 `eval` 지표를 기록 |
+| `--num-eval-episodes N` | 5 | 평가마다 돌리는 에피소드 수(0이면 평가를 건너뜀) |
+| `--max-episode-steps N` | 120 | 에피소드 하나의 최대 스텝 |
+| `--seed S` | 7 | 난수 시드(`random`/`numpy`/`torch` 전부에 적용) |
+| `--no-cuda` | (지정 안 하면 GPU 사용) | 지정하면 CPU 강제. 지정하지 않고 CUDA를 쓸 수 있으면 GPU를 쓴다 |
+| `--run-name NAME` | `masked_ippo_frontier` | 실행 디렉터리(`runs/<run-name>_<시각>/`)와 구형 로그 파일 이름의 접두사. 경로 구분자는 쓸 수 없다. **체크포인트 파일 이름에는 영향을 주지 않는다**(2.4·2.5절) |
+| `--spawn-mode {random,clustered}` | `random` | 로봇 시작 위치. `clustered`는 로봇이 한 곳에 몰려 시작하는 더 어려운 협조 설정 |
+
+**나. 지도·관측 (대규모 옵션)**
+
+| 옵션 | 기본값 | 의미 |
+| --- | --- | --- |
+| `--num-agents N` | 4 | 로봇 수, 1~128 |
+| `--map-tiles TXxTY` | `1x1`(=50x30칸) | 기본 50x30 타일을 가로x세로로 몇 장 붙일지. 이웃 타일은 벽 한 겹을 공유한다(예: `5x5` → 246x146칸) |
+| `--obs-mode {map,local}` | `map` | `map`은 에이전트마다 지도 전체를 관측(소규모용), `local`은 자기 주변만 잘라서 관측(대규모 필수, 2.6절) |
+| `--local-window N` | 33 | `--obs-mode local`일 때 크롭 한 변의 길이. 양의 홀수가 아니면 오류(`validate_config`) |
+| `--neighbor-obs {all,knn}` | `all` | 다른 로봇을 관측에 어떻게 표시할지. `all`은 전부, `knn`은 가까운 K대만 |
+| `--knn-k N` | 8 | `--neighbor-obs knn`(또는 `--aux-obs`)일 때 가까운 몇 대까지 볼지 |
+| `--aux-obs` | (기본 꺼짐) | KNN 거리·자기 상태·프런티어 방향 등 보조 벡터를 정책 입력에 추가 |
+
+**다. 프리셋과 JSON 오버라이드**
+
+| 옵션 | 기본값 | 의미 |
+| --- | --- | --- |
+| `--reward-preset {legacy,v2}` | `legacy` | 보상 함수. `legacy`는 기존 보상, `v2`는 벽·충돌 패널티·안전 거리 보너스·진척 보상 등을 더한 버전 |
+| `--fault-preset {none,shutdown_light,actuator_light,collision,mixed}` | `none` | 장애 주입 프리셋. `none`은 장애 없음, 나머지는 각각 셧다운/구동계 고장/충돌 파손/셋을 섞은 조합을 낮은 확률로 켠다 |
+| `--comm-preset {ideal,mesh}` | `ideal` | 통신 제약. `ideal`은 통신 제한 없음(완전 그래프), `mesh`는 통신 반경 30칸 이내에서만 연결(`CommConfig(comm_range=30.0)`) |
+| `--reward-json JSON` | (없음) | `RewardConfig` 필드를 프리셋 위에 얹는 JSON 오브젝트, 예: `'{"collision_wall_penalty": -1.5}'` |
+| `--fault-json JSON` | (없음) | `FaultConfig` 필드를 얹는 JSON 오브젝트, 예: `'{"schedule": [[10, 3, "shutdown"]]}'`(스텝 10에 `agent_index` 3인 로봇을 셧다운 — 인덱스는 0부터 시작한다). `--fault-preset none` 위에 얹으면 장애 자체가 켜진다 |
+| `--comm-json JSON` | (없음) | `CommConfig` 필드를 얹는 JSON 오브젝트, 예: `'{"comm_range": 20}'` |
+
+**라. 실행 방식 (키네마틱 스택)**
+
+| 옵션 | 기본값 | 의미 |
+| --- | --- | --- |
+| `--execution-mode {grid,kinematic}` | `grid` | `grid`는 A\* 격자 이동(고정 동작, 아래 네 옵션은 무시됨). `kinematic`은 전역 계획기 → 지역 계획기 → 안전 필터 → 제어기로 실제 평면 트위스트 `(vx, vy, ω)` 동역학을 시뮬레이션 |
+| `--global-planner NAME` | `astar` | `kinematic` 모드의 전역 경로 계획기. 값은 argparse에서 제한하지 않고 `--execution-mode kinematic`일 때만 검증한다. 실제 사용 가능: `astar`/`dijkstra`/`flow_field`/`rrt`/`rrt_star`/`cbs`(`planners.available_global_planners()`) |
+| `--local-planner NAME` | `orca` | `kinematic` 모드의 지역 계획기(가까운 장애물·다른 로봇 회피). 사용 가능: `orca`/`dwa`/`teb`/`apf`(`planners.available_local_planners()`) |
+| `--safety-filter NAME` | `cbf` | `kinematic` 모드의 안전 필터. `none`이면 필터 없음. 그 외 사용 가능: `cbf`(`safety.available_safety_filters()`) |
+| `--controller NAME` | `pid` | `kinematic` 모드의 저수준 제어기. 사용 가능: `pid`/`lqr`/`smc`/`mrac`/`mpc`/`wbc`/`dob`/`drl`/`gp`/`diffusion`(`controllers.available_controllers()`). 뒤 셋(`drl`/`gp`/`diffusion`)은 학습된 가중치가 없는 구조 검증용이다 |
+| `--robot-limits-json JSON` | (없음) | `kinematic` 모드에서만 쓰는 `RobotLimits`(`planners/types.py`) 오버라이드, 예: `'{"v_max": 0.46, "radius": 0.164}'` |
+
+**마. 통신 릴레이 정책**
+
+| 옵션 | 기본값 | 의미 |
+| --- | --- | --- |
+| `--relay-policy {none,greedy_cds}` | `none` | 통신 릴레이 역할 배정. `none`은 하드웨어가 강제로 릴레이가 된 로봇(`ACTUATOR_FAILED`)만 인정, `greedy_cds`는 건강한 로봇도 추가로 배정해 연결 지배 집합(CDS)으로 릴레이 집합을 확장(`docs/large_scale/SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md` P3) |
+
+### 2.3 명령 (참고용)
 
 ```powershell
-# 스모크: 2 update만 돌려 동작 확인 (GPU 사용 여부는 로그의 device=cuda로 확인)   [검증]
+# 스모크: 2 update만 돌려 동작 확인 (GPU 사용 여부는 로그의 device=cuda로 확인)                    [검증]
 & $RPY train.py --total-updates 2 --eval-interval 100
 
-# 짧은 학습 (README 기본 예시)                                                     [옵션]
-& $RPY train.py --total-updates 2000 --eval-interval 25
+# 장애·통신 프리셋과 릴레이 정책을 함께 켠 예                                                      [옵션]
+& $RPY train.py --total-updates 400 --fault-preset mixed --comm-preset mesh --relay-policy greedy_cds
 
-# 더 어려운 협조 설정                                                              [옵션]
-& $RPY train.py --spawn-mode clustered --total-updates 2500
+# 보상 프리셋 위에 JSON 오버라이드를 얹은 예                                                       [옵션]
+& $RPY train.py --total-updates 400 --reward-preset v2 --reward-json '{"collision_wall_penalty": -1.5}'
 
-# 시드 3개를 차례로 (같은 체크포인트 파일을 덮어쓰므로 아래 주의 참고)              [옵션]
-foreach ($s in 0,1,2) { & $RPY train.py --total-updates 2000 --seed $s }
+# 키네마틱 실행 백엔드(실제 속도 동역학)를 쓴 예                                                   [옵션]
+& $RPY train.py --total-updates 400 --execution-mode kinematic --global-planner astar --local-planner orca --controller pid
 ```
 
 첫 실행은 Numba가 A\*, LiDAR, 도달성 계산을 JIT 컴파일해서 느리다. 이후에는 캐시된다.
 
-### 2.3 산출물 (`runs/`, `logs/`, `checkpoints/`는 `.gitignore` 대상)
+### 2.4 산출물 (`runs/`, `logs/`, `checkpoints/`는 `.gitignore` 대상)
 
-| 경로                                         | 내용                                                                                                                                |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `runs/masked_ippo_frontier_<시각>/train.log` | 사람이 읽는 로그 (5 update마다 한 줄, 평가 결과 포함)                                                                               |
-| `runs/.../config.json`                       | 그 실행의`PPOConfig` 전체                                                                                                           |
-| `runs/.../metrics.csv`, `metrics.jsonl`      | update마다`train` 행, 평가 때마다 `eval` 행 (reward, coverage, invalid_goals, collisions, policy/value loss, entropy, approx_kl 등) |
-| `logs/masked_ippo_frontier_<시각>.log`       | 구형 텍스트 로그 사본                                                                                                               |
-| `checkpoints/best_masked_ippo_frontier.pth`  | 평가 커버리지가 가장 좋았던 모델                                                                                                    |
-| `checkpoints/last_masked_ippo_frontier.pth`  | 학습이 끝까지 돈 뒤의 마지막 모델                                                                                                   |
+| 경로 | 내용 |
+| --- | --- |
+| `runs/<run-name>_<시각>/train.log` | 사람이 읽는 로그(5 update마다 한 줄, 평가 결과 포함) |
+| `runs/.../config.json` | 그 실행의 `PPOConfig` 전체(JSON) |
+| `runs/.../metrics.csv`, `metrics.jsonl` | update마다 `train` 행, 평가 때마다 `eval` 행(reward, coverage, invalid_goals, collisions, policy/value loss, entropy, approx_kl 등) |
+| `logs/<run-name>_<시각>.log` | 구형 텍스트 로그 사본 |
+| `checkpoints/best_masked_ippo_frontier.pth` | 평가 커버리지가 가장 좋았던 모델(고정 파일명) |
+| `checkpoints/last_masked_ippo_frontier.pth` | 학습이 끝까지 돈 뒤의 마지막 모델(고정 파일명) |
 
-**체크포인트 주의 (코드 `train.py` 375~404행 기준):**
+**체크포인트 주의(`train.py` 851~855행 기준):**
 
-- 파일 이름이 고정이라 새 실행이 이전 결과를 **덮어쓴다**. 보존하려면 학습 후 바로 다른 이름으로 복사한다.
+- 파일 이름이 `--run-name`과 **무관하게 항상 고정**이다. 새 실행은 이전 실행의 체크포인트를 이름이 달라도 그대로 덮어쓴다.
 - `best`의 "최고" 기준은 그 실행 안에서만 비교한다. 새 실행의 첫 평가는 항상 저장되므로, 이전 실행의 `best`가 더 좋았어도 덮어쓴다.
-- `last`는 루프가 끝까지 돌았을 때만 저장된다. 도중에 Ctrl+C로 끊으면 `best`만 남는다.
-- 지금 저장된 체크포인트와 `runs/` 세 개는 모두 **2 update짜리 스모크 실행** 결과다(각 run의 train 행이 2개). 학습된 정책으로서 의미가 있는 것은 아직 없다. 같은 시드(7)로 2 update를 두 번 돌리면 지표가 완전히 같게 나온다(재현성 확인).
+- `last`는 학습 루프가 끝까지 돌았을 때만 저장된다(855행). 도중에 끊으면 `best`만 남는다.
+- 조건·시드 여러 개를 비교하려면 이 고정 경로만으로는 부족하다 — 2.5절의 `scripts/run_campaign.py`가 이 문제를 풀기 위해 만들어졌다.
 
-### 2.4 대규모 설정(1~128대)과 노트북
+### 2.5 여러 조건·시드를 한 번에: `scripts/run_campaign.py`와 체크포인트 보호
 
-지도는 이웃한 타일이 벽 한 겹을 공유하는 246x146(5x5 타일)이고, 통로는 세로 벽 2개·가로 벽 3개가 균등 간격이다. 자세한 규칙은
-[docs/large_scale/README.md](large_scale/README.md)를 본다.
+`train.py`는 `--run-name`과 무관하게 항상 `checkpoints/best_masked_ippo_frontier.pth`/`last_masked_ippo_frontier.pth` 고정 경로에 저장한다(2.4절). 그래서 조건·시드가 다른 실행을 아무리 **순서대로**(동시 실행이 아니어도) 여러 번 돌려도, 직전 실행의 체크포인트를 사람이 확인하기 전에 다음 실행이 덮어써 버린다. `scripts/run_campaign.py`는 이 문제를 실행마다 다음 절차로 막는다.
 
-- **환경**: conda `env_2dsimul`(Python 3.11, torch 2.13+cu126) 또는 프로젝트 `.venvs`. 만드는 명령은 [notebooks/README.md](../notebooks/README.md)에 있다.
-- **노트북**: `notebooks/01_train_2d_ippo.ipynb`를 위에서부터 실행한다(설정 → 지도·에이전트 그림 → 계획법·제어기 미리보기 → 스모크 → 학습).
-  기본은 `DRY_RUN = True`라 학습이 시작되지 않는다. **코드를 고친 뒤에는 커널을 재시작**해야 반영된다(셀 재실행으로는 옛 코드가 남는다).
-- **명령줄**: 노트북의 5절이 같은 명령을 출력해 준다.
+1. 실행 직전 `backup_checkpoints()`로 그 시점까지 있던 체크포인트를 백업한다.
+2. `train.py`를 서브프로세스로 끝까지 돌린다(표준출력·표준에러는 로그 파일로).
+3. 끝나면 `checkpoints/best_*.pth`/`last_*.pth`를 **불변 경로** `checkpoints/campaign/<run_name>_<git커밋짧은해시>/{best,last}_masked_ippo_frontier.pth`로 복사하고, sha256 해시로 원본과 복사본이 같은지 확인한다.
+4. `<out-dir>/campaign_manifest.jsonl`에 그 실행의 인자·시드·git 커밋·소요 시간·두 체크포인트 파일의 sha256을 한 줄(JSON) 추가한다.
+
+이 스크립트가 두 번째 실행을 시작한 뒤로는, 이후의 평가·분석 코드는 가변 별칭(`checkpoints/best_*.pth`/`last_*.pth`)을 다시 읽어서는 안 되고 이 스크립트가 쓴 불변 경로만 참조해야 한다. 같은 `run_name`으로 같은 커밋에서 이미 보호된 체크포인트가 있으면 덮어쓰지 않고 오류(`FileExistsError`)로 멈추고, `best`/`last` 파일의 수정 시각이 실행 시작 이전이면(=이번 실행이 실제로 만든 파일이 아니라 이전 실행이 남긴 것) 그것도 오류(`RuntimeError`)로 막는다 — 평가가 한 번도 없으면(`total_updates < eval_interval`) `best`가 저장되지 않는다는 점도 포함된다.
+
+**그리드 모드**(JSON 파일 하나 = `{run_name, ...오버라이드}` 객체 목록, 오버라이드의 키는 `train.py` 긴 옵션 이름에서 앞의 `--`를 뗀 것, 예: `"reward-preset"`, `"total-updates"`):
 
 ```powershell
-# 4대, 246x146 지도, 로컬 관측 + KNN + 보조 벡터, 보상 v2로 2 update 스모크          [검증] (CPU, 첫 실행 컴파일 포함 약 33초)
-python train.py --num-agents 4 --map-tiles 5x5 --obs-mode local --neighbor-obs knn --knn-k 8 --aux-obs --reward-preset v2 --total-updates 2 --rollout-steps 8 --minibatch-size 16 --eval-interval 1 --num-eval-episodes 1 --max-episode-steps 30 --no-cuda
+& $RPY scripts\run_campaign.py --grid docs\large_scale\campaign_stage1a_grid.json --out-dir results\campaign     [옵션]
 ```
 
-- 큰 설정은 `--obs-mode local`을 쓴다. `map` 관측은 롤아웃 버퍼 추정이 8 GiB를 넘으면(기본 롤아웃에서 94대부터) `train.py`가 거부한다.
-- 스모크도 `checkpoints/`의 고정 이름 파일을 덮어쓴다. 노트북의 11절은 실행 전에 `checkpoints/backups/<시각>/`로 복사해 둔다.
-- 학습을 실제로 오래 돌린 결과는 아직 없다(스모크와 환경 시험만 했다).
+`docs/large_scale/campaign_stage1a_grid.json`은 실제로 이 저장소에서 쓰인 그리드다(보상 스케일링 조건 `C0`·`C0b`·`C1`~`C4` 여섯 조건 × 시드 7/13/29, 18런 — `C0b`는 `success_bonus` 자체를 0으로 둔 통제군이라 `C0`~`C4`만으로는 조건 수가 하나 모자란다). 이 그리드가 만든 보호된 체크포인트는 `checkpoints/campaign/C0_seed7_9e38ff8/`처럼 이미 남아 있고, 매니페스트는 `results/campaign/campaign_manifest.jsonl`에 쌓인다(`docs/large_scale/SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md` 참고).
+
+**단일 실행 모드**(즉석 실행, `--run-name`과 함께 임의의 `train.py` 옵션을 평소처럼 `--` 붙여 전달):
+
+```powershell
+& $RPY scripts\run_campaign.py --run-name C0_seed7 --seed 7 --total-updates 400 --reward-preset v2 --out-dir results\campaign     [옵션]
+```
+
+CLI에는 `--grid`/`--run-name`/`--out-dir`/`--python` 네 옵션만 있다. 노트북 14절이 쓰는 `stream=True`(실시간 로그·라이브 플롯), `dry_run=CAMPAIGN_DRY_RUN`, `skip_existing=True`(이미 이 커밋에서 보호된 `run_name`은 건너뛰어, 그리드가 중간에 끊겨도 같은 셀을 다시 실행하면 이어서 돈다)는 `run_campaign.run_grid()`를 직접 파이썬에서 부를 때만 쓸 수 있고, CLI(`main()`)에는 없다 — 그래서 그리드/캠페인은 CLI보다 노트북 14절 쪽이 더 안전하고 편하다(2.1절).
+
+### 2.6 대규모 설정 예시
+
+대규모(다수 에이전트) 설정은 `--obs-mode local`을 쓴다. `--obs-mode map`은 지도 전체를 에이전트마다 통째로 담으므로, 롤아웃 버퍼 추정이 `ROLLOUT_LIMIT_GIB`(8 GiB)를 넘으면 `train.py`가 시작 전에 거부한다. 246x146 지도(`--map-tiles 5x5`)·기본 롤아웃(`--rollout-steps 128`) 기준으로 `train.py`의 `estimate_rollout_memory`를 직접 계산해 확인한 값은: 88대(약 7.91 GiB)까지는 통과하고 **89대(약 8.00 GiB)부터 거부**된다.
+
+노트북 3절의 `SCALE_PRESET`(`scripts/nb_settings.py`의 `large_64`/`large_128`/`resilient_128` 등)이 만드는 값을 `train.py` 명령줄로 그대로 옮기면 다음과 같다.
+
+```powershell
+# large_64에 해당: 64대, 246x146 지도, 로컬 관측(33x33 창) + KNN 8 + 보조 벡터, 보상 v2         [옵션]
+& $RPY train.py --num-agents 64 --map-tiles 5x5 --obs-mode local --local-window 33 --neighbor-obs knn --knn-k 8 --aux-obs --reward-preset v2 --total-updates 2000
+
+# resilient_128에 해당: 128대 + 장애(mixed)·통신 제약(mesh) 추가                                  [옵션]
+& $RPY train.py --num-agents 128 --map-tiles 5x5 --obs-mode local --local-window 33 --neighbor-obs knn --knn-k 8 --aux-obs --reward-preset v2 --fault-preset mixed --comm-preset mesh --total-updates 2000
+```
+
+두 명령 모두 `train.py`의 `validate_config()`를 직접 호출해 옵션 조합 자체는 통과함을 확인했다(각각 롤아웃 버퍼 약 0.18 GiB, 0.35 GiB로 한도 안쪽). 실제로 오래 돌려 얻은 대규모 학습 결과는 이 문서의 범위 밖이며, 실행 여부와 결과는 `docs/large_scale/SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md` 등 개별 실험 문서를 본다. 같은 설정을 노트북에서 쓰려면 3절에서 `SCALE_PRESET = 'large_64'`(또는 `'resilient_128'`)로 고르면 `TrainSettings.from_preset(...)`이 위와 같은 `train.py` 인자를 만들어 12절 경로로 실행한다.
 
 ---
 
-## 3. 에피소드 시각화: `visualize_episode.py`
+## 3. 에피소드 시각화·비교: `visualize_episode.py`, `scripts/compare_episodes.py`
 
-학습된 정책, 프론티어 탐욕 기준선, 무작위 유효 목표 기준선 중 하나로 한 에피소드를 굴리고 결과를 저장한다.
+학습된 정책, 프론티어 탐욕 기준선, 무작위 유효 목표 기준선 중 하나로 에피소드를 실행하고 그 결과를 남기는 도구 두 가지다. `visualize_episode.py`는 에피소드 한 번을 그림과 GIF로 남기고, `scripts/compare_episodes.py`는 같은 정책을 (에이전트 수 x 고장 프리셋 x 지도 크기) 그리드 전체에 걸쳐 여러 시드로 돌려 통계를 낸다.
 
-### 3.1 옵션
+### 3.1 `visualize_episode.py` 옵션
 
-| 옵션                                 | 기본값                                      | 의미                                                                                                                     |
-| ------------------------------------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `--policy trained\|frontier\|random` | trained                                     | `trained`는 체크포인트 필요. `frontier`는 정보 이득이 큰 프론티어를 고르는 탐욕 기준선, `random`은 유효 목표 무작위 선택 |
-| `--checkpoint PATH`                  | `checkpoints/best_masked_ippo_frontier.pth` | `trained`일 때 불러올 모델                                                                                               |
-| `--out-dir DIR`                      | `visualizations/episode`                    | 결과 저장 폴더                                                                                                           |
-| `--steps N`                          | 환경 기본(120)                              | 에피소드 최대 스텝 덮어쓰기                                                                                              |
-| `--seed S`                           | 7                                           | 시드. 정책끼리 비교할 때는 같은 값을 쓴다                                                                                |
-| `--spawn-mode random\|clustered`     | (지정 안 함)                                | 시작 위치 방식. 지정하지 않으면 기본 설정을 씀(관찰: random)                                                             |
-| `--stochastic`                       | (greedy)                                    | `trained`를 argmax가 아니라 확률적으로 샘플링                                                                            |
-| `--gif`                              | (없음)                                      | 저장된 프레임으로`episode.gif`도 생성                                                                                    |
-| `--no-frames`                        | (프레임 저장)                               | 프레임 PNG를 남기지 않음(GIF와 최종 그림은 그대로)                                                                       |
-| `--show-frontiers`                   | (없음)                                      | 정보 이득이 양수인 후보 칸을 덧그림(진단용, 실행에는 영향 없음)                                                          |
-| `--mask-agent I`                     | (없음)                                      | 에이전트 I의 실제 유효 행동 마스크를 덧그림(진단용)                                                                      |
-| `--reveal-gt`                        | (없음)                                      | 숨겨진 실제 벽을 회색으로 표시(디버깅·설명 그림용)                                                                       |
-| `--no-cuda`                          | (GPU 사용)                                  | CPU 강제                                                                                                                 |
+| 옵션 | 기본값 | 의미 |
+| --- | --- | --- |
+| `--policy trained\|frontier\|random` | trained | `trained`는 체크포인트가 필요하다. `frontier`는 정보 이득이 큰 프론티어를 우선 고르는 탐욕 기준선이고, `random`은 유효한 목표를 무작위로 선택한다 |
+| `--checkpoint PATH\|best\|last` | `best` | `trained`일 때 불러올 모델. `best`/`last`를 그대로 주면 `checkpoints/`에서 이름이 `best_*.pth`/`last_*.pth`인 파일 중 가장 최근 수정된 것을 자동으로 찾는다(`resolve_checkpoint`). 명시적 경로도 그대로 받는다 |
+| `--out-dir DIR` | `visualizations/episode` | 결과 저장 폴더 |
+| `--steps N` | 환경 기본(120) | 에피소드 최대 스텝 수를 덮어쓴다 |
+| `--seed S` | 7 | 시드. 정책끼리 비교할 때는 같은 값을 쓴다 |
+| `--spawn-mode random\|clustered` | (지정 안 함) | 시작 위치 방식. 지정하지 않으면 환경 기본값(random)을 쓴다 |
+| `--num-agents N` | (지정 안 함) | 체크포인트/기본 설정의 에이전트 수를 덮어쓴다 |
+| `--fault-preset NAME` | (지정 안 함) | 고장 프리셋을 덮어쓴다. `none`, `shutdown_light`, `actuator_light`, `collision`, `mixed` 중 하나(`sim2d/presets.py`의 `FAULT_PRESET_NAMES`) |
+| `--map-tiles WxH` | (지정 안 함) | 지도 타일 그리드를 덮어쓴다(예: `3x3`; 타일링 정의는 `docs/large_scale/SPEC_LARGE_SCALE_ENV.md` 3절 참고). 해당하는 `map_width`/`map_height`로 변환된다 |
+| `--stochastic` | (greedy) | `trained`를 argmax가 아니라 확률적으로 샘플링 |
+| `--gif` | (없음) | 저장된 프레임으로 `episode.gif`도 생성 |
+| `--speed F` | 1.0 | `--gif`의 재생 속도 배율(2.0=2배 빠르게, 0.5=절반 속도). 1.0은 기존 고정값(프레임당 220ms)과 같다. 0 이하를 주면 오류 |
+| `--log-every N` | 0(끔) | 에피소드 실행 중 N스텝마다 진행 상황(스텝, 보상, 커버리지, 무효 목표, 충돌) 한 줄을 콘솔에 출력 |
+| `--smooth-frames` | (끔) | 한 결정마다 프레임 1장 대신, 실제로 지나간 칸마다 프레임을 그린다. 결정 하나는 최대 `max_travel_per_decision`(기본 5)칸까지 이동할 수 있는데, 이 옵션이 없으면 에이전트 마커가 목표 칸까지 한 프레임에 점프하고, 있으면 중간 칸을 여러 프레임에 걸쳐 지나가듯 보인다(결정마다 프레임 수가 달라지고, 제자리에 있어도 프레임 1장은 소비한다) |
+| `--no-frames` | (프레임 저장) | 프레임 PNG를 남기지 않음(GIF와 최종 그림은 그대로) |
+| `--show-frontiers` | (없음) | 정보 이득이 양수인 후보 칸을 덧그림(진단용, 실행에는 영향 없음) |
+| `--mask-agent I` | (없음) | 에이전트 I의 실제 유효 행동 마스크를 덧그림(진단용) |
+| `--reveal-gt` | (없음) | 숨겨진 실제 벽을 회색으로 표시(디버깅·설명 그림용) |
+| `--no-cuda` | (GPU 사용) | CPU 강제 |
 
 ### 3.2 명령
 
@@ -164,18 +254,59 @@ python train.py --num-agents 4 --map-tiles 5x5 --obs-mode local --neighbor-obs k
 
 # 확률적 샘플링, 실제 벽 표시, 몰린 시작                                            [옵션]
 & $RPY visualize_episode.py --policy trained --stochastic --reveal-gt --spawn-mode clustered --out-dir visualizations\trained_stoch
+
+# 대규모 설정 오버라이드: 에이전트 16대 + 고장 프리셋 + 지도 크기, 진행 로그 10스텝마다     [옵션] (코드상 옵션 확인, 실행은 안 함)
+& $RPY visualize_episode.py --policy trained --num-agents 16 --fault-preset shutdown_light --map-tiles 3x3 --steps 50 --log-every 10 --gif --out-dir visualizations\large_scale_ep
 ```
 
 ### 3.3 산출물 (`--out-dir` 아래)
 
-| 파일                                     | 내용                                                                                                                                                                             |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `frames/step_000.png` ...                | 스텝별 프레임 (`--no-frames`이면 없음)                                                                                                                                           |
-| `episode.gif`                            | 프레임을 이은 애니메이션 (`--gif`일 때)                                                                                                                                          |
-| `final_map.png`                          | 최종 탐사 지도와 로봇 궤적                                                                                                                                                       |
-| `trajectory.csv`                         | 로봇 궤적 데이터                                                                                                                                                                 |
-| `coverage_curve.png`, `reward_curve.png` | 커버리지·보상 곡선                                                                                                                                                               |
-| `summary.json`                           | policy, checkpoint, seed, spawn_mode, steps, episode_reward, final_coverage, final_explored_free, free_space_total, total_invalid_goals, total_collisions, checkpoint_eval_stats |
+| 파일 | 내용 |
+| --- | --- |
+| `frames/step_000.png` ... | 스텝별 프레임 (`--no-frames`이면 없음) |
+| `episode.gif` | 프레임을 이은 애니메이션 (`--gif`일 때) |
+| `final_map.png` | 최종 탐사 지도와 로봇 궤적 |
+| `trajectory.csv` | 로봇 궤적 데이터 |
+| `coverage_curve.png`, `reward_curve.png` | 커버리지·보상 곡선 |
+| `summary.json` | policy, checkpoint, seed, spawn_mode, steps, episode_reward, final_coverage, final_explored_free, free_space_total, total_invalid_goals, total_collisions, checkpoint_eval_stats, gif_speed, gif_frame_duration_ms |
+
+### 3.4 다축 그리드 비교 스윕: `scripts/compare_episodes.py`
+
+2026-09-29에 추가된 도구다. 정책 하나(학습된 체크포인트, 또는 규칙 기반 `frontier`/`random` 기준선)를 고정하고, **에이전트 수 x 고장 프리셋 x 지도 크기**로 이루어진 그리드의 각 칸마다 여러 시드로 에피소드를 끝까지 돌려(학습이나 그레디언트 갱신 없음) 에피소드별·칸별 통계를 저장한다. `visualize_episode.py`가 아니라 `episode_runtime`만 불러오는 완전 헤드리스 스크립트라 matplotlib을 전혀 쓰지 않는다(그림을 그리지 않는다).
+
+### 3.5 `scripts/compare_episodes.py` 옵션
+
+| 옵션 | 기본값 | 의미 |
+| --- | --- | --- |
+| `--policy trained\|frontier\|random` | trained | 그리드 전체에 고정해서 쓸 정책 |
+| `--checkpoint PATH\|best\|last` | `best` | `trained`일 때 불러올 모델(`best`/`last` 축약, 또는 명시적 경로) |
+| `--agent-counts N,N,...` | `4,16,64` | 그리드의 에이전트 수 축(쉼표로 구분한 양의 정수 목록) |
+| `--fault-presets NAME,...` | `none,shutdown_light,actuator_light` | 그리드의 고장 프리셋 축. `none`, `shutdown_light`, `actuator_light`, `collision`, `mixed` 중에서 고른다 |
+| `--map-tiles WxH,...` | `1x1,3x3,5x5` | 그리드의 지도 크기 축(타일 그리드, 예: `5x5`) |
+| `--seeds-per-cell N` | 10 | 그리드 칸마다 돌릴 시드 개수(`--seed-base`부터 연속 정수로 N개) |
+| `--seed-base N` | 0 | 시드 시작값 |
+| `--execution-mode grid\|kinematic` | grid | 이동 실행 방식 |
+| `--tag NAME` | (지정 안 함) | 결과를 저장할 하위 폴더 이름. 지정하지 않으면 `<정책>_<YYYYMMDD_HHMMSS>`로 자동 생성 |
+| `--out-dir DIR` | `results/compare_episodes` | 결과 저장 상위 폴더(그 아래 `--tag` 폴더가 생긴다) |
+| `--render-worst-n N` | 0 | 스윕이 끝난 뒤 `--render-metric` 기준으로 가장 나쁜 에피소드 N개를 다시 렌더링하도록 의도된 옵션이다. **다만 코드 주석에 따르면 기본이 아닌 에이전트 수/고장 프리셋/지도 크기 조합에 대해서는 `visualize_episode.py`로 실제 재렌더링까지 연결되어 있지 않다(`visualize_episode.py`에 해당 오버라이드 인자가 없었기 때문 — 3.1절의 `--num-agents`/`--fault-preset`/`--map-tiles` 추가로 전제는 바뀌었지만, `compare_episodes.py` 쪽 연결 코드는 아직 목록만 stdout에 출력한다)** |
+| `--render-metric FIELD` | `final_coverage` | 위 정렬 기준으로 쓸 `episodes.jsonl`의 필드 이름 |
+| `--no-cuda` | (GPU 사용) | CPU 강제 |
+
+### 3.6 산출물 (`--out-dir`/`--tag` 아래, 기본 `results/compare_episodes/<정책>_<타임스탬프>`)
+
+| 파일 | 내용 |
+| --- | --- |
+| `grid.json` | 그리드 정의(에이전트 수·고장 프리셋·지도 크기 목록), 칸당 시드 수, 정책/체크포인트, `execution_mode`, 실행 당시 git 커밋 해시(`git rev-parse HEAD`, 실패하면 `null`), 시작 시각 |
+| `episodes.jsonl` | (칸, 시드) 조합마다 한 줄씩, 원본 에피소드 지표. `steps`, `episode_reward`, `final_coverage`, `total_invalid_goals`, `total_collisions`, `collision_counts`(wall/agent/dynamic), `outcome`(success/fleet_lost/truncated_horizon), `agent_travel_cells_approx`, `agent_status_fraction`, `expected_fault_events_nominal`, `observed_fault_events` 등에 더해 **`scaling_term_sums`**를 포함한다. 이는 `env.TEAM_SCALING_ELIGIBLE_TERMS`(`success_bonus`, `frontier_utility_coef`, `progress_coef`, `social_margin_bonus`)에 대해 에피소드 동안 누적한, 팀 스케일이 이미 적용된 팀 합계다(`env.py`의 `track_scaling_terms` 계측). `mean(rewards)`만으로는 볼 수 없는 "에이전트 수가 늘어도 팀 보상 총합이 선형으로 스케일하는지" 점검(`--agent-counts` 스윕으로 확인하는 cross-N invariance 체크)이 이 필드의 목적이다. 스텝 수로 나눈 `scaling_term_sums_per_step`도 같이 기록되는데, 에이전트 수가 많을수록 목표 커버리지 도달이 빨라 에피소드 길이 자체가 짧아지는 효과를 통제하기 위해서다 |
+| `summary.json` | 칸별로 하나씩. `coverage`, `episode_reward`, `steps`, `invalid_goals`, `collisions`, `travel_cells_avg`, `scaling_term_sums`, `scaling_term_sums_per_step`의 평균/표준편차/최솟값/최댓값, `outcomes` 카운트, `expected_fault_events_total_nominal`, 그리고 `underpowered`/`high_variance` 플래그. `underpowered`는 고장 프리셋이 `none`도 `collision`도 아니면서 칸 전체의 기대 고장 이벤트 수(나이브 근사: `agent_count x max_episode_steps x (shutdown_rate + actuator_rate) x seeds_per_cell`)가 5.0 미만일 때 켜진다. `high_variance`는 커버리지의 변동계수(표준편차/평균)가 0.15를 넘을 때 켜진다 |
+| `summary.csv` | `summary.json`을 표로 펼친 것(표준 라이브러리 `csv`만 사용, pandas 없음) |
+
+### 3.7 명령
+
+```powershell
+# 정책 문서의 기본 예시 그대로: 에이전트 4/16/64대 x 고장 3종 x 지도 3종, 칸마다 시드 10개     [옵션] (스크립트 자체 예시, 실행 확인 안 함)
+& $RPY scripts\compare_episodes.py --checkpoint best --agent-counts 4,16,64 --fault-presets none,shutdown_light,actuator_light --map-tiles 1x1,3x3,5x5 --seeds-per-cell 10
+```
 
 ---
 

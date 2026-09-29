@@ -76,7 +76,8 @@ MA-SLAM-Goal-Selection/
 | 문서 | 내용 |
 |---|---|
 | [docs/QUICKSTART.md](docs/QUICKSTART.md) | 지금 실행할 수 있는 명령과 각 명령이 하는 일 |
-| [docs/GUIDE.md](docs/GUIDE.md) | 로컬 머신에서 무엇이 되고 안 되는지, 이 머신의 함정 |
+| [docs/GUIDE.md](docs/GUIDE.md) | 연구 전반 가이드 — 학습 환경·방식·아키텍처·loss·입출력·보상함수 |
+| [docs/LOCAL_ENV_REPORT.md](docs/LOCAL_ENV_REPORT.md) | 로컬 머신에서 무엇이 되고 안 되는지, 이 머신의 함정 |
 | [docs/NAMING_CONVENTION.md](docs/NAMING_CONVENTION.md) | `docs/` 문서 이름 규칙 (`<NNN>_<CATEGORY>_<DESCRIPTION>.md`) |
 | [docs/VERSION.md](docs/VERSION.md) | 리팩토링 변경 이력(커밋별 버전) |
 | `docs/research/` | 연구 범위·의사결정·실험 로그·명세·보고서(`001`~`014`) |

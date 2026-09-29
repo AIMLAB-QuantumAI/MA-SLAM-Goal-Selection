@@ -116,6 +116,11 @@ python visualize_episode.py --policy trained \
 
 ## 6. 다음 단계
 
+**[2026-09-29 추가]** 이 정체에 기여했을 수 있는 구체적 메커니즘 하나(에이전트 2대가 탐사 영역의 약
+4분의 1을 서로 중복해서 도는 "경로 shadowing" 현상)를
+[005_LARGE4_AGENT_PATH_SHADOWING_ANALYSIS.md](005_LARGE4_AGENT_PATH_SHADOWING_ANALYSIS.md)에서 별도로
+분석했다.
+
 이 프리셋(`large_4`)은 `notebooks/README.md`가 이미 "대규모 환경을 4대로 빠르게 점검하는
 스모크/디버깅용"이라고 명시한 설정이다 — 246x146 칸(기본 타일의 25배 면적)을 로봇 4대가 120스텝
 안에 95% 덮는 것은 애초에 무리한 목표였을 가능성이 높다. 다음 실행은 **에이전트 수를 맵 크기에

@@ -1,0 +1,30 @@
+[
+  {
+    "run_name": "C3_seed7_pilot1200",
+    "seed": 7,
+    "num-agents": 4,
+    "map-tiles": "1x1",
+    "obs-mode": "map",
+    "neighbor-obs": "all",
+    "reward-preset": "v2",
+    "execution-mode": "grid",
+    "spawn-mode": "random",
+    "rollout-steps": 128,
+    "ppo-epochs": 4,
+    "minibatch-size": 512,
+    "hidden-dim": 96,
+    "max-episode-steps": 120,
+    "eval-interval": 25,
+    "num-eval-episodes": 5,
+    "total-updates": 1200,
+    "reward-json": {
+      "team_scaling_mode": "inv_n",
+      "team_scaling_terms": [
+        "success_bonus",
+        "frontier_utility_coef",
+        "progress_coef",
+        "social_margin_bonus"
+      ]
+    }
+  }
+]

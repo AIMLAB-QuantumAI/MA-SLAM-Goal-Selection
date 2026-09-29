@@ -6,7 +6,8 @@
 
 ## 1. `deploy/marl/marl_explore/config.py` (정본, subsystem #2) — 기본값 직접 교체
 
-`V_MAX`/`W_MAX`는 실제 하드웨어 정격이 아니라 정책 학습/배포용 값이었다. 기존
+`V_MAX`/`W_MAX`는 실제 하드웨어 정격이 아니라 정책 학습/배포용 값이었다(`docs/equipment/LoCoBot/SPEC_MASS_SIMULATION.md`
+§7 — `deploy/marl/marl_explore/config.py`의 이 값들을 직접 대조·확인한 기록). 기존
 `V_MAX[LOCOBOT]=0.30 m/s`는 실측 최고속도(0.460 m/s, 2차 출처)보다 35% 낮춘 의도적 안전마진이었다.
 
 - **`V_MAX[LOCOBOT]`**: 0.30 → **0.460 m/s** — 안전마진 제거, 실측 최고속도 그대로 채택.

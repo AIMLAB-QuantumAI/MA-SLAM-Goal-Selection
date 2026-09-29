@@ -167,6 +167,8 @@ MultiAgentExplorationEnv(
 | `shutdown_penalty` | 0 | 0 | 셧다운된 그 에이전트에 부여 |
 | `team_scaling_mode` | `"none"` | `"none"` | `"none"` \| `"inv_n"` \| `"inv_sqrt_n"`. `"none"`이면 기존 동작과 바이트 단위로 같다. 설계는 [SPEC_REWARD_AGENT_COUNT_SCALING.md](SPEC_REWARD_AGENT_COUNT_SCALING.md) |
 | `team_scaling_terms` | `("success_bonus",)` | `("success_bonus",)` | `team_scaling_mode`가 `"none"`이 아닐 때만 이 튜플에 든 항목(`success_bonus`/`frontier_utility_coef`/`progress_coef`/`social_margin_bonus` 중)의 계수에 스케일링을 적용 |
+| `relay_bonus_coef` | `0.0` | `0.0` | RELAY 역할 에이전트에게 결정마다 더하는 보너스(옵트인). 설계는 [SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md](SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md) 3절 |
+| `relay_exploration_scale` | `1.0` | `1.0` | `[0,1]`. RELAY 역할 에이전트의 `frontier_utility_coef`/`individual_discovery_coef`에 곱하는 배율 — 탐색 보상을 줄여 "역할을 맡느라 포기한 것"을 표현 |
 
 `RewardConfig.legacy()`는 인자 없는 `RewardConfig()`와 같다. 시간 경과 페널티(`step_penalty`)와 팀 커버리지 달성 보너스(`success_bonus`)는 기존 항목을 쓴다.
 `RewardConfig.v2()`는 위 표의 v2 값을 채운 프리셋이다(`team_scaling_mode`는 `v2()`에서도 `"none"`으로 유지된다 — 스케일링은 별도로 옵트인한다).
@@ -178,7 +180,9 @@ MultiAgentExplorationEnv(
   `ppo_update`가 비활성 에이전트 행을 제외한다.
 - CLI: `--num-agents --map-tiles 5x5 --obs-mode --local-window --neighbor-obs --knn-k --aux-obs --reward-preset --fault-preset --comm-preset
   --minibatch-size --ppo-epochs --hidden-dim --max-episode-steps --num-eval-episodes`와 키네마틱 실행용
-  `--execution-mode grid|kinematic --global-planner --local-planner --safety-filter --controller`. 기존 CLI 옵션은 그대로다.
+  `--execution-mode grid|kinematic --global-planner --local-planner --safety-filter --controller`,
+  `--robot-limits-json`(`RobotLimits` 필드 재정의, 키네마틱 모드 전용, 옵트인 — 기본 인자 경로는
+  무동작), `--relay-policy {none,greedy_cds}`(기본 `none`). 기존 CLI 옵션은 그대로다.
   세부 설정은 프리셋 위에 얹는 JSON 재정의로 준다: `--reward-json '{"collision_wall_penalty": -1.5}'`, `--fault-json '{"schedule": [[10, 3, "shutdown"]]}'`,
   `--comm-json '{"comm_range": 20}'`(키는 각 dataclass 필드 이름이며 모르는 키는 오류).
 - 프리셋은 `sim2d/presets.py`가 제공한다. `reward_preset(name)`: `legacy`, `v2`. `fault_preset(name)`: `none`(=`None`), `shutdown_light`(`shutdown_rate=5e-4`),

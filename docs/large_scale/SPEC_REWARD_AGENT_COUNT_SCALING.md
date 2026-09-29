@@ -60,7 +60,11 @@ team_scaling_terms: Tuple[str, ...] = ("success_bonus",)  # TEAM_SCALING_ELIGIBL
 1. [x] `RewardConfig`에 `team_scaling_mode`/`team_scaling_terms` 필드 + `__post_init__` 검증 추가.
 2. [x] `step()`의 4개 지점(`frontier_utility_coef`/`progress_coef`/`social_margin_bonus`/`success_bonus`)에 스케일링 적용.
 3. [x] 단위 테스트 4개 추가, 레거시 동등성 테스트 재확인(23/23).
-4. [ ] 실제 학습 실행으로 `inv_n` vs `inv_sqrt_n` × 항목 조합 ablation(브레인스토밍 3번 "비교 프레임워크"가 준비되면 그 위에서 수행).
+4. [~] 실제 학습 실행으로 `inv_n` vs `inv_sqrt_n` × 항목 조합 ablation — Phase 1 스크리닝(18런, `train.py`/
+   `scripts/run_campaign.py`, 비교 프레임워크 없이 직접 실행) 완료, 결과는
+   [SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md](SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md) §4.1 —
+   효과는 있어 보이나 승격을 확정할 만큼 강하지 않아 보류 상태. 교차-N 검증(§4.1이 언급하는 Phase 2.5)은
+   `scripts/compare_episodes.py`로 아직 진행 전.
 5. [ ] `shutdown_penalty`의 N-의존성(발생 빈도)을 `FaultInjector` 코드로 확인 — 필요하면 이 문서에 절 추가.
 
 ## 8. 지켜야 할 규칙

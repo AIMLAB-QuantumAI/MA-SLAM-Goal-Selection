@@ -491,11 +491,18 @@ Phase 1 승격 판단은 §9 체크리스트 7번대로 이미 C3 승격으로 �
    mean(Δcoverage)=+0.0057)를 승격했다 — §4.1이 적어둔 "기계적 신호는 있으나 신뢰하지 않음"이라는 유보는
    증거의 강도에 대한 것이었지 이 규칙 자체에 대한 것이 아니었으므로, 승격을 결정한 이상 규칙이 정한 조건을
    그대로 따른다. Phase 2 착수 전 1200-update 파일럿(seed 7, C3 조건,
-   `docs/large_scale/campaign_stage2_pilot_grid.json`, run_name `C3_seed7_pilot1200`)을 실행 중 —
-   `results/campaign_stage2_pilot/campaign_manifest.jsonl`에 기록됨.
+   `docs/large_scale/campaign_stage2_pilot_grid.json`, run_name `C3_seed7_pilot1200`)이 필요 — **2026-09-29
+   추가 결정: 백그라운드 셸이 아니라 `notebooks/01_train_2d_ippo.ipynb` 14절에서 직접 실행하며
+   로그를 보기로 함.** 이를 위해 `scripts/run_campaign.py`에 `run_one(..., stream=True)`(노트북 실시간
+   스트리밍)·`run_grid()`(여러 런을 순회, `skip_existing`으로 중단 후 재실행 지원)를 추가하고
+   `scripts/nb_utils.py`에 `start_training()`(12절의 단일 런도 같은 방식으로 한 줄 호출 + 주석 처리 가능하게
+   리팩터링)을 추가했다 — 이전에 백그라운드로 시도했던 파일럿 실행은 이 결정에 따라 중단했다(체크포인트
+   백업은 안전하게 보존됨). 아직 파일럿 자체는 실행 전. `results/campaign_stage2_pilot/campaign_manifest.jsonl`에
+   기록될 예정.
 8. [ ] Phase 2: 2configs(C0, C3) × 새 5seed(101,103,107,109,113) × 1200업데이트 = 10런,
-   `docs/large_scale/campaign_stage2_confirm_grid.json` 준비 완료 — 7번 파일럿이 스케줄 이상 없음을
-   확인하면 착수(예상 약 6.92시간, 공유 GPU면 더 걸릴 수 있음, 8절 참고).
+   `docs/large_scale/campaign_stage2_confirm_grid.json` 준비 완료 — `notebooks/01_train_2d_ippo.ipynb` 14절의
+   `GRID_PATH`를 이 파일로 바꿔 실행한다. 7번 파일럿이 스케줄 이상 없음을 확인하면 착수(예상 약 6.92시간,
+   공유 GPU면 더 걸릴 수 있음, 8절 참고).
 9. [ ] 결과를 `docs/large_scale/REPORT_*.md`로 정리(이 문서 범위 밖, 별도 산출물).
 10. [x] Stage 1b는 P0("탐색 보상 축소"로 결정)부터 P1~P4 구현까지 2026-09-29에 전부 완료했다
     (§3). 이 항목의 예전 문구("P0부터 재질문")는 그 결정이 나기 전에 쓰인 것이라 지웠다.

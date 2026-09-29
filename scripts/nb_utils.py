@@ -203,6 +203,20 @@ def make_metrics_plot(started_at: float | None = None, smooth: int = 7):
     return update
 
 
+def start_training(settings, dry_run: bool = False, name: str = "train_2d_ippo"):
+    """The one call a training-launch cell needs to make, so commenting out this single line skips training
+    entirely without disturbing anything else in the notebook -- e.g. when a campaign/grid cell runs instead.
+    Never leave two launch cells enabled at once: both would fight over the same fixed
+    ``checkpoints/{best,last}_masked_ippo_frontier.pth`` path train.py always writes to.
+
+    Returns ``(return_code, started_at)`` -- pass ``started_at`` to :func:`summarize_run` afterwards.
+    """
+    started = time.time()
+    rc = run_streaming([PYTHON, "-u", "train.py", *settings.to_args()], name,
+                        live_plot=make_metrics_plot(started), dry_run=dry_run)
+    return rc, started
+
+
 def backup_checkpoints(enabled: bool = True, dry_run: bool = False) -> Path | None:
     """Copy the existing ``checkpoints/*.pth`` to ``checkpoints/backups/<timestamp>/``.
 

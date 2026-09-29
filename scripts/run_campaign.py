@@ -48,7 +48,7 @@ CHECKPOINTS_DIR = ROOT / "checkpoints"
 CAMPAIGN_DIR = CHECKPOINTS_DIR / "campaign"
 
 
-def _git_short_hash() -> str:
+def git_short_hash() -> str:
     try:
         return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True,
                                check=True).stdout.strip()
@@ -78,21 +78,40 @@ def _train_args(run_name: str, overrides: Dict[str, Any]) -> List[str]:
     return args
 
 
-def run_one(run_name: str, overrides: Dict[str, Any], out_dir: Path, python: str = sys.executable) -> Dict[str, Any]:
+def run_one(
+    run_name: str, overrides: Dict[str, Any], out_dir: Path, python: str = sys.executable,
+    stream: bool = False, dry_run: bool = False,
+) -> Optional[Dict[str, Any]]:
+    """``stream=True`` (notebook use) runs ``train.py`` through ``nb_utils.run_streaming`` -- live output in the
+    cell plus a periodically-redrawn coverage/reward plot -- instead of silently teeing it to ``out_dir``'s log
+    file only. ``dry_run=True`` prints the exact command and returns ``None`` without touching checkpoints, the
+    same convention ``nb_utils.run_streaming``/the ``01_train_2d_ippo.ipynb`` cells already use."""
+    args = _train_args(run_name, overrides)
+    if dry_run:
+        print(f"[dry run] {run_name}: python train.py {' '.join(args)}")
+        return None
+
     print(f"=== {run_name}: backup_checkpoints() ===", flush=True)
     backup_checkpoints(enabled=True, dry_run=False)
 
-    args = _train_args(run_name, overrides)
     log_path = out_dir / f"{run_name}.log"
-    print(f"=== {run_name}: python train.py {' '.join(args)} (log: {log_path}) ===", flush=True)
     t0 = time.time()
-    with log_path.open("w", encoding="utf-8") as log_f:
-        proc = subprocess.run([python, str(ROOT / "train.py"), *args], cwd=ROOT, stdout=log_f, stderr=subprocess.STDOUT)
-    elapsed = time.time() - t0
-    if proc.returncode != 0:
-        raise RuntimeError(f"{run_name}: train.py exited {proc.returncode}; see {log_path}")
+    if stream:
+        from nb_utils import make_metrics_plot, run_streaming
 
-    git_hash = _git_short_hash()
+        rc = run_streaming([python, "-u", str(ROOT / "train.py"), *args], run_name, live_plot=make_metrics_plot(t0))
+        log_note = "streamed -- see runs/active_exploration/notebook_logs/ and the cell output above"
+    else:
+        print(f"=== {run_name}: python train.py {' '.join(args)} (log: {log_path}) ===", flush=True)
+        with log_path.open("w", encoding="utf-8") as log_f:
+            proc = subprocess.run([python, str(ROOT / "train.py"), *args], cwd=ROOT, stdout=log_f, stderr=subprocess.STDOUT)
+        rc = proc.returncode
+        log_note = str(log_path)
+    elapsed = time.time() - t0
+    if rc != 0:
+        raise RuntimeError(f"{run_name}: train.py exited {rc}; see {log_note}")
+
+    git_hash = git_short_hash()
     immutable_dir = CAMPAIGN_DIR / f"{run_name}_{git_hash}"
     if any(immutable_dir.glob("*_masked_ippo_frontier.pth")):
         raise FileExistsError(
@@ -124,9 +143,41 @@ def run_one(run_name: str, overrides: Dict[str, Any], out_dir: Path, python: str
 
     return {
         "run_name": run_name, "overrides": overrides, "git_commit": git_hash, "elapsed_s": elapsed,
-        "immutable_dir": str(immutable_dir), "sha256": hashes, "log": str(log_path),
+        "immutable_dir": str(immutable_dir), "sha256": hashes, "log": log_note,
         "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
     }
+
+
+def run_grid(
+    runs: List[Dict[str, Any]], out_dir: Path, python: str = sys.executable,
+    stream: bool = False, dry_run: bool = False, skip_existing: bool = False,
+) -> Path:
+    """Run every ``{run_name, ...overrides}`` entry in ``runs`` through :func:`run_one`, appending each result to
+    ``out_dir/campaign_manifest.jsonl``. Shared by the CLI (``main``, below) and a notebook cell (``stream=True``)
+    so the grid-walking logic exists exactly once.
+
+    ``skip_existing=True`` (a notebook re-run convenience, off by default so the CLI keeps its original strict
+    behaviour) skips a ``run_name`` already protected at the current commit instead of letting :func:`run_one`
+    raise ``FileExistsError`` -- so re-running the same cell after an interruption resumes instead of erroring on
+    the runs that already finished. Returns the manifest path.
+    """
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    manifest_path = out_dir / "campaign_manifest.jsonl"
+    git_hash = git_short_hash()
+    with manifest_path.open("a", encoding="utf-8") as manifest:
+        for entry in runs:
+            entry = dict(entry)
+            run_name = entry.pop("run_name")
+            if skip_existing and not dry_run and (CAMPAIGN_DIR / f"{run_name}_{git_hash}").exists():
+                print(f"{run_name}: already protected at this commit -- skipping", flush=True)
+                continue
+            record = run_one(run_name, entry, out_dir, python=python, stream=stream, dry_run=dry_run)
+            if record is None:
+                continue  # dry run
+            manifest.write(json.dumps(record) + "\n")
+            manifest.flush()
+    return manifest_path
 
 
 def main(argv: Optional[List[str]] = None) -> None:
@@ -138,8 +189,6 @@ def main(argv: Optional[List[str]] = None) -> None:
     args, unknown = parser.parse_known_args(argv)
 
     out_dir = Path(args.out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    manifest_path = out_dir / "campaign_manifest.jsonl"
 
     if args.grid:
         runs = json.loads(Path(args.grid).read_text(encoding="utf-8"))
@@ -163,14 +212,7 @@ def main(argv: Optional[List[str]] = None) -> None:
     else:
         parser.error("give either --grid <file.json> or --run-name (with train.py overrides)")
 
-    with manifest_path.open("a", encoding="utf-8") as manifest:
-        for entry in runs:
-            entry = dict(entry)
-            run_name = entry.pop("run_name")
-            record = run_one(run_name, entry, out_dir, python=args.python)
-            manifest.write(json.dumps(record) + "\n")
-            manifest.flush()
-
+    manifest_path = run_grid(runs, out_dir, python=args.python)
     print(f"Manifest: {manifest_path}")
 
 

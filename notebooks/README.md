@@ -7,12 +7,17 @@
 
 | 순서 | 파일 | 용도 | 실행하는 것 | 기본 `DRY_RUN` |
 |---|---|---|---|---|
-| 1 | `01_train_2d_ippo.ipynb` | 2D 시뮬 IPPO 학습 + 실시간 로그·학습 곡선 | 루트 `train.py` | **True** |
+| 1 | `01_train_2d_ippo.ipynb` | 2D 시뮬 IPPO 학습 관리 — 단일 런(12절)과 체크포인트 보호 그리드/캠페인(14절) 둘 다 | 루트 `train.py`(직접, 또는 `scripts/run_campaign.py` 경유) | **True** |
 | 2 | `02_analyze_visualize.ipynb` | 로그 분석(`analysis_outputs/`)과 에피소드 시각화(`visualizations/`) | `analyze_logs.py`, `visualize_episode.py` | False |
 | 3 | `03_launch_isaac_mappo.ipynb` | Isaac Lab MAPPO(3D) 학습 런처 | `isaac_marl/scripts/train.py` | **True** |
 
 1 → 2 순서로 쓴다. 3은 독립적이며 로봇 USD(`LOCOBOT_USD`, `STRETCH_USD`)가 준비되기 전에는 실행하지 않는다.
 `DRY_RUN = True`이면 명령과 로그 경로만 출력하고 아무것도 실행하지 않는다.
+
+**학습을 시작하는 곳은 01번 하나뿐이다.** 그 안에 서로 다른 두 경로가 있다 — 12절(설정 하나로 런 한 번)과
+14절(JSON 그리드로 여러 런을 순서대로). 둘 다 같은 `checkpoints/best_*.pth`/`last_*.pth` 고정 경로를 쓰는
+`train.py`를 실행하므로, **동시에 두 경로를 켜 두지 않는다** — 쓰지 않는 쪽의 학습-시작 함수 호출 줄(각각
+`nb.start_training(...)`, `camp.run_grid(...)`) 한 줄만 주석 처리하면 된다.
 
 ### 01번의 구성 — 학습은 노트북이, 부가 코드는 `scripts/`가
 
@@ -34,20 +39,32 @@
 | 9 | 제어 기법 미리보기: 고른 제어기의 계단 응답을 그린다(오버슈트·정착 시간) | `PREVIEW_TARGET` |
 | 10 | 처리 속도 벤치마크(4/16/64/128대), `RUN_BENCH = True`일 때만 실행 | `BENCH_AGENTS` |
 | 11 | 체크포인트 보호와 2 update 스모크. `train.py`가 `checkpoints/{best,last}_masked_ippo_frontier.pth`를 **고정 이름**으로 덮어쓰므로 학습 전에 `checkpoints/backups/<시각>/`로 복사한다 | `RUN_SMOKE` |
-| 12–13 | 학습 실행(`DRY_RUN = False`일 때만), 결과 요약. 로그는 셀에 실시간으로 흐르고 곡선은 20초마다 제자리 갱신 | — |
+| 12–13 | 단일 런 학습 실행(`nb.start_training(settings, dry_run=DRY_RUN)`, `DRY_RUN = False`일 때만), 결과 요약. 로그는 셀에 실시간으로 흐르고 곡선은 20초마다 제자리 갱신 | — |
+| 14 | 그리드/캠페인 실행(`camp.run_grid(...)`) — 여러 조건·시드를 순서대로. 12절과 동시에 켜지 않는다(아래 "14절의 구성" 참고) | `GRID_PATH`, `CAMPAIGN_OUT_DIR`, `CAMPAIGN_DRY_RUN` |
 
 `TOTAL_UPDATES`가 `None`이면 `train.py` 기본값을 쓰는데 기본 `total_updates`가 **50000**이라 명시하는 편이 안전하다.
 
 에이전트 번호는 `agent_001`~`agent_128` 3자리 규칙이고 그림 위에는 숫자(`1`~`128`)만 적는다.
 전체 알고리즘 목록과 사용 시점은 노트북 셀에서 `print_algorithm_guide()`로 볼 수 있다.
 
+### 14절의 구성 — 그리드(여러 런)도 같은 노트북에서
+
+14절은 12절처럼 런 하나를 돌리는 게 아니라, JSON 그리드 파일(예: `docs/large_scale/campaign_stage2_pilot_grid.json`)에
+적힌 런들을 순서대로 돈다. `GRID_PATH`/`CAMPAIGN_OUT_DIR`을 고르면, `camp.run_grid(campaign_grid, CAMPAIGN_OUT_DIR,
+stream=True, dry_run=CAMPAIGN_DRY_RUN, skip_existing=True)` 한 줄이 런마다 `run_campaign.run_one(...)`을 불러
+백업 → `train.py`(로그 실시간 표시 + 20초마다 곡선 갱신) → 해시 확인 후 `checkpoints/campaign/<run_name>_<git커밋>/`로
+보호 → 매니페스트(JSONL) 기록까지 반복한다. 이미 보호된 체크포인트가 있는 런 이름은 자동으로 건너뛰므로, 중간에
+셀을 중단했다가 다시 실행해도 이어서 돈다. **12절과 14절 중 쓰지 않는 쪽의 학습-시작 줄은 주석 처리해 둔다** —
+`nb.start_training(...)`과 `camp.run_grid(...)`가 이 노트북에서 실제로 `train.py`를 실행하는 유이한 두 지점이다.
+
 노트북이 불러다 쓰는 보조 모듈(모두 `scripts/`):
 
 | 모듈 | 내용 |
 |---|---|
-| `nb_utils.py` | 세 노트북이 공유하는 헬퍼(`run_streaming`, `make_metrics_plot`, `preflight`, `backup_checkpoints`, `summarize_run`, `list_checkpoints`/`resolve_checkpoint`) |
+| `nb_utils.py` | 노트북들이 공유하는 헬퍼(`run_streaming`, `start_training`, `make_metrics_plot`, `preflight`, `backup_checkpoints`, `summarize_run`, `list_checkpoints`/`resolve_checkpoint`) |
 | `nb_settings.py` | `TrainSettings`: 실험 설정을 한 곳에 모으고 검증하며 `train.py` 명령줄로 바꾼다 |
 | `viz_scene.py` | 지도·에이전트·경로 계획법·제어기 시각화 |
+| `run_campaign.py` | 14절이 쓰는 캠페인 실행기(`run_grid`/`run_one`). `run_one(..., stream=True)`가 `nb_utils.run_streaming`으로 위임해 노트북 셀에서도 12절과 같은 실시간 로그·라이브 플롯을 낸다(`stream=False`가 기본이라 CLI 단독 실행은 예전과 동일) |
 
 ## 준비
 
@@ -110,6 +127,17 @@ VS Code 선택 목록에 새 환경이 안 보이면 선택창의 새로고침 �
 
 확인한 것: 세 노트북의 `nbformat` 유효성, `run_streaming`의 실시간 출력·로그 저장·종료 코드·크래시 안내, 라이브 플롯의
 파싱(빈 값·잘린 마지막 줄·이전 실행 폴더 제외).
+
+01번 12·14절(2026-09-29, `nb.start_training`/`camp.run_grid` 도입): 12절(환경 점검~설정 확정)과 14절 코드 셀을
+실제 프로젝트 venv(`.venvs/MA-SLAM-Goal-Selection`, torch 2.13.0+cu126)로 스크립트째 실행해 `DRY_RUN=True`/
+`CAMPAIGN_DRY_RUN=True` 경로를 확인했다 — `nb.preflight()`가 GPU 여유를 정확히 보고했고, `nb.start_training(settings,
+dry_run=True)`가 실제 `train.py` 명령을 정확히 출력하고 아무것도 실행하지 않았으며 `(rc, started)`를 정상적으로
+반환했고, 14절의 그리드 파일 로딩·런 이름 나열·`camp.run_grid(..., dry_run=True)`의 명령 미리보기·빈 매니페스트
+"0런" 읽기까지 전부 오류 없이 끝났다. `run_grid`의 `skip_existing` 분기와 `run_one`의 dry-run 단락은
+`tests/test_run_campaign.py`의 유닛 테스트로 별도 확인했다(실제 체크포인트를 건드리지 않음). **아직 확인 못한 것**:
+실제 Jupyter 프런트엔드에서 열어 실행하는 것, `DRY_RUN=False`/`CAMPAIGN_DRY_RUN=False`로 실제 학습을 스트리밍하는
+것(`run_streaming` 자체는 아래 2026-09-21 항목에서 이미 검증된 경로이지만, `nb.start_training`과 `run_one`을 통한
+호출은 이번이 처음), 12절과 14절을 한 노트북에서 번갈아 실제로 실행해 보는 것.
 
 실제 Jupyter 커널에서 확인한 것(2026-09-21, 01번, `env_2dsimul` 커널):
 - 기본 스위치(`DRY_RUN = True`)로 코드 셀 전체를 오류 없이 실행했다. 지도(250x150), 에이전트 4대(색·번호), A* 경로, PID 응답 그림이 나온다.

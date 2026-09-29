@@ -51,3 +51,40 @@ def test_sha256_differs_for_different_content(tmp_path):
     a.write_bytes(b"one")
     b.write_bytes(b"two")
     assert run_campaign._sha256(a) != run_campaign._sha256(b)
+
+
+def test_run_one_dry_run_returns_none_without_touching_checkpoints(tmp_path, capsys):
+    """The notebook's training-launch cell (01_train_2d_ippo.ipynb section 14) relies on this short-circuit to
+    preview a grid without starting train.py or calling backup_checkpoints() -- must stay side-effect-free."""
+    result = run_campaign.run_one("C0_seed7", {"seed": 7, "total-updates": 400}, tmp_path, dry_run=True)
+    assert result is None
+    assert "[dry run] C0_seed7" in capsys.readouterr().out
+    assert not (tmp_path / "C0_seed7.log").exists()
+
+
+def test_run_grid_dry_run_previews_every_entry_and_writes_no_manifest_lines(tmp_path, capsys):
+    runs = [{"run_name": "C0_seed7", "seed": 7}, {"run_name": "C3_seed7", "seed": 7, "reward-json": {"team_scaling_mode": "inv_n"}}]
+    manifest_path = run_campaign.run_grid(runs, tmp_path, dry_run=True)
+    out = capsys.readouterr().out
+    assert "[dry run] C0_seed7" in out and "[dry run] C3_seed7" in out
+    assert manifest_path == tmp_path / "campaign_manifest.jsonl"
+    assert manifest_path.read_text(encoding="utf-8") == ""  # dry run: run_one returned None for every entry
+
+
+def test_run_grid_skip_existing_skips_a_run_name_already_protected_at_this_commit(tmp_path, capsys, monkeypatch):
+    """A notebook cell re-run after an interruption should resume, not re-raise run_one's FileExistsError."""
+    run_name = "__test_run_grid_skip_existing__"  # deliberately not a real campaign run_name -- must not collide
+    git_hash = run_campaign.git_short_hash()
+    protected = run_campaign.CAMPAIGN_DIR / f"{run_name}_{git_hash}"
+    assert not protected.exists(), "a prior failed test run left this fixture directory behind"
+    protected.mkdir(parents=True)
+    (protected / "best_masked_ippo_frontier.pth").write_bytes(b"x")
+    try:
+        called = []
+        monkeypatch.setattr(run_campaign, "run_one", lambda *a, **k: called.append(a[0]) or None)
+        run_campaign.run_grid([{"run_name": run_name, "seed": 7}], tmp_path, dry_run=False, skip_existing=True)
+        assert called == []  # run_one must never be called for an already-protected run_name
+        assert f"{run_name}: already protected" in capsys.readouterr().out
+    finally:
+        import shutil
+        shutil.rmtree(protected)

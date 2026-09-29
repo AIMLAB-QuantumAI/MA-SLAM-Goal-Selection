@@ -8,7 +8,7 @@
 | 순서 | 파일 | 용도 | 실행하는 것 | 기본 `DRY_RUN` |
 |---|---|---|---|---|
 | 1 | `01_train_2d_ippo.ipynb` | 2D 시뮬 IPPO 학습 관리 — 단일 런(12절)과 체크포인트 보호 그리드/캠페인(14절) 둘 다 | 루트 `train.py`(직접, 또는 `scripts/run_campaign.py` 경유) | **True** |
-| 2 | `02_analyze_visualize.ipynb` | 로그 분석(`analysis_outputs/`)과 에피소드 시각화(`visualizations/`) | `analyze_logs.py`, `visualize_episode.py` | False |
+| 2 | `02_analyze_visualize.ipynb` | 로그 분석(`analysis_outputs/`), 에피소드 시각화(`visualizations/`), 다축 그리드 비교(`results/compare_episodes/`), 보관된 모델 목록(`model/`) | `analyze_logs.py`, `visualize_episode.py`, `scripts/compare_episodes.py` | False |
 | 3 | `03_launch_isaac_mappo.ipynb` | Isaac Lab MAPPO(3D) 학습 런처 | `isaac_marl/scripts/train.py` | **True** |
 
 1 → 2 순서로 쓴다. 3은 독립적이며 로봇 USD(`LOCOBOT_USD`, `STRETCH_USD`)가 준비되기 전에는 실행하지 않는다.
@@ -61,7 +61,8 @@ stream=True, dry_run=CAMPAIGN_DRY_RUN, skip_existing=True)` 한 줄이 런마다
 
 | 모듈 | 내용 |
 |---|---|
-| `nb_utils.py` | 노트북들이 공유하는 헬퍼(`run_streaming`, `start_training`, `make_metrics_plot`, `preflight`, `backup_checkpoints`, `summarize_run`, `list_checkpoints`/`resolve_checkpoint`) |
+| `nb_utils.py` | 노트북들이 공유하는 헬퍼(`run_streaming`, `start_training`, `make_metrics_plot`, `preflight`, `backup_checkpoints`, `summarize_run`, `list_checkpoints`/`resolve_checkpoint`, `list_archived_models`) |
+| `archive_run.py` | 완료된 런의 체크포인트를 `model/<설명>_<git커밋>/`에 영구 보관(해시 검증 + `manifest.json`) — `checkpoints/best_*.pth`처럼 다음 런이 시작되면 덮어써지는 것을 막는다. 02번 노트북의 `nb.list_archived_models()`가 이 결과를 읽는다 |
 | `nb_settings.py` | `TrainSettings`: 실험 설정을 한 곳에 모으고 검증하며 `train.py` 명령줄로 바꾼다 |
 | `viz_scene.py` | 지도·에이전트·경로 계획법·제어기 시각화 |
 | `run_campaign.py` | 14절이 쓰는 캠페인 실행기(`run_grid`/`run_one`). `run_one(..., stream=True)`가 `nb_utils.run_streaming`으로 위임해 노트북 셀에서도 12절과 같은 실시간 로그·라이브 플롯을 낸다(`stream=False`가 기본이라 CLI 단독 실행은 예전과 동일) |
@@ -157,5 +158,17 @@ dry_run=True)`가 실제 `train.py` 명령을 정확히 출력하고 아무것�
 실시간으로 흘리면서 종료 코드 0으로 끝나 지정한 배율로 재생되는 `episode.gif`를 만들었다. 같은 `run_streaming` 경로를 스크립트로 직접
 실행해 확인했고, 실제 Jupyter 프런트엔드에서 이미지·GIF가 표시되는지는 아직 눈으로 보지 않았다.
 
-확인하지 않은 것: 01번 노트북을 거쳐 실행한(직접 `train.py` 호출이 아닌) 스모크보다 긴 실제 학습과 그 라이브 플롯의 장시간 동작, 01번의
-실제 GPU 학습, `execution_mode='kinematic'` 학습, 실제 Jupyter 프런트엔드에서의 02번 이미지·GIF 표시, 03번의 Isaac Lab 실행 경로.
+**01번을 통한 실제 장시간 GPU 학습, 확인됨(2026-09-29, 노트북에서 직접 실행):** `SCALE_PRESET='large_4'`(246x146 맵,
+local+KNN+aux 관측, 보상 v2, 4대)로 12절을 통해 2000 update를 66분간 오류·경고 없이 완주했다(로그
+`logs/masked_ippo_frontier_20260929_144534.log` 96,681 bytes 전수 확인). 결과 해석과 재현 방법은
+[docs/research/report/004_LARGE4_5X5_2000UPDATE_COVERAGE_PLATEAU.md](../docs/research/report/004_LARGE4_5X5_2000UPDATE_COVERAGE_PLATEAU.md)에
+기록했다(요약: coverage가 update 825에서 0.4632로 정체돼 목표 0.95에 도달하지 못함 — 4대가 이 맵 크기에 비해 부족했을
+가능성이 유력). `nb.start_training`이 반환한 `(rc, started)`를 통한 라이브 플롯 장시간 동작은 이번 실행으로 간접
+확인됐으나(66분 내내 곡선이 갱신됐는지 픽셀 단위로 지켜보지는 않음), `execution_mode='kinematic'` 학습은 여전히 미확인이다.
+
+02번의 새 셀(`nb.list_archived_models()`, `scripts/compare_episodes.py` 다축 그리드) 확인(2026-09-29): 실제 프로젝트 venv로
+`DRY_RUN=True` 경로를 스크립트째 실행해, 위 실행을 `scripts/archive_run.py`로 보관한 `model/large4_5x5_local_v2_seed7_2000upd_2a0a765/`를
+`list_archived_models()`가 정확히 읽어 표로 보여줬고, `compare_episodes.py` 그리드 셀이 정확한 명령을 미리보기만 하고 실행하지
+않았다.
+
+확인하지 않은 것: `execution_mode='kinematic'` 학습, 실제 Jupyter 프런트엔드에서의 02번 이미지·GIF·표 표시, 03번의 Isaac Lab 실행 경로.

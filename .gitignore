@@ -19,6 +19,7 @@ Desktop.ini
 runs/
 results/
 checkpoints/
+model/
 logs/
 analysis_outputs/
 visualizations/

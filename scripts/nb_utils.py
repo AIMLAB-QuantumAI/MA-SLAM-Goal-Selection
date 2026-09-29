@@ -282,6 +282,35 @@ def list_checkpoints(checkpoints_dir: Path | None = None) -> list[dict]:
     return rows
 
 
+def list_archived_models(model_dir: Path | None = None) -> list[dict]:
+    """Print every run ``scripts/archive_run.py`` has archived under ``model/`` (label, agent/map config, seed,
+    updates, git commit, when) by reading each archive's ``manifest.json``. Unlike ``checkpoints/best_*.pth``/
+    ``last_*.pth`` (overwritten by the next run, see :func:`backup_checkpoints`), these directories are permanent
+    -- pass one of their ``best_masked_ippo_frontier.pth`` paths as a notebook's ``CHECKPOINT`` to reload it.
+    Returns the parsed manifests as a list of dicts."""
+    model_dir = Path(model_dir) if model_dir is not None else PROJECT_ROOT / "model"
+    manifests = sorted(model_dir.glob("*/manifest.json")) if model_dir.is_dir() else []
+    if not manifests:
+        print(f"보관된 모델이 없습니다: {model_dir} (scripts/archive_run.py로 만든다)")
+        return []
+    rows = []
+    print(f"{'label':45s}  {'agents':>6s}  {'map':>7s}  {'seed':>4s}  {'updates':>7s}  commit    archived_at")
+    for path in manifests:
+        try:
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError) as exc:
+            print(f"  ! {path}: 읽기 실패 ({exc})")
+            continue
+        cfg = manifest.get("config", {})
+        map_tiles = f"{cfg.get('map_tiles_x', '?')}x{cfg.get('map_tiles_y', '?')}"
+        rows.append({**manifest, "dir": path.parent})
+        print(f"{manifest.get('label', '?'):45s}  {cfg.get('num_agents', '?'):>6}  {map_tiles:>7s}  "
+              f"{cfg.get('seed', '?'):>4}  {cfg.get('total_updates', '?'):>7}  {manifest.get('git_commit', '?'):8s}  "
+              f"{manifest.get('archived_at', '?')}")
+    print('CHECKPOINT = "model/<위 label>_<commit>/best_masked_ippo_frontier.pth"로 지정하면 그 실행을 다시 불러온다.')
+    return rows
+
+
 def preflight(train_script: str = "train.py") -> None:
     """Print what a training launch from this kernel would run on, without starting one.
 

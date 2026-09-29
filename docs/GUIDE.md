@@ -31,17 +31,17 @@
 
 **(A) 실제 로봇의 물리 스펙 (참고용 — 현재 학습에는 미반영)**
 
-| 항목 | 값 | 성격 | 출처 |
-|---|---:|---|---|
-| 배터리 종류 | Roomba® e/i 시리즈용 리튬이온 스마트배터리팩(4S) | 1차(iRobot 공식 문서) | `docs/equipment/LoCoBot/SPEC_MOBILE_BASE_CREATE3.md` §1 |
-| 배터리 용량 | 26 Wh (공칭 14.4 V, 최소 12.0 V, 최대 16.8 V) | 1차 | 〃 |
-| 0% 컷오프 전압 | 12.0 V (10.8 V 이하에서 자동 차단) | 1차 | 〃 |
-| 최고 속도 | 0.460 m/s (세이프티 완전 해제 시) | 2차 출처, 채택(2026-09-28) | 〃 |
-| 무게 (Create³ 단독) | 4.68 kg | 2차 출처, 채택(2026-09-28) | 〃 |
-| 전체 로봇 무게 (LoCoBot, WX250s 팔 포함 완제품) | 11.25 kg | Trossen 공식 스펙표, 채택(2026-09-28)        | `docs/equipment/LoCoBot/SPEC_MASS_SIMULATION.md` §4, §8 |
-| 바퀴 반지름 | 0.03575 m | 1차(Interbotix 공식 URDF) | `docs/equipment/LoCoBot/SPEC_MOBILE_BASE_CREATE3.md` §2 |
-| 좌우 바퀴 간격(track width) | 0.233 m | 1차(URDF) | 〃 |
-| 섀시 충돌 반지름 | 0.164 m (지름 32.8 cm) | 1차(URDF) | 〃 |
+| 항목                                            |                                               값 | 성격                                         | 출처                                                    |
+| ----------------------------------------------- | -----------------------------------------------: | -------------------------------------------- | ------------------------------------------------------- |
+| 배터리 종류                                     | Roomba® e/i 시리즈용 리튬이온 스마트배터리팩(4S) | 1차(iRobot 공식 문서)                        | `docs/equipment/LoCoBot/SPEC_MOBILE_BASE_CREATE3.md` §1 |
+| 배터리 용량                                     |    26 Wh (공칭 14.4 V, 최소 12.0 V, 최대 16.8 V) | 1차                                          | 〃                                                      |
+| 0% 컷오프 전압                                  |               12.0 V (10.8 V 이하에서 자동 차단) | 1차                                          | 〃                                                      |
+| 최고 속도                                       |                0.460 m/s (세이프티 완전 해제 시) | 2차 출처, 채택(2026-09-28)                   | 〃                                                      |
+| 무게 (Create³ 단독)                             |                                          4.68 kg | 2차 출처, 채택(2026-09-28)                   | 〃                                                      |
+| 전체 로봇 무게 (LoCoBot, WX250s 팔 포함 완제품) |                                         11.25 kg | Trossen 공식 스펙표, 채택(2026-09-28)        | `docs/equipment/LoCoBot/SPEC_MASS_SIMULATION.md` §4, §8 |
+| 바퀴 반지름                                     |                                        0.03575 m | 1차(Interbotix 공식 URDF)                    | `docs/equipment/LoCoBot/SPEC_MOBILE_BASE_CREATE3.md` §2 |
+| 좌우 바퀴 간격(track width)                     |                                          0.233 m | 1차(URDF)                                    | 〃                                                      |
+| 섀시 충돌 반지름                                |                           0.164 m (지름 32.8 cm) | 1차(URDF)                                    | 〃                                                      |
 
 무게, 최고 속도는 iRobot 공식 PDF 원문을 확인하지 못해 2차 출처(웹 자료)로 확보한 값이며, 채택하기로 결정한 값이다. 반면 바퀴 반지름·트랙 폭·섀시 반지름은 Interbotix가 Gazebo 물리 시뮬레이션에 그대로 쓰는 URDF에서 뽑은 1차 수치다. iRobot은 Create³ 구동 모터의 토크·전류·기어비를 공개하지 않으므로, 가속도 스펙은 원천적으로 존재하지 않는다.
 
@@ -49,13 +49,13 @@
 
 `planners/types.py`의 `RobotLimits`(고정 데이터클래스)는 `execution_mode="kinematic"`일 때만 쓰이는 물리 한계이며, `execution_mode="grid"`(기본값)에서는 아예 참조되지 않는다.
 
-| 필드 | `RobotLimits()` 기본값 | `REALISTIC_LOCOBOT_LIMITS` 오버라이드 | 성격/근거 |
-|---|---:|---:|---|
-| `v_max` [cells/s] | 4.0 | 0.460 | Create³ 실측 최고속도(2차 출처) |
-| `w_max` [rad/s] | 3.0 | `2 * 0.460 / 0.233` ≈ 3.9485 | 계산 추정치(차동구동 기하 역산) — iRobot이 스핀 스펙을 공개하지 않아 스펙값 아님 |
-| `a_max` [cells/s²] | 8.0 | `0.460 * 2.0` = 0.920 | 명시적 모델링 가정 — 기본값의 `a_max/v_max=2.0` 비율을 그대로 유지 |
-| `alpha_max` [rad/s²] | 12.0 | `(2*0.460/0.233) * 4.0` ≈ 15.794 | 명시적 모델링 가정 — 기본값의 `alpha_max/w_max=4.0` 비율을 그대로 유지 |
-| `radius` [cells] | 0.35 | 0.164 | Create³ 섀시 충돌 반지름(1차, URDF) |
+| 필드                 | `RobotLimits()` 기본값 | `REALISTIC_LOCOBOT_LIMITS` 오버라이드 | 성격/근거                                                                        |
+| -------------------- | ---------------------: | ------------------------------------: | -------------------------------------------------------------------------------- |
+| `v_max` [cells/s]    |                    4.0 |                                 0.460 | Create³ 실측 최고속도(2차 출처)                                                  |
+| `w_max` [rad/s]      |                    3.0 |          `2 * 0.460 / 0.233` ≈ 3.9485 | 계산 추정치(차동구동 기하 역산) — iRobot이 스핀 스펙을 공개하지 않아 스펙값 아님 |
+| `a_max` [cells/s²]   |                    8.0 |                 `0.460 * 2.0` = 0.920 | 명시적 모델링 가정 — 기본값의`a_max/v_max=2.0` 비율을 그대로 유지                |
+| `alpha_max` [rad/s²] |                   12.0 |      `(2*0.460/0.233) * 4.0` ≈ 15.794 | 명시적 모델링 가정 — 기본값의`alpha_max/w_max=4.0` 비율을 그대로 유지            |
+| `radius` [cells]     |                   0.35 |                                 0.164 | Create³ 섀시 충돌 반지름(1차, URDF)                                              |
 
 (기본값 출처: `planners/types.py::RobotLimits`. 오버라이드 값 출처: `scripts/nb_settings.py::REALISTIC_LOCOBOT_LIMITS`, `docs/large_scale/SPEC_LOCOBOT_REALISTIC_DYNAMICS.md` §3.)
 
@@ -65,13 +65,13 @@
 
 프로젝트 전용 가상환경(`.venvs/MA-SLAM-Goal-Selection`)에 설치된 버전 기준이다.
 
-| 구성 요소 | 버전 | 비고 |
-|---|---|---|
-| Python | 3.11.15 | `.venvs/MA-SLAM-Goal-Selection/pyvenv.cfg` |
-| PyTorch | 2.13.0+cu126 | CUDA 12.6 빌드 |
-| Numba | 0.67.0 | JIT 컴파일. `env.py`의 커널 함수(`reachable_free_from_numba`, `_map_masks_kernel`, `_apply_discovery` 등)와 `sim2d/maps.py`, `sim2d/comm.py`, `sim2d/execution.py`의 연산 커널에 `@nb.njit`/`@njit`로 적용되어 있다 |
-| Gymnasium | 1.3.0 | `MultiAgentExplorationEnv`가 `gym.Env`를 상속하는 표준 Gym API(`reset`, `step`, `action_space`, `observation_space`) |
-| NumPy | 2.4.6 | 상태·관측·마스크 배열의 기본 자료구조 |
+| 구성 요소 | 버전         | 비고                                                                                                                                                                                                               |
+| --------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Python    | 3.11.15      | `.venvs/MA-SLAM-Goal-Selection/pyvenv.cfg`                                                                                                                                                                         |
+| PyTorch   | 2.13.0+cu126 | CUDA 12.6 빌드                                                                                                                                                                                                     |
+| Numba     | 0.67.0       | JIT 컴파일.`env.py`의 커널 함수(`reachable_free_from_numba`, `_map_masks_kernel`, `_apply_discovery` 등)와 `sim2d/maps.py`, `sim2d/comm.py`, `sim2d/execution.py`의 연산 커널에 `@nb.njit`/`@njit`로 적용되어 있다 |
+| Gymnasium | 1.3.0        | `MultiAgentExplorationEnv`가 `gym.Env`를 상속하는 표준 Gym API(`reset`, `step`, `action_space`, `observation_space`)                                                                                               |
+| NumPy     | 2.4.6        | 상태·관측·마스크 배열의 기본 자료구조                                                                                                                                                                              |
 
 `requirements.txt`에 선언된 최상위 의존성은 `numpy`, `torch`, `gymnasium`, `matplotlib`, `pillow`, `numba`이며(버전 미고정), `requirements-dev.txt`는 여기에 `pytest`, `ipykernel`을 더한다.
 
@@ -104,13 +104,13 @@ n * (b - 1) + 1
 
 **3단계 상태 모델(`AgentStatus`, `sim2d/faults.py`).** 상태는 `ACTIVE(0) -> ACTUATOR_FAILED(1) -> SHUTDOWN(2)` 순서로만 전이하며 절대 되돌아가지 않는다(단조).
 
-| 상태 | 이동 | 센싱 | 통신 | 다른 에이전트에게 보이는 모습 |
-|---|---|---|---|---|
-| `ACTIVE` | 가능 | 가능 | 가능 | 일반 이웃 |
-| `ACTUATOR_FAILED` | 불가(제자리 고정) | 결정 스텝마다 자기 위치에서 라이다를 한 번 갱신 | 가능 — 위치를 계속 브로드캐스트하는 릴레이 노드 역할 | KNN 이웃 목록에는 `is_relay=1`로 표시되고, 계획용 오버레이(`dyn_occupied`) 상에서는 점유 셀로 취급되어 다른 에이전트가 우회하게 만든다 |
-| `SHUTDOWN` | 불가 | 불가 | 불가 | 정적 장애물(점유 셀)로 취급 |
+| 상태              | 이동              | 센싱                                            | 통신                                                 | 다른 에이전트에게 보이는 모습                                                                                                         |
+| ----------------- | ----------------- | ----------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `ACTIVE`          | 가능              | 가능                                            | 가능                                                 | 일반 이웃                                                                                                                             |
+| `ACTUATOR_FAILED` | 불가(제자리 고정) | 결정 스텝마다 자기 위치에서 라이다를 한 번 갱신 | 가능 — 위치를 계속 브로드캐스트하는 릴레이 노드 역할 | KNN 이웃 목록에는`is_relay=1`로 표시되고, 계획용 오버레이(`dyn_occupied`) 상에서는 점유 셀로 취급되어 다른 에이전트가 우회하게 만든다 |
+| `SHUTDOWN`        | 불가              | 불가                                            | 불가                                                 | 정적 장애물(점유 셀)로 취급                                                                                                           |
 
-(출처: `sim2d/faults.py` 모듈 docstring, `docs/large_scale/SPEC_LARGE_SCALE_ENV.md` §6.) `SHUTDOWN`/`ACTUATOR_FAILED` 취급은 커버리지 계산에 쓰이는 `global_map` 자체는 건드리지 않고, 별도의 계획용 오버레이(`dyn_occupied`)로만 반영되어 관측 채널·행동 마스크·A* 경로계획·이동 충돌 해소에 점유로 보이게 만든다.
+(출처: `sim2d/faults.py` 모듈 docstring, `docs/large_scale/SPEC_LARGE_SCALE_ENV.md` §6.) `SHUTDOWN`/`ACTUATOR_FAILED` 취급은 커버리지 계산에 쓰이는 `global_map` 자체는 건드리지 않고, 별도의 계획용 오버레이(`dyn_occupied`)로만 반영되어 관측 채널·행동 마스크·A\* 경로계획·이동 충돌 해소에 점유로 보이게 만든다.
 
 **스폰 규칙(`spawn_mode`, `env.py::_spawn_agents`).**
 
@@ -121,13 +121,13 @@ n * (b - 1) + 1
 
 **장애 프리셋(`sim2d/presets.py::fault_preset`).**
 
-| 프리셋 이름 | 내용 |
-|---|---|
-| `none` | `None` — 장애 없음 |
-| `shutdown_light` | `FaultConfig(enabled=True, shutdown_rate=5e-4)` |
-| `actuator_light` | `FaultConfig(enabled=True, actuator_rate=5e-4)` |
-| `collision` | `FaultConfig(enabled=True, collision_breakdown=True)` |
-| `mixed` | `FaultConfig(enabled=True, shutdown_rate=5e-4, actuator_rate=5e-4, collision_breakdown=True, max_failed_fraction=0.25)` |
+| 프리셋 이름      | 내용                                                                                                                    |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `none`           | `None` — 장애 없음                                                                                                      |
+| `shutdown_light` | `FaultConfig(enabled=True, shutdown_rate=5e-4)`                                                                         |
+| `actuator_light` | `FaultConfig(enabled=True, actuator_rate=5e-4)`                                                                         |
+| `collision`      | `FaultConfig(enabled=True, collision_breakdown=True)`                                                                   |
+| `mixed`          | `FaultConfig(enabled=True, shutdown_rate=5e-4, actuator_rate=5e-4, collision_breakdown=True, max_failed_fraction=0.25)` |
 
 `FaultConfig`(`sim2d/faults.py`)의 나머지 기본값: `enabled=False`, `hazard_growth=0.0`, `impact_threshold=1.5`(상대 속력, 단위 cells/micro-step), `breakdown_mode="faster"`, `wear_enabled=False`, `wear_per_wall_hit=0.1`, `wear_per_agent_hit=0.1`, `wear_actuator_threshold=0.5`, `wear_shutdown_threshold=1.0`, `max_failed_fraction=0.5`, `protect_last_active=True`.
 
@@ -139,10 +139,10 @@ n * (b - 1) + 1
 
 **통신 프리셋(`sim2d/presets.py::comm_preset`).**
 
-| 프리셋 이름 | 내용 |
-|---|---|
-| `ideal` | `CommConfig(enabled=False)` — 통신 항상 완전 그래프 |
-| `mesh` | `CommConfig(enabled=True, comm_range=30.0)` |
+| 프리셋 이름 | 내용                                                |
+| ----------- | --------------------------------------------------- |
+| `ideal`     | `CommConfig(enabled=False)` — 통신 항상 완전 그래프 |
+| `mesh`      | `CommConfig(enabled=True, comm_range=30.0)`         |
 
 `CommConfig`(`sim2d/comm.py`) 기본값: `enabled=False`, `comm_range=30.0`(칸), `require_los=False`. 활성화되면 `SHUTDOWN`이 아닌 에이전트만 노드가 되고, 거리가 `comm_range` 이하인(옵션 `require_los=True`이면 정답 맵 위 Bresenham 시선까지 통과해야 하는) 쌍끼리 간선을 그어 통신 그래프와 연결 성분을 계산한다.
 
@@ -155,26 +155,26 @@ n * (b - 1) + 1
 
 환경 생성자의 `execution_mode`는 `"grid"`(기본값) 또는 `"kinematic"` 두 가지다.
 
-**grid 백엔드(`env.py::_execute_grid`).** 하나의 결정마다 `max_travel_per_decision`(기본 5)번의 마이크로스텝을 돌며, A*로 계획한 경로를 따라 에이전트를 한 번에 한 칸씩 이산적으로 이동시킨다. 여러 에이전트의 이동 제안은 `sim2d.kernels.resolve_moves` 커널이 한 번에 해소하며, 고장 에이전트가 있거나 `strict_moves`가 설정된 경우 캐스케이드 방식(뒤에서 거부된 이웃 자리로는 아무도 들어갈 수 없음)으로 처리한다. 이 백엔드는 `planners.types.RobotLimits`를 전혀 참조하지 않는다.
+**grid 백엔드(`env.py::_execute_grid`).** 하나의 결정마다 `max_travel_per_decision`(기본 5)번의 마이크로스텝을 돌며, A\*로 계획한 경로를 따라 에이전트를 한 번에 한 칸씩 이산적으로 이동시킨다. 여러 에이전트의 이동 제안은 `sim2d.kernels.resolve_moves` 커널이 한 번에 해소하며, 고장 에이전트가 있거나 `strict_moves`가 설정된 경우 캐스케이드 방식(뒤에서 거부된 이웃 자리로는 아무도 들어갈 수 없음)으로 처리한다. 이 백엔드는 `planners.types.RobotLimits`를 전혀 참조하지 않는다.
 
 **kinematic 백엔드(`sim2d/execution.py::KinematicExecutor`).** 계획된 목표 셀을 전역 계획기 -> 지역 계획기 -> 안전 필터 -> 제어기 -> 실제 플랜트로 이어지는 계층형 파이프라인에 넘겨 연속 좌표 위에서 로봇을 움직이고, 매 마이크로스텝이 끝난 뒤 반올림된 셀 위치를 환경에 돌려준다. `ExecutionConfig`(`sim2d/execution.py`) 기본값은 다음과 같다.
 
-| 필드 | 기본값 |
-|---|---:|
-| `global_planner` | `"astar"` |
-| `local_planner` | `"orca"` |
-| `safety_filter` | `"cbf"` |
-| `controller` | `"pid"` |
-| `dt` | 0.25 (초) |
-| `limits` | `RobotLimits()` (1.1절 표 참고) |
-| `seed` | 0 |
-| `lookahead` | 1.5 (칸) |
-| `sensing_radius` | 6.0 (칸) |
-| `goal_gain` | 1.5 |
-| `path_tol` | 0.25 (칸) |
-| `tracking_window` | 64 |
-| `max_neighbors` | 16 |
-| `max_points` | 24 |
+| 필드              |                          기본값 |
+| ----------------- | ------------------------------: |
+| `global_planner`  |                       `"astar"` |
+| `local_planner`   |                        `"orca"` |
+| `safety_filter`   |                         `"cbf"` |
+| `controller`      |                         `"pid"` |
+| `dt`              |                       0.25 (초) |
+| `limits`          | `RobotLimits()` (1.1절 표 참고) |
+| `seed`            |                               0 |
+| `lookahead`       |                        1.5 (칸) |
+| `sensing_radius`  |                        6.0 (칸) |
+| `goal_gain`       |                             1.5 |
+| `path_tol`        |                       0.25 (칸) |
+| `tracking_window` |                              64 |
+| `max_neighbors`   |                              16 |
+| `max_points`      |                              24 |
 
 **두 백엔드의 핵심 차이.** grid 백엔드는 셀 단위의 이산 이동만 표현하는 반면, kinematic 백엔드는 연속적인 위치·속도·가속도 한계(`RobotLimits`)를 실제로 적용한다. kinematic 백엔드에서는 `RewardConfig.wall_hit_abort`가 아무 효과가 없는데(벽에 부딪힌 로봇은 이 옵션과 무관하게 항상 그 결정의 나머지 동안 정지하도록 실행기가 강제하기 때문), grid 백엔드는 이 옵션이 꺼져 있으면 벽에 막힌 로봇이 경로를 따라 다시 따라잡을 수 있다. 또한 kinematic 백엔드는 반올림된 셀 위치가 서로 겹치는 `shared_cells`가 발생할 수 있는데(두 로봇이 안전 반경만큼만 떨어진 채 같은 셀로 반올림되는 경우), grid 백엔드의 캐스케이드 이동 해소기에는 이런 사례가 없다.
 
@@ -200,19 +200,19 @@ n * (b - 1) + 1
 
 `train.py`의 `PPOConfig` 데이터클래스가 갖는 실제 기본값 중 학습 루프와 직결된 항목은 다음과 같다(값은 전부 `train.py`의 `PPOConfig` 정의에서 그대로 옮김).
 
-| 필드 | 기본값 | 의미 |
-|---|---:|---|
-| `total_updates` | `50000` | 정책 갱신(update)을 총 몇 번 할지. 이 값 자체가 학습률·엔트로피 계수의 감쇠 스케줄 길이도 정한다(2.4절에서 왜 중요한지 다룸) |
-| `rollout_steps` | `128` | update 1회를 위해 환경을 몇 스텝 굴려 경험을 모을지 |
-| `ppo_epochs` | `4` | 한 번 모은 rollout 데이터를 몇 번(epoch) 반복해서 학습할지 |
-| `minibatch_size` | `512` | 한 번의 경사 하강 스텝에 쓰는 표본 수 |
-| `eval_interval` | `25` | 몇 update마다 평가(`evaluate()`)를 한 번 돌릴지 |
-| `num_eval_episodes` | `5` | 한 번의 평가에서 실행하는 에피소드 수 |
-| `num_agents` | `4` | 동시에 학습하는 에이전트 수 — rollout 배치 크기에 곱해짐(아래 참고) |
-| `max_episode_steps` | `120` | 에피소드 하나의 최대 스텝 수(평가 에피소드에도 동일 적용) |
-| `seed` | `7` | 학습 시드 |
-| `cuda` | `True` | GPU 사용 여부(CLI 스위치는 `--no-cuda`) |
-| `run_name` | `"masked_ippo_frontier"` | 로그·런 디렉터리 접두어. 체크포인트 파일명 자체에는 반영되지 않음(2.4절) |
+| 필드                |                   기본값 | 의미                                                                                                                         |
+| ------------------- | -----------------------: | ---------------------------------------------------------------------------------------------------------------------------- |
+| `total_updates`     |                  `50000` | 정책 갱신(update)을 총 몇 번 할지. 이 값 자체가 학습률·엔트로피 계수의 감쇠 스케줄 길이도 정한다(2.4절에서 왜 중요한지 다룸) |
+| `rollout_steps`     |                    `128` | update 1회를 위해 환경을 몇 스텝 굴려 경험을 모을지                                                                          |
+| `ppo_epochs`        |                      `4` | 한 번 모은 rollout 데이터를 몇 번(epoch) 반복해서 학습할지                                                                   |
+| `minibatch_size`    |                    `512` | 한 번의 경사 하강 스텝에 쓰는 표본 수                                                                                        |
+| `eval_interval`     |                     `25` | 몇 update마다 평가(`evaluate()`)를 한 번 돌릴지                                                                              |
+| `num_eval_episodes` |                      `5` | 한 번의 평가에서 실행하는 에피소드 수                                                                                        |
+| `num_agents`        |                      `4` | 동시에 학습하는 에이전트 수 — rollout 배치 크기에 곱해짐(아래 참고)                                                          |
+| `max_episode_steps` |                    `120` | 에피소드 하나의 최대 스텝 수(평가 에피소드에도 동일 적용)                                                                    |
+| `seed`              |                      `7` | 학습 시드                                                                                                                    |
+| `cuda`              |                   `True` | GPU 사용 여부(CLI 스위치는`--no-cuda`)                                                                                       |
+| `run_name`          | `"masked_ippo_frontier"` | 로그·런 디렉터리 접두어. 체크포인트 파일명 자체에는 반영되지 않음(2.4절)                                                     |
 
 **"1 update"가 정확히 뜻하는 것**: `train()`의 `for update in range(1, cfg.total_updates + 1):` 루프 한 바퀴가 update 1회이며, 그 안에서 다음이 순서대로 일어난다.
 
@@ -298,8 +298,7 @@ Categorical(logits=...) → 행동 샘플 / argmax
 ```
 
 - 입력 관측 텐서는 항상 `[B, 5, H, W]` 형태다(채널 5개 고정, 3.2절 참고). `(H, W)`는 `obs_mode`에 따라
-  전체 지도 크기(`map_height x map_width`)이거나 에이전트 중심의 로컬 윈도우 크기(`local_window x
-  local_window`)다 — 어느 쪽이든 네트워크 구조 자체는 동일하다(완전 합성곱 구조, 3.5절 참고).
+  전체 지도 크기(`map_height x map_width`)이거나 에이전트 중심의 로컬 윈도우 크기(`local_window x local_window`)다 — 어느 쪽이든 네트워크 구조 자체는 동일하다(완전 합성곱 구조, 3.5절 참고).
 - `aux_obs=True`일 때만 보조 벡터 `aux [B, aux_dim]`가 함께 들어오며, 인코더가 만든 특징 맵에 더해진 뒤
   행동 로짓과 가치 양쪽에 함께 반영된다(3.3절).
 - 출력은 `(logits, value)` 튜플이다. `logits`는 `H*W`개의 이산 셀 각각에 대응하는 "그 셀을 다음 목표로
@@ -327,12 +326,12 @@ Categorical(logits=...) → 행동 샘플 / argmax
 
 **레이어 구성**
 
-| 단계 | 레이어 | 세부 사양 |
-|---|---|---|
-| stem | `Conv2d(in_channels, hidden_dim, kernel_size=3, padding=1)` | `in_channels`는 위에서 계산한 7(기본값) |
-| stem | `GroupNorm(num_groups=8, num_channels=hidden_dim)` | `hidden_dim`은 8의 배수여야 한다(`train.py`의 `validate_config`가 강제) |
-| stem | `ReLU(inplace=True)` | |
-| 잔차 블록 x4 | `ResidualBlock(hidden_dim, dilation=d)`, `d = 1, 2, 4, 1` (이 순서로 4개 직렬) | 아래 참고 |
+| 단계         | 레이어                                                                         | 세부 사양                                                               |
+| ------------ | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| stem         | `Conv2d(in_channels, hidden_dim, kernel_size=3, padding=1)`                    | `in_channels`는 위에서 계산한 7(기본값)                                 |
+| stem         | `GroupNorm(num_groups=8, num_channels=hidden_dim)`                             | `hidden_dim`은 8의 배수여야 한다(`train.py`의 `validate_config`가 강제) |
+| stem         | `ReLU(inplace=True)`                                                           |                                                                         |
+| 잔차 블록 x4 | `ResidualBlock(hidden_dim, dilation=d)`, `d = 1, 2, 4, 1` (이 순서로 4개 직렬) | 아래 참고                                                               |
 
 `ResidualBlock`(각 잔차 블록의 내부 구조, `dilation=d`):
 
@@ -347,16 +346,15 @@ Categorical(logits=...) → 행동 샘플 / argmax
 
 **관측 채널의 의미 (`sim2d/kernels.py`의 `build_map_obs` / `build_local_obs`, `env.py`가 호출)**
 
-| 채널 | `obs_mode="map"` (전체 지도) | `obs_mode="local"` (로컬 윈도우) |
-|---|---|---|
-| 0 | 계획용 지도(`planning`, 장애물 오버레이 반영)에서 점유(`OCCUPIED`) 셀이면 1 | 지도 밖이거나, 고장 로봇 오버레이 셀이거나, 알려진 장애물이면 1 |
-| 1 | 계획용 지도에서 자유(`FREE`) 셀이면 1 | 알려진 자유 셀(오버레이·지도 밖 아님)이면 1 |
-| 2 | 자기 자신이 서 있는 셀만 1 | 항상 윈도우 정중앙 칸이 1(에이전트가 항상 창 중심에 오도록 자른 좌표계이므로) |
-| 3 | 이웃 에이전트가 서 있는 셀이 1(`neighbor_obs="all"`이면 살아있는 다른 모든 에이전트, `"knn"`이면 `sim2d/knn.py`가 고른 최근접 `knn_k`명만) | 위와 동일한 이웃 목록 중 윈도우 안에 들어오는 것만 표시 |
-| 4 | 에이전트 인덱스를 `i / (N-1)`로 정규화한 상수 값을 칸 전체에 채움(`N=1`이면 이 정규화 값은 0) | 위와 동일 |
+| 채널 | `obs_mode="map"` (전체 지도)                                                                                                               | `obs_mode="local"` (로컬 윈도우)                                              |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| 0    | 계획용 지도(`planning`, 장애물 오버레이 반영)에서 점유(`OCCUPIED`) 셀이면 1                                                                | 지도 밖이거나, 고장 로봇 오버레이 셀이거나, 알려진 장애물이면 1               |
+| 1    | 계획용 지도에서 자유(`FREE`) 셀이면 1                                                                                                      | 알려진 자유 셀(오버레이·지도 밖 아님)이면 1                                   |
+| 2    | 자기 자신이 서 있는 셀만 1                                                                                                                 | 항상 윈도우 정중앙 칸이 1(에이전트가 항상 창 중심에 오도록 자른 좌표계이므로) |
+| 3    | 이웃 에이전트가 서 있는 셀이 1(`neighbor_obs="all"`이면 살아있는 다른 모든 에이전트, `"knn"`이면 `sim2d/knn.py`가 고른 최근접 `knn_k`명만) | 위와 동일한 이웃 목록 중 윈도우 안에 들어오는 것만 표시                       |
+| 4    | 에이전트 인덱스를`i / (N-1)`로 정규화한 상수 값을 칸 전체에 채움(`N=1`이면 이 정규화 값은 0)                                               | 위와 동일                                                                     |
 
-두 모드의 차이는 입력 해상도뿐이다: `obs_mode="map"`이면 인코더 입력 `(H, W)`는 `(map_height,
-map_width)`(기본 `30 x 50`), `obs_mode="local"`이면 `(local_window, local_window)`(기본
+두 모드의 차이는 입력 해상도뿐이다: `obs_mode="map"`이면 인코더 입력 `(H, W)`는 `(map_height, map_width)`(기본 `30 x 50`), `obs_mode="local"`이면 `(local_window, local_window)`(기본
 `33 x 33`, 홀수만 허용). 이 크기는 `train.py`의 `policy_input_size(env)` 함수가 결정해서
 `build_model(env, cfg)`가 `MARLActorCriticMasked`를 생성할 때 그대로 넘긴다. 네트워크 자체는 완전
 합성곱이라 이 두 해상도에 대해 구조 변경 없이 동작한다(자세한 근거는 3.5절).
@@ -376,8 +374,7 @@ aux_dim(k) = k * KNN_FEATURES + AUX_EXTRA = 5k + 6
 
 `knn_k`의 기본값은 8이므로 기본 `aux_dim = 5*8 + 6 = 46`이다. 이 값은 `env.py`의
 `self.aux_dim = _knn.aux_dim(self.knn_k) if self.aux_obs else 0`에서 계산되어 환경 속성이 되고,
-`train.py`의 `build_model()`이 `MARLActorCriticMasked(width, height, cfg.hidden_dim,
-aux_dim=env.aux_dim)`로 그대로 모델 생성자에 넘긴다.
+`train.py`의 `build_model()`이 `MARLActorCriticMasked(width, height, cfg.hidden_dim, aux_dim=env.aux_dim)`로 그대로 모델 생성자에 넘긴다.
 
 **보조 벡터가 만들어지는 과정**
 
@@ -395,8 +392,7 @@ aux_dim=env.aux_dim)`로 그대로 모델 생성자에 넘긴다.
 
 **모델 안에서의 결합** (`model.py`)
 
-- `aux_dim > 0`이면 `aux_embed = Sequential(Linear(aux_dim, hidden_dim), ReLU(inplace=True),
-  Linear(hidden_dim, hidden_dim))`가 만들어진다.
+- `aux_dim > 0`이면 `aux_embed = Sequential(Linear(aux_dim, hidden_dim), ReLU(inplace=True), Linear(hidden_dim, hidden_dim))`가 만들어진다.
 - 순전파에서 `features = features + aux_embed(aux)[:, :, None, None]`로, 인코더가 뽑은 특징 맵의
   **모든 공간 위치(H, W 전체)에 동일하게 방송(broadcast)해서 더한다.** 이 덧셈은 인코더 출력 직후,
   행동 헤드와 가치 헤드로 갈라지기 전에 일어나므로 aux 정보는 행동 로짓과 가치 양쪽에 똑같이 반영된다.
@@ -460,14 +456,14 @@ Linear(hidden_dim, 1)
 **실제 파라미터 개수** (기본 하이퍼파라미터 `hidden_dim=96`, 지도 `50 x 30`으로 `model.py`의
 클래스를 직접 생성해 계산한 값 — 소스 문자열이 아니라 실행 결과다)
 
-| 구성 | 파라미터 수 |
-|---|---|
-| `aux_dim=0`(기본, `aux_obs` 꺼짐) 전체 | 732,386 |
-| ── `encoder`(stem + 잔차 블록 4개) | 672,192 |
-| ── `actor_head` | 41,569 |
-| ── `critic_head` | 18,625 |
-| `aux_dim=46`(`aux_obs` 켜고 기본 `knn_k=8`) 전체 | 746,210 |
-| ── `aux_embed` 추가분 | 13,824 |
+| 구성                                             | 파라미터 수 |
+| ------------------------------------------------ | ----------- |
+| `aux_dim=0`(기본, `aux_obs` 꺼짐) 전체           | 732,386     |
+| ──`encoder`(stem + 잔차 블록 4개)                | 672,192     |
+| ──`actor_head`                                   | 41,569      |
+| ──`critic_head`                                  | 18,625      |
+| `aux_dim=46`(`aux_obs` 켜고 기본 `knn_k=8`) 전체 | 746,210     |
+| ──`aux_embed` 추가분                             | 13,824      |
 
 `aux_dim=0`과 `aux_dim=46` 두 모델을 같은 시드로 만들어 비교하면 `aux_embed`를 제외한 모든 파라미터의
 이름·모양·순서가 정확히 일치함을 직접 확인했다(3.3절에서 설명한 초기화 순서 덕분).
@@ -521,20 +517,20 @@ actor-critic"이라고 규정한다. 실제로 `train.py`의 `train()` 함수는
 
 이 절은 `train.py`의 `ppo_update()` 함수와 `compute_gae()` 함수, 그리고 `PPOConfig` 데이터클래스에 정의된 하이퍼파라미터를 근거로 정책이 실제로 무엇을 최소화/최대화하도록 학습되는지 서술한다. 아래 계수들은 모두 `PPOConfig`의 기본값이며, `train.py`의 커맨드라인 인자 목록(`build_parser()`)에는 `gamma`, `gae_lambda`, `clip_coef`, `value_clip_coef`, `value_loss_coef`, `entropy_coef_start`, `entropy_coef_end`, `lr`, `max_grad_norm`, `target_kl` 중 어느 것도 노출되어 있지 않다. 즉 현재 학습 스크립트를 CLI로 실행하는 한 이 값들은 항상 아래 표의 기본값 그대로 사용된다.
 
-| 이름 | 소스 변수명 (`PPOConfig` 필드) | 기본값 |
-|---|---|---|
-| 감가율 | `gamma` | `0.99` |
-| GAE 람다 | `gae_lambda` | `0.95` |
-| 정책 클리핑 비율 | `clip_coef` | `0.20` |
-| 가치 클리핑 비율 | `value_clip_coef` | `0.20` |
-| 가치 손실 계수 | `value_loss_coef` | `0.50` |
-| 엔트로피 계수(시작) | `entropy_coef_start` | `0.030` |
-| 엔트로피 계수(종료) | `entropy_coef_end` | `0.006` |
-| 학습률 | `lr` | `3e-4` |
-| 그래디언트 노름 상한 | `max_grad_norm` | `0.50` |
-| 목표 KL(조기 종료 기준) | `target_kl` | `0.035` |
-| PPO 에폭 수 | `ppo_epochs` | `4` |
-| 미니배치 크기 | `minibatch_size` | `512` |
+| 이름                    | 소스 변수명 (`PPOConfig` 필드) | 기본값  |
+| ----------------------- | ------------------------------ | ------- |
+| 감가율                  | `gamma`                        | `0.99`  |
+| GAE 람다                | `gae_lambda`                   | `0.95`  |
+| 정책 클리핑 비율        | `clip_coef`                    | `0.20`  |
+| 가치 클리핑 비율        | `value_clip_coef`              | `0.20`  |
+| 가치 손실 계수          | `value_loss_coef`              | `0.50`  |
+| 엔트로피 계수(시작)     | `entropy_coef_start`           | `0.030` |
+| 엔트로피 계수(종료)     | `entropy_coef_end`             | `0.006` |
+| 학습률                  | `lr`                           | `3e-4`  |
+| 그래디언트 노름 상한    | `max_grad_norm`                | `0.50`  |
+| 목표 KL(조기 종료 기준) | `target_kl`                    | `0.035` |
+| PPO 에폭 수             | `ppo_epochs`                   | `4`     |
+| 미니배치 크기           | `minibatch_size`               | `512`   |
 
 ### 4.1 전체 손실 구성
 
@@ -695,23 +691,23 @@ observation_space = Box(low=0.0, high=1.0, shape=(num_agents, 5, obs_h, obs_w), 
 
 **`obs_mode="map"`** — `build_map_obs(d.planning, positions, neighbor_idx, agent_norm)`. `d.planning`은 `global_map`(알려진 지도)에 고장난 에이전트의 위치를 `OCCUPIED`로 덮어쓴 계획용 지도다.
 
-| 채널 | 의미 | 값 |
-|---|---|---|
-| 0 | 장애물(계획용 지도 기준) | `planning[y,x] == -1`(OCCUPIED)이면 `1.0`, 아니면 `0.0` |
-| 1 | 빈 공간(계획용 지도 기준) | `planning[y,x] == 1`(FREE)이면 `1.0`, 아니면 `0.0`(미지 셀 `UNKNOWN=0`은 채널 0·1 모두 `0.0`) |
-| 2 | 자기 자신 | 에이전트 `i`의 현재 셀 `(px, py)`만 `1.0`, 나머지 `0.0` |
-| 3 | 이웃 에이전트 | `neighbor_idx[i]`에 실린 다른 에이전트들의 현재 셀에 `1.0`(아래 "neighbor_obs" 참고) |
-| 4 | 에이전트 정규화 인덱스 | 셀 전체에 상수 `agent_norm[i] = i / max(1, N-1)`을 채움(위치 정보가 아니라 "몇 번째 에이전트인가"를 0~1로 정규화한 값) |
+| 채널 | 의미                      | 값                                                                                                                    |
+| ---- | ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 0    | 장애물(계획용 지도 기준)  | `planning[y,x] == -1`(OCCUPIED)이면 `1.0`, 아니면 `0.0`                                                               |
+| 1    | 빈 공간(계획용 지도 기준) | `planning[y,x] == 1`(FREE)이면 `1.0`, 아니면 `0.0`(미지 셀 `UNKNOWN=0`은 채널 0·1 모두 `0.0`)                         |
+| 2    | 자기 자신                 | 에이전트`i`의 현재 셀 `(px, py)`만 `1.0`, 나머지 `0.0`                                                                |
+| 3    | 이웃 에이전트             | `neighbor_idx[i]`에 실린 다른 에이전트들의 현재 셀에 `1.0`(아래 "neighbor_obs" 참고)                                  |
+| 4    | 에이전트 정규화 인덱스    | 셀 전체에 상수`agent_norm[i] = i / max(1, N-1)`을 채움(위치 정보가 아니라 "몇 번째 에이전트인가"를 0~1로 정규화한 값) |
 
 **`obs_mode="local"`** — `build_local_obs(global_map, overlay, positions, local_window, neighbor_idx, agent_norm)`. 에이전트 중심으로 `local_window x local_window` 크기의 자른 창(crop)이며, 창 내부 좌표 `(cx, cy)`는 전역 셀 `(px+cx-half, py+cy-half)`에 대응한다(`half = local_window // 2`).
 
-| 채널 | 의미 | 값 |
-|---|---|---|
-| 0 | 장애물 | 창 밖(맵 바깥)이거나, `overlay[gy,gx]`(고장 에이전트에 의한 동적 점유)가 참이거나, `global_map[gy,gx] == -1`이면 `1.0` |
-| 1 | 빈 공간 | 채널 0이 `0.0`이면서 `global_map[gy,gx] == 1`이면 `1.0`, 아니면 `0.0` |
-| 2 | 자기 자신 | 창의 정중앙 셀 `(half, half)`만 `1.0`(항상 창 중앙에 고정, 실제 맵 좌표가 아님) |
-| 3 | 이웃 에이전트 | `neighbor_idx[i]`의 이웃 중 상대 오프셋 `(dx,dy) = pos[j]-pos[i]`이 `[-half, half]` 범위 안에 들어오는 것만 `(half+dy, half+dx)`에 `1.0`(창 밖 이웃은 표시되지 않음) |
-| 4 | 에이전트 정규화 인덱스 | map 모드와 동일하게 `agent_norm[i]`를 창 전체에 상수로 채움 |
+| 채널 | 의미                   | 값                                                                                                                                                                   |
+| ---- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | 장애물                 | 창 밖(맵 바깥)이거나,`overlay[gy,gx]`(고장 에이전트에 의한 동적 점유)가 참이거나, `global_map[gy,gx] == -1`이면 `1.0`                                                |
+| 1    | 빈 공간                | 채널 0이`0.0`이면서 `global_map[gy,gx] == 1`이면 `1.0`, 아니면 `0.0`                                                                                                 |
+| 2    | 자기 자신              | 창의 정중앙 셀`(half, half)`만 `1.0`(항상 창 중앙에 고정, 실제 맵 좌표가 아님)                                                                                       |
+| 3    | 이웃 에이전트          | `neighbor_idx[i]`의 이웃 중 상대 오프셋 `(dx,dy) = pos[j]-pos[i]`이 `[-half, half]` 범위 안에 들어오는 것만 `(half+dy, half+dx)`에 `1.0`(창 밖 이웃은 표시되지 않음) |
+| 4    | 에이전트 정규화 인덱스 | map 모드와 동일하게`agent_norm[i]`를 창 전체에 상수로 채움                                                                                                           |
 
 **`neighbor_obs`가 채널 3(및 `aux`)에 미치는 영향** — 두 모드 모두 채널 3에 들어가는 `neighbor_idx`는 `neighbor_obs` 값에 따라 달라진다(`env.py` `_get_obs()`: `idx = d.knn_idx if neighbor_obs=="knn" else self._all_neighbor_idx(d.status)`).
 
@@ -730,11 +726,11 @@ aux_dim(k) = k * KNN_FEATURES + AUX_EXTRA = k * 5 + 6
 
 `build_aux(knn, statuses, frontier_hint)`가 만드는 `float32[N, aux_dim]`의 구성은 다음과 같다.
 
-| 구간 | 길이 | 구성 요소 |
-|---|---|---|
-| `[0, k*5)` | `k*5` | 이웃 `k`개(`neighbor_obs`와 무관하게 항상 `knn_k`개)를 이웃 순서대로 펼친 것. 각 이웃마다 5개 값 `[dx/R, dy/R, dist/R, is_relay, valid]`(`R = knn_radius`). `dx, dy`는 `이웃 위치 - 자기 위치`, `dist`는 유클리드 거리, `is_relay`는 그 이웃의 상태가 `ACTUATOR_FAILED`이면 `1.0`(그 외 `0.0`), `valid`는 실제 이웃이 채워진 슬롯이면 `1.0`, 패딩된 빈 슬롯이면 전부 `0.0` |
-| `[k*5, k*5+3)` | 3 | 자기 상태 원-핫(`AgentStatus`: `ACTIVE=0`, `ACTUATOR_FAILED=1`, `SHUTDOWN=2` 순서로 인덱스에 대응, 셋 중 정확히 하나만 `1.0`) |
-| `[k*5+3, k*5+6)` | 3 | 프런티어 힌트(`sim2d/fields.py`의 `nearest_frontier_hint`): `[dir_dx, dir_dy, scaled_dist]`. `dir`은 프런티어 거리장에서 최급강하 방향의 단위 스텝(`{-1,0,1}` 값, 이미 프런티어 위이거나 도달 불가능하거나 맵 밖이면 `(0,0)`), `scaled_dist = min(거리/대각선, 1.0)`(대각선 `= hypot(map_width, map_height)`)이며 도달 가능한 프런티어가 없으면 정확히 `1.0` |
+| 구간             | 길이  | 구성 요소                                                                                                                                                                                                                                                                                                                                                                 |
+| ---------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[0, k*5)`       | `k*5` | 이웃`k`개(`neighbor_obs`와 무관하게 항상 `knn_k`개)를 이웃 순서대로 펼친 것. 각 이웃마다 5개 값 `[dx/R, dy/R, dist/R, is_relay, valid]`(`R = knn_radius`). `dx, dy`는 `이웃 위치 - 자기 위치`, `dist`는 유클리드 거리, `is_relay`는 그 이웃의 상태가 `ACTUATOR_FAILED`이면 `1.0`(그 외 `0.0`), `valid`는 실제 이웃이 채워진 슬롯이면 `1.0`, 패딩된 빈 슬롯이면 전부 `0.0` |
+| `[k*5, k*5+3)`   | 3     | 자기 상태 원-핫(`AgentStatus`: `ACTIVE=0`, `ACTUATOR_FAILED=1`, `SHUTDOWN=2` 순서로 인덱스에 대응, 셋 중 정확히 하나만 `1.0`)                                                                                                                                                                                                                                             |
+| `[k*5+3, k*5+6)` | 3     | 프런티어 힌트(`sim2d/fields.py`의 `nearest_frontier_hint`): `[dir_dx, dir_dy, scaled_dist]`. `dir`은 프런티어 거리장에서 최급강하 방향의 단위 스텝(`{-1,0,1}` 값, 이미 프런티어 위이거나 도달 불가능하거나 맵 밖이면 `(0,0)`), `scaled_dist = min(거리/대각선, 1.0)`(대각선 `= hypot(map_width, map_height)`)이며 도달 가능한 프런티어가 없으면 정확히 `1.0`              |
 
 `aux`와 그 원재료인 `knn`(`float32[N, knn_k, 5]`)은 관측 텐서(`obs`)에 포함되지 않고 `step()`/`reset()`이 돌려주는 `info` 딕셔너리에만 실린다(`info["aux"]`, `info["knn"]`, 5.5 참고).
 
@@ -763,13 +759,13 @@ aux_dim(k) = k * KNN_FEATURES + AUX_EXTRA = k * 5 + 6
 
 `forward(obs_tensor, valid_mask=None, aux=None) -> (logits, value)`:
 
-| 항목 | 방향 | shape / dtype | 비고 |
-|---|---|---|---|
-| `obs_tensor` | 입력(필수) | `[B, 5, H, W]` float | `B`는 이번 호출에서 처리하는 (에이전트, 스텝) 표본 수다. 롤아웃 중에는 `select_actions()`가 매 스텝 한 번씩 `B=N`(에이전트 수)으로 호출한다. PPO 업데이트(`ppo_update()`)는 롤아웃 전체(`T`스텝 x `N`에이전트를 펼친 `batch_size = T*N`)를 한 번에 넣는 것이 아니라, 그중 비활성(실패) 에이전트의 표본을 제외한 뒤 남은 표본을 뒤섞어 `cfg.minibatch_size`(기본값 `512`) 크기로 잘라 그 조각마다 `forward()`를 호출한다 — 즉 실제 `B`는 `T*N`이 아니라 그 미니배치 크기(활성 표본이 모자란 마지막 조각은 더 작을 수 있음)다. `H, W`는 실제 입력 크기(모델은 완전 합성곱 구조라 생성자에 준 `map_width`/`map_height`와 달라도 동작하며, 그 둘은 좌표 채널(CoordConv) 격자를 만드는 데만 쓰이고 입력 크기가 다르면 그 자리에서 다시 만든다) |
-| `valid_mask` | 입력(선택) | `[B, H*W]` bool | `info["action_mask"]`를 그대로 사용. 한 행이 전부 `False`이면 방어적으로 인덱스 0을 `True`로 바꾼 뒤 마스킹한다 |
-| `aux` | 입력(모델이 `aux_dim>0`일 때만 필수, `aux_dim==0`이면 전달 시 예외) | `[B, aux_dim]` float | 5.2의 벡터. 인코더가 뽑은 특징 맵에 공간 전체로 더해진다 |
-| `logits` | 출력 | `[B, H*W]` float | `H*W` 순서는 `y*W+x`(행 우선)로, 환경의 `mask_flat`·`crop_to_global`과 같은 순서다. `valid_mask`로 걸러진 칸은 `torch.finfo(dtype).min`으로 채워진다 |
-| `value` | 출력 | `[B, 1]` float | 상태 가치 추정 |
+| 항목         | 방향                                                               | shape / dtype        | 비고                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------ | ------------------------------------------------------------------ | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `obs_tensor` | 입력(필수)                                                         | `[B, 5, H, W]` float | `B`는 이번 호출에서 처리하는 (에이전트, 스텝) 표본 수다. 롤아웃 중에는 `select_actions()`가 매 스텝 한 번씩 `B=N`(에이전트 수)으로 호출한다. PPO 업데이트(`ppo_update()`)는 롤아웃 전체(`T`스텝 x `N`에이전트를 펼친 `batch_size = T*N`)를 한 번에 넣는 것이 아니라, 그중 비활성(실패) 에이전트의 표본을 제외한 뒤 남은 표본을 뒤섞어 `cfg.minibatch_size`(기본값 `512`) 크기로 잘라 그 조각마다 `forward()`를 호출한다 — 즉 실제 `B`는 `T*N`이 아니라 그 미니배치 크기(활성 표본이 모자란 마지막 조각은 더 작을 수 있음)다. `H, W`는 실제 입력 크기(모델은 완전 합성곱 구조라 생성자에 준 `map_width`/`map_height`와 달라도 동작하며, 그 둘은 좌표 채널(CoordConv) 격자를 만드는 데만 쓰이고 입력 크기가 다르면 그 자리에서 다시 만든다) |
+| `valid_mask` | 입력(선택)                                                         | `[B, H*W]` bool      | `info["action_mask"]`를 그대로 사용. 한 행이 전부 `False`이면 방어적으로 인덱스 0을 `True`로 바꾼 뒤 마스킹한다                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `aux`        | 입력(모델이`aux_dim>0`일 때만 필수, `aux_dim==0`이면 전달 시 예외) | `[B, aux_dim]` float | 5.2의 벡터. 인코더가 뽑은 특징 맵에 공간 전체로 더해진다                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `logits`     | 출력                                                               | `[B, H*W]` float     | `H*W` 순서는 `y*W+x`(행 우선)로, 환경의 `mask_flat`·`crop_to_global`과 같은 순서다. `valid_mask`로 걸러진 칸은 `torch.finfo(dtype).min`으로 채워진다                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `value`      | 출력                                                               | `[B, 1]` float       | 상태 가치 추정                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 내부 파이프라인: `obs_tensor`(+ CoordConv로 만든 좌표 채널 2개, 기본 사용)가 `SpatialMapEncoder`(3x3 stem conv → GroupNorm(8) → ReLU, 이어서 팽창(dilation) `1,2,4,1`의 잔차 블록 4개)를 거쳐 `[B, hidden_dim, H, W]` 특징 맵이 되고, `aux_dim>0`이면 `aux_embed`(Linear→ReLU→Linear, `aux_dim→hidden_dim→hidden_dim`)로 임베딩한 값이 이 특징 맵의 모든 공간 위치에 더해진다. 이 특징 맵이 `actor_head`(3x3 conv `hidden_dim→hidden_dim/2` + ReLU, 1x1 conv `hidden_dim/2→1`)를 거쳐 `logits`가 되고, 평균/최대 전역 풀링을 이어붙인 `[B, 2*hidden_dim]`이 `critic_head`(Linear `2*hidden_dim→hidden_dim` + ReLU, Linear `hidden_dim→1`)를 거쳐 `value`가 된다.
 
@@ -779,40 +775,40 @@ aux_dim(k) = k * KNN_FEATURES + AUX_EXTRA = k * 5 + 6
 
 `step(actions) -> (obs, rewards, terminated, truncated, info)`.
 
-| 반환값 | shape / 타입 |
-|---|---|
-| `obs` | `float32[N, 5, H, W]` — 5.1과 동일한 관측 텐서(`_get_obs()`가 매 호출 새로 계산) |
-| `rewards` | `float32[N]` |
-| `terminated` | `bool`(파이썬 `bool`) — `coverage >= target_coverage`일 때 `True` |
-| `truncated` | `bool` — `step_count >= max_episode_steps`이거나 살아있는(`ACTIVE`) 에이전트가 하나도 없을 때(`fleet_lost`) `True` |
-| `info` | `dict` (아래 표) |
+| 반환값       | shape / 타입                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `obs`        | `float32[N, 5, H, W]` — 5.1과 동일한 관측 텐서(`_get_obs()`가 매 호출 새로 계산)                                   |
+| `rewards`    | `float32[N]`                                                                                                       |
+| `terminated` | `bool`(파이썬 `bool`) — `coverage >= target_coverage`일 때 `True`                                                  |
+| `truncated`  | `bool` — `step_count >= max_episode_steps`이거나 살아있는(`ACTIVE`) 에이전트가 하나도 없을 때(`fleet_lost`) `True` |
+| `info`       | `dict` (아래 표)                                                                                                   |
 
 `info`는 `_build_info()`가 만든다. 조건 없이 항상 들어가는 키와, 생성자 옵션에 따라서만 들어가는 키가 섞여 있다(실제로 조건을 만족하지 않으면 그 키 자체가 없다).
 
-| 키 | shape / 타입 | 존재 조건 |
-|---|---|---|
-| `action_mask` | `bool[N, action_width*action_height]` | 항상 |
-| `coverage` | `float` (`explored_free / free_space_total`) | 항상 |
-| `explored_free` | `int` | 항상 |
-| `free_space_total` | `int` | 항상 |
-| `invalid_goals` | `int` | 항상 |
-| `collisions` | `int` (이번 결정에서 거부된 이동 제안 수; 운동학적 백엔드에서는 벽 충돌 + 에이전트 충돌 합) | 항상 |
-| `new_free` | `int` | 항상 |
-| `new_obstacles` | `int` | 항상 |
-| `step_count` | `int` | 항상 |
-| `collision_counts` | `dict{"wall": int, "agent": int, "dynamic": int}` | 항상 |
-| `agent_ids` | `list[str]` | 항상 |
-| `agent_status` | `int8[N]`(`AgentStatus` 값: `ACTIVE=0`, `ACTUATOR_FAILED=1`, `SHUTDOWN=2`) | 항상 |
-| `agent_active` | `bool[N]` (`status == ACTIVE`) | 항상 |
-| `fault_events` | `list[dict]` (이번 스텝에 새로 발생한 고장 이벤트) | 항상(비어 있을 수 있음) |
-| `fault_counts` | `dict{"ACTIVE": int, "ACTUATOR_FAILED": int, "SHUTDOWN": int}` | 항상 |
-| `fleet_lost` | `bool` | 항상 |
-| `scaling_term_sums` | `dict{term_name: float}` | 생성자 `track_scaling_terms=True`일 때만(그리고 `step()`에서만 — `reset()`이 호출하는 `_build_info()`에는 이 값이 전달되지 않아 `reset()`의 `info`에는 절대 나오지 않는다) |
-| `comm` | `dict` (`sim2d.comm.metrics()`) | `comm_config`가 주어지고 `comm_config.enabled=True`일 때만 |
-| `agent_role` | 배열 (`sim2d.relay_policy.resolve_agent_roles()`) | 생성자 `relay_policy`가 `None`이 아닐 때만 |
-| `execution` | `dict`(`backend`, `wall_hits`, `agent_hits`, `shared_cells`, `safety_feasible_fraction`, `safety_modified_fraction`, `mean_speed`) | `execution_mode="kinematic"`일 때만 |
-| `knn` | `float32[N, knn_k, 5]` | `aux_obs=True`일 때만 |
-| `aux` | `float32[N, aux_dim]` | `aux_obs=True`일 때만 |
+| 키                  | shape / 타입                                                                                                                       | 존재 조건                                                                                                                                                                 |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action_mask`       | `bool[N, action_width*action_height]`                                                                                              | 항상                                                                                                                                                                      |
+| `coverage`          | `float` (`explored_free / free_space_total`)                                                                                       | 항상                                                                                                                                                                      |
+| `explored_free`     | `int`                                                                                                                              | 항상                                                                                                                                                                      |
+| `free_space_total`  | `int`                                                                                                                              | 항상                                                                                                                                                                      |
+| `invalid_goals`     | `int`                                                                                                                              | 항상                                                                                                                                                                      |
+| `collisions`        | `int` (이번 결정에서 거부된 이동 제안 수; 운동학적 백엔드에서는 벽 충돌 + 에이전트 충돌 합)                                        | 항상                                                                                                                                                                      |
+| `new_free`          | `int`                                                                                                                              | 항상                                                                                                                                                                      |
+| `new_obstacles`     | `int`                                                                                                                              | 항상                                                                                                                                                                      |
+| `step_count`        | `int`                                                                                                                              | 항상                                                                                                                                                                      |
+| `collision_counts`  | `dict{"wall": int, "agent": int, "dynamic": int}`                                                                                  | 항상                                                                                                                                                                      |
+| `agent_ids`         | `list[str]`                                                                                                                        | 항상                                                                                                                                                                      |
+| `agent_status`      | `int8[N]`(`AgentStatus` 값: `ACTIVE=0`, `ACTUATOR_FAILED=1`, `SHUTDOWN=2`)                                                         | 항상                                                                                                                                                                      |
+| `agent_active`      | `bool[N]` (`status == ACTIVE`)                                                                                                     | 항상                                                                                                                                                                      |
+| `fault_events`      | `list[dict]` (이번 스텝에 새로 발생한 고장 이벤트)                                                                                 | 항상(비어 있을 수 있음)                                                                                                                                                   |
+| `fault_counts`      | `dict{"ACTIVE": int, "ACTUATOR_FAILED": int, "SHUTDOWN": int}`                                                                     | 항상                                                                                                                                                                      |
+| `fleet_lost`        | `bool`                                                                                                                             | 항상                                                                                                                                                                      |
+| `scaling_term_sums` | `dict{term_name: float}`                                                                                                           | 생성자`track_scaling_terms=True`일 때만(그리고 `step()`에서만 — `reset()`이 호출하는 `_build_info()`에는 이 값이 전달되지 않아 `reset()`의 `info`에는 절대 나오지 않는다) |
+| `comm`              | `dict` (`sim2d.comm.metrics()`)                                                                                                    | `comm_config`가 주어지고 `comm_config.enabled=True`일 때만                                                                                                                |
+| `agent_role`        | 배열 (`sim2d.relay_policy.resolve_agent_roles()`)                                                                                  | 생성자`relay_policy`가 `None`이 아닐 때만                                                                                                                                 |
+| `execution`         | `dict`(`backend`, `wall_hits`, `agent_hits`, `shared_cells`, `safety_feasible_fraction`, `safety_modified_fraction`, `mean_speed`) | `execution_mode="kinematic"`일 때만                                                                                                                                       |
+| `knn`               | `float32[N, knn_k, 5]`                                                                                                             | `aux_obs=True`일 때만                                                                                                                                                     |
+| `aux`               | `float32[N, aux_dim]`                                                                                                              | `aux_obs=True`일 때만                                                                                                                                                     |
 
 `reset()`도 내부적으로 같은 `_build_info()`를 호출하므로 위 표의 "항상"/조건부 키 구성은 `reset()`이 돌려주는 `info`에도 그대로 적용된다. 다만 `reset()`은 `_build_info()`를 호출할 때 `collision_counts`와 `execution` 인자를 넘기지 않으므로, 그 스텝의 `collision_counts`는 항상 `{"wall": 0, "agent": 0, "dynamic": 0}`이고, `execution`(운동학적 백엔드일 때)은 그 결정에서 실제로 측정한 통계가 아니라 `_build_info()`에 박혀 있는 고정 기본값 딕셔너리 `{"backend": "kinematic", "wall_hits": 0, "agent_hits": 0, "shared_cells": 0, "safety_feasible_fraction": 1.0, "safety_modified_fraction": 0.0, "mean_speed": 0.0}`다(안전 필터가 항상 실행 가능했다는 뜻으로 `safety_feasible_fraction`만 `1.0`이고 나머지 수치는 `0`).
 
@@ -824,58 +820,58 @@ aux_dim(k) = k * KNN_FEATURES + AUX_EXTRA = k * 5 + 6
 
 `RewardConfig`(env.py)에 실제로 존재하는 필드 27개 전부를 선언 순서 그대로 정리한다. "부호" 열은 기본값이 그대로 쓰일 때의 부호이며, 기본값이 0.0/1.0/"none"이라 꺼져 있는 옵트인 항목은 "작동 시" 부호를 괄호로 덧붙였다.
 
-| 필드명 | 기본값 | 부호 | 의미 |
-|---|---|---|---|
-| `step_penalty` | `-0.03` | − | 매 스텝 시작 시 모든 에이전트에게 무조건 부과되는 기본 비용(보상 배열의 초기값). 빠른 종료를 유도하는 시간 페널티. |
-| `invalid_goal_penalty` | `-0.60` | − | 활성 에이전트가 고른 목표 셀이 행동 마스크상 무효일 때 부과. |
-| `no_progress_penalty` | `-0.25` | − | (a) 유효한 목표였지만 계획된 경로 길이가 1 이하(갈 곳이 없거나 이미 그 자리)인 에이전트, (b) 이번 결정 동안 실제로 한 칸도 움직이지 못한(`moved_counts == 0`) 에이전트 각각에 적용된다. 두 조건은 같은 스텝에 동시에 성립할 수 있어(경로가 아예 없으면 당연히 움직이지도 못한다) 이 경우 같은 에이전트에 두 번(합계 -0.50) 적용된다. |
-| `collision_penalty` | `-0.35` | − | `collision_wall_penalty`/`collision_agent_penalty`가 기본값 `0.0`일 때 벽·동적 장애물·에이전트 충돌 모두에 쓰이는 공용 폴백 페널티(`cfg.collision_wall_penalty or cfg.collision_penalty` 패턴, 파이썬 `or`라 0.0이면 이 값으로 대체). |
-| `proximity_penalty_near` | `-0.12` | − | 두 활성 에이전트 사이 거리가 2.0셀 이상 4.0셀 미만일 때 각자에게 부과(`_kernels.pairwise_proximity_penalty`, 2.0/4.0은 이 함수 호출부의 고정 상수). |
-| `proximity_penalty_close` | `-0.35` | − | 같은 함수에서 거리가 2.0셀 미만일 때 부과. |
-| `revisit_penalty` | `-0.015` | − | 에이전트가 이미 한 번 이상 방문한 셀(`visit_counts > 0`)에 다시 설 때 부과하며, 방문 횟수(최대 6회로 클리핑)에 비례해 곱해진다. |
-| `travel_cost` | `-0.01` | − | 마이크로스텝마다 실제로 셀을 이동한(moved) 에이전트에 부과되는 이동 비용. |
-| `free_cell_reward` | `0.12` | + | 라이다로 새로 밝힌 자유(FREE) 셀 1개당 지급되는 보상. 같은 마이크로스텝에 그 셀을 동시에 발견한 에이전트 수 `c`로 나눠(`weight / c`) 분배되므로, 셀 하나당 지급 총액은 발견 인원과 무관하게 `free_cell_reward`로 고정된다(`_apply_discovery`). |
-| `obstacle_cell_reward` | `0.03` | + | 같은 규칙으로 새로 밝힌 장애물(OCCUPIED) 셀에 대해 지급. |
-| `frontier_utility_coef` | `0.004` | + | 유효한 경로가 있는(`moving_path`) 에이전트에게, 목표 셀의 정보이득(`d.ig`, 40.0으로 상한 클리핑)에 비례해 지급. 팀 보상 스케일링(6.3절)과 RELAY 배율(6.4절)의 적용 대상. |
-| `path_length_coef` | `-0.004` | − | 위와 같은 조건에서 경로 길이(`path_len - 1`)에 비례해 부과되는 벌점 — 경로가 길수록 손해. |
-| `team_delta_free_coef` | `0.01` | + | 이번 스텝에 팀 전체가 새로 밝힌 자유 셀 수(`delta_free`)에 비례해 **모든** 에이전트에게 동일하게 지급하되 `/n`(에이전트 수)으로 나눠, 팀 전체 지급 총합을 에이전트 수와 무관하게 고정한다. |
-| `success_bonus` | `35.0` | + | 커버리지 목표(`target_coverage`) 달성으로 에피소드가 `terminated`될 때, 그 스텝의 **모든** 에이전트에게 그대로 더해지는 일회성 보너스. `team_scaling_terms`의 기본 포함 항목(6.3절). |
-| `collision_wall_penalty` | `0.0` | 0(작동 시 −) | 0이 아니면 벽(reason 1)과 고장으로 멈춰 선 로봇 잔해(dyn_occupied 오버레이, reason 5) 충돌 모두에 대해 `collision_penalty`를 대체한다(`v2` 프리셋은 `-1.0`). |
-| `collision_agent_penalty` | `0.0` | 0(작동 시 −) | 0이 아니면 에이전트-에이전트 충돌 전용 페널티로 `collision_penalty`를 대체하며 충돌 양측 모두에 부과된다(`v2` 프리셋은 `-0.35`). |
-| `social_margin_bonus` | `0.0` | 0(작동 시 +) | 0이 아니면, 다른 활성 에이전트가 감지 거리 안에 있으면서도 그중 누구도 혼잡 거리보다 가깝지 않을 때(적당히 떨어져 있지만 고립되지는 않음) 지급된다. |
-| `social_margin_dist` | `3.0` | 해당없음(거리) | `social_margin_bonus` 판정에서 "너무 가깝다(혼잡)"로 보는 거리 임계값(이 미만이면 보너스 취소). |
-| `social_sense_dist` | `6.0` | 해당없음(거리) | `social_margin_bonus` 판정에서 "감지된다"로 인정하는 최대 거리. |
-| `progress_coef` | `0.0` | 0(작동 시 +) | 0이 아니면, 이번 결정에서 계획된 경로를 따라 실제로 전진한 셀 수(`path_progress`)에 비례해 지급. |
-| `individual_discovery_coef` | `0.0` | 0(작동 시 +) | 0이 아니면, 새로 발견한 셀 수(동시 발견자끼리 `1/c`씩 분배된 `discovery_share`)에 비례해 지급 — 이름과 달리 셀 하나당 총 지급량은 발견 인원과 무관하게 1로 고정되어 팀 총합이 불변이다. |
-| `shutdown_penalty` | `0.0` | 0(작동 시 −) | 0이 아니면, 이번 스텝 중 SHUTDOWN 상태로 전환된 에이전트에게 그 즉시 부과된다(`_register_events`). 6.5절의 "시작 시 이미 고장" 제로화 규칙을 적용받지 않는다. |
-| `wall_hit_abort` | `False` | 해당없음(불리언) | 그리드 백엔드 한정으로, 참이면 벽에 부딪힌 에이전트가 이번 결정의 남은 경로를 포기(중단)한다(`v2` 프리셋은 `True`). 킨매틱 백엔드에서는 실행기가 항상 벽에 부딪힌 로봇을 그 자리에 세우므로 이 값이 아무 영향도 주지 않는다. |
-| `relay_bonus_coef` | `0.0` | 0(작동 시 +) | 0이 아니면, 이번 결정에서 RELAY 역할인 에이전트 각각에게 1회 더해지는 보너스(6.4절). |
-| `relay_exploration_scale` | `1.0` | 해당없음(배율) | RELAY 역할 에이전트의 `frontier_utility_coef`/`individual_discovery_coef` 보상에 곱해지는 배율. `[0, 1]` 범위로 검증되며(`__post_init__`), 기본값 1.0은 아무 효과가 없다. |
-| `team_scaling_mode` | `"none"` | 해당없음(모드 선택) | 팀 보상 스케일링 방식: `"none"`(배율 항상 1.0) / `"inv_n"`(1/N) / `"inv_sqrt_n"`(1/√N). 세 값 외에는 생성 시점에 `ValueError`(6.3절). |
-| `team_scaling_terms` | `("success_bonus",)` | 해당없음(집합 선택) | `team_scaling_mode`가 `"none"`이 아닐 때 스케일 배율을 적용받는 항목들의 부분집합. `TEAM_SCALING_ELIGIBLE_TERMS`(아래 6.3절)에 없는 이름을 넣으면 생성 시점에 `ValueError`. |
+| 필드명                      | 기본값               | 부호                | 의미                                                                                                                                                                                                                                                                                                                                 |
+| --------------------------- | -------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `step_penalty`              | `-0.03`              | −                   | 매 스텝 시작 시 모든 에이전트에게 무조건 부과되는 기본 비용(보상 배열의 초기값). 빠른 종료를 유도하는 시간 페널티.                                                                                                                                                                                                                   |
+| `invalid_goal_penalty`      | `-0.60`              | −                   | 활성 에이전트가 고른 목표 셀이 행동 마스크상 무효일 때 부과.                                                                                                                                                                                                                                                                         |
+| `no_progress_penalty`       | `-0.25`              | −                   | (a) 유효한 목표였지만 계획된 경로 길이가 1 이하(갈 곳이 없거나 이미 그 자리)인 에이전트, (b) 이번 결정 동안 실제로 한 칸도 움직이지 못한(`moved_counts == 0`) 에이전트 각각에 적용된다. 두 조건은 같은 스텝에 동시에 성립할 수 있어(경로가 아예 없으면 당연히 움직이지도 못한다) 이 경우 같은 에이전트에 두 번(합계 -0.50) 적용된다. |
+| `collision_penalty`         | `-0.35`              | −                   | `collision_wall_penalty`/`collision_agent_penalty`가 기본값 `0.0`일 때 벽·동적 장애물·에이전트 충돌 모두에 쓰이는 공용 폴백 페널티(`cfg.collision_wall_penalty or cfg.collision_penalty` 패턴, 파이썬 `or`라 0.0이면 이 값으로 대체).                                                                                                |
+| `proximity_penalty_near`    | `-0.12`              | −                   | 두 활성 에이전트 사이 거리가 2.0셀 이상 4.0셀 미만일 때 각자에게 부과(`_kernels.pairwise_proximity_penalty`, 2.0/4.0은 이 함수 호출부의 고정 상수).                                                                                                                                                                                  |
+| `proximity_penalty_close`   | `-0.35`              | −                   | 같은 함수에서 거리가 2.0셀 미만일 때 부과.                                                                                                                                                                                                                                                                                           |
+| `revisit_penalty`           | `-0.015`             | −                   | 에이전트가 이미 한 번 이상 방문한 셀(`visit_counts > 0`)에 다시 설 때 부과하며, 방문 횟수(최대 6회로 클리핑)에 비례해 곱해진다.                                                                                                                                                                                                      |
+| `travel_cost`               | `-0.01`              | −                   | 마이크로스텝마다 실제로 셀을 이동한(moved) 에이전트에 부과되는 이동 비용.                                                                                                                                                                                                                                                            |
+| `free_cell_reward`          | `0.12`               | +                   | 라이다로 새로 밝힌 자유(FREE) 셀 1개당 지급되는 보상. 같은 마이크로스텝에 그 셀을 동시에 발견한 에이전트 수`c`로 나눠(`weight / c`) 분배되므로, 셀 하나당 지급 총액은 발견 인원과 무관하게 `free_cell_reward`로 고정된다(`_apply_discovery`).                                                                                        |
+| `obstacle_cell_reward`      | `0.03`               | +                   | 같은 규칙으로 새로 밝힌 장애물(OCCUPIED) 셀에 대해 지급.                                                                                                                                                                                                                                                                             |
+| `frontier_utility_coef`     | `0.004`              | +                   | 유효한 경로가 있는(`moving_path`) 에이전트에게, 목표 셀의 정보이득(`d.ig`, 40.0으로 상한 클리핑)에 비례해 지급. 팀 보상 스케일링(6.3절)과 RELAY 배율(6.4절)의 적용 대상.                                                                                                                                                             |
+| `path_length_coef`          | `-0.004`             | −                   | 위와 같은 조건에서 경로 길이(`path_len - 1`)에 비례해 부과되는 벌점 — 경로가 길수록 손해.                                                                                                                                                                                                                                            |
+| `team_delta_free_coef`      | `0.01`               | +                   | 이번 스텝에 팀 전체가 새로 밝힌 자유 셀 수(`delta_free`)에 비례해 **모든** 에이전트에게 동일하게 지급하되 `/n`(에이전트 수)으로 나눠, 팀 전체 지급 총합을 에이전트 수와 무관하게 고정한다.                                                                                                                                           |
+| `success_bonus`             | `35.0`               | +                   | 커버리지 목표(`target_coverage`) 달성으로 에피소드가 `terminated`될 때, 그 스텝의 **모든** 에이전트에게 그대로 더해지는 일회성 보너스. `team_scaling_terms`의 기본 포함 항목(6.3절).                                                                                                                                                 |
+| `collision_wall_penalty`    | `0.0`                | 0(작동 시 −)        | 0이 아니면 벽(reason 1)과 고장으로 멈춰 선 로봇 잔해(dyn_occupied 오버레이, reason 5) 충돌 모두에 대해`collision_penalty`를 대체한다(`v2` 프리셋은 `-1.0`).                                                                                                                                                                          |
+| `collision_agent_penalty`   | `0.0`                | 0(작동 시 −)        | 0이 아니면 에이전트-에이전트 충돌 전용 페널티로`collision_penalty`를 대체하며 충돌 양측 모두에 부과된다(`v2` 프리셋은 `-0.35`).                                                                                                                                                                                                      |
+| `social_margin_bonus`       | `0.0`                | 0(작동 시 +)        | 0이 아니면, 다른 활성 에이전트가 감지 거리 안에 있으면서도 그중 누구도 혼잡 거리보다 가깝지 않을 때(적당히 떨어져 있지만 고립되지는 않음) 지급된다.                                                                                                                                                                                  |
+| `social_margin_dist`        | `3.0`                | 해당없음(거리)      | `social_margin_bonus` 판정에서 "너무 가깝다(혼잡)"로 보는 거리 임계값(이 미만이면 보너스 취소).                                                                                                                                                                                                                                      |
+| `social_sense_dist`         | `6.0`                | 해당없음(거리)      | `social_margin_bonus` 판정에서 "감지된다"로 인정하는 최대 거리.                                                                                                                                                                                                                                                                      |
+| `progress_coef`             | `0.0`                | 0(작동 시 +)        | 0이 아니면, 이번 결정에서 계획된 경로를 따라 실제로 전진한 셀 수(`path_progress`)에 비례해 지급.                                                                                                                                                                                                                                     |
+| `individual_discovery_coef` | `0.0`                | 0(작동 시 +)        | 0이 아니면, 새로 발견한 셀 수(동시 발견자끼리`1/c`씩 분배된 `discovery_share`)에 비례해 지급 — 이름과 달리 셀 하나당 총 지급량은 발견 인원과 무관하게 1로 고정되어 팀 총합이 불변이다.                                                                                                                                               |
+| `shutdown_penalty`          | `0.0`                | 0(작동 시 −)        | 0이 아니면, 이번 스텝 중 SHUTDOWN 상태로 전환된 에이전트에게 그 즉시 부과된다(`_register_events`). 6.5절의 "시작 시 이미 고장" 제로화 규칙을 적용받지 않는다.                                                                                                                                                                        |
+| `wall_hit_abort`            | `False`              | 해당없음(불리언)    | 그리드 백엔드 한정으로, 참이면 벽에 부딪힌 에이전트가 이번 결정의 남은 경로를 포기(중단)한다(`v2` 프리셋은 `True`). 킨매틱 백엔드에서는 실행기가 항상 벽에 부딪힌 로봇을 그 자리에 세우므로 이 값이 아무 영향도 주지 않는다.                                                                                                         |
+| `relay_bonus_coef`          | `0.0`                | 0(작동 시 +)        | 0이 아니면, 이번 결정에서 RELAY 역할인 에이전트 각각에게 1회 더해지는 보너스(6.4절).                                                                                                                                                                                                                                                 |
+| `relay_exploration_scale`   | `1.0`                | 해당없음(배율)      | RELAY 역할 에이전트의`frontier_utility_coef`/`individual_discovery_coef` 보상에 곱해지는 배율. `[0, 1]` 범위로 검증되며(`__post_init__`), 기본값 1.0은 아무 효과가 없다.                                                                                                                                                             |
+| `team_scaling_mode`         | `"none"`             | 해당없음(모드 선택) | 팀 보상 스케일링 방식:`"none"`(배율 항상 1.0) / `"inv_n"`(1/N) / `"inv_sqrt_n"`(1/√N). 세 값 외에는 생성 시점에 `ValueError`(6.3절).                                                                                                                                                                                                 |
+| `team_scaling_terms`        | `("success_bonus",)` | 해당없음(집합 선택) | `team_scaling_mode`가 `"none"`이 아닐 때 스케일 배율을 적용받는 항목들의 부분집합. `TEAM_SCALING_ELIGIBLE_TERMS`(아래 6.3절)에 없는 이름을 넣으면 생성 시점에 `ValueError`.                                                                                                                                                          |
 
 ### 6.2 보상 프리셋
 
 `sim2d/presets.py`의 `reward_preset(name)`은 `"legacy"`와 `"v2"` 두 이름만 받는다.
 
-| 이름 | 구현 | 내용 |
-|---|---|---|
-| `"legacy"` | `RewardConfig.legacy()` | `RewardConfig()`와 완전히 동일 — 6.1절 표의 기본값 그대로. |
-| `"v2"` | `RewardConfig.v2(**overrides)` | 아래 9개 필드만 명시적으로 바꾸고, 나머지는 기본값을 그대로 상속한다. |
+| 이름       | 구현                           | 내용                                                                  |
+| ---------- | ------------------------------ | --------------------------------------------------------------------- |
+| `"legacy"` | `RewardConfig.legacy()`        | `RewardConfig()`와 완전히 동일 — 6.1절 표의 기본값 그대로.            |
+| `"v2"`     | `RewardConfig.v2(**overrides)` | 아래 9개 필드만 명시적으로 바꾸고, 나머지는 기본값을 그대로 상속한다. |
 
 `v2` 프리셋이 바꾸는 필드:
 
-| 필드 | legacy(기본) | v2 | 비고 |
-|---|---|---|---|
-| `collision_wall_penalty` | `0.0` | `-1.0` | 벽/잔해 충돌 페널티를 `collision_penalty`(-0.35)보다 크게 강화. |
-| `collision_agent_penalty` | `0.0` | `-0.35` | 에이전트-에이전트 충돌 페널티를 `collision_penalty`와 분리. |
-| `social_margin_bonus` | `0.0` | `0.02` | 적정 간격 유지 보너스를 켠다. |
-| `social_margin_dist` | `3.0` | `3.0` | 값 자체는 기본값과 같아, 명시적으로 지정하긴 해도 실질적인 변화는 없다. |
-| `social_sense_dist` | `6.0` | `6.0` | 위와 같음 — 기본값과 동일한 값을 다시 지정한 것뿐. |
-| `progress_coef` | `0.0` | `0.02` | 경로 진행 보상을 켠다. |
-| `individual_discovery_coef` | `0.0` | `0.01` | 개별 발견 보상을 켠다. |
-| `shutdown_penalty` | `0.0` | `0.0` | 값이 그대로라 `v2`도 이 항은 꺼져 있다. |
-| `wall_hit_abort` | `False` | `True` | 벽에 부딪힌 그리드 백엔드 에이전트가 남은 경로를 포기하도록 바뀐다. |
+| 필드                        | legacy(기본) | v2      | 비고                                                                    |
+| --------------------------- | ------------ | ------- | ----------------------------------------------------------------------- |
+| `collision_wall_penalty`    | `0.0`        | `-1.0`  | 벽/잔해 충돌 페널티를`collision_penalty`(-0.35)보다 크게 강화.          |
+| `collision_agent_penalty`   | `0.0`        | `-0.35` | 에이전트-에이전트 충돌 페널티를`collision_penalty`와 분리.              |
+| `social_margin_bonus`       | `0.0`        | `0.02`  | 적정 간격 유지 보너스를 켠다.                                           |
+| `social_margin_dist`        | `3.0`        | `3.0`   | 값 자체는 기본값과 같아, 명시적으로 지정하긴 해도 실질적인 변화는 없다. |
+| `social_sense_dist`         | `6.0`        | `6.0`   | 위와 같음 — 기본값과 동일한 값을 다시 지정한 것뿐.                      |
+| `progress_coef`             | `0.0`        | `0.02`  | 경로 진행 보상을 켠다.                                                  |
+| `individual_discovery_coef` | `0.0`        | `0.01`  | 개별 발견 보상을 켠다.                                                  |
+| `shutdown_penalty`          | `0.0`        | `0.0`   | 값이 그대로라`v2`도 이 항은 꺼져 있다.                                  |
+| `wall_hit_abort`            | `False`      | `True`  | 벽에 부딪힌 그리드 백엔드 에이전트가 남은 경로를 포기하도록 바뀐다.     |
 
 나머지 필드(`step_penalty`, `invalid_goal_penalty`, `no_progress_penalty`, `collision_penalty`, `proximity_penalty_near`/`close`, `revisit_penalty`, `travel_cost`, `free_cell_reward`, `obstacle_cell_reward`, `frontier_utility_coef`, `path_length_coef`, `team_delta_free_coef`, `success_bonus`, `relay_bonus_coef`, `relay_exploration_scale`, `team_scaling_mode`, `team_scaling_terms`)는 `v2`에서도 손대지 않아 `legacy`와 값이 같다.
 
@@ -898,11 +894,11 @@ team_scaling_terms: Tuple[str, ...] = ("success_bonus",)      # TEAM_SCALING_ELI
 
 **배율 계산과 적용 지점.** `step()` 초입에서 `cfg = self.reward_config` 직후 한 번 계산한다.
 
-| `team_scaling_mode` | 배율 |
-|---|---|
-| `"none"`(기본) | `1.0`(항상 고정) |
-| `"inv_n"` | `1.0 / n` |
-| `"inv_sqrt_n"` | `1.0 / sqrt(n)` |
+| `team_scaling_mode` | 배율             |
+| ------------------- | ---------------- |
+| `"none"`(기본)      | `1.0`(항상 고정) |
+| `"inv_n"`           | `1.0 / n`        |
+| `"inv_sqrt_n"`      | `1.0 / sqrt(n)`  |
 
 지역 함수 `_team_scaled(coef, term)`이 `term`이 `cfg.team_scaling_terms`에 들어 있을 때만 `coef * 배율`을 돌려주고, 아니면 `coef`를 그대로 돌려준다. 이 함수는 코드에서 정확히 네 곳 — `frontier_utility_coef`(정보이득 보상), `progress_coef`(경로 진행 보상), `social_margin_bonus`(`_kernels.social_margin_bonus` 호출), `success_bonus`(종료 보너스) — 에서만 계수 대신 쓰인다.
 
@@ -957,16 +953,16 @@ rewards += self._shutdown_pen      # shutdown_penalty는 이 제로화 다음에
 
 이 가이드는 개요이고, 각 주제의 전체 설계·검증 기록·미해결 쟁점은 다음 문서에 있다.
 
-| 문서 | 다루는 내용 |
-|---|---|
-| [large_scale/SPEC_LARGE_SCALE_ENV.md](large_scale/SPEC_LARGE_SCALE_ENV.md) | 환경 생성자 인자 전체, 관측 모드, 대규모 확장 설계 |
-| [large_scale/SPEC_HIERARCHICAL_STACK.md](large_scale/SPEC_HIERARCHICAL_STACK.md) | 전역/지역 계획기, 제어기, 안전 필터의 인터페이스와 수용 기준 |
-| [large_scale/SPEC_REWARD_AGENT_COUNT_SCALING.md](large_scale/SPEC_REWARD_AGENT_COUNT_SCALING.md) | 팀 보상 스케일링 설계 배경과 코드 감사 |
-| [large_scale/SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md](large_scale/SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md) | 보상 스케일링·RELAY 보너스 학습 검증 캠페인 설계와 실행 결과(현재 진행 중) |
-| [large_scale/SPEC_EPISODE_COMPARISON_FRAMEWORK.md](large_scale/SPEC_EPISODE_COMPARISON_FRAMEWORK.md) | 다축(에이전트 수·장애·맵 크기) 에피소드 비교 도구 설계 |
-| [large_scale/SPEC_AGENT_WEAR_AND_HAZARD_MODEL.md](large_scale/SPEC_AGENT_WEAR_AND_HAZARD_MODEL.md) | 시간·충돌 기반 장애 확률 모델(옵트인) |
-| [large_scale/SPEC_LOCOBOT_REALISTIC_DYNAMICS.md](large_scale/SPEC_LOCOBOT_REALISTIC_DYNAMICS.md) | 실측 LoCoBot/Create3 물리 상수의 세 서브시스템 반영 기록 |
-| [large_scale/SPEC_QUANTUM_MESH_INTEGRATION.md](large_scale/SPEC_QUANTUM_MESH_INTEGRATION.md) | 통신 릴레이 배정에 양자 알고리즘을 적용하는 탐색적 설계(별도 상의 필요, 현재 범위 밖) |
-| [large_scale/REPORT_RESEARCH_POSITIONING.md](large_scale/REPORT_RESEARCH_POSITIONING.md), `REPORT_RELATED_WORK_*.md` | 문헌 조사(원문 확인 근거 포함) |
-| [docs/equipment/LoCoBot/](equipment/LoCoBot/) | 실제 로봇 하드웨어 스펙 원문 근거 |
-| [notebooks/README.md](../notebooks/README.md) | 학습·분석 노트북 사용법 |
+| 문서                                                                                                                 | 다루는 내용                                                                           |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| [large_scale/SPEC_LARGE_SCALE_ENV.md](large_scale/SPEC_LARGE_SCALE_ENV.md)                                           | 환경 생성자 인자 전체, 관측 모드, 대규모 확장 설계                                    |
+| [large_scale/SPEC_HIERARCHICAL_STACK.md](large_scale/SPEC_HIERARCHICAL_STACK.md)                                     | 전역/지역 계획기, 제어기, 안전 필터의 인터페이스와 수용 기준                          |
+| [large_scale/SPEC_REWARD_AGENT_COUNT_SCALING.md](large_scale/SPEC_REWARD_AGENT_COUNT_SCALING.md)                     | 팀 보상 스케일링 설계 배경과 코드 감사                                                |
+| [large_scale/SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md](large_scale/SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md) | 보상 스케일링·RELAY 보너스 학습 검증 캠페인 설계와 실행 결과(현재 진행 중)            |
+| [large_scale/SPEC_EPISODE_COMPARISON_FRAMEWORK.md](large_scale/SPEC_EPISODE_COMPARISON_FRAMEWORK.md)                 | 다축(에이전트 수·장애·맵 크기) 에피소드 비교 도구 설계                                |
+| [large_scale/SPEC_AGENT_WEAR_AND_HAZARD_MODEL.md](large_scale/SPEC_AGENT_WEAR_AND_HAZARD_MODEL.md)                   | 시간·충돌 기반 장애 확률 모델(옵트인)                                                 |
+| [large_scale/SPEC_LOCOBOT_REALISTIC_DYNAMICS.md](large_scale/SPEC_LOCOBOT_REALISTIC_DYNAMICS.md)                     | 실측 LoCoBot/Create3 물리 상수의 세 서브시스템 반영 기록                              |
+| [large_scale/SPEC_QUANTUM_MESH_INTEGRATION.md](large_scale/SPEC_QUANTUM_MESH_INTEGRATION.md)                         | 통신 릴레이 배정에 양자 알고리즘을 적용하는 탐색적 설계(별도 상의 필요, 현재 범위 밖) |
+| [large_scale/REPORT_RESEARCH_POSITIONING.md](large_scale/REPORT_RESEARCH_POSITIONING.md), `REPORT_RELATED_WORK_*.md` | 문헌 조사(원문 확인 근거 포함)                                                        |
+| [docs/equipment/LoCoBot/](equipment/LoCoBot/)                                                                        | 실제 로봇 하드웨어 스펙 원문 근거                                                     |
+| [notebooks/README.md](../notebooks/README.md)                                                                        | 학습·분석 노트북 사용법                                                               |

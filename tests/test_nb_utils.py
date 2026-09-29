@@ -105,3 +105,35 @@ def test_list_checkpoints_empty_or_missing_directory_returns_nothing(tmp_path, c
     out = capsys.readouterr().out
     assert out  # still prints something, not silently empty
 
+
+def test_list_archived_models_reads_every_manifest(tmp_path, capsys):
+    import json
+
+    archive = tmp_path / "large4_5x5_seed7_2000upd_abc1234"
+    archive.mkdir(parents=True)
+    manifest = {
+        "label": "large4_5x5_seed7_2000upd", "git_commit": "abc1234", "archived_at": "2026-09-29T16:07:15",
+        "config": {"num_agents": 4, "map_tiles_x": 5, "map_tiles_y": 5, "seed": 7, "total_updates": 2000},
+    }
+    (archive / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    rows = nb_utils.list_archived_models(tmp_path)
+    assert len(rows) == 1 and rows[0]["label"] == "large4_5x5_seed7_2000upd" and rows[0]["dir"] == archive
+    out = capsys.readouterr().out
+    assert "large4_5x5_seed7_2000upd" in out and "5x5" in out and "abc1234" in out
+
+
+def test_list_archived_models_empty_or_missing_directory_returns_nothing(tmp_path, capsys):
+    assert nb_utils.list_archived_models(tmp_path / "model") == []
+    assert "model" in capsys.readouterr().out
+    assert nb_utils.list_archived_models(tmp_path) == []  # exists but empty
+    assert capsys.readouterr().out
+
+
+def test_list_archived_models_skips_an_unreadable_manifest_without_crashing(tmp_path, capsys):
+    bad = tmp_path / "broken_xyz"
+    bad.mkdir()
+    (bad / "manifest.json").write_text("{not json", encoding="utf-8")
+    assert nb_utils.list_archived_models(tmp_path) == []
+    assert "읽기 실패" in capsys.readouterr().out
+

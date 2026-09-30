@@ -466,3 +466,12 @@
 - `visualize_episode.py`: 에피소드 시작 전 상태 `initial_map.png`(스폰 위치 + 첫 라이다 스캔), 재생 끝의 팀 지도 `known_map_final.npy` 저장. `trajectory.csv`에 에이전트별 스텝 보상(`agent<i>_reward`), 새로 밝힌 칸 몫(`agent<i>_discovered`, 환경의 `discovery_share` -- 같이 본 칸은 1/c, 합 = `new_free + new_obstacles`), 이동한 마이크로스텝(`agent<i>_moved`), 상태(`agent<i>_status`) 추가. 값은 env.py를 고치지 않고 `DecisionProbe`가 이 env 인스턴스의 `_execute_decision` 결과에서 읽는다(합이 환경 보고값과 같음을 테스트로 고정). `summary.json`에 `num_agents`, `initial_coverage`, `initial_positions`
 - `notebooks/02_analyze_visualize.ipynb`: 모든 주요 코드 블록에 세부 절(0.1~6.3) 추가. 3절: `CHECKPOINT_KIND`(best/last)·`SEED` 선택(결과는 `episode_last/`, `episode_seed<n>/` 등으로 따로 저장), 3.3 시작 전 상태(그림 + 스폰 간격), 3.4 재생 결과 표시를 실행 셀과 분리. 4절 신규: 4.5 에이전트별 보상 곡선(누적 + 스텝별 히트맵), 4.6 에이전트별 탐색 영역 곡선(누적 + 팀 발견량 쌓기), 4.7 기여도 분포(정렬 막대·로렌츠 곡선·지니), 4.8 방문 밀도 지도와 정지·왕복(A-B-A) 비율, 4.9 고장 타임라인, 4.10 비교 표에 보상·발견량·정지·왕복 열 추가. 16대 초과면 그림이 읽히도록 선 요약·정수 눈금·범례 생략
 - 영향 경로: `visualize_episode.py`, `notebooks/02_analyze_visualize.ipynb`, `tests/test_visualize_episode.py`, `README.md`, `docs/QUICKSTART.md`
+
+# v0.2.35
+
+## 2026-09-30
+
+### docs: large_64 C0 결과와 large_4 목표 왕복 분석 보고서 (12:55)
+- `docs/research/report/007_LARGE64_C0_RESULT_AND_LARGE4_GOAL_DITHERING.md`: large_64 C0 학습 결과(커버리지 0.95를 처음부터 달성, 학습은 목표 도달 스텝·충돌을 개선, `best` 선택 기준 포화), large_4 정체의 직접 원인이 목표 왕복임을 에이전트별 발견량·왕복 비율로 확인
+- `docs/research/report/006_…`: 7절 진행 기록에 C3 스냅샷 추가
+- 영향 경로: `docs/research/report/`

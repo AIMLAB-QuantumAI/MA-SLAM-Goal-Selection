@@ -147,3 +147,6 @@ run 하나가 끝날 때마다 실행기가 다음을 만든다. `<이름>`은 �
   바뀐 것은 로그 경로뿐이라 학습 계산은 같다.
 - **수정된 일정(run당 약 7.5시간 가정)**: C3 → 17:55 전후, shutdown → 10-01 01:30 전후, mesh → 10-01 09:00 전후,
   large16 → 그 뒤(더 짧음).
+- **12:42** `large64_C3` 655/2000 update(업데이트당 약 12.3초) → 17:20 전후 종료 예상. 이후 일정: shutdown → 10-01 01:00 전후,
+  mesh → 10-01 08:30 전후, large16 → 그 뒤. C0 결과와 large_4 정체 분석은
+  [007_LARGE64_C0_RESULT_AND_LARGE4_GOAL_DITHERING.md](007_LARGE64_C0_RESULT_AND_LARGE4_GOAL_DITHERING.md).

@@ -27,7 +27,7 @@
 | 실행 백엔드 | `execution_mode=grid` |
 | PPO | `total_updates=2000, rollout_steps=128, ppo_epochs=4, minibatch_size=512, hidden_dim=96` |
 | 시드 | 7 |
-| 커밋 | `2a0a765`(이 문서를 쓴 시점의 HEAD) |
+| 커밋 | `2a0a765`(이 문서를 쓴 시점의 HEAD, 브랜치 정리 후 `061521e` — 006 7절 대응표) |
 
 전체 설정은 `model/20260929_144534_246x146_4agents/config.json`에 그대로 보존돼 있다
 (아래 5절).

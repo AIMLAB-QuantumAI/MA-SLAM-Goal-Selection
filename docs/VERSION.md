@@ -475,3 +475,15 @@
 - `docs/research/report/007_LARGE64_C0_RESULT_AND_LARGE4_GOAL_DITHERING.md`: large_64 C0 학습 결과(커버리지 0.95를 처음부터 달성, 학습은 목표 도달 스텝·충돌을 개선, `best` 선택 기준 포화), large_4 정체의 직접 원인이 목표 왕복임을 에이전트별 발견량·왕복 비율로 확인
 - `docs/research/report/006_…`: 7절 진행 기록에 C3 스냅샷 추가
 - 영향 경로: `docs/research/report/`
+
+# v0.2.36
+
+## 2026-09-30
+
+### chore: 로컬 작업 메모(docs/handoff/)를 추적에서 빼고 노트북 01 변경과 커밋 해시 대응표 반영 (14:54)
+- 작업 브랜치를 `2d-simul-project` 하나로 정리. #2 병합 뒤(2026-09-21 이후) 커밋 전부의 메시지와 일부 문서·주석 문구를 다시 써서 그 커밋들의 해시가 바뀌었다(코드 동작은 그대로)
+- `.gitignore`: `docs/handoff/`(로컬 작업 메모) 추가
+- `notebooks/01_train_2d_ippo.ipynb`: 기본 프리셋 `large_64`, 13.1 핵심 로그 / 13.2 방금 학습한 모델로 에피소드 시뮬레이션 셀 추가, 14절 결과 확인 제목 정리. `DRY_RUN` 기본값은 `True` 그대로(전체 실행해도 학습이 시작되지 않음), 셀 출력은 커밋하지 않음
+- `docs/research/report/006_…` 7절: 옛 해시와 현재 해시 대응표(로컬 manifest·체크포인트 폴더 이름에 남은 해시를 찾아가기 위함), C3 보관 재시도 예상
+- `docs/research/report/004_…`, `007_…`, `docs/large_scale/SPEC_ABLATION_…`의 해시 언급 옆에 현재 해시 병기
+- 영향 경로: `.gitignore`, `notebooks/01_train_2d_ippo.ipynb`, `docs/research/report/`, `docs/large_scale/SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md`, `docs/VERSION.md`

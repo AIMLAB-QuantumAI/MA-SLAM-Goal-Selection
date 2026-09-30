@@ -26,7 +26,7 @@
 
 `docs/large_scale/campaign_large64_queue.json`의 첫 항목. 5x5 타일(246x146), 64대, `obs_mode=local`(33x33),
 `neighbor_obs=knn`(k=8), `aux_obs`, 보상 `v2`, 고장·통신 없음, `total_updates=2000`, `eval_interval=25`, 시드 7. 2026-09-30
-02:54~10:20(7.4시간, 업데이트당 약 13.4초), 커밋 `72b1e34`. 보관: `model/20260930_025428_246x146_64agents_large64_C0_seed7_2000upd/`.
+02:54~10:20(7.4시간, 업데이트당 약 13.4초), 커밋 `72b1e34`(브랜치 정리 후 `86a171d`, 006 7절 대응표). 보관: `model/20260930_025428_246x146_64agents_large64_C0_seed7_2000upd/`.
 
 ### 2.2 학습 곡선 (`runs/large64_C0_seed7_2000upd_20260930_025428/metrics.csv`)
 

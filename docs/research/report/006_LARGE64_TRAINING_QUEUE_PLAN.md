@@ -150,3 +150,21 @@ run 하나가 끝날 때마다 실행기가 다음을 만든다. `<이름>`은 �
 - **12:42** `large64_C3` 655/2000 update(업데이트당 약 12.3초) → 17:20 전후 종료 예상. 이후 일정: shutdown → 10-01 01:00 전후,
   mesh → 10-01 08:30 전후, large16 → 그 뒤. C0 결과와 large_4 정체 분석은
   [007_LARGE64_C0_RESULT_AND_LARGE4_GOAL_DITHERING.md](007_LARGE64_C0_RESULT_AND_LARGE4_GOAL_DITHERING.md).
+- **14:00 브랜치 정리와 커밋 해시 변경**: 작업 브랜치를 `2d-simul-project` 하나로 정리하면서 2026-09-21 이후 커밋
+  전부의 메시지와 일부 문서·주석 문구를 다시 써, 그 커밋들의 해시가 모두 바뀌었다(코드 동작은 그대로). 로컬 `model/*/manifest.json`,
+  큐의 `queue_manifest.jsonl`, `checkpoints/campaign/<run>_<hash>/` 폴더 이름, 이 문서와 보고서 004·007에 적힌 해시는
+  실행 당시 기록이라 고치지 않고 아래 표로 찾아간다.
+
+  | 옛 해시 | 현재 해시 | 이 해시가 기록된 곳 |
+  |---|---|---|
+  | `2a0a765` | `061521e` | large_4 2000-update 학습(004), `model/20260929_144534_246x146_4agents/` |
+  | `30c29b9` | `49de580` | large_4 재현 run(004) |
+  | `bd3d43d` | `24e5267` | `model/20260929_162719_246x146_4agents/`(large_4 재현 run 보관 시점) |
+  | `62bdbf5` | `54e9c33` | Stage 1a 파일럿·스크리닝 기준 커밋(`SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md`) |
+  | `72b1e34` | `86a171d` | `large64_C0` 학습(007, C0 모델 manifest, `checkpoints/campaign/large64_C0_seed7_2000upd_72b1e34/`) |
+  | `98961f6` | `949d529` | `large64_C3` 학습 시작(이 절) |
+
+  C3는 `98961f6`에서 시작했지만 끝날 때의 HEAD는 정리 뒤의 커밋이다. 러너는 보호 폴더를 시작 시점 해시
+  (`checkpoints/campaign/large64_C3_seed7_2000upd_98961f6/`)로 찾으므로 C3 보관은 한 번 실패로 기록되고, 10분 뒤
+  재시도가 끝날 때 해시로 만들어진 보호 폴더를 찾아 재학습 없이 보관할 것으로 예상한다. 학습 도중 커밋하지 않으면
+  이후 run에는 해당하지 않는다.

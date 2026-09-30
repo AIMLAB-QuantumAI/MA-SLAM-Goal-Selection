@@ -8,9 +8,24 @@ gap for every run it launches:
 
   1. ``backup_checkpoints()`` immediately before the run (protects whatever was already there).
   2. Runs ``train.py`` to completion (subprocess, stdout/stderr teed to a log file).
-  3. Copies ``checkpoints/{best,last}_masked_ippo_frontier.pth`` to the immutable path
-     ``checkpoints/campaign/<run_name>_<git_short_hash>/{best,last}_masked_ippo_frontier.pth`` and hash-verifies the
-     copy against the source before moving on.
+  3. Copies each of ``checkpoints/{best,last}_masked_ippo_frontier.pth`` to the immutable path
+     ``checkpoints/campaign/<run_name>_<git_short_hash>/{best,last}_masked_ippo_frontier.pth`` one file at a time,
+     and never straight onto that final name: each copy first lands at a temp sibling
+     (``<final name>.partial``, which never matches ``*_masked_ippo_frontier.pth``, so nothing -- run_one's own
+     "already protected" refusal glob, the queue's candidate/complete checks, ``archive_run.py`` -- mistakes a
+     leftover one for a checkpoint), is hash-verified against the source, and only then ``os.replace()``d onto the
+     final name. A crash during the second checkpoint's copy therefore can never leave both final filenames present
+     without a finished, verified copy behind each one -- the gap the marker below closes for a crash *between* the
+     verified replace and the marker write, not for a truncated copy pretending to be finished. Once both copies
+     are verified, a ``protected.json`` marker is written into that same directory (``{"run_name", "git_commit",
+     "sha256": {"best", "last"}, "train_started_at", "finished_at"}``; ``train_started_at`` is the epoch time taken
+     just before ``train.py`` is launched), atomically (temp file + ``os.replace``) -- proof that both
+     files are a genuinely finished copy, not just present. ``scripts/run_queue.py`` checks it before treating a
+     folder as a completed protection it can reuse; a folder written before this marker existed (or by code older
+     than the per-file ``.partial``-then-``os.replace`` step above) falls back to "both final files present" --
+     which is safe for a folder made by *this* version's ``run_one`` (a final name only ever exists once fully
+     copied and verified) but remains a real, accepted gap for a folder from an older ``run_campaign.py`` or a
+     still-running pre-v0.2.38 process, which could leave a truncated file under the final name directly.
   4. Appends one line to ``<out-dir>/campaign_manifest.jsonl`` recording the run's args, seed, git commit, wall time,
      and the sha256 of both checkpoint files.
 
@@ -29,6 +44,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -134,11 +150,25 @@ def run_one(
                 f"refusing to archive a stale checkpoint under this run's name. Check total_updates >= eval_interval."
             )
         dst = immutable_dir / src.name
-        shutil.copy2(src, dst)
-        src_hash, dst_hash = _sha256(src), _sha256(dst)
+        tmp_dst = immutable_dir / f"{src.name}.partial"  # never matches "*_masked_ippo_frontier.pth" -- a crash
+        # here leaves at most a ".partial" file, which nothing that looks for a checkpoint (this refusal glob
+        # below, run_queue.py's candidate/complete checks, archive_run.py's own copy) ever mistakes for one
+        shutil.copy2(src, tmp_dst)
+        src_hash, dst_hash = _sha256(src), _sha256(tmp_dst)
         if src_hash != dst_hash:
-            raise RuntimeError(f"{run_name}: hash mismatch copying {src} -> {dst} ({src_hash} != {dst_hash})")
+            raise RuntimeError(f"{run_name}: hash mismatch copying {src} -> {tmp_dst} ({src_hash} != {dst_hash})")
+        os.replace(tmp_dst, dst)  # atomic: dst only ever appears once tmp_dst is a fully copied, verified file
         hashes[kind] = dst_hash
+
+    # train_started_at is taken before train.py is launched, so the run dir that produced these checkpoints is the
+    # one whose config.json was written between it and the oldest checkpoint (run_queue.py pairs them that way)
+    marker = {
+        "run_name": run_name, "git_commit": git_hash, "sha256": hashes, "train_started_at": t0,
+        "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+    }
+    marker_tmp = immutable_dir / "protected.json.tmp"
+    marker_tmp.write_text(json.dumps(marker, indent=2), encoding="utf-8")
+    os.replace(marker_tmp, immutable_dir / "protected.json")  # atomic: readers never see a half-written marker
     print(f"=== {run_name}: protected at {immutable_dir} ({elapsed:.0f}s) ===", flush=True)
 
     return {

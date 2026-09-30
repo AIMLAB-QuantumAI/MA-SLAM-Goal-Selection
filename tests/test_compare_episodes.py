@@ -8,6 +8,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from sim2d.faults import FaultConfig
+
 ROOT = Path(__file__).resolve().parents[1]
 _SPEC = importlib.util.spec_from_file_location("compare_episodes", ROOT / "scripts" / "compare_episodes.py")
 compare_episodes = importlib.util.module_from_spec(_SPEC)
@@ -152,12 +154,146 @@ def test_parse_conditions_accepts_inline_json_and_a_json_file(tmp_path):
 
 
 @pytest.mark.parametrize("text", [
-    "{}", "[]", '{"a": {"fault_preset": "nope"}}', '{"a": {"comm_preset": "nope"}}', '{"a": {"typo": 1}}',
+    "{}", '{"a": {"fault_preset": "nope"}}', '{"a": {"comm_preset": "nope"}}', '{"a": {"typo": 1}}',
     '{"a": {"fault_json": {"no_such_field": 1}}}', '{"a": {"fault_json": {"hazard_growth": -1}}}',
+    '{"a": {"comm_json": {"require_los": true}}}',          # comm_json without comm_preset
+    '{"bad name!": {}}', '{"": {}}', '{"a,map=x": {}}',      # bad condition names
+    '{"none": {}, "none": {"fault_json": {"actuator_rate": 0.1}}}',  # duplicate JSON key
 ])
 def test_parse_conditions_rejects_bad_input(text):
     with pytest.raises((ValueError, TypeError)):
         compare_episodes._parse_conditions(text)
+
+
+# ------------------------------------------------------------------------------------- comm_json needs comm_preset
+def test_parse_conditions_rejects_comm_json_without_comm_preset():
+    with pytest.raises(ValueError, match="comm_preset"):
+        compare_episodes._parse_conditions(json.dumps({"los": {"comm_json": {"require_los": True}}}))
+
+
+def test_parse_conditions_accepts_comm_json_with_comm_preset_set_explicitly():
+    conditions = compare_episodes._parse_conditions(
+        json.dumps({"los": {"comm_preset": "mesh", "comm_json": {"require_los": True}}}))
+    assert conditions[0].comm_preset == "mesh" and json.loads(conditions[0].comm_json) == {"require_los": True}
+
+
+# ------------------------------------------------------------------------------------ condition name/key validation
+def test_parse_conditions_rejects_a_duplicate_json_key_even_with_object_pairs_hook_nesting():
+    with pytest.raises(ValueError, match="duplicate"):
+        compare_episodes._parse_conditions('{"a": {"fault_json": {"actuator_rate": 0.1, "actuator_rate": 0.2}}}')
+
+
+@pytest.mark.parametrize("name", ["none", "act_1", "a.b", "a+b", "a-b", "A1"])
+def test_condition_name_regex_accepts_typical_names(name):
+    conditions = compare_episodes._parse_conditions(json.dumps({name: {}}))
+    assert conditions[0].name == name
+
+
+def test_main_rejects_duplicate_grid_cell_keys(tmp_path):
+    with pytest.raises(ValueError, match="not unique"):
+        compare_episodes.main([
+            "--policy", "random", "--agent-counts", "2", "--fault-presets", "none,none", "--map-tiles", "1x1",
+            "--seeds-per-cell", "1", "--tag", "dup", "--out-dir", str(tmp_path),
+        ])
+    assert not (tmp_path / "dup").exists()
+
+
+# ---------------------------------------------------------------------------------------- pre-validate before a run
+def test_validate_grid_rejects_an_out_of_range_schedule_agent_before_any_episode_runs():
+    conditions = compare_episodes._parse_conditions(json.dumps({"s": {"fault_json": {"schedule": [[0, 10, "actuator"]]}}}))
+    grid = compare_episodes.build_grid([4], ["none"], [(1, 1)], conditions)
+    with pytest.raises(ValueError, match="fleet has 4"):
+        compare_episodes.validate_grid(grid, compare_episodes.PPOConfig())
+
+
+def test_validate_grid_accepts_a_schedule_agent_within_range():
+    conditions = compare_episodes._parse_conditions(json.dumps({"s": {"fault_json": {"schedule": [[0, 2, "actuator"]]}}}))
+    grid = compare_episodes.build_grid([4], ["none"], [(1, 1)], conditions)
+    compare_episodes.validate_grid(grid, compare_episodes.PPOConfig())  # must not raise
+
+
+def test_main_fails_before_writing_any_output_when_a_later_agent_count_is_invalid(tmp_path):
+    # the 16-agent cell is fine; the 4-agent cell's schedule names an agent index the fleet does not have -- must be
+    # caught before the 16-agent cell (or any cell) runs, not partway through the sweep
+    conditions = json.dumps({"s": {"fault_json": {"schedule": [[0, 10, "actuator"]]}}})
+    with pytest.raises(ValueError, match="fleet has 4"):
+        compare_episodes.main([
+            "--policy", "random", "--agent-counts", "16,4", "--map-tiles", "1x1", "--seeds-per-cell", "1",
+            "--conditions", conditions, "--tag", "preval", "--out-dir", str(tmp_path),
+        ])
+    assert not (tmp_path / "preval").exists()
+
+
+# ---------------------------------------------------------------------------------------------- --conditions input
+def test_parse_conditions_treats_non_brace_text_as_a_path_and_strips_a_bom(tmp_path):
+    spec = {"none": {}, "act": {"fault_json": {"actuator_rate": 0.002}}}
+    path = tmp_path / "COND.JSON"                                       # any .json case
+    path.write_bytes(b"\xef\xbb\xbf" + json.dumps(spec).encode("utf-8"))  # PowerShell 5.1 Set-Content -Encoding utf8
+    conditions = compare_episodes._parse_conditions(str(path))
+    assert [c.name for c in conditions] == ["none", "act"]
+
+
+def test_parse_conditions_raises_file_not_found_for_a_missing_path():
+    with pytest.raises(FileNotFoundError, match="--conditions file not found"):
+        compare_episodes._parse_conditions("no_such_conditions_file.json")
+
+
+def test_parse_conditions_treats_text_not_starting_with_a_brace_as_a_path_even_if_it_is_json():
+    # "[]" is valid JSON but does not start with "{", so it is a (missing) path, not inline JSON -- this is what lets
+    # a real "{"-prefixed .json file's absolute Windows path (e.g. "C:\...") be told apart from inline JSON reliably
+    with pytest.raises(FileNotFoundError, match="--conditions file not found"):
+        compare_episodes._parse_conditions("[]")
+
+
+def test_parse_conditions_resolves_a_relative_path_against_the_repo_root_when_not_found_under_cwd(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # nothing named this exists under the new cwd
+    conditions = compare_episodes._parse_conditions("docs/large_scale/conditions_fault_screen.json")
+    assert "ACWH" in [c.name for c in conditions]
+
+
+# ------------------------------------------------------------------------------------ hazard_growth-aware expectation
+def test_hazard_growth_factor_matches_step_randoms_growth_formula():
+    assert compare_episodes._hazard_growth_factor(0, 120, 3.0) == pytest.approx(1.0)
+    assert compare_episodes._hazard_growth_factor(119, 120, 3.0) == pytest.approx(1.0 + 3.0 * 119 / 120)
+    assert compare_episodes._hazard_growth_factor(200, 120, 3.0) == pytest.approx(4.0)  # min(1, ...) caps it
+    assert compare_episodes._hazard_growth_factor(5, 120, 0.0) == 1.0    # hazard_growth off
+    assert compare_episodes._hazard_growth_factor(5, 0, 3.0) == 1.0      # no max_episode_steps -> no scaling
+
+
+def test_expected_fault_events_matches_the_flat_rate_when_hazard_growth_is_zero():
+    fault = FaultConfig(enabled=True, shutdown_rate=0.01, actuator_rate=0.0)
+    assert compare_episodes.expected_fault_events(4, 30, 120, fault) == pytest.approx(4 * 30 * 0.01)
+
+
+def test_expected_fault_events_is_larger_with_hazard_growth_than_the_flat_rate():
+    flat = FaultConfig(enabled=True, actuator_rate=0.001, hazard_growth=0.0)
+    grown = FaultConfig(enabled=True, actuator_rate=0.001, hazard_growth=3.0)
+    flat_total = compare_episodes.expected_fault_events(4, 120, 120, flat)
+    grown_total = compare_episodes.expected_fault_events(4, 120, 120, grown)
+    assert flat_total == pytest.approx(4 * 120 * 0.001)
+    assert grown_total > flat_total                     # hazard_growth must not be silently ignored (old behaviour)
+    assert grown_total == pytest.approx(4 * 0.001 * sum(1.0 + 3.0 * i / 120 for i in range(120)))
+
+
+def test_expected_fault_events_is_zero_without_faults():
+    assert compare_episodes.expected_fault_events(4, 30, 120, None) == 0.0
+    assert compare_episodes.expected_fault_events(4, 30, 120, FaultConfig(enabled=False)) == 0.0
+
+
+def test_underpowered_with_collision_or_wear_alongside_a_rate_uses_the_larger_of_expected_and_observed():
+    def episode(expected, observed, collision=False, wear=False):
+        return dict(_fake_episode(0.9), fault_preset="none", fault_rate_per_agent_step=0.002, faults_enabled=True,
+                    expected_fault_events_nominal=expected, observed_fault_events=[{}] * observed,
+                    fault_collision_breakdown=collision, fault_wear_enabled=wear)
+    # expected alone says underpowered (0.3*10=3 < 5), but 6 observed events say otherwise
+    entry = compare_episodes.aggregate_cell("c", [episode(0.3, 6, collision=True)], 10)
+    assert not entry["underpowered"] and entry["observed_fault_events_total"] == 6
+    # neither expected nor observed clears the threshold
+    entry = compare_episodes.aggregate_cell("c", [episode(0.3, 1, wear=True)], 10)
+    assert entry["underpowered"]
+    # without collision_breakdown/wear_enabled, only the expected total (from the rate) decides, as before
+    entry = compare_episodes.aggregate_cell("c", [episode(0.3, 6)], 10)
+    assert entry["underpowered"]
 
 
 def test_build_grid_with_conditions_names_the_cells_after_the_conditions():

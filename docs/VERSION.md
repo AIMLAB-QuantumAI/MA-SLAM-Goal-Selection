@@ -499,3 +499,43 @@
 - `scripts/run_queue.py`: 학습 도중 HEAD가 바뀌어도 `run_one`이 실제로 만든 보호 폴더에서 보관한다(이전에는 시작 시점 해시로 폴더를 찾아 한 번 실패한 뒤 재시도로 보관됐다)
 - `docs/large_scale/conditions_fault_screen.json`: 고장 조합 선별용 조건 12개(보고서 008 4.3)
 - 영향 경로: `train.py`, `scripts/compare_episodes.py`, `scripts/run_queue.py`, `tests/test_train_loop.py`, `tests/test_compare_episodes.py`, `tests/test_run_queue.py`, `docs/GUIDE.md`, `docs/QUICKSTART.md`, `docs/large_scale/conditions_fault_screen.json`, `docs/VERSION.md`
+
+# v0.2.38
+
+## 2026-09-30
+
+### fix: compare_episodes 조건 검증·기대 고장 수와 run_queue 보관 복구 보강 (19:48)
+- `scripts/compare_episodes.py --conditions`
+  - `comm_preset` 없이 `comm_json`만 준 조건은 조용히 무시되던 것을 오류로 바꿨다(`comm_preset`을 명시해야 한다).
+  - 조건 이름은 비어 있지 않고 `[A-Za-z0-9_.+-]`만 쓸 수 있다. JSON의 중복 키(중첩 객체 포함)는 오류로 처리하고, `main()`에서
+    그리드 셀 키가 모두 고유한지 확인한다.
+  - 에피소드를 돌리기 전에 모든 (에이전트 수, 조건) 조합의 고장·통신 설정을 미리 만들어 본다(`validate_grid`). 스케줄 고장의 로봇
+    index가 뒤쪽 셀의 대수를 넘는 경우처럼 스윕이 중간에 멈춰 `episodes.jsonl`만 부분적으로 남는 일을 막는다.
+  - 인자가 `{`로 시작하면 인라인 JSON, 아니면 파일 경로로 본다(작업 폴더, 저장소 루트 순으로 찾고, 확장자 대소문자 무관, BOM 허용).
+    없는 파일은 `--conditions file not found: ...`로 알린다. PowerShell 5.1은 인라인 JSON의 따옴표를 지우므로 파일을 쓰라고
+    `--help`와 `docs/QUICKSTART.md`에 적었다.
+  - 기대 고장 수가 `hazard_growth`를 반영한다: `sim2d/faults.py`의 스텝별 배율을 에피소드가 실제로 밟은 스텝만큼 합산한다
+    (`expected_fault_events`). 확률 고장과 `collision_breakdown`·`wear_enabled`가 함께 켜진 조건은 기대 총합과 관측 총합 중 큰 쪽으로
+    표본 부족을 판정한다. `docs/large_scale/SPEC_EPISODE_COMPARISON_FRAMEWORK.md` 3.2.1도 이 규칙으로 고쳤다.
+- `scripts/run_queue.py`, `scripts/run_campaign.py`(러너를 다시 시작해야 적용된다)
+  - `run_one`은 체크포인트마다 `<최종 이름>.partial`에 복사해 원본과 해시를 맞춘 뒤 `os.replace`로 최종 이름을 붙이고, 두 파일이 다
+    끝나면 보호 폴더에 `protected.json`(두 파일의 sha256)을 원자적으로 남긴다. 복사 도중 멈추면 최종 이름이 생기지 않는다.
+    `archive_run.py`는 `.pth` 두 개와 `config.json`만 이름으로 복사하므로 `.partial`과 `protected.json`은 `model/`로 가지 않는다.
+  - "학습·보호는 끝났지만 보관 안 됨" 확인을 커밋 해시와 무관하게 한다. `checkpoints/campaign/<이름>_<해시>` 중 보호가 완료된 폴더
+    (`protected.json`이 있으면 해시 일치, 없으면 v0.2.38 이전 코드가 만든 폴더로 보고 `best`·`last`가 모두 있을 것)를, 그 폴더의 가장
+    오래된 체크포인트보다 먼저 쓰인 `config.json`을 가진 가장 최근 `runs/<이름>_*`와 짝짓는다(`protected.json`에 기록된 학습 시작
+    시각 `train_started_at`이 있으면 그 뒤에 쓰인 `config.json`만 인정해, 만든 run 폴더가 지워졌을 때 더 이른 같은 이름의 run과
+    잘못 짝짓지 않는다. 마커가 없는 옛 폴더에는 이 확인이 없다). 짝이 있는 것 중 가장 최근 보호를 그
+    run 폴더에서 보관하므로, 나중 시도가 `config.json`만 남기고 멈췄어도 이미 끝난 run을 다시 학습하지 않는다. 찾은 짝은 시도 사이에
+    기억한다(`self._protected`).
+  - 다시 학습하기 전에, 그 이름의 미완료 보호 폴더(파일이 하나뿐이거나 해시 불일치)는 `<폴더>__incomplete_<시각>`으로, 짝지을 run
+    폴더가 없는 완료 보호 폴더는 `<폴더>__unpaired_<시각>`으로 이름만 바꿔 치운다(지우지 않는다). 같은 커밋에서 재학습할 때
+    `run_one`의 "이미 보호된 체크포인트" 거부에 막히지 않게 하기 위해서다.
+  - 찾은 run의 `config.json`이 항목의 override와 확실히 다르면(이름을 다른 설정으로 다시 쓴 경우) 재학습도 보관도 하지 않고 다른
+    키를 밝히는 오류를 낸다. `-`를 `_`로 바꿔 대응하는 필드만 비교하고, `map-tiles`는 `TXxTY`를 풀어 `map_tiles_x/y`와, `*-json`은
+    파싱해서 비교하며, 항목에서 빠진 `*-json`이 config에 값으로 남아 있어도 불일치로 본다. 대응 필드가 없거나 풀 수 없는 값은 건너뛴다.
+  - 매니페스트에 시작 해시(`git_commit_start`)와 끝 해시(`git_commit`)를 모두 남긴다. 복구 경로에서 `git_commit`은 보호 폴더 이름의
+    해시이고, `git_commit_start`는 같은 러너가 그 학습을 시작했을 때의 해시이며 모르면 `null`이다.
+- 영향 경로: `scripts/compare_episodes.py`, `scripts/run_queue.py`, `scripts/run_campaign.py`, `tests/test_compare_episodes.py`,
+  `tests/test_run_queue.py`, `tests/test_run_campaign.py`, `docs/QUICKSTART.md`, `docs/large_scale/SPEC_EPISODE_COMPARISON_FRAMEWORK.md`,
+  `docs/VERSION.md`

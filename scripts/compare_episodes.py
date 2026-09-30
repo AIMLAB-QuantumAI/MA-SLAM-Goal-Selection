@@ -28,12 +28,17 @@ Custom fault/communication conditions (any FaultConfig/CommConfig field, laid ov
 
 The fault axis of every cell is set explicitly, so a checkpoint trained with a --fault-json is evaluated in a "none"
 cell without its training faults. Communication stays the checkpoint's own unless a condition sets comm_preset.
+
+Inline JSON like the example above does not survive PowerShell 5.1 (it strips the inner double quotes) -- on
+Windows/PowerShell, put the object in a .json file and pass its path to --conditions instead (see docs/QUICKSTART.md
+section 3.5).
 """
 from __future__ import annotations
 
 import argparse
 import csv
 import json
+import re
 import statistics
 import subprocess
 import sys
@@ -60,11 +65,17 @@ from episode_runtime import (  # noqa: E402
     select_actions,
 )
 from sim2d import presets as _presets  # noqa: E402
+from sim2d.faults import FaultInjector  # noqa: E402
 from sim2d.maps import tiled_shape  # noqa: E402
 from train import PPOConfig, _env_configs  # noqa: E402
 
 UNDERPOWERED_THRESHOLD = 5.0      # cell-wide expected fault events below this are flagged (fault_preset != "none" only)
+                                   # -- for a rate-based condition that also turns on collision_breakdown or
+                                   # wear_enabled, the larger of the expected and observed totals decides, since the
+                                   # rate formula alone cannot represent collision/wear-driven events (see
+                                   # expected_fault_events / aggregate_cell)
 HIGH_VARIANCE_CV = 0.15           # coverage's coefficient of variation (std/mean) above this is flagged
+CONDITION_NAME_RE = re.compile(r"^[A-Za-z0-9_.+-]+$")  # --conditions keys become cell-key tokens (agents=N,fault=<name>,map=WxH)
 
 
 # --------------------------------------------------------------------------------------------------------------- grid
@@ -122,16 +133,43 @@ class Condition:
     comm_json: Optional[str] = None
 
 
+def _no_duplicate_keys(pairs: List[Tuple[str, Any]]) -> Dict[str, Any]:
+    """``object_pairs_hook`` for ``json.loads``: a JSON object with a repeated key silently keeps only the last value
+    by default, which would silently drop a whole condition -- reject it instead, at every nesting level."""
+    result: Dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"--conditions: duplicate key {key!r}")
+        result[key] = value
+    return result
+
+
 def _parse_conditions(text: str) -> List[Condition]:
     """``--conditions``: a JSON object (inline, or the path of a .json file) mapping a condition name to
-    ``{"fault_preset": ..., "fault_json": {...}, "comm_preset": ..., "comm_json": {...}}`` (every key optional)."""
-    path = Path(text)
-    raw = json.loads(path.read_text(encoding="utf-8")) if path.suffix == ".json" and path.is_file() else json.loads(text)
+    ``{"fault_preset": ..., "fault_json": {...}, "comm_preset": ..., "comm_json": {...}}`` (every key optional).
+
+    Inline JSON is recognised by a leading ``{`` (after stripping leading whitespace); anything else is treated as a
+    file path, resolved against the current directory and then the repo root, and read as ``utf-8-sig`` so a BOM left
+    by PowerShell 5.1's ``Set-Content -Encoding utf8`` does not break the parse. Inline JSON itself does not survive
+    PowerShell 5.1 (it strips the inner quotes), so a ``.json`` file should be used there -- see --help and
+    docs/QUICKSTART.md section 3.5."""
+    if text.lstrip().startswith("{"):
+        raw = json.loads(text, object_pairs_hook=_no_duplicate_keys)
+    else:
+        path = Path(text)
+        if not path.is_file():
+            path = ROOT / text
+        if not path.is_file():
+            raise FileNotFoundError(f"--conditions file not found: {text}")
+        raw = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=_no_duplicate_keys)
     if not isinstance(raw, dict) or not raw:
         raise ValueError("--conditions must be a non-empty JSON object {name: {fault_preset, fault_json, comm_preset, comm_json}}")
     allowed = {"fault_preset", "fault_json", "comm_preset", "comm_json"}
     conditions = []
     for name, spec in raw.items():
+        if not CONDITION_NAME_RE.match(name):
+            raise ValueError(f"--conditions condition name must be non-empty and match {CONDITION_NAME_RE.pattern!r} "
+                              f"(it becomes part of the cell key), got {name!r}")
         if not isinstance(spec, dict) or set(spec) - allowed:
             raise ValueError(f"--conditions[{name!r}] must be an object with keys from {sorted(allowed)}, got {spec!r}")
         fault_preset = spec.get("fault_preset", "none")
@@ -140,6 +178,10 @@ def _parse_conditions(text: str) -> List[Condition]:
         comm_preset = spec.get("comm_preset")
         if comm_preset is not None and comm_preset not in _presets.COMM_PRESET_NAMES:
             raise ValueError(f"--conditions[{name!r}]: unknown comm preset {comm_preset!r}")
+        if spec.get("comm_json") is not None and comm_preset is None:
+            raise ValueError(f"--conditions[{name!r}]: comm_json needs comm_preset set explicitly (e.g. \"mesh\") -- "
+                              "otherwise it is applied to whichever comm preset the checkpoint happens to carry, "
+                              "silently, which is never what you want")
         dumps = lambda v: None if v is None else json.dumps(v)  # noqa: E731
         condition = Condition(name, fault_preset, dumps(spec.get("fault_json")), comm_preset, dumps(spec.get("comm_json")))
         _resolve_fault_comm(PPOConfig(), condition)  # rejects unknown fields / invalid values up front
@@ -197,10 +239,35 @@ def expected_fault_events_nominal(agent_count: int, max_episode_steps: int, faul
 
 
 def fault_rate_per_agent_step(fault) -> float:
-    """``shutdown_rate + actuator_rate`` of a resolved FaultConfig (0 without faults; hazard_growth ignored)."""
+    """``shutdown_rate + actuator_rate`` of a resolved FaultConfig (0 without faults; the flat baseline before
+    hazard_growth scaling -- see :func:`expected_fault_events`)."""
     if fault is None or not fault.enabled:
         return 0.0
     return float(fault.shutdown_rate + fault.actuator_rate)
+
+
+def _hazard_growth_factor(step_index: int, max_episode_steps: int, hazard_growth: float) -> float:
+    """The exact per-step multiplier ``sim2d.faults.FaultInjector.step_random`` applies at ``step_index`` (0-based,
+    the step about to run -- ``env.py``'s ``step_index = self.step_count`` taken before incrementing it): ``1 +
+    hazard_growth * min(1, step_index / max_episode_steps)``, including its ``hazard_growth <= 0`` / falsy
+    ``max_episode_steps`` fallback of no scaling at all."""
+    if hazard_growth <= 0.0 or max_episode_steps <= 0:
+        return 1.0
+    return 1.0 + hazard_growth * min(1.0, max(0.0, step_index / float(max_episode_steps)))
+
+
+def expected_fault_events(agent_count: int, steps: int, max_episode_steps: int, fault) -> float:
+    """Nominal expected count of random shutdown/actuator faults over an episode that ran ``steps`` steps: the flat
+    ``fault_rate_per_agent_step`` summed over the exact per-step ``hazard_growth`` multiplier of each step actually
+    taken (:func:`_hazard_growth_factor`), instead of the flat ``steps * rate`` this replaced -- which, for AH/ACH/
+    AWH/ACWH, undercounted by the mean growth factor (up to 2.5x at hazard_growth=3 over a full-length episode).
+    Still a nominal approximation like the flat rate it scales (ignores caps, protect_last_active, state eligibility,
+    early termination -- see the design doc section 0); ``fault`` may be ``None`` or disabled, giving 0."""
+    rate = fault_rate_per_agent_step(fault)
+    if rate <= 0.0:
+        return 0.0
+    growth_sum = sum(_hazard_growth_factor(i, max_episode_steps, float(fault.hazard_growth)) for i in range(steps))
+    return agent_count * rate * growth_sum
 
 
 # --------------------------------------------------------------------------------------------------------- one episode
@@ -280,6 +347,10 @@ def run_episode(
 
     rate = fault_rate_per_agent_step(fault_config)
     return {
+        # rate-based underpowered checks alone cannot see collision/wear-driven events (no shutdown_rate/
+        # actuator_rate), so aggregate_cell also needs to know whether they are on for this cell
+        "fault_collision_breakdown": bool(fault_config is not None and fault_config.collision_breakdown),
+        "fault_wear_enabled": bool(fault_config is not None and fault_config.wear_enabled),
         "cell": cell.key,
         "agent_count": cell.agent_count,
         "condition": cell.name or cell.fault_preset,
@@ -307,9 +378,11 @@ def run_episode(
         "agent_travel_cells_approx": travel_cells.tolist(),
         "path_after_reconstruction_failed": reconstruction_failed.tolist(),
         "agent_status_fraction": status_fraction,
-        # N x (this episode's steps) x (shutdown_rate + actuator_rate of the resolved config, fault_json included):
-        # the old N x max_episode_steps overstated it several-fold when episodes end early (64 robots: ~18 of 120)
-        "expected_fault_events_nominal": cell.agent_count * steps * rate,
+        # this episode's steps x agent_count x (shutdown_rate + actuator_rate) x this episode's exact per-step
+        # hazard_growth multipliers (expected_fault_events): the old N x steps x rate overstated it several-fold
+        # when episodes end early (64 robots: ~18 of 120) and undercounted it for hazard_growth conditions
+        # (AH/ACH/AWH/ACWH), which it ignored entirely
+        "expected_fault_events_nominal": expected_fault_events(cell.agent_count, steps, cfg.max_episode_steps, fault_config),
         "observed_fault_events": fault_events,
         "scaling_term_sums": scaling_term_sums,
         # episodes terminate as soon as coverage hits target_coverage, and that happens in far fewer steps at higher
@@ -364,7 +437,12 @@ def aggregate_cell(cell_key: str, episodes: List[Dict[str, Any]], seeds_per_cell
     elif not episodes[0].get("faults_enabled", False):
         entry["underpowered"] = False
     elif rate > 0.0:
-        entry["underpowered"] = expected_total < UNDERPOWERED_THRESHOLD
+        if episodes[0].get("fault_collision_breakdown") or episodes[0].get("fault_wear_enabled"):
+            # a rate plus collision_breakdown/wear_enabled: the rate formula alone ignores the collision/wear-driven
+            # events on top of it, so an underpowered rate call is overruled by what was actually observed
+            entry["underpowered"] = max(expected_total, observed_total) < UNDERPOWERED_THRESHOLD
+        else:
+            entry["underpowered"] = expected_total < UNDERPOWERED_THRESHOLD
     else:
         # collision breakdown / wear / schedule only: the rate formula cannot represent them, count what happened
         entry["underpowered"] = observed_total < UNDERPOWERED_THRESHOLD
@@ -403,6 +481,28 @@ def write_summary_csv(summary: List[Dict[str, Any]], path: Path) -> None:
         writer.writerows(rows)
 
 
+def validate_grid(grid: List[GridCell], base_cfg: PPOConfig) -> None:
+    """Build the fault config of every distinct (agent_count, condition) pair in ``grid`` -- the same way
+    :func:`run_episode` will -- and construct a :class:`FaultInjector` from it, before any episode runs. Some checks
+    (e.g. a ``schedule`` agent index against the fleet size) depend on ``agent_count`` and only happen when
+    ``FaultInjector`` is built, not at ``--conditions`` parse time, which uses a placeholder ``PPOConfig()``; without
+    this, a long sweep could die partway through a cell, after earlier cells already wrote output but before
+    ``summary.json``/``summary.csv`` existed at all."""
+    checked = set()
+    for cell in grid:
+        key = (cell.agent_count, cell.name or cell.fault_preset)
+        if key in checked:
+            continue
+        checked.add(key)
+        overrides = {"num_agents": cell.agent_count, "fault_preset": cell.fault_preset, "fault_json": cell.fault_json}
+        if cell.comm_preset is not None:
+            overrides.update(comm_preset=cell.comm_preset, comm_json=cell.comm_json)
+        cfg = PPOConfig(**{**vars(base_cfg), **overrides})
+        fault_config, _ = _resolve_fault_comm(cfg, cell.condition)
+        if fault_config is not None:
+            FaultInjector(fault_config, cell.agent_count, np.random.default_rng(0))
+
+
 # --------------------------------------------------------------------------------------------------------------- main
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -411,10 +511,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--agent-counts", default="4,16,64")
     parser.add_argument("--fault-presets", default="none,shutdown_light,actuator_light")
     parser.add_argument("--conditions", default=None,
-                        help='named fault/comm conditions replacing --fault-presets: a JSON object (inline or a .json '
-                             'path) {"name": {"fault_preset": ..., "fault_json": {...}, "comm_preset": ..., '
-                             '"comm_json": {...}}}; every key optional (fault_preset defaults to "none", comm to the '
-                             "checkpoint's own)")
+                        help='named fault/comm conditions replacing --fault-presets: a JSON object (inline, if it '
+                             'starts with "{", or otherwise the path of a .json file) {"name": {"fault_preset": ..., '
+                             '"fault_json": {...}, "comm_preset": ..., "comm_json": {...}}}; every key optional '
+                             '(fault_preset defaults to "none", comm to the checkpoint\'s own -- comm_json needs '
+                             "comm_preset set explicitly). Inline JSON does not survive PowerShell 5.1 (it strips "
+                             "the inner quotes) -- use a .json file there instead")
     parser.add_argument("--map-tiles", default="1x1,3x3,5x5")
     parser.add_argument("--seeds-per-cell", type=int, default=10)
     parser.add_argument("--seed-base", type=int, default=0)
@@ -437,6 +539,10 @@ def main(argv: Optional[List[str]] = None) -> None:
     conditions = _parse_conditions(args.conditions) if args.conditions else None
     map_tiles = _parse_map_tiles(args.map_tiles)
     grid = build_grid(agent_counts, fault_presets, map_tiles, conditions)
+    keys = [cell.key for cell in grid]
+    if len(set(keys)) != len(keys):
+        duplicates = sorted({k for k in keys if keys.count(k) > 1})
+        raise ValueError(f"grid cells are not unique, would silently merge in summary.json: {duplicates}")
 
     device = torch.device("cuda" if (not args.no_cuda and torch.cuda.is_available()) else "cpu")
     checkpoint_raw: Any = None
@@ -452,6 +558,8 @@ def main(argv: Optional[List[str]] = None) -> None:
                   f"{base_cfg.map_tiles_y}; evaluating it at a different map size loads and runs, but "
                   "generalization to that map size has not been separately verified (see "
                   "docs/large_scale/SPEC_EPISODE_COMPARISON_FRAMEWORK.md section 0).", file=sys.stderr)
+
+    validate_grid(grid, base_cfg)  # every (agent_count, condition) pair, before any episode runs or output exists
 
     tag = args.tag or f"{args.policy}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
     out_dir = Path(args.out_dir) / tag

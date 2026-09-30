@@ -16,6 +16,7 @@ import torch.optim as optim
 
 from env import EXECUTION_MODES, NEIGHBOR_OBS_MODES, OBS_MODES, MultiAgentExplorationEnv
 from model import MARLActorCriticMasked
+from run_naming import run_name_for
 from sim2d import knn as _knn
 from sim2d import presets as _presets
 from sim2d.faults import FaultConfig
@@ -168,7 +169,10 @@ def check_run_name(run_name: Any) -> str:
     return run_name
 
 
-def setup_logging(run_name: str) -> Tuple[logging.Logger, str]:
+def setup_logging(run_name: str, cfg: Optional[PPOConfig] = None) -> Tuple[logging.Logger, str]:
+    """Log to ``runs/<run_name>_<ts>/train.log`` and to ``logs/<shared name>/train.log``, where the shared name
+    (``run_naming.run_name_for``: ``<ts>_<W>x<H>_<N>agents[_<run_name>]``) is the one ``model/`` and ``outputs/``
+    use for the same run. ``cfg`` supplies the map size and agent count (PPOConfig defaults when omitted)."""
     check_run_name(run_name)  # before any directory exists
     os.makedirs("logs", exist_ok=True)
     os.makedirs("checkpoints", exist_ok=True)
@@ -177,13 +181,18 @@ def setup_logging(run_name: str) -> Tuple[logging.Logger, str]:
     run_dir = os.path.join("runs", f"{run_name}_{timestamp}")
     os.makedirs(run_dir, exist_ok=True)
     run_log_path = os.path.join(run_dir, "train.log")
-    legacy_log_path = os.path.join("logs", f"{run_name}_{timestamp}.log")
+    source = cfg if cfg is not None else PPOConfig(run_name=run_name)
+    width, height = resolved_map_size(source)
+    shared_dir = os.path.join("logs", run_name_for(
+        timestamp, {"map_width": width, "map_height": height, "num_agents": source.num_agents}, run_name))
+    os.makedirs(shared_dir, exist_ok=True)
+    shared_log_path = os.path.join(shared_dir, "train.log")
 
     logger = logging.getLogger(_RUN_LOGGER_PREFIX + run_name)
     logger.setLevel(logging.INFO)
     close_logger(logger)
     formatter = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s")
-    for handler in (logging.FileHandler(run_log_path), logging.FileHandler(legacy_log_path), logging.StreamHandler()):
+    for handler in (logging.FileHandler(run_log_path), logging.FileHandler(shared_log_path), logging.StreamHandler()):
         handler.setFormatter(formatter)
         logger.addHandler(handler)
     logger.propagate = False
@@ -730,7 +739,7 @@ def evaluate(env: MultiAgentExplorationEnv, model: MARLActorCriticMasked, cfg: P
 
 def train(cfg: PPOConfig) -> None:
     memory = validate_config(cfg)  # before any directory or log file is created
-    logger, run_dir = setup_logging(cfg.run_name)
+    logger, run_dir = setup_logging(cfg.run_name, cfg)
     metrics = MetricWriter(run_dir, cfg)
     try:
         set_seed(cfg.seed)

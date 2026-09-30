@@ -2,13 +2,15 @@
 ``model/`` so it can be analyzed, visualized and replayed later from ``notebooks/02_analyze_visualize.ipynb``.
 
 Each entry goes through ``run_campaign.run_one`` (checkpoint backup -> train.py -> immutable
-``checkpoints/campaign/<run>_<hash>/`` copy) and then ``archive_run.archive_run`` (``model/<run>_<hash>/`` with the
-checkpoints, config.json and a manifest pointing at ``runs/<run>_<ts>/`` and ``logs/<run>_<ts>.log``). The archive is
-copied from the immutable ``checkpoints/campaign/`` copy, never from the live ``checkpoints/`` alias. On top of that,
-for runs nobody is watching:
+``checkpoints/campaign/<run>_<hash>/`` copy) and then ``archive_run.archive_run`` (``model/<name>/`` with the
+checkpoints, config.json and a manifest pointing at ``runs/<run>_<ts>/`` and ``logs/<name>/train.log``; ``<name>`` is
+the run's shared ``run_naming`` name, ``<YYYYMMDD>_<HHMMSS>_<W>x<H>_<N>agents_<run>``). The run's full stdout, captured
+in the queue folder while it trains, is then moved to ``logs/<name>/stdout.log``. The archive is copied from the
+immutable ``checkpoints/campaign/`` copy, never from the live ``checkpoints/`` alias. On top of that, for runs nobody
+is watching:
 
 - the queue file is re-read before every run, so pending entries can be added, removed or reordered while it runs;
-- an entry that already has a ``model/<run_name>_<hash>/`` archive (any commit) is skipped, so a restarted queue
+- an entry whose run name already has an archive under ``model/`` (any commit) is skipped, so a restarted queue
   never retrains a finished run; one that was trained and protected but not archived is archived without retraining;
 - a failed run is retried once after ``--retry-wait-s``, then recorded as failed, and the queue moves on;
 - before the first run it waits until no process whose command line matches ``--wait-for-exit`` is alive and no
@@ -28,6 +30,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -45,6 +48,7 @@ import run_campaign  # noqa: E402
 
 RUNS_DIR = ROOT / "runs"
 MODEL_DIR = ROOT / "model"
+LOGS_DIR = ROOT / "logs"
 CKPT_GLOB = "*_masked_ippo_frontier.pth"
 
 
@@ -64,10 +68,16 @@ def load_queue(path: Path) -> List[Dict[str, Any]]:
 
 
 def is_archived(run_name: str, model_dir: Path = MODEL_DIR) -> bool:
-    """``model/<run_name>_<git hash>/manifest.json`` exists for any commit -- matched exactly, so ``large64_C0``
-    is not satisfied by an archive of ``large64_C0_mesh``."""
-    pattern = re.compile(rf"^{re.escape(run_name)}_(?:[0-9a-f]{{7,40}}|nogit)$")
-    return any(pattern.match(d.name) and (d / "manifest.json").exists() for d in Path(model_dir).glob(f"{run_name}_*"))
+    """Some ``model/*/manifest.json`` belongs to this run name (its config's ``run_name`` or its label), whatever
+    the folder is called or the commit was -- matched exactly, so ``large64_C0`` is not satisfied by ``large64_C0_mesh``."""
+    for manifest_path in Path(model_dir).glob("*/manifest.json"):
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if run_name in ((manifest.get("config") or {}).get("run_name"), manifest.get("label")):
+            return True
+    return False
 
 
 def next_pending(entries: Iterable[Dict[str, Any]], finished: Iterable[str],
@@ -153,7 +163,7 @@ class Queue:
                  poll_s: float = 300.0, retry_wait_s: float = 600.0,
                  wait_for_exit: Optional[List[str]] = None, wait_for_absent: Optional[List[Path]] = None,
                  settle_checks: int = 2,
-                 campaign_dir: Path = run_campaign.CAMPAIGN_DIR, runs_dir: Path = RUNS_DIR,
+                 campaign_dir: Path = run_campaign.CAMPAIGN_DIR, runs_dir: Path = RUNS_DIR, logs_dir: Path = LOGS_DIR,
                  run_one: Callable[..., Optional[Dict[str, Any]]] = run_campaign.run_one,
                  archive: Callable[..., Dict[str, Any]] = archive_run.archive_run,
                  git_hash: Callable[[], str] = run_campaign.git_short_hash,
@@ -165,6 +175,7 @@ class Queue:
         self.model_dir = Path(model_dir)
         self.campaign_dir = Path(campaign_dir)
         self.runs_dir = Path(runs_dir)
+        self.logs_dir = Path(logs_dir)
         self.min_free_gpu_mib = min_free_gpu_mib
         self.poll_s = poll_s
         self.retry_wait_s = retry_wait_s
@@ -244,10 +255,16 @@ class Queue:
             self._run_one(name, overrides, self.out_dir)
             run_dir = find_run_dir(name, t0, self.runs_dir)
         manifest = self._archive(run_dir, label=name, model_dir=self.model_dir, checkpoints_dir=protected_dir)
+        # run_one captured the run's full stdout in the queue folder; keep it with the run's train.log instead
+        stdout_src, stdout_dst = self.out_dir / f"{name}.log", self.logs_dir / manifest["name"] / "stdout.log"
+        if stdout_src.exists() and not stdout_dst.exists():
+            stdout_dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(stdout_src), str(stdout_dst))
         return {
             "run_name": name, "status": "archived", "git_commit": git_hash, "overrides": overrides,
-            "run_dir": archive_run._rel_or_abs(run_dir), "log": manifest.get("source_log"),
-            "model_dir": archive_run._rel_or_abs(self.model_dir / f"{name}_{manifest.get('git_commit', git_hash)}"),
+            "name": manifest["name"], "run_dir": archive_run._rel_or_abs(run_dir), "log": manifest.get("source_log"),
+            "stdout_log": archive_run._rel_or_abs(stdout_dst) if stdout_dst.exists() else None,
+            "model_dir": archive_run._rel_or_abs(self.model_dir / manifest["name"]),
             "protected_dir": archive_run._rel_or_abs(protected_dir), "elapsed_s": round(time.time() - t0, 1),
             "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         }

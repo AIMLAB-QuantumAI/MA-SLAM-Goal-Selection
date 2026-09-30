@@ -43,6 +43,7 @@ class FakeTrainer:
         run_dir = self.runs_dir / f"{name}_20260930_{len(self.calls):06d}"
         run_dir.mkdir(parents=True)
         (run_dir / "config.json").write_text(json.dumps({"run_name": name, **overrides}), encoding="utf-8")
+        (Path(out_dir) / f"{name}.log").write_text(f"stdout of {name}", encoding="utf-8")  # run_one's capture
         protected = self.campaign_dir / f"{name}_{HASH}"
         protected.mkdir(parents=True, exist_ok=True)
         for kind in ("best", "last"):
@@ -50,11 +51,22 @@ class FakeTrainer:
         return {"immutable_dir": str(protected)}
 
 
+@pytest.fixture(autouse=True)
+def _nothing_leaks_into_the_real_folders():
+    """Every Queue here must be pointed at tmp dirs; a missing logs_dir/model_dir argument would write into the repo."""
+    watched = [ROOT / "logs", ROOT / "model", ROOT / "runs"]
+    before = {d: set(p.name for p in d.iterdir()) if d.is_dir() else set() for d in watched}
+    yield
+    for d in watched:
+        new = (set(p.name for p in d.iterdir()) if d.is_dir() else set()) - before[d]
+        assert not new, f"test wrote into {d}: {sorted(new)}"
+
+
 @pytest.fixture
 def env(tmp_path, monkeypatch):
     monkeypatch.setattr(archive_run, "git_short_hash", lambda: HASH)
     monkeypatch.setattr(archive_run, "LOGS_DIR", tmp_path / "logs")
-    dirs = {k: tmp_path / k for k in ("runs", "campaign", "model", "out")}
+    dirs = {k: tmp_path / k for k in ("runs", "campaign", "model", "out", "logs")}
     for d in dirs.values():
         d.mkdir()
     dirs["queue"] = tmp_path / "queue.json"
@@ -68,7 +80,15 @@ def _write_queue(path, names, **common):
 def _make_queue(env, trainer, **kw):
     sleeps = kw.pop("sleeps", [])
     return run_queue.Queue(env["queue"], env["out"], env["model"], campaign_dir=env["campaign"], runs_dir=env["runs"],
-                           run_one=trainer, git_hash=lambda: HASH, sleep=sleeps.append, **kw)
+                           logs_dir=env["logs"], run_one=trainer, git_hash=lambda: HASH, sleep=sleeps.append, **kw)
+
+
+def _archive_of(env, run_name):
+    """The model/ folder whose manifest belongs to ``run_name``."""
+    found = [d for d in env["model"].iterdir()
+             if json.loads((d / "manifest.json").read_text(encoding="utf-8"))["config"]["run_name"] == run_name]
+    assert len(found) == 1, found
+    return found[0]
 
 
 def _records(env):
@@ -90,18 +110,24 @@ def test_load_queue_rejects_missing_and_duplicate_run_names(tmp_path):
         run_queue.load_queue(p)
 
 
-def test_is_archived_matches_the_exact_run_name_with_any_commit_hash(tmp_path):
-    for name in ("large64_C0_mesh_deadbee", "large64_C0_nomanifest_1234567"):
-        (tmp_path / name).mkdir()
-    (tmp_path / "large64_C0_mesh_deadbee" / "manifest.json").write_text("{}", encoding="utf-8")
+def test_is_archived_matches_the_exact_run_name_whatever_the_folder_is_called(tmp_path):
+    new = tmp_path / "20260930_101500_246x146_64agents_large64_C0_mesh"
+    old = tmp_path / "large4_5x5_local_v2_seed7_2000upd_2a0a765"          # pre-2026-09-30 folder name
+    half = tmp_path / "20260930_111500_246x146_64agents_large64_C3"
+    for d in (new, old, half):
+        d.mkdir()
+    (new / "manifest.json").write_text(json.dumps({"config": {"run_name": "large64_C0_mesh"}}), encoding="utf-8")
+    (old / "manifest.json").write_text(json.dumps({"label": "large64_C0", "config": {"run_name": "x"}}), encoding="utf-8")
     assert run_queue.is_archived("large64_C0_mesh", tmp_path)
-    assert not run_queue.is_archived("large64_C0", tmp_path)  # "mesh_deadbee" is not a hash suffix
-    assert not run_queue.is_archived("large64_C0_nomanifest", tmp_path)  # half-written archive does not count
+    assert run_queue.is_archived("large64_C0", tmp_path)          # matched through the legacy label
+    assert not run_queue.is_archived("large64_C0_me", tmp_path)   # exact match only
+    assert not run_queue.is_archived("large64_C3", tmp_path)      # half-written archive (no manifest) does not count
 
 
 def test_next_pending_skips_finished_and_archived_entries(tmp_path):
-    (tmp_path / "b_1234567").mkdir()
-    (tmp_path / "b_1234567" / "manifest.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "20260930_000000_50x30_4agents_b").mkdir()
+    (tmp_path / "20260930_000000_50x30_4agents_b" / "manifest.json").write_text(
+        json.dumps({"config": {"run_name": "b"}}), encoding="utf-8")
     entries = [{"run_name": n} for n in ("a", "b", "c")]
     assert run_queue.next_pending(entries, [], tmp_path)["run_name"] == "a"
     assert run_queue.next_pending(entries, ["a"], tmp_path)["run_name"] == "c"
@@ -135,11 +161,15 @@ def test_queue_trains_and_archives_every_entry_into_model_dir(env):
     finished = _make_queue(env, trainer).run()
     assert finished == ["r1", "r2"] and [c[0] for c in trainer.calls] == ["r1", "r2"]
     assert trainer.calls[0][1] == {"seed": 7}  # run_name is not passed through as a train.py override
-    for name in ("r1", "r2"):
-        dest = env["model"] / f"{name}_{HASH}"
+    for i, name in enumerate(("r1", "r2"), start=1):
+        shared = f"20260930_{i:06d}_50x30_4agents_{name}"                   # the run_naming name
+        dest = env["model"] / shared
         assert (dest / "best_masked_ippo_frontier.pth").read_bytes() == f"{name}-best".encode()
         assert json.loads((dest / "manifest.json").read_text(encoding="utf-8"))["label"] == name
+        assert (env["logs"] / shared / "stdout.log").read_text(encoding="utf-8") == f"stdout of {name}"
+        assert not (env["out"] / f"{name}.log").exists()                    # moved out of the queue folder
     assert [r["status"] for r in _records(env)] == ["archived", "archived"]
+    assert [r["name"] for r in _records(env)] == ["20260930_000001_50x30_4agents_r1", "20260930_000002_50x30_4agents_r2"]
 
 
 def test_a_failed_run_is_retried_once_then_succeeds(env):
@@ -182,7 +212,7 @@ def test_protected_but_unarchived_run_is_archived_without_retraining(env):
     trainer = FakeTrainer(env["runs"], env["campaign"])
     _make_queue(env, trainer).run()
     assert trainer.calls == []
-    assert (env["model"] / f"r1_{HASH}" / "manifest.json").exists()
+    assert (_archive_of(env, "r1") / "manifest.json").exists()
 
 
 def test_already_archived_entries_are_skipped_on_restart(env):
@@ -216,7 +246,8 @@ def test_waits_until_another_queues_lock_path_is_gone(env, tmp_path):
 
     trainer = FakeTrainer(env["runs"], env["campaign"])
     q = run_queue.Queue(env["queue"], env["out"], env["model"], campaign_dir=env["campaign"], runs_dir=env["runs"],
-                        run_one=trainer, git_hash=lambda: HASH, sleep=sleep, wait_for_absent=[lock], settle_checks=1)
+                        logs_dir=env["logs"], run_one=trainer, git_hash=lambda: HASH, sleep=sleep,
+                        wait_for_absent=[lock], settle_checks=1)
     q.run()
     assert len(sleeps) == 1 and len(trainer.calls) == 1
 

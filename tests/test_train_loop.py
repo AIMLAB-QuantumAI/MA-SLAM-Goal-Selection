@@ -22,6 +22,7 @@ import torch
 import train
 from env import MultiAgentExplorationEnv
 from model import MARLActorCriticMasked
+from run_naming import run_name_for
 from train import PPOConfig, RolloutBuffer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -1090,7 +1091,9 @@ def _repo_state(prefixes):
     for folder in ("runs", "logs"):
         directory = ROOT / folder
         if directory.is_dir():
-            leaked += [str(p) for p in directory.iterdir() if p.name.startswith(prefixes)]
+            # runs/ entries start with the run name; logs/ entries are <timestamp>_<map>_<N>agents_<run name>
+            leaked += [str(p) for p in directory.iterdir()
+                       if p.name.startswith(prefixes) or any(f"agents_{x}" in p.name for x in prefixes)]
     owner = {}
     for name in ("best_masked_ippo_frontier.pth", "last_masked_ippo_frontier.pth"):
         path = ROOT / "checkpoints" / name
@@ -1131,7 +1134,9 @@ def _check_run(root, cfg, updates=2):
     assert saved == json.loads(json.dumps(train.asdict(cfg)))
     log = (run / "train.log").read_text(encoding="utf-8")
     assert "configuration summary" in log and "rollout memory" in log and f"agent_001 .. agent_{cfg.num_agents:03d}" in log
-    assert next((root / "logs").glob("*.log")).exists()
+    shared = next((root / "logs").glob("*/train.log")).parent.name       # logs/<run_naming name>/train.log
+    assert shared == run_name_for(run.name.rsplit("_", 2)[1] + "_" + run.name.rsplit("_", 2)[2],
+                                  saved, cfg.run_name)
     for name in ("best_masked_ippo_frontier.pth", "last_masked_ippo_frontier.pth"):
         assert (root / "checkpoints" / name).is_file(), name
     return run, rows, log

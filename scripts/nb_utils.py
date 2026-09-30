@@ -294,20 +294,18 @@ def list_archived_models(model_dir: Path | None = None) -> list[dict]:
         print(f"보관된 모델이 없습니다: {model_dir} (scripts/archive_run.py로 만든다)")
         return []
     rows = []
-    print(f"{'label':45s}  {'agents':>6s}  {'map':>7s}  {'seed':>4s}  {'updates':>7s}  commit    archived_at")
-    for path in manifests:
+    print(f"{'name (model/ = logs/ = outputs/ folder)':62s}  {'seed':>4s}  {'updates':>7s}  commit    archived_at")
+    for path in manifests:  # folder names start with the training start time, so this is training order
         try:
             manifest = json.loads(path.read_text(encoding="utf-8"))
         except (json.JSONDecodeError, OSError) as exc:
             print(f"  ! {path}: 읽기 실패 ({exc})")
             continue
         cfg = manifest.get("config", {})
-        map_tiles = f"{cfg.get('map_tiles_x', '?')}x{cfg.get('map_tiles_y', '?')}"
         rows.append({**manifest, "dir": path.parent})
-        print(f"{manifest.get('label', '?'):45s}  {cfg.get('num_agents', '?'):>6}  {map_tiles:>7s}  "
-              f"{cfg.get('seed', '?'):>4}  {cfg.get('total_updates', '?'):>7}  {manifest.get('git_commit', '?'):8s}  "
-              f"{manifest.get('archived_at', '?')}")
-    print('CHECKPOINT = "model/<위 label>_<commit>/best_masked_ippo_frontier.pth"로 지정하면 그 실행을 다시 불러온다.')
+        print(f"{path.parent.name:62s}  {cfg.get('seed', '?'):>4}  {cfg.get('total_updates', '?'):>7}  "
+              f"{manifest.get('git_commit', '?'):8s}  {manifest.get('archived_at', '?')}")
+    print('노트북 02에서 MODEL_LABEL = "<위 name>"으로 지정하면 그 실행의 결과를 본다.')
     return rows
 
 
@@ -370,8 +368,8 @@ def preflight(train_script: str = "train.py") -> None:
     for f in sorted(ckpt.glob("*.pth")) if ckpt.is_dir() else []:
         print(f"  checkpoints/{f.name}  {f.stat().st_size:,} B  {datetime.fromtimestamp(f.stat().st_mtime):%Y-%m-%d %H:%M}")
     runs = [d for d in (PROJECT_ROOT / "runs").glob("*") if d.is_dir() and (d / "metrics.csv").exists()]
-    logs = list((PROJECT_ROOT / "logs").glob("*.log"))
-    print(f"  runs/: {len(runs)} run dirs with metrics, logs/: {len(logs)} files")
+    logs = list((PROJECT_ROOT / "logs").glob("*/train.log"))
+    print(f"  runs/: {len(runs)} run dirs with metrics, logs/: {len(logs)} run logs")
 
 
 def summarize_run(started_at: float | None = None) -> None:

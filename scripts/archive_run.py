@@ -7,13 +7,15 @@ problem for a single ad-hoc run finished by hand in ``notebooks/01_train_2d_ippo
 where the user wants to keep the result before trying a different configuration.
 
 Copies ``checkpoints/{best,last}_masked_ippo_frontier.pth`` and that run's ``config.json`` into
-``model/<label>_<git_short_hash>/``, hash-verifies the copies, and writes a ``manifest.json`` there
-recording enough to reproduce the run (config, git commit, source run/log paths). The run's own
-``runs/<run>/`` (metrics) and ``logs/<run>_<timestamp>.log`` (human-readable log) already exist on disk
-by the time a run finishes -- this script does not move or duplicate them, only points to them.
+``model/<name>/``, hash-verifies the copies, and writes a ``manifest.json`` there recording enough to reproduce
+the run (config, git commit, source run/log paths). ``<name>`` is the run's shared name
+(``run_naming.name_for_run_dir``: ``<YYYYMMDD>_<HHMMSS>_<W>x<H>_<N>agents[_<run_name>]``), the same one train.py
+used for ``logs/<name>/train.log`` and notebook 02 uses for ``outputs/<name>/``. The run's own ``runs/<run>/``
+(metrics) and ``logs/<name>/train.log`` already exist on disk by the time a run finishes -- this script does not
+move or duplicate them, only points to them.
 
     python scripts/archive_run.py --run masked_ippo_frontier_20260929_144534
-    python scripts/archive_run.py --run masked_ippo_frontier_20260929_144534 --label large4_5x5_v2_seed7_2000upd
+    python scripts/archive_run.py --run masked_ippo_frontier_20260929_144534 --label "rerun of 144534"
 """
 from __future__ import annotations
 
@@ -31,6 +33,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 sys.dont_write_bytecode = True
+
+from run_naming import name_for_run_dir  # noqa: E402
 
 RUNS_DIR = ROOT / "runs"
 LOGS_DIR = ROOT / "logs"
@@ -72,26 +76,21 @@ def latest_run_dir() -> Path:
     return max(candidates, key=lambda p: p.stat().st_mtime).parent
 
 
-def default_label(cfg: Dict[str, Any]) -> str:
-    """A short, descriptive name from the run's config -- not unique on its own (the git hash suffix is what
-    makes the destination directory unique; two runs at the same config and commit will collide on purpose,
-    same as run_campaign.py's protection, so a repeat archive attempt fails loudly instead of overwriting)."""
-    tiles = f"{cfg.get('map_tiles_x', 1)}x{cfg.get('map_tiles_y', 1)}"
-    parts = [
-        cfg.get("obs_mode", "map"),
-        tiles,
-        f"n{cfg.get('num_agents', '?')}",
-        cfg.get("reward_preset", "legacy"),
-        f"seed{cfg.get('seed', '?')}",
-        f"{cfg.get('total_updates', '?')}upd",
-    ]
-    return "_".join(str(p) for p in parts)
+def find_run_log(run_dir: Path, name: str) -> Optional[Path]:
+    """The run's log under ``logs/``: ``logs/<name>/train.log`` (current layout), else the pre-2026-09-30
+    ``logs/<run_dir name>.log``."""
+    for candidate in (LOGS_DIR / name / "train.log", LOGS_DIR / f"{Path(run_dir).name}.log"):
+        if candidate.exists():
+            return candidate
+    return None
 
 
 def archive_run(run_dir: Path, label: Optional[str] = None, model_dir: Path = MODEL_DIR,
                 checkpoints_dir: Optional[Path] = None) -> Dict[str, Any]:
-    """``checkpoints_dir`` defaults to the live ``checkpoints/`` alias; ``run_queue.py`` passes the run's immutable
-    ``checkpoints/campaign/<run>_<hash>/`` copy instead, which cannot have been overwritten by a later run."""
+    """Archive into ``model_dir/<name>/`` (the run's shared name, see the module docstring). ``label`` is a free-text
+    note kept in the manifest (default: the name). ``checkpoints_dir`` defaults to the live ``checkpoints/`` alias;
+    ``run_queue.py`` passes the run's immutable ``checkpoints/campaign/<run>_<hash>/`` copy instead, which cannot
+    have been overwritten by a later run."""
     run_dir = Path(run_dir)
     checkpoints_dir = Path(checkpoints_dir) if checkpoints_dir is not None else CHECKPOINTS_DIR
     config_path = run_dir / "config.json"
@@ -99,14 +98,11 @@ def archive_run(run_dir: Path, label: Optional[str] = None, model_dir: Path = MO
         raise FileNotFoundError(f"{config_path} not found -- is {run_dir} a real runs/<name>/ directory?")
     cfg = json.loads(config_path.read_text(encoding="utf-8"))
 
-    label = label or default_label(cfg)
+    name = name_for_run_dir(run_dir)
     git_hash = git_short_hash()
-    dest = model_dir / f"{label}_{git_hash}"
+    dest = Path(model_dir) / name
     if dest.exists():
-        raise FileExistsError(
-            f"{dest} already exists -- refusing to overwrite an existing archive. Pass a different --label if "
-            f"this is intentionally a second archive of a run at the same config and commit."
-        )
+        raise FileExistsError(f"{dest} already exists -- this run is already archived; refusing to overwrite it.")
 
     run_start = config_path.stat().st_mtime  # config.json is written once, at the very start of train()
     hashes: Dict[str, str] = {}
@@ -135,11 +131,11 @@ def archive_run(run_dir: Path, label: Optional[str] = None, model_dir: Path = MO
             )
         shutil.copy2(config_path, dest / "config.json")
 
-        log_candidates = sorted(LOGS_DIR.glob(f"{run_dir.name}.log"))
-        log_path = _rel_or_abs(log_candidates[0]) if log_candidates else None
+        log = find_run_log(run_dir, name)
+        log_path = _rel_or_abs(log) if log is not None else None
 
         manifest = {
-            "label": label, "git_commit": git_hash, "source_run_dir": _rel_or_abs(run_dir),
+            "name": name, "label": label or name, "git_commit": git_hash, "source_run_dir": _rel_or_abs(run_dir),
             "source_log": log_path, "checkpoints_archived": copied, "sha256": hashes, "config": cfg,
             "archived_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         }
@@ -153,18 +149,18 @@ def archive_run(run_dir: Path, label: Optional[str] = None, model_dir: Path = MO
 def main(argv: Optional[List[str]] = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--run", default=None, help="runs/<NAME> directory name (default: most recently modified)")
-    parser.add_argument("--label", default=None, help="destination name under model/ (default: derived from config)")
+    parser.add_argument("--label", default=None, help="free-text note stored in the manifest (the folder name is fixed)")
     args = parser.parse_args(argv)
 
     run_dir = (RUNS_DIR / args.run) if args.run else latest_run_dir()
     manifest = archive_run(run_dir, label=args.label)
-    dest = MODEL_DIR / f"{manifest['label']}_{manifest['git_commit']}"
+    dest = MODEL_DIR / manifest["name"]
     print(f"Archived {manifest['checkpoints_archived']} to {dest}")
     print(f"Manifest: {dest / 'manifest.json'}")
     if manifest["source_log"]:
         print(f"Log: {manifest['source_log']}")
     else:
-        print(f"Log: not found under {LOGS_DIR} for run {run_dir.name} (expected {run_dir.name}.log)")
+        print(f"Log: not found (expected {LOGS_DIR / manifest['name'] / 'train.log'})")
 
 
 if __name__ == "__main__":

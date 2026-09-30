@@ -66,7 +66,9 @@ def int_or_none(value: object):
 
 def discover_inputs(inputs: Sequence[str]) -> List[Path]:
     if not inputs:
-        inputs = ["runs", "logs"]
+        # logs/<name>/train.log is a copy of runs/<run>/train.log under the shared run_naming name; reading both would
+        # count every run twice under two names, so the default reads runs/ only
+        inputs = ["runs"]
     paths: List[Path] = []
     for raw in inputs:
         p = Path(raw)
@@ -93,7 +95,7 @@ def discover_inputs(inputs: Sequence[str]) -> List[Path]:
 
 
 def run_name_from_path(path: Path) -> str:
-    if path.name == "metrics.csv":
+    if path.name in ("metrics.csv", "train.log"):  # runs/<run>/..., logs/<name>/train.log
         return path.parent.name
     return path.stem
 
@@ -303,7 +305,7 @@ def write_summary_files(summary: Dict[str, object], out_dir: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("inputs", nargs="*", help="metrics.csv, log file, run dir, or logs/runs directory. Defaults to runs and logs.")
+    parser.add_argument("inputs", nargs="*", help="metrics.csv, log file, run dir, or logs/runs directory. Defaults to runs.")
     parser.add_argument("--out-dir", default="analysis_outputs", help="Directory for summary files and PNG plots.")
     parser.add_argument("--smooth", type=int, default=7, help="Moving-average window for train curves.")
     args = parser.parse_args()

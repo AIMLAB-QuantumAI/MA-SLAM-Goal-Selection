@@ -487,3 +487,15 @@
 - `docs/research/report/006_…` 7절: 옛 해시와 현재 해시 대응표(로컬 manifest·체크포인트 폴더 이름에 남은 해시를 찾아가기 위함), C3 보관 재시도 예상
 - `docs/research/report/004_…`, `007_…`, `docs/large_scale/SPEC_ABLATION_…`의 해시 언급 옆에 현재 해시 병기
 - 영향 경로: `.gitignore`, `notebooks/01_train_2d_ippo.ipynb`, `docs/research/report/`, `docs/large_scale/SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md`, `docs/VERSION.md`
+
+# v0.2.37
+
+## 2026-09-30
+
+### fix: 마모 고장 샘플 유지, 고장·통신 기록, 조건별 비교 평가, 큐 보관 해시 (17:43)
+- `train.py`: `acting_mask`가 이동 중이나 뒤에 생기는 고장(충돌 고장 `collision`, 마모 `agent`/`wall`)의 결정을 학습 샘플에 남긴다. 이전에는 `collision`만 남기고 마모로 고장 난 로봇의 실행된 결정을 빼고 있었다(`POST_MOVE_FAULT_CAUSES`)
+- `train.py`: 고장이나 통신이 켜진 run은 `runs/<run>/fault_metrics.jsonl`에 update마다 원인·종류별 고장 수, PPO 샘플 비율, 통신 성분 수를, 평가마다 에피소드당 고장 수·결과(성공/fleet_lost/시간 초과)·끝날 때 비활성 로봇 수·고장 상한 도달 에피소드 수를 남긴다. `train.log`에도 `Faults |`, `EvalFaults |` 줄로 남는다. `metrics.csv` 열과 고장이 없는 run의 출력은 그대로다. `evaluate()`는 반환값이 같고 `extra` 인자로만 추가 정보를 준다
+- `scripts/compare_episodes.py`: `--conditions`(이름 붙은 `fault_json`/`comm_json` 조건). 셀의 고장 축을 명시적으로 정해, `fault_json`으로 학습한 체크포인트를 `none` 셀에서 평가해도 학습 때 고장이 켜지지 않는다. 기대 고장 수를 실제 에피소드 스텝과 `fault_json`을 반영한 확률로 계산하고, 확률 없는 고장(충돌·마모·주입)은 관측된 고장 수로 표본 부족을 판정한다. 에피소드별 통신 성분 수 기록
+- `scripts/run_queue.py`: 학습 도중 HEAD가 바뀌어도 `run_one`이 실제로 만든 보호 폴더에서 보관한다(이전에는 시작 시점 해시로 폴더를 찾아 한 번 실패한 뒤 재시도로 보관됐다)
+- `docs/large_scale/conditions_fault_screen.json`: 고장 조합 선별용 조건 12개(보고서 008 4.3)
+- 영향 경로: `train.py`, `scripts/compare_episodes.py`, `scripts/run_queue.py`, `tests/test_train_loop.py`, `tests/test_compare_episodes.py`, `tests/test_run_queue.py`, `docs/GUIDE.md`, `docs/QUICKSTART.md`, `docs/large_scale/conditions_fault_screen.json`, `docs/VERSION.md`

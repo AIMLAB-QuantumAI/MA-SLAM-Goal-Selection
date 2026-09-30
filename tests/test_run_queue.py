@@ -215,6 +215,22 @@ def test_protected_but_unarchived_run_is_archived_without_retraining(env):
     assert (_archive_of(env, "r1") / "manifest.json").exists()
 
 
+def test_a_commit_during_training_does_not_break_archiving(env):
+    """run_one protects the checkpoints under the commit at the END of training; the queue must archive from there
+    even though the commit it saw at the start was different (e.g. a documentation commit made mid-run)."""
+    _write_queue(env["queue"], ["r1"])
+    trainer = FakeTrainer(env["runs"], env["campaign"])           # protects under HASH
+    sleeps = []
+    queue = run_queue.Queue(env["queue"], env["out"], env["model"], campaign_dir=env["campaign"], runs_dir=env["runs"],
+                            logs_dir=env["logs"], run_one=trainer, git_hash=lambda: "0ld5tar", sleep=sleeps.append)
+    queue.run()
+    assert len(trainer.calls) == 1 and sleeps == []               # archived on the first attempt, no retry wait
+    records = _records(env)
+    assert [r["status"] for r in records] == ["archived"]
+    assert records[0]["protected_dir"].endswith(f"r1_{HASH}")
+    assert (_archive_of(env, "r1") / "best_masked_ippo_frontier.pth").read_bytes() == b"r1-best"
+
+
 def test_already_archived_entries_are_skipped_on_restart(env):
     _write_queue(env["queue"], ["r1", "r2"])
     _make_queue(env, FakeTrainer(env["runs"], env["campaign"])).run()

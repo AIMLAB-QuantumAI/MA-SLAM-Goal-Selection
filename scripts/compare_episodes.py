@@ -17,6 +17,17 @@ Output layout, under ``--out-dir/--tag`` (default ``results/compare_episodes/<po
 
     python scripts/compare_episodes.py --checkpoint best --agent-counts 4,16,64 \
         --fault-presets none,shutdown_light,actuator_light --map-tiles 1x1,3x3,5x5 --seeds-per-cell 10
+
+Custom fault/communication conditions (any FaultConfig/CommConfig field, laid over the presets like train.py's
+--fault-json/--comm-json) replace --fault-presets with --conditions:
+
+    python scripts/compare_episodes.py --checkpoint model/<name>/last_masked_ippo_frontier.pth --agent-counts 16 \
+        --map-tiles 5x5 --seeds-per-cell 20 --seed-base 20000 --conditions '{"none": {},
+        "actuator": {"fault_json": {"actuator_rate": 0.002}}, "wear": {"fault_json": {"wear_enabled": true}},
+        "meshlos": {"comm_preset": "mesh", "comm_json": {"require_los": true}}}'
+
+The fault axis of every cell is set explicitly, so a checkpoint trained with a --fault-json is evaluated in a "none"
+cell without its training faults. Communication stays the checkpoint's own unless a condition sets comm_preset.
 """
 from __future__ import annotations
 
@@ -50,7 +61,7 @@ from episode_runtime import (  # noqa: E402
 )
 from sim2d import presets as _presets  # noqa: E402
 from sim2d.maps import tiled_shape  # noqa: E402
-from train import PPOConfig  # noqa: E402
+from train import PPOConfig, _env_configs  # noqa: E402
 
 UNDERPOWERED_THRESHOLD = 5.0      # cell-wide expected fault events below this are flagged (fault_preset != "none" only)
 HIGH_VARIANCE_CV = 0.15           # coverage's coefficient of variation (std/mean) above this is flagged
@@ -100,18 +111,79 @@ def _parse_fault_presets(text: str) -> List[str]:
 
 
 @dataclass
+class Condition:
+    """One named fault/communication condition for ``--conditions``. ``fault_json``/``comm_json`` are JSON strings laid
+    over the presets exactly as train.py's ``--fault-json``/``--comm-json`` do; ``comm_preset=None`` keeps the
+    checkpoint's own communication setting."""
+    name: str
+    fault_preset: str = "none"
+    fault_json: Optional[str] = None
+    comm_preset: Optional[str] = None
+    comm_json: Optional[str] = None
+
+
+def _parse_conditions(text: str) -> List[Condition]:
+    """``--conditions``: a JSON object (inline, or the path of a .json file) mapping a condition name to
+    ``{"fault_preset": ..., "fault_json": {...}, "comm_preset": ..., "comm_json": {...}}`` (every key optional)."""
+    path = Path(text)
+    raw = json.loads(path.read_text(encoding="utf-8")) if path.suffix == ".json" and path.is_file() else json.loads(text)
+    if not isinstance(raw, dict) or not raw:
+        raise ValueError("--conditions must be a non-empty JSON object {name: {fault_preset, fault_json, comm_preset, comm_json}}")
+    allowed = {"fault_preset", "fault_json", "comm_preset", "comm_json"}
+    conditions = []
+    for name, spec in raw.items():
+        if not isinstance(spec, dict) or set(spec) - allowed:
+            raise ValueError(f"--conditions[{name!r}] must be an object with keys from {sorted(allowed)}, got {spec!r}")
+        fault_preset = spec.get("fault_preset", "none")
+        if fault_preset not in _presets.FAULT_PRESET_NAMES:
+            raise ValueError(f"--conditions[{name!r}]: unknown fault preset {fault_preset!r}")
+        comm_preset = spec.get("comm_preset")
+        if comm_preset is not None and comm_preset not in _presets.COMM_PRESET_NAMES:
+            raise ValueError(f"--conditions[{name!r}]: unknown comm preset {comm_preset!r}")
+        dumps = lambda v: None if v is None else json.dumps(v)  # noqa: E731
+        condition = Condition(name, fault_preset, dumps(spec.get("fault_json")), comm_preset, dumps(spec.get("comm_json")))
+        _resolve_fault_comm(PPOConfig(), condition)  # rejects unknown fields / invalid values up front
+        conditions.append(condition)
+    return conditions
+
+
+def _resolve_fault_comm(base_cfg: PPOConfig, condition: Condition):
+    """``(fault_config | None, comm_config)`` of ``base_cfg`` under ``condition``, built by train.py's own builder."""
+    fields = {"fault_preset": condition.fault_preset, "fault_json": condition.fault_json}
+    if condition.comm_preset is not None:
+        fields.update(comm_preset=condition.comm_preset, comm_json=condition.comm_json)
+    _, fault, comm = _env_configs(PPOConfig(**{**vars(base_cfg), **fields}), warn=False)
+    return fault, comm
+
+
+@dataclass
 class GridCell:
     agent_count: int
     fault_preset: str
     map_tiles: Tuple[int, int]
+    # set by --conditions; with the defaults a cell is the plain --fault-presets cell
+    name: Optional[str] = None
+    fault_json: Optional[str] = None
+    comm_preset: Optional[str] = None
+    comm_json: Optional[str] = None
 
     @property
     def key(self) -> str:
         w, h = tiled_shape(self.map_tiles)[1], tiled_shape(self.map_tiles)[0]
-        return f"agents={self.agent_count},fault={self.fault_preset},map={w}x{h}"
+        return f"agents={self.agent_count},fault={self.name or self.fault_preset},map={w}x{h}"
+
+    @property
+    def condition(self) -> Condition:
+        return Condition(self.name or self.fault_preset, self.fault_preset, self.fault_json, self.comm_preset, self.comm_json)
 
 
-def build_grid(agent_counts: List[int], fault_presets: List[str], map_tiles: List[Tuple[int, int]]) -> List[GridCell]:
+def build_grid(agent_counts: List[int], fault_presets: List[str], map_tiles: List[Tuple[int, int]],
+               conditions: Optional[List[Condition]] = None) -> List[GridCell]:
+    """The (agent count x fault axis x map size) cross product. The fault axis is ``conditions`` when given, otherwise
+    the plain ``fault_presets``."""
+    if conditions:
+        return [GridCell(a, c.fault_preset, m, c.name, c.fault_json, c.comm_preset, c.comm_json)
+                for a in agent_counts for c in conditions for m in map_tiles]
     return [GridCell(a, f, m) for a in agent_counts for f in fault_presets for m in map_tiles]
 
 
@@ -124,15 +196,28 @@ def expected_fault_events_nominal(agent_count: int, max_episode_steps: int, faul
     return agent_count * max_episode_steps * (cfg.shutdown_rate + cfg.actuator_rate)
 
 
+def fault_rate_per_agent_step(fault) -> float:
+    """``shutdown_rate + actuator_rate`` of a resolved FaultConfig (0 without faults; hazard_growth ignored)."""
+    if fault is None or not fault.enabled:
+        return 0.0
+    return float(fault.shutdown_rate + fault.actuator_rate)
+
+
 # --------------------------------------------------------------------------------------------------------- one episode
 def run_episode(
     cell: GridCell, seed: int, policy: str, checkpoint_raw: Any, checkpoint_meta: Dict[str, object],
     base_cfg: PPOConfig, device: torch.device, execution_mode: str,
 ) -> Dict[str, Any]:
     height, width = tiled_shape(cell.map_tiles)
-    cfg = PPOConfig(**{**vars(base_cfg), "num_agents": cell.agent_count, "map_tiles_x": cell.map_tiles[0],
-                        "map_tiles_y": cell.map_tiles[1], "map_width": width, "map_height": height,
-                        "fault_preset": cell.fault_preset, "execution_mode": execution_mode, "seed": seed})
+    # the fault axis is set explicitly (fault_json included), so a checkpoint trained with a fault_json is evaluated in
+    # a "none" cell without its training faults; communication stays the checkpoint's unless the condition sets it
+    overrides = {"num_agents": cell.agent_count, "map_tiles_x": cell.map_tiles[0], "map_tiles_y": cell.map_tiles[1],
+                 "map_width": width, "map_height": height, "fault_preset": cell.fault_preset,
+                 "fault_json": cell.fault_json, "execution_mode": execution_mode, "seed": seed}
+    if cell.comm_preset is not None:
+        overrides.update(comm_preset=cell.comm_preset, comm_json=cell.comm_json)
+    cfg = PPOConfig(**{**vars(base_cfg), **overrides})
+    fault_config, _ = _resolve_fault_comm(cfg, cell.condition)
     env = make_env_from_cfg(cfg)
     env.track_scaling_terms = True  # cheap (a few float64[N] arrays/step); lets us verify cross-N team-sum
     # invariance of the scaling-eligible terms directly (docs/large_scale/SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md
@@ -152,6 +237,8 @@ def run_episode(
     steps = 0
     invalid_goals_total = 0
     scaling_term_sums = {term: 0.0 for term in TEAM_SCALING_ELIGIBLE_TERMS}
+    comm_components: List[float] = []
+    comm_largest: List[float] = []
 
     while True:
         action_flat = select_actions(policy, env, obs, info, rng, model, device, stochastic=False)
@@ -170,6 +257,10 @@ def run_episode(
             scaling_term_sums[term] += float(value)
         for ev in info.get("fault_events", []):
             fault_events.append({"step": ev["step"], "agent_id": ev["agent_id"], "kind": str(ev["kind"]), "cause": ev["cause"]})
+        comm = info.get("comm")
+        if comm:
+            comm_components.append(float(comm["num_components"]))
+            comm_largest.append(float(comm["largest_fraction"]))
         end_positions = [(int(p[0]), int(p[1])) for p in env.agent_positions]
         for a in range(n):
             start, end = start_positions[a], end_positions[a]
@@ -187,10 +278,19 @@ def run_episode(
     outcome = "success" if terminated else ("fleet_lost" if fleet_lost else "truncated_horizon")
     status_fraction = (status_counts / max(steps, 1)).tolist()
 
+    rate = fault_rate_per_agent_step(fault_config)
     return {
         "cell": cell.key,
         "agent_count": cell.agent_count,
+        "condition": cell.name or cell.fault_preset,
         "fault_preset": cell.fault_preset,
+        "fault_json": cell.fault_json,
+        "comm_preset": cfg.comm_preset,
+        "comm_json": cfg.comm_json,
+        "faults_enabled": bool(fault_config is not None and fault_config.enabled),
+        "fault_rate_per_agent_step": rate,
+        "comm_components_mean": float(np.mean(comm_components)) if comm_components else None,
+        "comm_largest_fraction_mean": float(np.mean(comm_largest)) if comm_largest else None,
         "map_tiles": f"{cell.map_tiles[0]}x{cell.map_tiles[1]}",
         "seed": seed,
         "policy": policy,
@@ -207,7 +307,9 @@ def run_episode(
         "agent_travel_cells_approx": travel_cells.tolist(),
         "path_after_reconstruction_failed": reconstruction_failed.tolist(),
         "agent_status_fraction": status_fraction,
-        "expected_fault_events_nominal": expected_fault_events_nominal(cell.agent_count, cfg.max_episode_steps, cell.fault_preset),
+        # N x (this episode's steps) x (shutdown_rate + actuator_rate of the resolved config, fault_json included):
+        # the old N x max_episode_steps overstated it several-fold when episodes end early (64 robots: ~18 of 120)
+        "expected_fault_events_nominal": cell.agent_count * steps * rate,
         "observed_fault_events": fault_events,
         "scaling_term_sums": scaling_term_sums,
         # episodes terminate as soon as coverage hits target_coverage, and that happens in far fewer steps at higher
@@ -246,13 +348,26 @@ def aggregate_cell(cell_key: str, episodes: List[Dict[str, Any]], seeds_per_cell
         },
     }
     fault_preset = episodes[0]["fault_preset"]
-    expected_total = episodes[0]["expected_fault_events_nominal"] * seeds_per_cell
+    expected_total = statistics.fmean(e["expected_fault_events_nominal"] for e in episodes) * seeds_per_cell
+    observed_total = sum(len(e.get("observed_fault_events", ())) for e in episodes)
     entry["expected_fault_events_total_nominal"] = expected_total
-    # "collision" has no shutdown_rate/actuator_rate at all (it fires from impact_threshold instead), so the nominal
-    # rate-based formula is always 0 for it -- that is not evidence of being underpowered, just a formula mismatch;
-    # exempt it the same way "none" is exempt. "mixed" has real nonzero rates on top of collision_breakdown, so it
-    # keeps the flag (still an incomplete count, but not always-zero).
-    entry["underpowered"] = fault_preset not in ("none", "collision") and expected_total < UNDERPOWERED_THRESHOLD
+    entry["observed_fault_events_total"] = observed_total
+    for key in ("comm_components_mean", "comm_largest_fraction_mean"):
+        values = [e[key] for e in episodes if e.get(key) is not None]
+        if values:
+            entry[key] = statistics.fmean(values)
+    rate = episodes[0].get("fault_rate_per_agent_step")
+    if rate is None:
+        # records without the resolved config (older episodes.jsonl): the original preset-name rule. "collision" has no
+        # shutdown_rate/actuator_rate, so the rate formula is always 0 for it and it is exempt like "none".
+        entry["underpowered"] = fault_preset not in ("none", "collision") and expected_total < UNDERPOWERED_THRESHOLD
+    elif not episodes[0].get("faults_enabled", False):
+        entry["underpowered"] = False
+    elif rate > 0.0:
+        entry["underpowered"] = expected_total < UNDERPOWERED_THRESHOLD
+    else:
+        # collision breakdown / wear / schedule only: the rate formula cannot represent them, count what happened
+        entry["underpowered"] = observed_total < UNDERPOWERED_THRESHOLD
     cov_mean = entry["coverage"]["mean"]
     cv = (entry["coverage"]["std"] / cov_mean) if cov_mean > 0 else 0.0
     entry["high_variance"] = cv > HIGH_VARIANCE_CV
@@ -265,7 +380,11 @@ def write_summary_csv(summary: List[Dict[str, Any]], path: Path) -> None:
     rows = []
     for entry in summary:
         row = {"cell": entry["cell"], "n_episodes": entry["n_episodes"], "underpowered": entry["underpowered"],
-               "high_variance": entry["high_variance"]}
+               "high_variance": entry["high_variance"],
+               "expected_fault_events_total_nominal": entry.get("expected_fault_events_total_nominal"),
+               "observed_fault_events_total": entry.get("observed_fault_events_total"),
+               "comm_components_mean": entry.get("comm_components_mean"),
+               "comm_largest_fraction_mean": entry.get("comm_largest_fraction_mean")}
         for metric in ("coverage", "episode_reward", "steps", "invalid_goals", "collisions", "travel_cells_avg"):
             for stat, value in entry[metric].items():
                 row[f"{metric}_{stat}"] = value
@@ -291,6 +410,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--checkpoint", default="best", help="'best'/'last' or an explicit path (policy=trained only)")
     parser.add_argument("--agent-counts", default="4,16,64")
     parser.add_argument("--fault-presets", default="none,shutdown_light,actuator_light")
+    parser.add_argument("--conditions", default=None,
+                        help='named fault/comm conditions replacing --fault-presets: a JSON object (inline or a .json '
+                             'path) {"name": {"fault_preset": ..., "fault_json": {...}, "comm_preset": ..., '
+                             '"comm_json": {...}}}; every key optional (fault_preset defaults to "none", comm to the '
+                             "checkpoint's own)")
     parser.add_argument("--map-tiles", default="1x1,3x3,5x5")
     parser.add_argument("--seeds-per-cell", type=int, default=10)
     parser.add_argument("--seed-base", type=int, default=0)
@@ -310,8 +434,9 @@ def main(argv: Optional[List[str]] = None) -> None:
         raise ValueError(f"--seeds-per-cell must be a positive integer, got {args.seeds_per_cell}")
     agent_counts = _parse_int_list(args.agent_counts, "--agent-counts")
     fault_presets = _parse_fault_presets(args.fault_presets)
+    conditions = _parse_conditions(args.conditions) if args.conditions else None
     map_tiles = _parse_map_tiles(args.map_tiles)
-    grid = build_grid(agent_counts, fault_presets, map_tiles)
+    grid = build_grid(agent_counts, fault_presets, map_tiles, conditions)
 
     device = torch.device("cuda" if (not args.no_cuda and torch.cuda.is_available()) else "cpu")
     checkpoint_raw: Any = None
@@ -338,7 +463,8 @@ def main(argv: Optional[List[str]] = None) -> None:
         commit = None
     grid_meta = {
         "policy": args.policy, "checkpoint": str(resolved_checkpoint) if resolved_checkpoint else None,
-        "agent_counts": agent_counts, "fault_presets": fault_presets,
+        "agent_counts": agent_counts, "fault_presets": None if conditions else fault_presets,
+        "conditions": [vars(c) for c in conditions] if conditions else None,
         "map_tiles": [f"{tx}x{ty}" for tx, ty in map_tiles], "seeds_per_cell": args.seeds_per_cell,
         "seed_base": args.seed_base, "execution_mode": args.execution_mode, "n_cells": len(grid),
         "git_commit": commit, "started_at": datetime.now().isoformat(),

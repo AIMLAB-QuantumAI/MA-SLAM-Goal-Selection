@@ -23,6 +23,7 @@ import train
 from env import MultiAgentExplorationEnv
 from model import MARLActorCriticMasked
 from run_naming import run_name_for
+from sim2d.faults import FaultConfig
 from train import PPOConfig, RolloutBuffer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -1070,6 +1071,34 @@ def test_collision_breakdown_keeps_the_decision_that_was_executed():
     assert before.tolist() == [True, True, True]                                  # the input is not modified
 
 
+def test_wear_escalation_keeps_the_decision_that_was_executed():
+    """Wear escalates while or after the move (robot-robot contact "agent", wall contact "wall"): the decision was
+    executed and rewarded, so the sample stays in, like a collision breakdown. Unknown causes stay conservative."""
+    before = np.array([True, True, True, True])
+    wear = {"fault_events": [{"agent_index": 0, "kind": "ACTUATOR_FAILED", "cause": "agent"},
+                             {"agent_index": 1, "kind": "SHUTDOWN", "cause": "wall"}]}
+    assert train.acting_mask(before, wear).tolist() == [True, True, True, True]
+    manual = {"fault_events": [{"agent_index": 2, "kind": "SHUTDOWN", "cause": "manual"},
+                               {"agent_index": 3, "kind": "SHUTDOWN", "cause": "something_new"}]}
+    assert train.acting_mask(before, manual).tolist() == [True, True, False, False]
+    assert train.POST_MOVE_FAULT_CAUSES == frozenset({"collision", "wall", "agent"})
+
+
+def test_fault_event_counting_and_cap():
+    counts = {}
+    train.count_fault_events(counts, {"fault_events": [{"cause": "random", "kind": "SHUTDOWN"},
+                                                       {"cause": "random", "kind": "SHUTDOWN"},
+                                                       {"cause": "agent", "kind": "ACTUATOR_FAILED"}]})
+    train.count_fault_events(counts, {})
+    assert counts == {"random/SHUTDOWN": 2, "agent/ACTUATOR_FAILED": 1}
+    assert train.format_fault_counts(counts) == "agent/ACTUATOR_FAILED 1, random/SHUTDOWN 2"
+    assert train.format_fault_counts({}) == "none"
+    assert train.fault_cap(None, 16) is None
+    assert train.fault_cap(FaultConfig(enabled=True, max_failed_fraction=0.5), 16) == 8
+    assert train.fault_cap(FaultConfig(enabled=True, max_failed_fraction=0.25), 16) == 4
+    assert train.fault_cap(FaultConfig(enabled=False), 16) is None
+
+
 def test_evaluate_uses_aux_and_the_action_width_of_the_environment():
     cfg = PPOConfig(num_agents=3, obs_mode="local", local_window=17, aux_obs=True, knn_k=4, hidden_dim=16, cuda=False,
                     max_episode_steps=5, num_eval_episodes=2, neighbor_obs="knn")
@@ -1080,6 +1109,11 @@ def test_evaluate_uses_aux_and_the_action_width_of_the_environment():
     assert set(stats) == {"reward", "coverage", "steps", "invalid_goals", "collisions"}
     assert all(math.isfinite(v) for v in stats.values()) and stats["steps"] == 5.0
     assert model.training                                                        # evaluate restores train mode
+    extra = {}
+    again = train.evaluate(env, model, cfg, CPU, extra=extra)
+    assert again == stats                                                        # the extra view changes nothing
+    assert extra["fault_events"] == {} and extra["non_active_end"] == [0, 0]
+    assert sum(extra["outcomes"].values()) == 2 and "comm_components" not in extra
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -1168,6 +1202,7 @@ def test_smoke_default_legacy_configuration(tmp_path, monkeypatch):
     assert "aux_dim=0" in log and "50x30 cells" in log and "execution     : grid" in log
     model = _check_checkpoint(tmp_path, cfg, aux_dim=0, size=(50, 30))
     assert model.aux_dim == 0
+    assert not (run / "fault_metrics.jsonl").exists() and "Faults |" not in log and "EvalFaults" not in log
     assert _repo_state((name,)) == before and before[0] == []                   # nothing was written into the repository
 
 
@@ -1222,6 +1257,19 @@ def test_smoke_extended_configuration(tmp_path, monkeypatch):
     assert active.shape == (4, 16) and not active[1:, 2].any() and not active[2:, 5].any()   # the two scheduled faults
     assert 0.0 < updates[0][3]["active_frac"] < 1.0
     assert all(math.isfinite(v) for _, _, _, stats in updates for v in stats.values())
+    # faults and communication are on, so fault_metrics.jsonl records every update and every evaluation
+    fault_rows = [json.loads(line) for line in (run / "fault_metrics.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [r["mode"] for r in fault_rows] == ["train", "eval", "train", "eval"]
+    first = fault_rows[0]
+    assert first["fault_events"].get("scheduled/SHUTDOWN") == 1 and first["fault_events"].get("scheduled/ACTUATOR_FAILED") == 1
+    assert first["active_frac"] == updates[0][3]["active_frac"]
+    assert first["comm_components"] >= 1.0 and 0.0 < first["comm_largest_fraction"] <= 1.0
+    evals = [r for r in fault_rows if r["mode"] == "eval"]
+    for row in evals:
+        assert row["episodes"] == 1 and sum(row["outcomes"].values()) == 1 and len(row["non_active_end"]) == 1
+        assert row["fault_cap"] == 4 and row["cap_reached_episodes"] in (0, 1)   # mixed: max_failed_fraction 0.25 of 16
+        assert row["non_active_end"][0] >= 1                                     # the scheduled shutdown at step 1
+    assert log.count("EvalFaults | Upd") == 2
     assert _repo_state((name,)) == before and before[0] == []
 
 

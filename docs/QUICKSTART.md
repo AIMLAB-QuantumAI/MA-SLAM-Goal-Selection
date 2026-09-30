@@ -156,6 +156,7 @@ Numba로 만든 2D 격자 세계에서 로봇 여러 대(1~128대, 기본 4대)�
 | `runs/<run-name>_<시각>/train.log` | 사람이 읽는 로그(5 update마다 한 줄, 평가 결과 포함) |
 | `runs/.../config.json` | 그 실행의 `PPOConfig` 전체(JSON) |
 | `runs/.../metrics.csv`, `metrics.jsonl` | update마다 `train` 행, 평가 때마다 `eval` 행(reward, coverage, invalid_goals, collisions, policy/value loss, entropy, approx_kl 등) |
+| `runs/.../fault_metrics.jsonl` | 고장이나 통신이 켜진 run에만 생긴다. update마다 rollout의 원인·종류별 고장 수(`"random/SHUTDOWN"` 같은 키), PPO에 쓰인 샘플 비율(`active_frac`), 통신 성분 수. 평가 때마다 에피소드당 고장 수, 결과(성공/fleet_lost/시간 초과), 끝날 때 비활성 로봇 수, 고장 상한에 닿은 에피소드 수. 같은 내용이 `train.log`에 `Faults |`(5 update마다)와 `EvalFaults |` 줄로도 남는다. `metrics.csv`의 열은 바뀌지 않는다 |
 | `logs/<이름>/train.log` | 같은 로그의 사본. `<이름>`은 `run_naming.py`의 공용 이름 `<YYYYMMDD>_<HHMMSS>_<가로>x<세로>_<N>agents[_<run 이름>]`으로, 같은 학습의 `model/<이름>/`(보관 체크포인트)·`outputs/<이름>/`(노트북 02 그림·표)와 같다. 맨 앞이 학습 시작 시각이라 세 폴더 모두 이름순 = 학습 순서 |
 | `checkpoints/best_masked_ippo_frontier.pth` | 평가 커버리지가 가장 좋았던 모델(고정 파일명) |
 | `checkpoints/last_masked_ippo_frontier.pth` | 학습이 끝까지 돈 뒤의 마지막 모델(고정 파일명) |
@@ -296,6 +297,7 @@ CLI에는 `--grid`/`--run-name`/`--out-dir`/`--python` 네 옵션만 있다. 노
 | `--checkpoint PATH\|best\|last` | `best` | `trained`일 때 불러올 모델(`best`/`last` 축약, 또는 명시적 경로) |
 | `--agent-counts N,N,...` | `4,16,64` | 그리드의 에이전트 수 축(쉼표로 구분한 양의 정수 목록) |
 | `--fault-presets NAME,...` | `none,shutdown_light,actuator_light` | 그리드의 고장 프리셋 축. `none`, `shutdown_light`, `actuator_light`, `collision`, `mixed` 중에서 고른다 |
+| `--conditions JSON\|PATH` | (지정 안 함) | `--fault-presets` 대신 쓰는 이름 붙은 조건 목록. `{"이름": {"fault_preset": ..., "fault_json": {...}, "comm_preset": ..., "comm_json": {...}}}` 형식의 JSON 문자열이나 `.json` 파일 경로. 각 키는 생략할 수 있다(고장 기본 `none`, 통신은 체크포인트 설정 유지). `fault_json`/`comm_json`은 `train.py`의 `--fault-json`/`--comm-json`과 같은 방식으로 프리셋 위에 덮어쓴다 |
 | `--map-tiles WxH,...` | `1x1,3x3,5x5` | 그리드의 지도 크기 축(타일 그리드, 예: `5x5`) |
 | `--seeds-per-cell N` | 10 | 그리드 칸마다 돌릴 시드 개수(`--seed-base`부터 연속 정수로 N개) |
 | `--seed-base N` | 0 | 시드 시작값 |
@@ -311,8 +313,8 @@ CLI에는 `--grid`/`--run-name`/`--out-dir`/`--python` 네 옵션만 있다. 노
 | 파일 | 내용 |
 | --- | --- |
 | `grid.json` | 그리드 정의(에이전트 수·고장 프리셋·지도 크기 목록), 칸당 시드 수, 정책/체크포인트, `execution_mode`, 실행 당시 git 커밋 해시(`git rev-parse HEAD`, 실패하면 `null`), 시작 시각 |
-| `episodes.jsonl` | (칸, 시드) 조합마다 한 줄씩, 원본 에피소드 지표. `steps`, `episode_reward`, `final_coverage`, `total_invalid_goals`, `total_collisions`, `collision_counts`(wall/agent/dynamic), `outcome`(success/fleet_lost/truncated_horizon), `agent_travel_cells_approx`, `agent_status_fraction`, `expected_fault_events_nominal`, `observed_fault_events` 등에 더해 **`scaling_term_sums`**를 포함한다. 이는 `env.TEAM_SCALING_ELIGIBLE_TERMS`(`success_bonus`, `frontier_utility_coef`, `progress_coef`, `social_margin_bonus`)에 대해 에피소드 동안 누적한, 팀 스케일이 이미 적용된 팀 합계다(`env.py`의 `track_scaling_terms` 계측). `mean(rewards)`만으로는 볼 수 없는 "에이전트 수가 늘어도 팀 보상 총합이 선형으로 스케일하는지" 점검(`--agent-counts` 스윕으로 확인하는 cross-N invariance 체크)이 이 필드의 목적이다. 스텝 수로 나눈 `scaling_term_sums_per_step`도 같이 기록되는데, 에이전트 수가 많을수록 목표 커버리지 도달이 빨라 에피소드 길이 자체가 짧아지는 효과를 통제하기 위해서다 |
-| `summary.json` | 칸별로 하나씩. `coverage`, `episode_reward`, `steps`, `invalid_goals`, `collisions`, `travel_cells_avg`, `scaling_term_sums`, `scaling_term_sums_per_step`의 평균/표준편차/최솟값/최댓값, `outcomes` 카운트, `expected_fault_events_total_nominal`, 그리고 `underpowered`/`high_variance` 플래그. `underpowered`는 고장 프리셋이 `none`도 `collision`도 아니면서 칸 전체의 기대 고장 이벤트 수(나이브 근사: `agent_count x max_episode_steps x (shutdown_rate + actuator_rate) x seeds_per_cell`)가 5.0 미만일 때 켜진다. `high_variance`는 커버리지의 변동계수(표준편차/평균)가 0.15를 넘을 때 켜진다 |
+| `episodes.jsonl` | (칸, 시드) 조합마다 한 줄씩, 원본 에피소드 지표. `steps`, `episode_reward`, `final_coverage`, `total_invalid_goals`, `total_collisions`, `collision_counts`(wall/agent/dynamic), `outcome`(success/fleet_lost/truncated_horizon), `agent_travel_cells_approx`, `agent_status_fraction`, `condition`(조건 이름), `fault_json`, `comm_preset`, `faults_enabled`, `fault_rate_per_agent_step`, `comm_components_mean`, `expected_fault_events_nominal`(이 에피소드의 실제 스텝 수 기준), `observed_fault_events` 등에 더해 **`scaling_term_sums`**를 포함한다. 이는 `env.TEAM_SCALING_ELIGIBLE_TERMS`(`success_bonus`, `frontier_utility_coef`, `progress_coef`, `social_margin_bonus`)에 대해 에피소드 동안 누적한, 팀 스케일이 이미 적용된 팀 합계다(`env.py`의 `track_scaling_terms` 계측). `mean(rewards)`만으로는 볼 수 없는 "에이전트 수가 늘어도 팀 보상 총합이 선형으로 스케일하는지" 점검(`--agent-counts` 스윕으로 확인하는 cross-N invariance 체크)이 이 필드의 목적이다. 스텝 수로 나눈 `scaling_term_sums_per_step`도 같이 기록되는데, 에이전트 수가 많을수록 목표 커버리지 도달이 빨라 에피소드 길이 자체가 짧아지는 효과를 통제하기 위해서다 |
+| `summary.json` | 칸별로 하나씩. `coverage`, `episode_reward`, `steps`, `invalid_goals`, `collisions`, `travel_cells_avg`, `scaling_term_sums`, `scaling_term_sums_per_step`의 평균/표준편차/최솟값/최댓값, `outcomes` 카운트, `expected_fault_events_total_nominal`, `observed_fault_events_total`, 그리고 `underpowered`/`high_variance` 플래그. `underpowered`는 고장이 켜진 칸에서만 켜진다. 무작위 고장 확률이 있으면 기대 건수(`agent_count x 실제 에피소드 스텝 x (shutdown_rate + actuator_rate)`의 평균 x `seeds_per_cell`, `fault_json` 반영)가, 확률 없이 충돌 고장·마모·결정적 주입만 있으면 관측된 고장 수가 5.0 미만일 때 켜진다. 2026-09-30 이전에는 실제 스텝 대신 `max_episode_steps`를 써서 에피소드가 일찍 끝나는 64대에서 기대 건수를 약 6.7배 크게 봤다. `high_variance`는 커버리지의 변동계수(표준편차/평균)가 0.15를 넘을 때 켜진다 |
 | `summary.csv` | `summary.json`을 표로 펼친 것(표준 라이브러리 `csv`만 사용, pandas 없음) |
 
 ### 3.7 명령
@@ -320,6 +322,8 @@ CLI에는 `--grid`/`--run-name`/`--out-dir`/`--python` 네 옵션만 있다. 노
 ```powershell
 # 정책 문서의 기본 예시 그대로: 에이전트 4/16/64대 x 고장 3종 x 지도 3종, 칸마다 시드 10개     [옵션] (스크립트 자체 예시, 실행 확인 안 함)
 & $RPY scripts\compare_episodes.py --checkpoint best --agent-counts 4,16,64 --fault-presets none,shutdown_light,actuator_light --map-tiles 1x1,3x3,5x5 --seeds-per-cell 10
+# 이름 붙은 고장/통신 조건으로 평가(학습 중 평가 시드와 겹치지 않게 --seed-base 20000)
+& $RPY scripts\compare_episodes.py --checkpoint model\<이름>\last_masked_ippo_frontier.pth --agent-counts 16 --map-tiles 5x5 --seeds-per-cell 20 --seed-base 20000 --conditions docs\large_scale\conditions_fault_screen.json
 ```
 
 ---

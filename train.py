@@ -242,6 +242,44 @@ class MetricWriter:
         self._jsonl_file.close()
 
 
+class FaultMetricsWriter:
+    """``fault_metrics.jsonl`` next to ``metrics.csv``, written only for runs with faults or communication enabled.
+
+    One line per training update (fault events of the rollout by ``cause/kind``, the share of (step, agent) samples PPO
+    trained on, communication components) and one per evaluation (fault events per episode, outcomes, inactive robots at
+    the end, episodes that reached the fault cap). ``metrics.csv`` keeps its original columns.
+    """
+
+    def __init__(self, run_dir: str):
+        self.path = Path(run_dir) / "fault_metrics.jsonl"
+        self._file = self.path.open("w", encoding="utf-8")
+
+    def write(self, row: Dict[str, object]) -> None:
+        self._file.write(json.dumps(row, ensure_ascii=False) + "\n")
+        self._file.flush()
+
+    def close(self) -> None:
+        self._file.close()
+
+
+def count_fault_events(counts: Dict[str, int], info: Mapping[str, Any]) -> None:
+    """Add ``info["fault_events"]`` to ``counts`` under ``"<cause>/<kind>"`` keys (e.g. ``"random/ACTUATOR_FAILED"``)."""
+    for event in info.get("fault_events", ()):
+        key = f"{event.get('cause', '?')}/{event.get('kind', '?')}"
+        counts[key] = counts.get(key, 0) + 1
+
+
+def format_fault_counts(counts: Mapping[str, float], digits: int = 0) -> str:
+    return ", ".join(f"{key} {value:.{digits}f}" for key, value in sorted(counts.items())) or "none"
+
+
+def fault_cap(fault: Optional[FaultConfig], num_agents: int) -> Optional[int]:
+    """Robots the random/collision/wear faults may take down together (``max_failed_fraction``), or None without faults."""
+    if fault is None or not fault.enabled:
+        return None
+    return int(np.floor(fault.max_failed_fraction * num_agents))
+
+
 def set_seed(seed: int) -> None:
     random.seed(seed)
     np.random.seed(seed)
@@ -537,16 +575,23 @@ def _fault_agent_index(event: Mapping[str, Any]) -> int:
     return parse_agent_id(str(event["agent_id"]))
 
 
+# Fault causes raised while or after the decision was carried out: a collision breakdown, and wear escalation from wall
+# ("wall") or robot-robot ("agent") contacts. Every other cause (random, scheduled, manual) fires at the start of the step.
+POST_MOVE_FAULT_CAUSES = frozenset({"collision", "wall", "agent"})
+
+
 def acting_mask(active_before: np.ndarray, next_info: Mapping[str, Any]) -> np.ndarray:
     """Which agents' decisions the environment actually executed in a step (``bool[N]``).
 
     ``active_before`` is ``info["agent_active"]`` of the observation the agent acted on. An agent that a scheduled, random
     or manual fault took down at the start of the step had its action ignored and earned nothing, so it is not a sample of
-    its policy; a collision breakdown happens after the move, the decision was executed and stays in.
+    its policy. A collision breakdown or a wear escalation happens during or after the move: the decision was executed,
+    earned its reward and stays in (the agent is inactive from the next step on, which ``compute_gae`` treats as terminal).
+    An unknown cause is treated as start-of-step, the conservative choice.
     """
     acted = np.array(active_before, dtype=bool, copy=True)
     for event in next_info.get("fault_events", ()):
-        if event.get("cause") != "collision":
+        if event.get("cause") not in POST_MOVE_FAULT_CAUSES:
             acted[_fault_agent_index(event)] = False
     return acted
 
@@ -692,10 +737,21 @@ def ppo_update(model, optimizer, buffer: RolloutBuffer, advantages, returns, cfg
     }
 
 
-def evaluate(env: MultiAgentExplorationEnv, model: MARLActorCriticMasked, cfg: PPOConfig, device: torch.device):
+def evaluate(env: MultiAgentExplorationEnv, model: MARLActorCriticMasked, cfg: PPOConfig, device: torch.device,
+             extra: Optional[Dict[str, Any]] = None):
+    """Greedy evaluation over ``cfg.num_eval_episodes`` fixed seeds. Returns the mean reward / coverage / steps /
+    invalid goals / collisions. When ``extra`` is a dict it is filled with the fault and communication view of the same
+    episodes: ``fault_events`` (total per ``cause/kind``), ``outcomes`` (success / fleet_lost / truncated counts),
+    ``non_active_end`` (inactive robots at each episode's end) and ``comm_components`` / ``comm_largest_fraction`` (means
+    over the evaluated steps, only when ``info["comm"]`` is reported)."""
     model.eval()
     use_aux = getattr(model, "aux_dim", 0) > 0
     rewards_all, coverages, steps_all, invalids, collisions = [], [], [], [], []
+    fault_events: Dict[str, int] = {}
+    outcomes = {"success": 0, "fleet_lost": 0, "truncated": 0}
+    non_active_end: List[int] = []
+    comm_components: List[float] = []
+    comm_largest: List[float] = []
     with torch.no_grad():
         for ep in range(cfg.num_eval_episodes):
             obs, info = env.reset(seed=cfg.seed + 10_000 + ep)
@@ -703,6 +759,7 @@ def evaluate(env: MultiAgentExplorationEnv, model: MARLActorCriticMasked, cfg: P
             aux = info.get("aux") if use_aux else None
             total_reward, total_invalid, total_collisions = 0.0, 0, 0
             final_coverage = float(info["coverage"])
+            terminated = False
             for step in range(cfg.max_episode_steps):
                 obs_t = torch.as_tensor(obs, dtype=torch.float32, device=device)
                 mask_t = torch.as_tensor(mask, dtype=torch.bool, device=device)
@@ -718,6 +775,12 @@ def evaluate(env: MultiAgentExplorationEnv, model: MARLActorCriticMasked, cfg: P
                 total_invalid += int(info["invalid_goals"])
                 total_collisions += int(info["collisions"])
                 final_coverage = float(info["coverage"])
+                if extra is not None:
+                    count_fault_events(fault_events, info)
+                    comm = info.get("comm")
+                    if comm:
+                        comm_components.append(float(comm["num_components"]))
+                        comm_largest.append(float(comm["largest_fraction"]))
                 if terminated or truncated:
                     break
             rewards_all.append(total_reward)
@@ -725,7 +788,17 @@ def evaluate(env: MultiAgentExplorationEnv, model: MARLActorCriticMasked, cfg: P
             steps_all.append(step + 1)
             invalids.append(total_invalid)
             collisions.append(total_collisions)
+            if extra is not None:
+                outcome = "success" if terminated else ("fleet_lost" if info.get("fleet_lost", False) else "truncated")
+                outcomes[outcome] += 1
+                counts = info.get("fault_counts", {})
+                non_active_end.append(int(env.num_agents - int(counts.get("ACTIVE", env.num_agents))))
     model.train()
+    if extra is not None:
+        extra.update({"fault_events": fault_events, "outcomes": outcomes, "non_active_end": non_active_end})
+        if comm_components:
+            extra.update({"comm_components": float(np.mean(comm_components)),
+                          "comm_largest_fraction": float(np.mean(comm_largest))})
     if not rewards_all:  # num_eval_episodes = 0
         return {"reward": 0.0, "coverage": 0.0, "steps": 0.0, "invalid_goals": 0.0, "collisions": 0.0}
     return {
@@ -741,6 +814,10 @@ def train(cfg: PPOConfig) -> None:
     memory = validate_config(cfg)  # before any directory or log file is created
     logger, run_dir = setup_logging(cfg.run_name, cfg)
     metrics = MetricWriter(run_dir, cfg)
+    _, fault_config, comm_config = _env_configs(cfg, warn=False)
+    fault_metrics = (FaultMetricsWriter(run_dir)
+                     if (fault_config is not None and fault_config.enabled) or comm_config.enabled else None)
+    cap = fault_cap(fault_config, cfg.num_agents)
     try:
         set_seed(cfg.seed)
         device = torch.device("cuda" if cfg.cuda and torch.cuda.is_available() else "cpu")
@@ -767,6 +844,9 @@ def train(cfg: PPOConfig) -> None:
         for update in range(1, cfg.total_updates + 1):
             buffer = RolloutBuffer()
             rollout_invalids = rollout_collisions = rollout_new_free = 0
+            rollout_faults: Dict[str, int] = {}
+            rollout_comm_components: List[float] = []
+            rollout_comm_largest: List[float] = []
             for _ in range(cfg.rollout_steps):
                 actions, log_probs, values = select_actions(model, obs, mask, device, aux)
                 next_obs, rewards, terminated, truncated, next_info = env.step(flat_to_xy(actions, env.action_width))
@@ -776,6 +856,12 @@ def train(cfg: PPOConfig) -> None:
                 rollout_invalids += int(next_info["invalid_goals"])
                 rollout_collisions += int(next_info["collisions"])
                 rollout_new_free += int(next_info["new_free"])
+                if fault_metrics is not None:
+                    count_fault_events(rollout_faults, next_info)
+                    comm = next_info.get("comm")
+                    if comm:
+                        rollout_comm_components.append(float(comm["num_components"]))
+                        rollout_comm_largest.append(float(comm["largest_fraction"]))
                 if done:
                     running_rewards.append(current_ep_reward)
                     running_coverages.append(float(next_info["coverage"]))
@@ -824,6 +910,14 @@ def train(cfg: PPOConfig) -> None:
                 "best_eval_reward": best_eval_reward,
             })
 
+            comm_row: Dict[str, float] = {}
+            if rollout_comm_components:
+                comm_row = {"comm_components": float(np.mean(rollout_comm_components)),
+                            "comm_largest_fraction": float(np.mean(rollout_comm_largest))}
+            if fault_metrics is not None:
+                fault_metrics.write({"mode": "train", "update": update, "fault_events": rollout_faults,
+                                     "active_frac": stats["active_frac"], **comm_row})
+
             if update % 5 == 0:
                 logger.info(
                     "Train | Upd %4d/%4d | epR %.2f | cov %.3f | newFree %3d | invalid %2d | coll %2d | pi %.4f | vf %.4f | ent %.3f | kl %.4f | clip %.3f | lr %.2e | act %.2f",
@@ -831,13 +925,36 @@ def train(cfg: PPOConfig) -> None:
                     stats["policy_loss"], stats["value_loss"], stats["entropy"], stats["approx_kl"], stats["clip_frac"], stats["lr"],
                     stats["active_frac"],
                 )
+                if fault_metrics is not None:
+                    logger.info(
+                        "Faults | Upd %4d | events %s | act %.3f%s", update, format_fault_counts(rollout_faults),
+                        stats["active_frac"],
+                        (f" | comm components {comm_row['comm_components']:.1f} largest {comm_row['comm_largest_fraction']:.2f}"
+                         if comm_row else ""),
+                    )
 
             if update % cfg.eval_interval == 0:
-                eval_stats = evaluate(eval_env, model, cfg, device)
+                eval_extra: Optional[Dict[str, Any]] = {} if fault_metrics is not None else None
+                eval_stats = evaluate(eval_env, model, cfg, device, extra=eval_extra)
                 logger.info(
                     "Eval  | Upd %4d | reward %.2f | coverage %.3f | steps %.1f | invalid %.1f | coll %.1f",
                     update, eval_stats["reward"], eval_stats["coverage"], eval_stats["steps"], eval_stats["invalid_goals"], eval_stats["collisions"],
                 )
+                if fault_metrics is not None and eval_extra is not None:
+                    n_eval = max(1, cfg.num_eval_episodes)
+                    per_episode = {key: value / n_eval for key, value in eval_extra["fault_events"].items()}
+                    non_active = eval_extra["non_active_end"]
+                    cap_reached = sum(1 for k in non_active if cap is not None and cap > 0 and k >= cap)
+                    fault_metrics.write({"mode": "eval", "update": update, "episodes": cfg.num_eval_episodes,
+                                         "fault_events_per_episode": per_episode, "outcomes": eval_extra["outcomes"],
+                                         "non_active_end": non_active, "fault_cap": cap, "cap_reached_episodes": cap_reached,
+                                         **{k: eval_extra[k] for k in ("comm_components", "comm_largest_fraction") if k in eval_extra}})
+                    logger.info(
+                        "EvalFaults | Upd %4d | faults/ep %.2f (%s) | success %d/%d | fleet_lost %d | non_active_end %.2f | cap_reached %d",
+                        update, sum(per_episode.values()), format_fault_counts(per_episode, 2),
+                        eval_extra["outcomes"]["success"], cfg.num_eval_episodes, eval_extra["outcomes"]["fleet_lost"],
+                        float(np.mean(non_active)) if non_active else 0.0, cap_reached,
+                    )
                 metrics.write({
                     "mode": "eval",
                     "update": update,
@@ -864,6 +981,8 @@ def train(cfg: PPOConfig) -> None:
         torch.save({"model_state_dict": model.state_dict(), "config": asdict(cfg)}, os.path.join("checkpoints", "last_masked_ippo_frontier.pth"))
     finally:
         metrics.close()
+        if fault_metrics is not None:
+            fault_metrics.close()
         close_logger(logger)
 
 

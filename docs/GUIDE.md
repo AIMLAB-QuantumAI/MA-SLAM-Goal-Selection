@@ -659,7 +659,7 @@ optimizer.step()
 
 고장(fault)으로 인해 행동을 실행하지 못한 에이전트는 손실 계산 전체에서 제외된다. 이 처리는 세 단계로 이루어진다.
 
-**1) 활성 플래그의 생성.** 매 환경 스텝마다 `acting_mask(active_before, next_info)` 함수가 그 스텝에서 각 에이전트의 결정이 실제로 실행되었는지를 나타내는 `bool[N]` 배열을 만든다. `active_before`는 행동을 고를 당시의 `info["agent_active"]`다. 이 스텝에서 발생한 고장 이벤트(`next_info["fault_events"]`) 중 원인(`cause`)이 `"collision"`이 아닌 것(예: 예정된 고장, 무작위 고장 등으로 인한 정지)이 있으면 해당 에이전트의 행동은 실행되지 않은 것으로 보고 비활성 처리한다. 반대로 충돌(`collision`)로 인한 고장은 이동이 실행된 뒤에 발생하므로 그 스텝의 결정 자체는 유효한 샘플로 남는다. 이 플래그는 `RolloutBuffer.active`(속성명 `agent_active`로도 접근 가능)에 스텝마다 저장된다.
+**1) 활성 플래그의 생성.** 매 환경 스텝마다 `acting_mask(active_before, next_info)` 함수가 그 스텝에서 각 에이전트의 결정이 실제로 실행되었는지를 나타내는 `bool[N]` 배열을 만든다. `active_before`는 행동을 고를 당시의 `info["agent_active"]`다. 이 스텝에서 발생한 고장 이벤트(`next_info["fault_events"]`) 중 스텝 시작 때 생기는 것(원인 `random`, `scheduled`, `manual`)이 있으면 해당 에이전트의 행동은 실행되지 않은 것으로 보고 비활성 처리한다. 반대로 이동 중이나 이동 뒤에 생기는 고장(원인 `collision` 충돌 고장, `agent`/`wall` 마모)은 그 스텝의 결정이 실행되고 보상도 받은 뒤이므로 유효한 샘플로 남는다(`train.POST_MOVE_FAULT_CAUSES`). 알 수 없는 원인은 보수적으로 스텝 시작 고장으로 취급한다. 2026-09-30 이전에는 `collision`만 남기고 마모 원인도 빼고 있었다. 이 플래그는 `RolloutBuffer.active`(속성명 `agent_active`로도 접근 가능)에 스텝마다 저장된다.
 
 **2) 어드밴티지 계산에서의 처리.** `compute_gae()`는 다음 스텝(또는 부트스트랩 시점)에서 에이전트가 비활성이 되는 전이를 종료 상태로 취급한다(`nonterminal = (1.0 - dones[t]) * next_active`, 4.5 참고). 고장 난 에이전트는 그 이후로는 보상도, 학습 신호도 얻지 않으므로 아무도 학습하지 않는 가치 추정치로부터 부트스트랩하지 않도록 막는 처리다.
 

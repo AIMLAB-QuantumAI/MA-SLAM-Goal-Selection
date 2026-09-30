@@ -134,3 +134,77 @@ def test_end_to_end_smoke_writes_all_four_outputs(tmp_path):
 
     summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
     assert len(summary) == 1 and summary[0]["n_episodes"] == 1
+
+
+# ------------------------------------------------------------------------------------------------- custom conditions
+def test_parse_conditions_accepts_inline_json_and_a_json_file(tmp_path):
+    spec = {"none": {}, "act": {"fault_json": {"actuator_rate": 0.002}},
+            "los": {"comm_preset": "mesh", "comm_json": {"require_los": True}}}
+    inline = compare_episodes._parse_conditions(json.dumps(spec))
+    path = tmp_path / "conditions.json"
+    path.write_text(json.dumps(spec), encoding="utf-8")
+    from_file = compare_episodes._parse_conditions(str(path))
+    assert inline == from_file
+    assert [c.name for c in inline] == ["none", "act", "los"]
+    assert inline[0].fault_preset == "none" and inline[0].fault_json is None and inline[0].comm_preset is None
+    assert json.loads(inline[1].fault_json) == {"actuator_rate": 0.002}
+    assert inline[2].comm_preset == "mesh" and json.loads(inline[2].comm_json) == {"require_los": True}
+
+
+@pytest.mark.parametrize("text", [
+    "{}", "[]", '{"a": {"fault_preset": "nope"}}', '{"a": {"comm_preset": "nope"}}', '{"a": {"typo": 1}}',
+    '{"a": {"fault_json": {"no_such_field": 1}}}', '{"a": {"fault_json": {"hazard_growth": -1}}}',
+])
+def test_parse_conditions_rejects_bad_input(text):
+    with pytest.raises((ValueError, TypeError)):
+        compare_episodes._parse_conditions(text)
+
+
+def test_build_grid_with_conditions_names_the_cells_after_the_conditions():
+    conditions = compare_episodes._parse_conditions('{"none": {}, "act": {"fault_json": {"actuator_rate": 0.002}}}')
+    grid = compare_episodes.build_grid([16], ["shutdown_light"], [(5, 5)], conditions)
+    assert [c.key for c in grid] == ["agents=16,fault=none,map=246x146", "agents=16,fault=act,map=246x146"]
+    assert grid[1].fault_preset == "none" and json.loads(grid[1].fault_json) == {"actuator_rate": 0.002}
+
+
+def test_underpowered_uses_the_resolved_rate_or_the_observed_events():
+    def episode(rate, enabled, expected, observed):
+        return dict(_fake_episode(0.9), fault_preset="none", fault_rate_per_agent_step=rate, faults_enabled=enabled,
+                    expected_fault_events_nominal=expected, observed_fault_events=[{}] * observed)
+    assert not compare_episodes.aggregate_cell("c", [episode(0.0, False, 0.0, 0)], 10)["underpowered"]
+    assert compare_episodes.aggregate_cell("c", [episode(0.002, True, 0.3, 0)], 10)["underpowered"]       # 3 < 5
+    assert not compare_episodes.aggregate_cell("c", [episode(0.002, True, 0.6, 0)], 10)["underpowered"]   # 6 >= 5
+    # collision/wear/schedule only: no rate, the observed events decide
+    assert compare_episodes.aggregate_cell("c", [episode(0.0, True, 0.0, 2)], 10)["underpowered"]
+    entry = compare_episodes.aggregate_cell("c", [episode(0.0, True, 0.0, 7)], 10)
+    assert not entry["underpowered"] and entry["observed_fault_events_total"] == 7
+
+
+def test_a_checkpoint_fault_json_does_not_leak_into_a_none_cell():
+    base = compare_episodes.PPOConfig(fault_json=json.dumps({"actuator_rate": 1.0}), max_episode_steps=4)
+    cell = compare_episodes.GridCell(2, "none", (1, 1))
+    import torch
+    episode = compare_episodes.run_episode(cell, 0, "random", None, {}, base, torch.device("cpu"), "grid")
+    assert episode["faults_enabled"] is False and episode["observed_fault_events"] == []
+    assert episode["fault_json"] is None and episode["expected_fault_events_nominal"] == 0.0
+
+
+def test_end_to_end_with_conditions_records_the_condition_and_the_events(tmp_path):
+    compare_episodes.main([
+        "--policy", "random", "--agent-counts", "2", "--map-tiles", "1x1", "--seeds-per-cell", "1",
+        "--conditions", json.dumps({"none": {}, "sched": {"fault_json": {"schedule": [[0, 0, "actuator"]]}},
+                                    "mesh": {"comm_preset": "mesh", "comm_json": {"comm_range": 5}}}),
+        "--tag", "cond", "--out-dir", str(tmp_path),
+    ])
+    out = tmp_path / "cond"
+    episodes = [json.loads(line) for line in (out / "episodes.jsonl").read_text(encoding="utf-8").splitlines()]
+    by = {e["condition"]: e for e in episodes}
+    assert set(by) == {"none", "sched", "mesh"}
+    assert by["none"]["faults_enabled"] is False and by["none"]["observed_fault_events"] == []
+    assert by["sched"]["faults_enabled"] is True and by["sched"]["observed_fault_events"][0]["cause"] == "scheduled"
+    assert by["mesh"]["comm_preset"] == "mesh" and by["mesh"]["comm_components_mean"] >= 1.0
+    grid = json.loads((out / "grid.json").read_text(encoding="utf-8"))
+    assert grid["fault_presets"] is None and [c["name"] for c in grid["conditions"]] == ["none", "sched", "mesh"]
+    summary = {s["cell"]: s for s in json.loads((out / "summary.json").read_text(encoding="utf-8"))}
+    assert summary["agents=2,fault=sched,map=50x30"]["observed_fault_events_total"] == 1
+    assert "observed_fault_events_total" in (out / "summary.csv").read_text(encoding="utf-8").splitlines()[0]

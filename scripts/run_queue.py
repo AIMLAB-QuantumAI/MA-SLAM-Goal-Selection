@@ -252,8 +252,13 @@ class Queue:
             self.log(f"{name}: already protected at {protected_dir} -- archiving without retraining")
             run_dir = find_run_dir(name, 0.0, self.runs_dir)
         else:
-            self._run_one(name, overrides, self.out_dir)
+            result = self._run_one(name, overrides, self.out_dir)
             run_dir = find_run_dir(name, t0, self.runs_dir)
+            # run_one names the protected folder with the commit at the END of training; if HEAD moved during the run
+            # (e.g. a documentation commit), the folder computed above from the start-time hash does not exist
+            if isinstance(result, dict) and result.get("immutable_dir"):
+                protected_dir = Path(result["immutable_dir"])
+                git_hash = str(result.get("git_commit") or git_hash)
         manifest = self._archive(run_dir, label=name, model_dir=self.model_dir, checkpoints_dir=protected_dir)
         # run_one captured the run's full stdout in the queue folder; keep it with the run's train.log instead
         stdout_src, stdout_dst = self.out_dir / f"{name}.log", self.logs_dir / manifest["name"] / "stdout.log"

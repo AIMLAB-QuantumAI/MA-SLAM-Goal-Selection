@@ -54,6 +54,38 @@ AGENT_COLORS = ["tab:blue", "tab:orange", "tab:green", "tab:red", "tab:purple", 
 LEGEND_MAX_AGENTS = 16  # beyond this a per-agent legend no longer fits beside the map
 
 
+class DecisionProbe:
+    """Per-agent results of the last decision that ``env.py`` computes but does not put in ``info``:
+
+    - ``discovered``: the agent's share of the cells revealed (free or wall) -- a cell swept by ``c`` agents in the
+      same micro-step counts ``1 / c`` for each (``DecisionOutcome.discovery_share``, the base of the individual
+      discovery reward), so the shares of all agents add up to the step's ``new_free + new_obstacles``;
+    - ``moved``: micro-steps in which the agent changed cell (``DecisionOutcome.moved_counts``).
+
+    Read by wrapping the private ``_execute_decision`` of this one env instance, so env.py stays untouched.
+    ``available`` is False (and both arrays stay zero) on an env that has no such method.
+    """
+
+    def __init__(self, env: MultiAgentExplorationEnv) -> None:
+        self.discovered = np.zeros(env.num_agents, dtype=np.float64)
+        self.moved = np.zeros(env.num_agents, dtype=np.int64)
+        self.available = callable(getattr(env, "_execute_decision", None))
+        if self.available:
+            inner = env._execute_decision
+
+            def probe(paths, path_len, rewards):
+                outcome = inner(paths, path_len, rewards)
+                self.discovered = np.asarray(outcome.discovery_share, dtype=np.float64).copy()
+                self.moved = np.asarray(outcome.moved_counts, dtype=np.int64).copy()
+                return outcome
+
+            env._execute_decision = probe
+
+    def clear(self) -> None:
+        self.discovered = np.zeros_like(self.discovered)
+        self.moved = np.zeros_like(self.moved)
+
+
 def tick_step(extent_cells: int, max_labels: int = 12) -> int:
     """Smallest of 5/10/20/25/50/100/... cells giving at most ``max_labels`` labelled ticks along ``extent_cells``."""
     for step in (5, 10, 20, 25, 50, 100, 200, 250, 500):
@@ -87,6 +119,7 @@ def draw_frame(
     mask_agent: Optional[int] = None,
     reveal_gt: bool = False,
     show_coverage_badge: bool = False,
+    title: Optional[str] = None,
 ) -> None:
     fig = plt.figure(figsize=(10, 6))
     ax = fig.add_subplot(111)
@@ -123,7 +156,7 @@ def draw_frame(
 
     coverage = float(info.get("coverage", 0.0))
     agents_note = f" | {env.num_agents} agents" if env.num_agents > LEGEND_MAX_AGENTS else ""
-    ax.set_title(f"step={step} | coverage={coverage:.3f} | ep_reward={episode_reward:.2f}{agents_note}")
+    ax.set_title(title or f"step={step} | coverage={coverage:.3f} | ep_reward={episode_reward:.2f}{agents_note}")
     ax.set_xlim(-0.5, env.map_width - 0.5)
     ax.set_ylim(env.map_height - 0.5, -0.5)
     # labelled ticks on whole cells, few enough to stay readable on a 246x146 map; the faint 5-cell grid is kept as
@@ -309,6 +342,15 @@ def main() -> None:
     episode_reward = 0.0
     coverage_history: List[float] = []
     plateau_hit = False
+    probe = DecisionProbe(env)
+
+    # the state before the first decision: spawn positions and what their first lidar sweep already revealed
+    initial_coverage = float(info.get("coverage", 0.0))
+    initial_positions = [[int(p[0]), int(p[1])] for p in env.agent_positions]
+    draw_frame(env, info, [], trajectories, out_dir / "initial_map.png", 0, 0.0, reveal_gt=args.reveal_gt,
+               show_coverage_badge=True,
+               title=f"initial state (after reset, before the first decision) | coverage={initial_coverage:.3f} | "
+                     f"{env.num_agents} agents")
 
     for step in range(cfg.max_episode_steps):
         action_flat = select_actions(args.policy, env, obs, info, rng, model, device, stochastic=args.stochastic)
@@ -322,8 +364,11 @@ def main() -> None:
         )
         frame_paths.append(frame_path)
 
+        probe.clear()
         obs, rewards, terminated, truncated, info = env.step(action_flat)
         episode_reward += float(np.mean(rewards))
+        agent_rewards = np.asarray(rewards, dtype=np.float64).reshape(-1)
+        agent_status = np.asarray(info.get("agent_status", np.zeros(env.num_agents)), dtype=np.int64).reshape(-1)
         end_positions = [(int(p[0]), int(p[1])) for p in env.agent_positions]
         sub_paths = [path_after(env, start_positions[a], end_positions[a]) for a in range(env.num_agents)]
 
@@ -365,6 +410,13 @@ def main() -> None:
             **{f"agent{a}_y": int(env.agent_positions[a][1]) for a in range(env.num_agents)},
             **{f"goal{a}_x": int(goals_xy[a][0]) for a in range(env.num_agents)},
             **{f"goal{a}_y": int(goals_xy[a][1]) for a in range(env.num_agents)},
+            # per agent: this step's reward, share of the revealed cells, micro-steps moved, status (0 ACTIVE,
+            # 1 ACTUATOR_FAILED, 2 SHUTDOWN) -- empty discovered/moved when the env has no decision probe
+            **{f"agent{a}_reward": round(float(agent_rewards[a]), 6) for a in range(env.num_agents)},
+            **{f"agent{a}_discovered": (round(float(probe.discovered[a]), 4) if probe.available else "")
+               for a in range(env.num_agents)},
+            **{f"agent{a}_moved": (int(probe.moved[a]) if probe.available else "") for a in range(env.num_agents)},
+            **{f"agent{a}_status": int(agent_status[a]) for a in range(env.num_agents)},
         })
         coverage_history.append(float(info.get("coverage", 0.0)))
         if (args.stop_on_plateau and not terminated and len(coverage_history) > args.plateau_window
@@ -398,6 +450,7 @@ def main() -> None:
                show_coverage_badge=True)
 
     save_records(records, out_dir / "trajectory.csv")
+    np.save(out_dir / "known_map_final.npy", np.asarray(env.global_map, dtype=np.int8))  # -1 wall, 0 unknown, 1 free
     plot_coverage_curve(records, out_dir / "coverage_curve.png")
     gif_duration_ms = max(20, round(BASE_GIF_DURATION_MS / args.speed))
     summary = {
@@ -407,6 +460,9 @@ def main() -> None:
         "spawn_mode": cfg.spawn_mode,
         "steps": len(records),
         "stop_reason": stop_reason,
+        "num_agents": int(env.num_agents),
+        "initial_coverage": initial_coverage,
+        "initial_positions": initial_positions,
         "episode_reward": episode_reward,
         "final_coverage": float(info.get("coverage", 0.0)),
         "final_explored_free": int(info.get("explored_free", 0)),

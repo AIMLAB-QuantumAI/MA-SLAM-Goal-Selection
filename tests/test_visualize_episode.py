@@ -111,6 +111,41 @@ def test_trained_actions_requires_aux_when_the_model_was_built_with_aux_dim():
     assert actions.shape == (cfg.num_agents,)
 
 
+@pytest.mark.parametrize("overrides", [{}, {"num_agents": 8, "map_tiles_x": 1, "map_tiles_y": 1, "obs_mode": "map",
+                                          "neighbor_obs": "all", "aux_obs": False}])
+def test_decision_probe_shares_add_up_to_the_cells_the_env_revealed(overrides):
+    """The per-agent discovery shares visualize_episode.py records come from env.py internals; they must sum to the
+    step's new_free + new_obstacles, or the per-agent exploration curves would silently stop meaning anything."""
+    cfg = _local_cfg(max_episode_steps=12, **overrides)
+    env = viz.make_env_from_cfg(cfg)
+    probe = viz.DecisionProbe(env)
+    assert probe.available
+    obs, info = env.reset(seed=cfg.seed)
+    rng = np.random.default_rng(0)
+    seen_moves = 0
+    for _ in range(cfg.max_episode_steps):
+        mask = np.asarray(info["action_mask"], dtype=bool)
+        action_flat = np.array([int(rng.choice(np.flatnonzero(row))) for row in mask], dtype=np.int64)
+        probe.clear()
+        obs, rewards, terminated, truncated, info = env.step(action_flat)
+        assert probe.discovered.shape == (cfg.num_agents,) and (probe.discovered >= 0).all()
+        assert probe.discovered.sum() == pytest.approx(info["new_free"] + info["new_obstacles"], abs=1e-3)
+        seen_moves += int(probe.moved.sum())
+        if terminated or truncated:
+            break
+    assert seen_moves > 0
+
+
+def test_draw_frame_accepts_a_custom_title_and_no_goals(tmp_path):
+    cfg = _local_cfg()
+    env = viz.make_env_from_cfg(cfg)
+    _, info = env.reset(seed=cfg.seed)
+    out = tmp_path / "initial_map.png"
+    viz.draw_frame(env, info, [], [[tuple(map(int, p))] for p in env.agent_positions], out, 0, 0.0,
+                   show_coverage_badge=True, title="initial state")
+    assert out.stat().st_size > 0
+
+
 def test_a_full_episode_runs_end_to_end_on_a_tiled_local_aux_env():
     """The scenario the audit flagged as crashing: map_tiles > 1x1, obs_mode="local", aux_obs=True, trained policy."""
     cfg = _local_cfg(max_episode_steps=3)

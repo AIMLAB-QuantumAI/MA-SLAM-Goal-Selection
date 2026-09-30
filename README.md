@@ -141,8 +141,10 @@ Visualization outputs:
 visualizations/<name>/
   frames/step_000.png ...
   episode.gif              # when --gif is passed
+  initial_map.png          # after reset, before the first decision (spawn positions + first lidar sweep)
   final_map.png
-  trajectory.csv
+  known_map_final.npy      # team map at the end (-1 wall, 0 unknown, 1 free)
+  trajectory.csv           # per step: team metrics, per-agent position/goal, reward, discovered cells, moved, status
   coverage_curve.png
   reward_curve.png
   summary.json

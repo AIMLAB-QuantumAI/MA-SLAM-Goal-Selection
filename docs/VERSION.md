@@ -457,3 +457,12 @@
 - `analyze_logs.py`: 기본 입력을 `runs/`만으로(`logs/`는 같은 로그의 사본이라 두 번 세지 않도록), `train.log`의 run 이름은 부모 폴더 이름
 - 기존 산출물 이동(코드 밖, 한 번): `logs/*.log` 30개 → `logs/<이름>/train.log`, `model/` 3개, 큐 폴더 → `logs/20260930_010643_queue_large64`, manifest·`run_info.json`의 경로 갱신. `logs/skrl/`(Isaac skrl 로그), `outputs/2026-09-17/`(Hydra 로그), `outputs/analyze_visualize/`(수동 보관 폴더)는 이 파이프라인 산출물이 아니라 그대로 둠
 - 영향 경로: `run_naming.py`, `train.py`, `analyze_logs.py`, `scripts/archive_run.py`, `scripts/run_queue.py`, `scripts/nb_utils.py`, `notebooks/02_analyze_visualize.ipynb`, `README.md`, `notebooks/README.md`, `docs/QUICKSTART.md`, `docs/research/report/`, `tests/`
+
+# v0.2.34
+
+## 2026-09-30
+
+### feat(viz): per-agent reward/discovery replay data and new agent-behaviour views in notebook 02 (11:40)
+- `visualize_episode.py`: 에피소드 시작 전 상태 `initial_map.png`(스폰 위치 + 첫 라이다 스캔), 재생 끝의 팀 지도 `known_map_final.npy` 저장. `trajectory.csv`에 에이전트별 스텝 보상(`agent<i>_reward`), 새로 밝힌 칸 몫(`agent<i>_discovered`, 환경의 `discovery_share` -- 같이 본 칸은 1/c, 합 = `new_free + new_obstacles`), 이동한 마이크로스텝(`agent<i>_moved`), 상태(`agent<i>_status`) 추가. 값은 env.py를 고치지 않고 `DecisionProbe`가 이 env 인스턴스의 `_execute_decision` 결과에서 읽는다(합이 환경 보고값과 같음을 테스트로 고정). `summary.json`에 `num_agents`, `initial_coverage`, `initial_positions`
+- `notebooks/02_analyze_visualize.ipynb`: 모든 주요 코드 블록에 세부 절(0.1~6.3) 추가. 3절: `CHECKPOINT_KIND`(best/last)·`SEED` 선택(결과는 `episode_last/`, `episode_seed<n>/` 등으로 따로 저장), 3.3 시작 전 상태(그림 + 스폰 간격), 3.4 재생 결과 표시를 실행 셀과 분리. 4절 신규: 4.5 에이전트별 보상 곡선(누적 + 스텝별 히트맵), 4.6 에이전트별 탐색 영역 곡선(누적 + 팀 발견량 쌓기), 4.7 기여도 분포(정렬 막대·로렌츠 곡선·지니), 4.8 방문 밀도 지도와 정지·왕복(A-B-A) 비율, 4.9 고장 타임라인, 4.10 비교 표에 보상·발견량·정지·왕복 열 추가. 16대 초과면 그림이 읽히도록 선 요약·정수 눈금·범례 생략
+- 영향 경로: `visualize_episode.py`, `notebooks/02_analyze_visualize.ipynb`, `tests/test_visualize_episode.py`, `README.md`, `docs/QUICKSTART.md`

@@ -277,10 +277,12 @@ CLI에는 `--grid`/`--run-name`/`--out-dir`/`--python` 네 옵션만 있다. 노
 | --- | --- |
 | `frames/step_000.png` ... | 스텝별 프레임 (`--no-frames`이면 없음) |
 | `episode.gif` | 프레임을 이은 애니메이션 (`--gif`일 때) |
+| `initial_map.png` | 에피소드 시작 전(초기화 직후) 상태: 스폰 위치와 첫 라이다 스캔으로 알려진 영역 |
 | `final_map.png` | 최종 탐사 지도와 로봇 궤적 |
-| `trajectory.csv` | 로봇 궤적 데이터 |
+| `known_map_final.npy` | 재생 끝의 팀 지도(`-1` 벽, `0` 미지, `1` 자유) |
+| `trajectory.csv` | 스텝마다 팀 지표와, 에이전트별 위치·목표·보상(`agent<i>_reward`)·새로 밝힌 칸 몫(`agent<i>_discovered`, 같이 본 칸은 1/c, 합 = 그 스텝의 `new_free + new_obstacles`)·이동한 마이크로스텝(`agent<i>_moved`)·상태(`agent<i>_status`, 0 정상·1 구동부 고장·2 정지) |
 | `coverage_curve.png`, `reward_curve.png` | 커버리지·보상 곡선 |
-| `summary.json` | policy, checkpoint, seed, spawn_mode, steps, episode_reward, final_coverage, final_explored_free, free_space_total, total_invalid_goals, total_collisions, checkpoint_eval_stats, gif_speed, gif_frame_duration_ms |
+| `summary.json` | policy, checkpoint, seed, spawn_mode, steps, stop_reason, num_agents, initial_coverage, initial_positions, episode_reward, final_coverage, final_explored_free, free_space_total, total_invalid_goals, total_collisions, checkpoint_eval_stats, gif_speed, gif_frame_duration_ms |
 
 ### 3.4 다축 그리드 비교 스윕: `scripts/compare_episodes.py`
 

@@ -443,3 +443,17 @@
 - 보고서 004의 최고 평가 커버리지 update 번호 정정(825→800, 표 전체가 25씩 밀려 있었음), 결정론적 재현 확인 추가. 보고서 006(큐 계획) 신설
 - `.gitignore`에 `outputs/` 추가, `requirements.txt`에 `psutil` 추가
 - 영향 경로: `scripts/run_queue.py`, `scripts/archive_run.py`, `analyze_logs.py`, `visualize_episode.py`, `notebooks/02_analyze_visualize.ipynb`, `docs/large_scale/`, `docs/research/report/`, `docs/QUICKSTART.md`, `tests/`, `.gitignore`, `requirements.txt`
+
+# v0.2.33
+
+## 2026-09-30
+
+### feat: logs/·model/·outputs/에서 학습 run 하나를 같은 이름으로 저장 (10:25)
+- `run_naming.py` 신설: `<YYYYMMDD>_<HHMMSS>_<W>x<H>_<N>agents[_<run 이름>]`(학습 시작 시각이 맨 앞 → 이름순 = 학습 순서, `train.py` 기본 run 이름 `masked_ippo_frontier`는 생략)을 한 곳에 정의
+- `train.py`: `logs/<run>_<ts>.log` 대신 `logs/<이름>/train.log`에 쓴다(`runs/<run>_<ts>/`는 그대로)
+- `scripts/archive_run.py`: `model/<label>_<커밋>/` 대신 `model/<이름>/`(`--label`은 manifest에 남는 메모), 로그는 새 위치를 먼저 찾고 옛 위치도 찾는다
+- `scripts/run_queue.py`: 보관 여부를 폴더 이름이 아니라 manifest의 run 이름으로 판정, run의 표준 출력 캡처를 `logs/<이름>/stdout.log`로 옮김
+- `notebooks/02_analyze_visualize.ipynb`: `outputs/<이름>/`이 모델 폴더와 같은 이름(`MODEL_LABEL`을 그대로 씀)
+- `analyze_logs.py`: 기본 입력을 `runs/`만으로(`logs/`는 같은 로그의 사본이라 두 번 세지 않도록), `train.log`의 run 이름은 부모 폴더 이름
+- 기존 산출물 이동(코드 밖, 한 번): `logs/*.log` 30개 → `logs/<이름>/train.log`, `model/` 3개, 큐 폴더 → `logs/20260930_010643_queue_large64`, manifest·`run_info.json`의 경로 갱신. `logs/skrl/`(Isaac skrl 로그), `outputs/2026-09-17/`(Hydra 로그), `outputs/analyze_visualize/`(수동 보관 폴더)는 이 파이프라인 산출물이 아니라 그대로 둠
+- 영향 경로: `run_naming.py`, `train.py`, `analyze_logs.py`, `scripts/archive_run.py`, `scripts/run_queue.py`, `scripts/nb_utils.py`, `notebooks/02_analyze_visualize.ipynb`, `README.md`, `notebooks/README.md`, `docs/QUICKSTART.md`, `docs/research/report/`, `tests/`

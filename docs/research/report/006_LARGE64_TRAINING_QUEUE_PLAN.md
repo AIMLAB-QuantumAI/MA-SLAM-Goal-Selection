@@ -72,34 +72,35 @@ FGA 큐는 다음 run을 시작할 때 GPU 사용량이 3000 MiB를 넘으면 15
 
 ## 4. 결과가 남는 곳
 
-run 하나가 끝날 때마다 실행기가 다음을 만든다(`<ts>`=학습 시작 시각, `<hash>`=그때의 git 커밋).
+run 하나가 끝날 때마다 실행기가 다음을 만든다. `<이름>`은 세 폴더 공통의 run 이름(`run_naming.py`)
+`<YYYYMMDD>_<HHMMSS>_<가로>x<세로>_<N>agents_<run>`이다(예: `20260930_025428_246x146_64agents_large64_C0_seed7_2000upd`)
+— 맨 앞이 학습 시작 시각이라 이름순 = 학습 순서. `<hash>`는 그때의 git 커밋.
 
 | 위치 | 내용 |
 |---|---|
-| `model/<run>_<hash>/` | `best`/`last` 체크포인트, `config.json`, `manifest.json`(run 폴더·로그 경로, sha256). **노트북 02가 읽는 곳** |
-| `logs/<run>_<ts>.log` | `train.py`가 남기는 학습 로그 |
-| `logs/campaign_large64/<run>.log` | 그 run의 표준 출력 전체 |
-| `logs/campaign_large64/queue.log` | 실행기 기록(대기·시작·완료·실패) |
-| `logs/campaign_large64/queue_manifest.jsonl` | run별 결과 한 줄(상태, 설정, 경로, 소요 시간) |
+| `model/<이름>/` | `best`/`last` 체크포인트, `config.json`, `manifest.json`(run 폴더·로그 경로, sha256, 커밋). **노트북 02가 읽는 곳** |
+| `logs/<이름>/train.log` | `train.py`가 학습 중에 남기는 로그 |
+| `logs/<이름>/stdout.log` | 그 run의 표준 출력 전체(학습 중에는 `logs/20260930_010643_queue_large64/<run>.log`에 쓰이고 보관 뒤 옮겨진다) |
+| `logs/20260930_010643_queue_large64/queue.log` | 실행기 기록(대기·시작·완료·실패). 큐 폴더도 큐 시작 시각을 앞에 붙였다 |
+| `logs/20260930_010643_queue_large64/queue_manifest.jsonl` | run별 결과 한 줄(상태, 설정, 경로, 소요 시간) |
 | `runs/<run>_<ts>/` | `config.json`, `metrics.csv`/`metrics.jsonl` |
 | `checkpoints/campaign/<run>_<hash>/` | 체크포인트 불변 보호 사본(`model/` 보관본의 원본) |
 
-결과 보기: `notebooks/02_analyze_visualize.ipynb`에서 `MODEL_LABEL = "<run>_<hash>"`로 바꾸고 실행하면(목록은
-`nb.list_archived_models()`), 학습 곡선·에피소드 재생·에이전트 비교가 `outputs/<ts>_246x146_64agents_<run>/`에
-저장된다.
+결과 보기: `notebooks/02_analyze_visualize.ipynb`에서 `MODEL_LABEL = "<이름>"`으로 바꾸고 실행하면(목록은
+`nb.list_archived_models()`), 학습 곡선·에피소드 재생·에이전트 비교가 `outputs/<이름>/`에 저장된다.
 
 ## 5. 감시·수정·중단
 
-- **진행 확인**: `logs/campaign_large64/queue.log`, 진행 중인 run은 `logs/<run>_<ts>.log`의 마지막 줄.
+- **진행 확인**: `logs/20260930_010643_queue_large64/queue.log`, 진행 중인 run은 `logs/<이름>/train.log`의 마지막 줄.
   작업 상태는 PowerShell `Get-ScheduledTask -TaskName 'MA-SLAM large64 queue'`.
 - **조건 바꾸기**: 큐 파일을 고치면 된다. 실행기가 run을 시작할 때마다 파일을 다시 읽으므로, 아직 시작하지 않은
   항목은 추가·삭제·순서 변경이 바로 반영된다. 이미 `model/`에 보관된 run은 건너뛴다.
-- **다음 run 전에 멈추기(권장)**: `logs/campaign_large64/STOP` 파일을 만든다. 지금 run은 끝까지 가고 보관까지
+- **다음 run 전에 멈추기(권장)**: `logs/20260930_010643_queue_large64/STOP` 파일을 만든다. 지금 run은 끝까지 가고 보관까지
   한 뒤 멈춘다. 다시 시작하려면 STOP을 지우고 작업을 다시 실행한다(`Start-ScheduledTask -TaskName 'MA-SLAM
   large64 queue'`) — 끝난 run은 건너뛴다.
 - **즉시 멈추기**(학습 중인 run은 버려짐):
   ```powershell
-  Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match 'run_queue\.py|campaign_large64|large(64|16)_\w+_seed7_2000upd' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+  Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match 'run_queue\.py|queue_large64|large(64|16)_\w+_seed7_2000upd' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
   ```
 - **예약 자체를 없애기**: `Unregister-ScheduledTask -TaskName 'MA-SLAM large64 queue' -Confirm:$false`.
 - **주의 1 — 큐가 도는 동안 노트북 01에서 학습하지 않는다.** `train.py`는 run 이름과 상관없이 항상
@@ -128,3 +129,21 @@ run 하나가 끝날 때마다 실행기가 다음을 만든다(`<ts>`=학습 �
 - 예약 경로: 숨김 PowerShell → venv python → `run_queue.py`를 빈 큐와 더미 큐로 시험 — 더미 큐에서 FGA 프로세스
   6개 + 잠금 폴더 1개를 차단 요인으로 정확히 잡고(실행기·실행 셸 자신은 제외) STOP을 지켰다. 실제 작업도 01:06에
   떠서 같은 7개를 기다리는 것을 확인했다.
+
+## 7. 진행 기록
+
+- **2026-09-30 02:51** FGA Gate A 큐가 6개 run을 모두 끝내고 정상 종료(`QUEUE_DONE`, 종료 코드 0). 두 번 연속
+  확인 뒤 **02:54에 `large64_C0` 시작** — FGA와 겹친 시간 없음.
+- **10:20** `large64_C0` 완료·보관(7.4시간, 업데이트당 약 13.4초 — FGA 없이 단독이라 스모크 측정 18.6초보다 빨랐다).
+  결과 요약(잠정, 결과 보고서는 따로 작성): 64대는 처음부터 매 평가에서 커버리지 목표 0.95를 달성했고, 학습이
+  개선한 것은 목표 도달 스텝(평가 구간 25–100: 29.7 → 1800–1900: 18.2)과 충돌(에피소드당 367.9 → 6.6)이다.
+  `best` 체크포인트는 커버리지 기준으로 골라지는데 커버리지가 0.95 근처에서 포화돼 update 475(충돌 약 45회)에
+  머물렀다 — 이 모델은 `last`가 더 나을 가능성이 크다.
+- **10:20 ~ 10:28 이름 규칙 통일**: 학습 결과를 `logs/`, `model/`, `outputs/` 세 곳에서 같은 이름
+  `<YYYYMMDD>_<HHMMSS>_<가로>x<세로>_<N>agents[_<run 이름>]`으로 저장하도록 바꿨다(`run_naming.py`, 커밋 `98961f6`).
+  실행 중인 러너는 옛 코드를 메모리에 올려 둔 상태라, C0가 끝난 직후 STOP으로 세우고 기존 산출물을 새 이름으로
+  옮긴 뒤(로그 30개, 모델 3개, 큐 폴더 `logs/campaign_large64` → `logs/20260930_010643_queue_large64`; 체크포인트
+  sha256 재확인) 새 코드로 재시작했다. **10:28에 `large64_C3` 시작**(커밋 `98961f6`). C0와 C3 이후는 커밋이 다르지만
+  바뀐 것은 로그 경로뿐이라 학습 계산은 같다.
+- **수정된 일정(run당 약 7.5시간 가정)**: C3 → 17:55 전후, shutdown → 10-01 01:30 전후, mesh → 10-01 09:00 전후,
+  large16 → 그 뒤(더 짧음).

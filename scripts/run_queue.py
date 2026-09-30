@@ -23,7 +23,7 @@ is watching:
 The queue file has the same format as ``run_campaign.py --grid``: a JSON list of ``{"run_name": ..., <train.py
 option without "--">: value, ...}`` objects.
 
-    python scripts/run_queue.py --queue docs/large_scale/campaign_large64_queue.json --out-dir logs/campaign_large64
+    python scripts/run_queue.py --queue docs/large_scale/campaign_large64_queue.json --out-dir logs/<YYYYMMDD>_<HHMMSS>_queue_<name>
 """
 from __future__ import annotations
 

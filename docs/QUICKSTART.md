@@ -156,7 +156,7 @@ Numba로 만든 2D 격자 세계에서 로봇 여러 대(1~128대, 기본 4대)�
 | `runs/<run-name>_<시각>/train.log` | 사람이 읽는 로그(5 update마다 한 줄, 평가 결과 포함) |
 | `runs/.../config.json` | 그 실행의 `PPOConfig` 전체(JSON) |
 | `runs/.../metrics.csv`, `metrics.jsonl` | update마다 `train` 행, 평가 때마다 `eval` 행(reward, coverage, invalid_goals, collisions, policy/value loss, entropy, approx_kl 등) |
-| `logs/<run-name>_<시각>.log` | 구형 텍스트 로그 사본 |
+| `logs/<이름>/train.log` | 같은 로그의 사본. `<이름>`은 `run_naming.py`의 공용 이름 `<YYYYMMDD>_<HHMMSS>_<가로>x<세로>_<N>agents[_<run 이름>]`으로, 같은 학습의 `model/<이름>/`(보관 체크포인트)·`outputs/<이름>/`(노트북 02 그림·표)와 같다. 맨 앞이 학습 시작 시각이라 세 폴더 모두 이름순 = 학습 순서 |
 | `checkpoints/best_masked_ippo_frontier.pth` | 평가 커버리지가 가장 좋았던 모델(고정 파일명) |
 | `checkpoints/last_masked_ippo_frontier.pth` | 학습이 끝까지 돈 뒤의 마지막 모델(고정 파일명) |
 
@@ -195,7 +195,7 @@ Numba로 만든 2D 격자 세계에서 로봇 여러 대(1~128대, 기본 4대)�
 CLI에는 `--grid`/`--run-name`/`--out-dir`/`--python` 네 옵션만 있다. 노트북 14절이 쓰는 `stream=True`(실시간 로그·라이브 플롯), `dry_run=CAMPAIGN_DRY_RUN`, `skip_existing=True`(이미 이 커밋에서 보호된 `run_name`은 건너뛰어, 그리드가 중간에 끊겨도 같은 셀을 다시 실행하면 이어서 돈다)는 `run_campaign.run_grid()`를 직접 파이썬에서 부를 때만 쓸 수 있고, CLI(`main()`)에는 없다 — 그래서 그리드/캠페인은 CLI보다 노트북 14절 쪽이 더 안전하고 편하다(2.1절).
 
 **지켜보지 않는 긴 학습 큐(예외적으로 백그라운드를 허용할 때만): `scripts/run_queue.py`.** 같은 형식의 JSON
-큐를 `run_campaign.run_one()`으로 하나씩 돌리고, 끝날 때마다 `model/<run_name>_<커밋>/`에 보관해 노트북 02에서
+큐를 `run_campaign.run_one()`으로 하나씩 돌리고, 끝날 때마다 `model/<이름>/`에 보관해(`logs/<이름>/`, `outputs/<이름>/`과 같은 이름) 노트북 02에서
 바로 볼 수 있게 한다. 매 run 전에 큐 파일을 다시 읽고(대기 중인 항목 수정 가능), 이미 보관된 run은 건너뛰며,
 실패하면 한 번 재시도 후 다음 항목으로 넘어가고, `<out-dir>/STOP` 파일이 생기면 다음 run 전에 멈춘다. 다른
 프로젝트의 GPU 학습과 겹치지 않게 `--wait-for-exit`(그 학습의 스크립트 경로 조각)·`--wait-for-absent`(그 큐의 잠금
@@ -203,7 +203,7 @@ CLI에는 `--grid`/`--run-name`/`--out-dir`/`--python` 네 옵션만 있다. 노
 `docs/research/report/006_LARGE64_TRAINING_QUEUE_PLAN.md`에 있다.
 
 ```powershell
-& $RPY scripts\run_queue.py --queue docs\large_scale\campaign_large64_queue.json --out-dir logs\campaign_large64 --min-free-gpu-mib 7500     [옵션]
+& $RPY scripts\run_queue.py --queue docs\large_scale\campaign_large64_queue.json --out-dir logs\20260930_010643_queue_large64 --min-free-gpu-mib 7500     [옵션]
 ```
 
 ### 2.6 대규모 설정 예시

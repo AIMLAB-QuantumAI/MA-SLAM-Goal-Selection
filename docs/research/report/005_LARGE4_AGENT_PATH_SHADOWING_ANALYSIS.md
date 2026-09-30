@@ -2,7 +2,7 @@
 
 ## 1. 목적과 결론
 
-`004_LARGE4_5X5_2000UPDATE_COVERAGE_PLATEAU.md`가 기록한 체크포인트(`model/large4_5x5_local_v2_seed7_2000upd_2a0a765/`)로
+`004_LARGE4_5X5_2000UPDATE_COVERAGE_PLATEAU.md`가 기록한 체크포인트(`model/20260929_144534_246x146_4agents/`, 처음 이름 `large4_5x5_local_v2_seed7_2000upd_2a0a765`)로
 `02_analyze_visualize.ipynb`의 에피소드 시각화를 돌려 보던 중, **주황(agent 1)과 빨강(agent 3) 에이전트가
 에피소드 후반부 상당 구간(seed 7 기준 스텝 43~88+)에서 거의 같은 경로를 따라 나란히 이동하는 패턴**이
 관찰됐다. 이 문서는 그 원인을 코드와 실측 궤적 데이터로 분석한다.
@@ -31,7 +31,7 @@
 
 ```powershell
 python visualize_episode.py --policy trained \
-  --checkpoint model\large4_5x5_local_v2_seed7_2000upd_2a0a765\best_masked_ippo_frontier.pth \
+  --checkpoint model\20260929_144534_246x146_4agents\best_masked_ippo_frontier.pth \
   --steps 200 --seed 7 --no-cuda --out-dir .tmp\analysis_large4_seed7
 ```
 
@@ -208,7 +208,7 @@ self.visit_counts = np.zeros((self.num_agents, self.map_height, self.map_width),
 ```powershell
 foreach ($seed in 7,1,2) {
   python visualize_episode.py --policy trained `
-    --checkpoint model\large4_5x5_local_v2_seed7_2000upd_2a0a765\best_masked_ippo_frontier.pth `
+    --checkpoint model\20260929_144534_246x146_4agents\best_masked_ippo_frontier.pth `
     --steps 200 --seed $seed --no-cuda --out-dir ".tmp\analysis_large4_seed$seed"
 }
 ```

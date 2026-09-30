@@ -103,7 +103,8 @@ runs/<run_name>_<timestamp>/
   config.json
   metrics.csv
   metrics.jsonl
-logs/<run_name>_<timestamp>.log      # legacy text-log copy
+logs/<name>/train.log               # copy under the run's shared name (run_naming.py):
+                                    # <YYYYMMDD>_<HHMMSS>_<W>x<H>_<N>agents[_<run_name>], same as model/<name>/, outputs/<name>/
 checkpoints/best_masked_ippo_frontier.pth
 checkpoints/last_masked_ippo_frontier.pth
 ```

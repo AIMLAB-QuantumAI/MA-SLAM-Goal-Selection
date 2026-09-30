@@ -29,7 +29,7 @@
 | 시드 | 7 |
 | 커밋 | `2a0a765`(이 문서를 쓴 시점의 HEAD) |
 
-전체 설정은 `model/large4_5x5_local_v2_seed7_2000upd_2a0a765/config.json`에 그대로 보존돼 있다
+전체 설정은 `model/20260929_144534_246x146_4agents/config.json`에 그대로 보존돼 있다
 (아래 5절).
 
 ### 재현 방법
@@ -55,7 +55,7 @@ run `masked_ippo_frontier_20260929_162719`(16:27 시작, 커밋 `30c29b9` — `2
 `sim2d/`·`episode_runtime.py` 변경 없음)이 이 run과 **비트 단위로 같았다**: `best`/`last` 체크포인트 sha256
 일치(`448b5ade…`, `72b368c0…`), `metrics.csv` 바이트 일치, 로그 본문(타임스탬프 제외) 일치. 같은 GPU(CUDA)에서
 같은 시드·설정이면 학습 전체가 결정론적으로 재현된다는 뜻이다(다른 GPU·드라이버에서의 재현은 미확인). 이
-재실행은 `model/large4_5x5_local_v2_seed7_2000upd_rerun_bd3d43d/`로 따로 보관했다(내용은 이 run 보관본과 같다).
+재실행은 `model/20260929_162719_246x146_4agents/`로 따로 보관했다(내용은 이 run 보관본과 같다).
 
 ## 3. 결과
 
@@ -123,8 +123,8 @@ update 800 이후 2000까지(1200 update) 이 값을 넘어선 평가가 없다.
 
 | 위치 | 내용 |
 |---|---|
-| `model/large4_5x5_local_v2_seed7_2000upd_2a0a765/` | `best_masked_ippo_frontier.pth`, `last_masked_ippo_frontier.pth`, 이 실행의 `config.json` 원본, `manifest.json`(git 커밋, sha256, 원본 `runs/`·`logs/` 경로) — `scripts/archive_run.py --run masked_ippo_frontier_20260929_144534 --label large4_5x5_local_v2_seed7_2000upd`로 생성 |
-| `logs/masked_ippo_frontier_20260929_144534.log` | `train.py`가 항상 자동으로 남기는 사람이 읽는 로그(96,681 bytes, 에러 0건) |
+| `model/20260929_144534_246x146_4agents/` | `best_masked_ippo_frontier.pth`, `last_masked_ippo_frontier.pth`, 이 실행의 `config.json` 원본, `manifest.json`(git 커밋, sha256, 원본 `runs/`·`logs/` 경로) — `scripts/archive_run.py --run masked_ippo_frontier_20260929_144534`로 생성(처음 이름은 `large4_5x5_local_v2_seed7_2000upd_2a0a765`, 2026-09-30 공용 이름 규칙으로 변경) |
+| `logs/20260929_144534_246x146_4agents/train.log` | `train.py`가 항상 자동으로 남기는 사람이 읽는 로그(96,681 bytes, 에러 0건; 처음 경로는 `logs/masked_ippo_frontier_20260929_144534.log`) |
 | `runs/masked_ippo_frontier_20260929_144534/` | `config.json`, `metrics.csv`/`metrics.jsonl`(update 2000개 train 행 + 80개 eval 행) |
 | `checkpoints/{best,last}_masked_ippo_frontier.pth` | **고정 경로 — 다음 학습이 시작되면 덮어써진다.** 이 결과를 다시 보려면 위 `model/` 경로를 쓴다 |
 
@@ -134,7 +134,7 @@ update 800 이후 2000까지(1200 update) 이 값을 넘어선 평가가 없다.
 
 ```powershell
 python visualize_episode.py --policy trained \
-  --checkpoint model\large4_5x5_local_v2_seed7_2000upd_2a0a765\best_masked_ippo_frontier.pth \
+  --checkpoint model\20260929_144534_246x146_4agents\best_masked_ippo_frontier.pth \
   --gif --out-dir visualizations\large4_replay
 ```
 

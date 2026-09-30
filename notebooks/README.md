@@ -160,14 +160,14 @@ dry_run=True)`가 실제 `train.py` 명령을 정확히 출력하고 아무것�
 
 **01번을 통한 실제 장시간 GPU 학습, 확인됨(2026-09-29, 노트북에서 직접 실행):** `SCALE_PRESET='large_4'`(246x146 맵,
 local+KNN+aux 관측, 보상 v2, 4대)로 12절을 통해 2000 update를 66분간 오류·경고 없이 완주했다(로그
-`logs/masked_ippo_frontier_20260929_144534.log` 96,681 bytes 전수 확인). 결과 해석과 재현 방법은
+`logs/masked_ippo_frontier_20260929_144534.log`, 현재 경로 `logs/20260929_144534_246x146_4agents/train.log`, 96,681 bytes 전수 확인). 결과 해석과 재현 방법은
 [docs/research/report/004_LARGE4_5X5_2000UPDATE_COVERAGE_PLATEAU.md](../docs/research/report/004_LARGE4_5X5_2000UPDATE_COVERAGE_PLATEAU.md)에
-기록했다(요약: coverage가 update 825에서 0.4632로 정체돼 목표 0.95에 도달하지 못함 — 4대가 이 맵 크기에 비해 부족했을
+기록했다(요약: coverage가 update 800에서 0.4632로 정체돼 목표 0.95에 도달하지 못함 — 4대가 이 맵 크기에 비해 부족했을
 가능성이 유력). `nb.start_training`이 반환한 `(rc, started)`를 통한 라이브 플롯 장시간 동작은 이번 실행으로 간접
 확인됐으나(66분 내내 곡선이 갱신됐는지 픽셀 단위로 지켜보지는 않음), `execution_mode='kinematic'` 학습은 여전히 미확인이다.
 
 02번의 새 셀(`nb.list_archived_models()`, `scripts/compare_episodes.py` 다축 그리드) 확인(2026-09-29): 실제 프로젝트 venv로
-`DRY_RUN=True` 경로를 스크립트째 실행해, 위 실행을 `scripts/archive_run.py`로 보관한 `model/large4_5x5_local_v2_seed7_2000upd_2a0a765/`를
+`DRY_RUN=True` 경로를 스크립트째 실행해, 위 실행을 `scripts/archive_run.py`로 보관한 `model/large4_5x5_local_v2_seed7_2000upd_2a0a765/`(현재 `model/20260929_144534_246x146_4agents/`)를
 `list_archived_models()`가 정확히 읽어 표로 보여줬고, `compare_episodes.py` 그리드 셀이 정확한 명령을 미리보기만 하고 실행하지
 않았다.
 

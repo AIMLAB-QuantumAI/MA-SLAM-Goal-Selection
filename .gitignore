@@ -51,3 +51,6 @@ docs/handoff/
 # tool
 .agents
 .claude
+
+# etc
+docs/NOTE.md

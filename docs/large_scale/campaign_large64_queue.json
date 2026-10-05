@@ -124,7 +124,7 @@
     "eval-interval": 25,
     "seed": 7,
     "fault-json": {
-      "actuator_rate": 0.001,
+      "actuator_rate": 0.0008,
       "hazard_growth": 3.0,
       "max_failed_fraction": 0.5
     }
@@ -148,6 +148,24 @@
     "seed": 13
   },
   {
+    "run_name": "large64_C0_seed29_2000upd",
+    "num-agents": 64,
+    "map-tiles": "5x5",
+    "obs-mode": "local",
+    "local-window": 33,
+    "neighbor-obs": "knn",
+    "knn-k": 8,
+    "aux-obs": true,
+    "reward-preset": "v2",
+    "fault-preset": "none",
+    "comm-preset": "ideal",
+    "execution-mode": "grid",
+    "spawn-mode": "random",
+    "total-updates": 2000,
+    "eval-interval": 25,
+    "seed": 29
+  },
+  {
     "run_name": "large64_meshlos_seed7_2000upd",
     "num-agents": 64,
     "map-tiles": "5x5",
@@ -169,7 +187,7 @@
     }
   },
   {
-    "run_name": "large64_shutdown_seed7_2000upd",
+    "run_name": "large64_shutdown5e3_seed7_2000upd",
     "num-agents": 64,
     "map-tiles": "5x5",
     "obs-mode": "local",
@@ -178,12 +196,16 @@
     "knn-k": 8,
     "aux-obs": true,
     "reward-preset": "v2",
-    "fault-preset": "shutdown_light",
+    "fault-preset": "none",
     "comm-preset": "ideal",
     "execution-mode": "grid",
     "spawn-mode": "random",
     "total-updates": 2000,
     "eval-interval": 25,
-    "seed": 7
+    "seed": 7,
+    "fault-json": {
+      "shutdown_rate": 0.005,
+      "max_failed_fraction": 0.5
+    }
   }
 ]

@@ -539,3 +539,18 @@
 - 영향 경로: `scripts/compare_episodes.py`, `scripts/run_queue.py`, `scripts/run_campaign.py`, `tests/test_compare_episodes.py`,
   `tests/test_run_queue.py`, `tests/test_run_campaign.py`, `docs/QUICKSTART.md`, `docs/large_scale/SPEC_EPISODE_COMPARISON_FRAMEWORK.md`,
   `docs/VERSION.md`
+
+# v0.2.39
+
+## 2026-10-05
+
+### chore: 64대 큐 재계획(A+H 구동부 고장률, C0 시드 29, 정지 고장 5e-3)과 로컬 메모 제외 (21:23)
+- `docs/large_scale/campaign_large64_queue.json`: 2026-09-30 23:14에 바꾼 큐 파일. 큐는 이 내용으로 2026-10-02 07:49에 끝났다
+  - `large16_actuatorhazard_seed7_2000upd`의 `actuator_rate` 1e-3 → 8e-4. 16대 에피소드는 거의 120스텝까지 가므로
+    `hazard_growth` 3의 평균 배율(약 2.5)을 곱하면 구동부 고장 run(2e-3)과 노출이 비슷해진다
+  - `large64_C0_seed29_2000upd` 추가(시드 13 뒤): 64대 C0를 시드 3개로 돌려 학습 시드 간 차이(잡음 바닥)를 잰다
+  - `large64_shutdown_seed7_2000upd`(프리셋 `shutdown_light`, 정지율 5e-4) → `large64_shutdown5e3_seed7_2000upd`
+    (`fault-preset none` + `fault-json` 정지율 5e-3, `max_failed_fraction` 0.5). 64대 에피소드는 20스텝 안팎이라 5e-4로는
+    에피소드당 기대 고장이 1건이 안 된다
+- `.gitignore`: `docs/NOTE.md`(로컬 메모) 추가
+- 영향 경로: `docs/large_scale/campaign_large64_queue.json`, `.gitignore`, `docs/VERSION.md`

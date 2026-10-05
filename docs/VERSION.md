@@ -554,3 +554,31 @@
     에피소드당 기대 고장이 1건이 안 된다
 - `.gitignore`: `docs/NOTE.md`(로컬 메모) 추가
 - 영향 경로: `docs/large_scale/campaign_large64_queue.json`, `.gitignore`, `docs/VERSION.md`
+
+# v0.2.40
+
+## 2026-10-05
+
+### feat: 노트북 04 — 학습한 모델 대장과 공통 벤치마크 비교 (21:24)
+- `notebooks/04_benchmark_models.ipynb` 신설. 셀 출력은 커밋하지 않음
+  - 2절 모델 대장: `runs/`의 학습 run을 `model/`·`checkpoints/campaign/` 보관본과 연결한 목록, 학습 조건 용어표,
+    모델별 초기화/종료 스냅샷(1x2), 카드 초안
+  - 3절 모델 카드(그룹 `###`, 모델 `####`), 4절 학습 곡선
+  - 5절 공통 벤치마크: 그룹마다 같은 로봇 수·지도·평가 시드(20000~20019)·이름 붙은 조건으로 잰다. 결과는 조건 이름이 아니라
+    실제 평가 환경(장애 설정, 통신, 실행 방식)으로 맞춘다. `RUN_MISSING_BENCHMARKS`(기본 `False`)가 켜졌을 때만 빠진 평가를
+    CPU·가장 낮은 프로세스 우선순위로 돌리고, `BENCH_WORKERS`로 동시에 돌릴 수를 정한다
+  - 스위트: `large16_faults`(none/A/W/AH), `large64_comm`(ideal/R0.5/LOS30), `large64_faults`(none/A/S, 통신 `ideal` 고정),
+    `large4`, `stage1a_4a_1x1`
+  - 6절 비교 그림(히트맵, 기준 모델과 시드 짝 비교, 부트스트랩 구간, 결과 전이, 실패 에피소드 커버리지, 충돌·고장·이동 효율),
+    7절 순위표, 8절 해석 주의와 모델 추가 절차
+- `scripts/model_benchmark.py`: 04가 쓰는 모듈. 모델별 자료는 `run_naming.py`의 공용 이름 폴더에 저장하고 다시 쓴다
+  - `outputs/<이름>/benchmark/`: `model_info.json`(원본 파일 크기·수정 시각 지문이 같으면 재사용), 스냅샷, `episodes.jsonl`
+    (`results/compare_episodes/`와 양방향 동기화, 내용이 바뀔 때만 원자적으로 다시 씀), `card.md`
+  - `logs/<이름>/nb04_*.log`: 그 모델로 돌린 재생·평가 로그. `model/`에는 쓰지 않는다
+  - 평가 프로세스는 `CUDA_VISIBLE_DEVICES` 빈 문자열, 스레드 2, Windows 가장 낮은 우선순위. 동시 실행 시 출력 줄에 모델 꼬리표를
+    붙이고, 셀을 중단하면 진행 중인 평가를 모두 멈춘다
+- `tests/test_model_benchmark.py`: 환경 기준 결과 맞추기, 칸별·시드 짝 통계, 실행기(시험 실행은 아무것도 쓰지 않음, 조건 파일은
+  바뀔 때만 다시 씀, 동시 실행은 작업 순서대로 종료 코드를 돌려줌)
+- `notebooks/README.md`: 04 행, 02와 04의 역할, 모델별 자료 저장 구조 표, `model_benchmark.py` 설명
+- 영향 경로: `notebooks/04_benchmark_models.ipynb`, `notebooks/README.md`, `scripts/model_benchmark.py`,
+  `tests/test_model_benchmark.py`, `docs/VERSION.md`

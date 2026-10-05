@@ -10,9 +10,25 @@
 | 1 | `01_train_2d_ippo.ipynb` | 2D 시뮬 IPPO 학습 관리 — 단일 런(12절)과 체크포인트 보호 그리드/캠페인(14절) 둘 다 | 루트 `train.py`(직접, 또는 `scripts/run_campaign.py` 경유) | **True** |
 | 2 | `02_analyze_visualize.ipynb` | 로그 분석(`analysis_outputs/`), 에피소드 시각화(`visualizations/`), 다축 그리드 비교(`results/compare_episodes/`), 보관된 모델 목록(`model/`) | `analyze_logs.py`, `visualize_episode.py`, `scripts/compare_episodes.py` | False |
 | 3 | `03_launch_isaac_mappo.ipynb` | Isaac Lab MAPPO(3D) 학습 런처 | `isaac_marl/scripts/train.py` | **True** |
+| 4 | `04_benchmark_models.ipynb` | 학습한 모든 모델의 대장(모델 카드 누적 기록)과 같은 규모 모델끼리의 공통 벤치마크 비교(성공률·스텝·교착·고장 히트맵, 기준 모델 대비 짝지은 차이, 순위표 → `outputs/benchmark/`) | `scripts/model_benchmark.py`, 빠진 평가만 `scripts/compare_episodes.py`(CPU, 가장 낮은 우선순위) | 스위치 `RUN_MISSING_BENCHMARKS` 기본 False |
 
 1 → 2 순서로 쓴다. 3은 독립적이며 로봇 USD(`LOCOBOT_USD`, `STRETCH_USD`)가 준비되기 전에는 실행하지 않는다.
 `DRY_RUN = True`이면 명령과 로그 경로만 출력하고 아무것도 실행하지 않는다.
+02는 모델 **하나**를 깊게 보고(`MODEL_LABEL`), 04는 여러 모델을 **나란히** 본다. 새 모델을 보관하면 04의 2.3절로 스냅샷을 만들고
+2.4절 초안을 3절에 카드로 붙인 뒤, 5.2절로 빠진 벤치마크를 채운다. 04의 실행 스위치는 `DRY_RUN`이 아니라
+`RUN_MISSING_BENCHMARKS`이고 기본값 `False`가 안전한 쪽이다. 평가를 동시에 몇 개 돌릴지는 `BENCH_WORKERS`(기본 1, 평가 하나가
+CPU 스레드 2개)로 정한다.
+
+**모델별 자료 저장 구조(02·04 공통)**: 모든 run은 `run_naming.py`가 정하는 이름 하나를 갖고 `logs/<이름>/`·`model/<이름>/`·
+`outputs/<이름>/`가 같은 이름을 쓴다. 노트북은 모델 폴더에 있는 자료를 먼저 쓰고, 없을 때만 만들어 그 폴더에 저장한다.
+
+| 폴더 | 내용 | 누가 쓰나 |
+|---|---|---|
+| `model/<이름>/` | 보관된 체크포인트, `config.json`, `manifest.json` | 큐·`archive_run.py`만(노트북은 읽기만) |
+| `logs/<이름>/` | `train.log`, `stdout.log`, 04가 그 모델로 돌린 재생·평가 로그 `nb04_*.log` | 학습, 04 |
+| `outputs/<이름>/` | 02의 분석(`training/`, `episode*/`, `agents*/`) — 재생 결과 `episode*/`는 02와 04가 함께 쓴다 | 02, 04 |
+| `outputs/<이름>/benchmark/` | 04의 모델별 자료: `model_info.json`(학습 요약, 원본이 바뀔 때만 다시 계산), `snapshot_<종류>_s<시드>.png`(초기화/종료), `episodes.jsonl`(벤치마크 기록, `results/compare_episodes/`와 양방향 동기화), `card.md`(카드 초안) | 04 |
+| `outputs/benchmark/` | 여러 모델을 함께 보는 표·그림 | 04 |
 
 **학습을 시작하는 곳은 01번 하나뿐이다.** 그 안에 서로 다른 두 경로가 있다 — 12절(설정 하나로 런 한 번)과
 14절(JSON 그리드로 여러 런을 순서대로). 둘 다 같은 `checkpoints/best_*.pth`/`last_*.pth` 고정 경로를 쓰는
@@ -66,6 +82,7 @@ stream=True, dry_run=CAMPAIGN_DRY_RUN, skip_existing=True)` 한 줄이 런마다
 | `nb_settings.py` | `TrainSettings`: 실험 설정을 한 곳에 모으고 검증하며 `train.py` 명령줄로 바꾼다 |
 | `viz_scene.py` | 지도·에이전트·경로 계획법·제어기 시각화 |
 | `run_campaign.py` | 14절이 쓰는 캠페인 실행기(`run_grid`/`run_one`). `run_one(..., stream=True)`가 `nb_utils.run_streaming`으로 위임해 노트북 셀에서도 12절과 같은 실시간 로그·라이브 플롯을 낸다(`stream=False`가 기본이라 CLI 단독 실행은 예전과 동일) |
+| `model_benchmark.py` | 04번이 쓰는 모델 대장·벤치마크 색인·평가 실행기. `runs/`의 학습 run을 `model/`·`checkpoints/campaign/` 보관본과 연결하고(`discover_models`), `results/compare_episodes/`의 결과를 체크포인트 경로와 **실제 평가 환경**(장애·통신 설정, 실행 방식)으로 모델·스위트에 연결하며(`load_benchmark_episodes`, `suite_records`), 빠진 평가를 CPU·가장 낮은 프로세스 우선순위로 돌린다(`run_benchmark`, 여러 개를 동시에 돌리는 `run_benchmarks`) |
 
 ## 준비
 

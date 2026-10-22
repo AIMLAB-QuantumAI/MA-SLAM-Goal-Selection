@@ -1,4 +1,7 @@
-"""The reworked env, built with default arguments, must reproduce the recording of the legacy env (docs/large_scale/SPEC_LARGE_SCALE_ENV.md section 0).
+"""The reworked env, built with default arguments and the legacy move resolver (``strict_moves=False``), must reproduce the
+recording of the legacy env (docs/large_scale/SPEC_LARGE_SCALE_ENV.md section 0). Since 2026-10-08 the default resolver
+never lets two robots share a cell; the recording contains one step in which the legacy one did, so it is replayed with
+the legacy resolver.
 
 ``tests/data/legacy_env_golden.npz`` holds, for 6 configurations x 3 seeds, the scripted trajectory of the original
 ``env.py``: observation and mask digests of every step, positions, rewards, coverage, counters and done flags. The
@@ -34,6 +37,7 @@ def golden():
 
 
 def replay(kwargs, seed, **extra):
+    extra.setdefault("strict_moves", False)               # the resolver the recording was made with
     env = MultiAgentExplorationEnv(**kwargs, **extra)
     obs, info = env.reset(seed=seed)
     rng = np.random.default_rng(1000 + seed)

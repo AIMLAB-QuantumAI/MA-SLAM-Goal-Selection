@@ -116,7 +116,7 @@ MultiAgentExplorationEnv(
 | 프런티어 | 프런티어 셀을 소스로 한 **다중 소스 BFS 한 번**으로 흐름장을 만들어 모든 에이전트가 공유 |
 | 도달성 | local 모드는 크롭 반경으로 제한한 BFS. map 모드는 기존 전체 BFS를 병렬화 |
 | 정보이득 | 알 수 없는 셀이 반경 안에 없는 셀은 즉시 0. 나머지는 `prange`. 맵 변경이 없으면 재사용 |
-| 이동 충돌 | `sim2d.kernels.resolve_moves`(점유 격자 Numba 커널). 고장 에이전트(`immobile`)나 동적 오버레이가 있으면 `cascade=True`로 호출한다. 이유 코드 1 → `collision_wall_penalty`, 2·3·4 → `collision_agent_penalty`(`partner`와 함께 양쪽), 5 → 동적 장애물 |
+| 이동 충돌 | `sim2d.kernels.resolve_moves`(점유 격자 Numba 커널). 기본은 항상 `cascade=True`(두 에이전트가 한 칸에 겹치지 않음, 2026-10-08부터). `strict_moves=False`를 명시하면 예전 판정 방식이며, 그때도 고장 에이전트(`immobile`)나 동적 오버레이가 있으면 `cascade=True`로 호출한다. 이유 코드 1 → `collision_wall_penalty`, 2·3·4 → `collision_agent_penalty`(`partner`와 함께 양쪽), 5 → 동적 장애물 |
 | 보상·관측 | 벡터화 |
 | 마스크 | 스텝당 한 번만 계산(`_build_info`와 공유) |
 
@@ -179,6 +179,8 @@ MultiAgentExplorationEnv(
 `RewardConfig.legacy()`는 인자 없는 `RewardConfig()`와 같다. 시간 경과 페널티(`step_penalty`)와 팀 커버리지 달성 보너스(`success_bonus`)는 기존 항목을 쓴다.
 `RewardConfig.v2()`는 위 표의 v2 값을 채운 프리셋이다(`team_scaling_mode`는 `v2()`에서도 `"none"`으로 유지된다 — 스케일링은 별도로 옵트인한다).
 
+`RewardConfig.v2_1()`(프리셋 이름 `v2.1`)은 `v2`에서 `social_margin_dist`만 3에서 4로 바꾼 것이다. 기존 근접 벌점(`proximity_penalty_near`)은 4칸 안의 모든 쌍에 붙고 `v2`의 안전 거리 보너스는 3칸 이상이면 붙어서, 이웃이 3~4칸에 있으면 같은 거리에 벌점과 보너스를 함께 받았다. `v2.1`은 4칸 안은 벌점, 4~6칸(`social_sense_dist`)은 보너스로 구간을 나눈다. `v2`로 학습한 모델과의 비교를 위해 `v2` 자체는 바꾸지 않았다.
+
 ## 9. 학습 루프 (`train.py`, `notebooks/01_train_2d_ippo.ipynb`)
 
 - `PPOConfig`에 `map_tiles_x/y`, `obs_mode`, `local_window`, `neighbor_obs`, `knn_k`, `aux_obs`, `reward_preset`, `fault_preset`을 추가한다(기본은 기존 값).
@@ -191,7 +193,7 @@ MultiAgentExplorationEnv(
   무동작), `--relay-policy {none,greedy_cds}`(기본 `none`). 기존 CLI 옵션은 그대로다.
   세부 설정은 프리셋 위에 얹는 JSON 재정의로 준다: `--reward-json '{"collision_wall_penalty": -1.5}'`, `--fault-json '{"schedule": [[10, 3, "shutdown"]]}'`,
   `--comm-json '{"comm_range": 20}'`(키는 각 dataclass 필드 이름이며 모르는 키는 오류).
-- 프리셋은 `sim2d/presets.py`가 제공한다. `reward_preset(name)`: `legacy`, `v2`. `fault_preset(name)`: `none`(=`None`), `shutdown_light`(`shutdown_rate=5e-4`),
+- 프리셋은 `sim2d/presets.py`가 제공한다. `reward_preset(name)`: `legacy`, `v2`, `v2.1`. `fault_preset(name)`: `none`(=`None`), `shutdown_light`(`shutdown_rate=5e-4`),
   `actuator_light`(`actuator_rate=5e-4`), `collision`(`collision_breakdown=True`), `mixed`(위 셋을 합치고 `max_failed_fraction=0.25`).
   `comm_preset(name)`: `ideal`(`enabled=False`), `mesh`(`enabled=True`, `comm_range=30`). 모르는 이름은 사용 가능한 이름을 알려 주는 `KeyError`.
 - 학습 시작 시 에이전트 수 검증(1~128), 롤아웃 버퍼 메모리 추정(map 관측이 8 GiB를 넘으면 거부, 넘지 않아도 추정치를 로그에 남김), 설정 요약(에이전트 ID 첫·끝, 맵 크기,

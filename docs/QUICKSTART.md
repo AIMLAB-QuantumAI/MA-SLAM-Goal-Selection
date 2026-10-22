@@ -107,7 +107,7 @@ Numba로 만든 2D 격자 세계에서 로봇 여러 대(1~128대, 기본 4대)�
 
 | 옵션 | 기본값 | 의미 |
 | --- | --- | --- |
-| `--reward-preset {legacy,v2}` | `legacy` | 보상 함수. `legacy`는 기존 보상, `v2`는 벽·충돌 패널티·안전 거리 보너스·진척 보상 등을 더한 버전 |
+| `--reward-preset {legacy,v2,v2.1}` | `legacy` | 보상 함수. `legacy`는 기존 보상, `v2`는 벽·충돌 패널티·안전 거리 보너스·진척 보상 등을 더한 버전, `v2.1`은 `v2`에서 근접 벌점과 안전 거리 보너스가 겹치던 3~4칸 구간을 정리한 버전 |
 | `--fault-preset {none,shutdown_light,actuator_light,collision,mixed}` | `none` | 장애 주입 프리셋. `none`은 장애 없음, 나머지는 각각 셧다운/구동계 고장/충돌 파손/셋을 섞은 조합을 낮은 확률로 켠다 |
 | `--comm-preset {ideal,mesh}` | `ideal` | 통신 제약. `ideal`은 통신 제한 없음(완전 그래프), `mesh`는 통신 반경 30칸 이내에서만 연결(`CommConfig(comm_range=30.0)`) |
 | `--reward-json JSON` | (없음) | `RewardConfig` 필드를 프리셋 위에 얹는 JSON 오브젝트, 예: `'{"collision_wall_penalty": -1.5}'` |

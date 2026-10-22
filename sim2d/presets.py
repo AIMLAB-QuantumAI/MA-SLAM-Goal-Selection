@@ -18,6 +18,7 @@ T = TypeVar("T")
 _REWARD_PRESETS: Dict[str, Callable[[], RewardConfig]] = {
     "legacy": RewardConfig.legacy,
     "v2": RewardConfig.v2,
+    "v2.1": RewardConfig.v2_1,
 }
 
 _FAULT_PRESETS: Dict[str, Callable[[], Optional[FaultConfig]]] = {
@@ -50,7 +51,8 @@ def _build(kind: str, table: Mapping[str, Callable[[], T]], name: object) -> T:
 
 
 def reward_preset(name: str) -> RewardConfig:
-    """``"legacy"`` (the original reward) or ``"v2"`` (``RewardConfig.v2()``)."""
+    """``"legacy"`` (the original reward), ``"v2"`` (``RewardConfig.v2()``) or ``"v2.1"`` (``v2`` without the overlap
+    between the near-proximity penalty and the social-margin bonus, ``RewardConfig.v2_1()``)."""
     return _build("reward", _REWARD_PRESETS, name)
 
 

@@ -166,6 +166,19 @@ class RewardConfig:
         values.update(overrides)
         return cls(**values)
 
+    @classmethod
+    def v2_1(cls, **overrides: Any) -> "RewardConfig":
+        """``v2`` with the social-margin bonus starting where the near-proximity penalty ends (4 cells, not 3).
+
+        ``step`` charges ``proximity_penalty_near`` for every active pair closer than 4 cells, and ``v2`` pays
+        ``social_margin_bonus`` when every sensed neighbour is at least 3 cells away, so a neighbour 3 to 4 cells away
+        earned the bonus and the penalty at once. Here the two bands no longer overlap: closer than 4 cells is penalised,
+        4 to ``social_sense_dist`` cells earns the bonus. Everything else is ``v2``.
+        """
+        values: Dict[str, Any] = dict(social_margin_dist=4.0)
+        values.update(overrides)
+        return cls.v2(**values)
+
 
 @dataclass
 class DecisionOutcome:
@@ -479,12 +492,13 @@ class MultiAgentExplorationEnv(gym.Env):
         It selects the cascading move resolver (``resolve_moves(cascade=True)``) for every micro-step. The legacy
         resolver lets an agent enter the cell of a neighbour that was itself refused in the last pass, so two agents can
         end up on one cell (the recording of the legacy env contains one such step); the cascade rejects the whole queue
-        instead. ``None`` (default) turns it on for the large-scale configurations (``obs_mode="local"`` or
-        ``map_tiles != (1, 1)``) and whenever ``fault_config`` is enabled, and leaves the legacy resolver on the 50x30
-        map with map observations and no faults, which keeps the recorded behaviour. The fault case matters because a
-        collision breakdown shuts an agent down in the middle of a decision: with the legacy quirk a live agent could
-        already stand on that cell and would then plan from an obstacle for the rest of the episode. The cascade is
-        always used while an agent is failed, whatever this flag says (that also covers ``inject_fault``).
+        instead. ``None`` (default) and ``True`` use the cascade everywhere: two robots can never share a cell, as in
+        the physical world. ``False`` keeps the legacy resolver; it exists only to replay the recording of the legacy
+        env (``tests/test_env_legacy_equivalence.py``) and results produced before the default changed (2026-10-08;
+        until then the default was the legacy resolver on the 50x30 map with map observations and no faults). Even with
+        ``False`` the cascade is used while an agent is failed (that also covers ``inject_fault``): a collision breakdown
+        shuts an agent down in the middle of a decision, and with the legacy quirk a live agent could already stand on
+        that cell and would then plan from an obstacle for the rest of the episode.
 
         ``execution_mode="kinematic"`` runs ``sim2d.execution.KinematicExecutor`` instead of the move resolver (so
         ``strict_moves`` has no effect there); ``execution_config`` is then an ``ExecutionConfig``, a dict of its fields
@@ -550,10 +564,7 @@ class MultiAgentExplorationEnv(gym.Env):
             )
         if strict_moves is not None and not isinstance(strict_moves, (bool, np.bool_)):
             raise ValueError(f"strict_moves must be True, False or None, got {strict_moves!r}")
-        faults_on = fault_config is not None and fault_config.enabled
-        self.strict_moves = (
-            bool(strict_moves) if strict_moves is not None else (obs_mode == "local" or tiles != (1, 1) or faults_on)
-        )
+        self.strict_moves = True if strict_moves is None else bool(strict_moves)    # robots never share a cell
         self.obs_mode = obs_mode
         self.local_window = window
         self.neighbor_obs = neighbor_obs

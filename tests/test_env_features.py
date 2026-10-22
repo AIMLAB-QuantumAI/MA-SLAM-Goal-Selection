@@ -274,10 +274,10 @@ def test_information_gain_is_exact_across_steps_resets_and_external_edits():
 
 
 def test_strict_moves_default_and_the_legacy_overlap():
-    assert MultiAgentExplorationEnv(num_agents=2).strict_moves is False  # the legacy resolver keeps the recording valid
+    assert MultiAgentExplorationEnv(num_agents=2).strict_moves is True   # robots never share a cell, whatever the map
     assert MultiAgentExplorationEnv(num_agents=2, obs_mode="local").strict_moves is True
     assert MultiAgentExplorationEnv(num_agents=2, map_tiles=(2, 1)).strict_moves is True
-    assert MultiAgentExplorationEnv(num_agents=2, strict_moves=True).strict_moves is True
+    assert MultiAgentExplorationEnv(num_agents=2, strict_moves=False).strict_moves is False   # only to replay the recording
     assert MultiAgentExplorationEnv(num_agents=2, obs_mode="local", strict_moves=False).strict_moves is False
     with pytest.raises(ValueError):
         MultiAgentExplorationEnv(num_agents=2, strict_moves="yes")
@@ -296,15 +296,17 @@ def test_strict_moves_default_and_the_legacy_overlap():
                 break
         return steps
 
-    assert overlap_steps(None) == [2]  # the legacy resolver stacks two agents in the third step of the recorded run
-    assert overlap_steps(True) == []   # the cascade never does
+    assert overlap_steps(False) == [2]  # the legacy resolver stacks two agents in the third step of the recorded run
+    assert overlap_steps(None) == []    # the default (cascade) never does
+    assert overlap_steps(True) == []
 
 
 def test_failed_agent_switches_the_move_resolver_to_the_cascade():
     """A -> B -> C -> D with D staying: C is refused in the first passes, B is refused for it, and the legacy resolver still
-    lets A into B's cell; the cascade refuses the whole queue. A failed agent anywhere turns the cascade on."""
-    def chain(with_failed_agent):
-        env = make_scene([(3, 3), (4, 3), (5, 3), (6, 3), (30, 20)])  # base map: the legacy resolver unless an agent fails
+    lets A into B's cell; the cascade refuses the whole queue. With the legacy resolver chosen explicitly, a failed
+    agent anywhere still turns the cascade on; the default never uses the legacy resolver."""
+    def chain(with_failed_agent, strict=False):
+        env = make_scene([(3, 3), (4, 3), (5, 3), (6, 3), (30, 20)], strict_moves=strict)
         if with_failed_agent:
             env.inject_fault(4, "shutdown")
         paths = np.full((5, 2, 2), -1, dtype=np.int32)
@@ -318,6 +320,8 @@ def test_failed_agent_switches_the_move_resolver_to_the_cascade():
     assert legacy[0].tolist() == legacy[1].tolist() == [4, 3]  # two agents on one cell: the legacy quirk
     strict = chain(True)
     assert strict[:4].tolist() == [[3, 3], [4, 3], [5, 3], [6, 3]]  # the whole queue is refused, nobody moves
+    default = chain(False, strict=None)
+    assert default[:4].tolist() == [[3, 3], [4, 3], [5, 3], [6, 3]]  # the default refuses it without any failed agent
 
 
 def test_execute_decision_is_the_single_backend_hook():
@@ -1029,7 +1033,7 @@ def test_collision_breakdown_in_the_default_map_mode_never_puts_a_live_agent_on_
     assert info["agent_status"][:2].tolist() == [0, 2] and legacy.agent_positions[0].tolist() == legacy.agent_positions[1].tolist()
 
     env = make_scene(row, fault_config=cfg)
-    assert env.strict_moves is True and MultiAgentExplorationEnv(num_agents=2).strict_moves is False
+    assert env.strict_moves is True and MultiAgentExplorationEnv(num_agents=2, strict_moves=False).strict_moves is False
     _, _, _, _, info = env.step(goals)
     assert (info["agent_status"] == 2).sum() >= 1 and info["collision_counts"]["agent"] >= 1
     assert env.agent_positions[:4].tolist() == [list(p) for p in row[:4]]  # the cascade refused the whole queue
@@ -1060,8 +1064,9 @@ def test_collision_breakdown_rollouts_keep_live_agents_off_the_wrecks(threshold)
 
 
 def test_injected_wrecks_are_avoided_in_the_default_map_mode():
-    """``inject_fault`` on an env without a fault config: the cascade is on from the first micro-step after the injection."""
-    env = MultiAgentExplorationEnv(num_agents=16, spawn_mode="clustered", target_coverage=2.0)
+    """``inject_fault`` on an env with the legacy resolver and no fault config: the cascade is on from the first
+    micro-step after the injection."""
+    env = MultiAgentExplorationEnv(num_agents=16, spawn_mode="clustered", target_coverage=2.0, strict_moves=False)
     assert env.strict_moves is False
     obs, info = env.reset(seed=4)
     env.inject_fault(5, "shutdown")
@@ -1163,6 +1168,27 @@ def test_social_margin_bonus_needs_a_neighbour_in_sense_range_none_too_close():
     _, rc, *_ = env_c.step(stay(env_c))
     _, rl, *_ = env_l.step(stay(env_l))
     assert rc[0] - rl[0] == pytest.approx(0.0, abs=1e-6)
+
+
+def test_v2_1_pays_the_margin_bonus_only_outside_the_near_penalty_band():
+    """``step`` charges the near-proximity penalty below 4 cells and v2 pays the social-margin bonus from 3 cells, so a
+    neighbour 3 cells away earned both. v2.1 starts the bonus at 4 cells: below 4 only the penalty, from exactly 4 only
+    the bonus. Checked through ``step`` so that the distances it passes to the kernels are covered."""
+    #        3 apart             exactly 4 apart       5 apart                alone
+    pos = [(3, 3), (6, 3), (20, 3), (24, 3), (40, 10), (45, 10), (30, 20)]
+
+    def rewards(cfg):
+        env = make_scene(pos, reward_config=cfg)
+        return env.step(stay(env))[1]
+
+    no_bonus = rewards(RewardConfig.v2(social_margin_bonus=0.0))
+    np.testing.assert_allclose(rewards(RewardConfig.v2()) - no_bonus, [0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.0], atol=1e-6)
+    np.testing.assert_allclose(rewards(RewardConfig.v2_1()) - no_bonus, [0.0, 0.0, 0.02, 0.02, 0.02, 0.02, 0.0], atol=1e-6)
+    # the penalty band is the same in both presets: the pair 3 apart pays it, the pair exactly 4 apart does not
+    near = RewardConfig().proximity_penalty_near
+    for preset in (RewardConfig.v2, RewardConfig.v2_1):
+        np.testing.assert_allclose(rewards(preset()) - rewards(preset(proximity_penalty_near=0.0)),
+                                   [near, near, 0.0, 0.0, 0.0, 0.0, 0.0], atol=1e-6)
 
 
 @pytest.mark.parametrize("kind", ["shutdown", "actuator"])

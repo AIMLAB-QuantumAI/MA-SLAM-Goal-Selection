@@ -25,11 +25,42 @@ def test_reward_presets():
     assert v2 == RewardConfig.v2()
     assert (v2.collision_wall_penalty, v2.collision_agent_penalty, v2.social_margin_bonus) == (-1.0, -0.35, 0.02)
     assert (v2.progress_coef, v2.individual_discovery_coef, v2.wall_hit_abort) == (0.02, 0.01, True)
-    assert REWARD_PRESET_NAMES == ("legacy", "v2")
+    assert REWARD_PRESET_NAMES == ("legacy", "v2", "v2.1")
     assert reward_preset("legacy") is not reward_preset("legacy")  # a fresh object each time
     a = reward_preset("v2")
     a.progress_coef = 9.0
     assert reward_preset("v2").progress_coef == 0.02
+
+
+def test_v2_1_differs_from_v2_only_in_the_social_margin_distance():
+    v2, v21 = reward_preset("v2"), reward_preset("v2.1")
+    assert v21 == RewardConfig.v2_1() == RewardConfig.v2(social_margin_dist=4.0)
+    assert dataclasses.replace(v21, social_margin_dist=v2.social_margin_dist) == v2
+    assert RewardConfig.v2_1(progress_coef=0.5).progress_coef == 0.5      # overrides are laid on top, as for v2
+
+
+@pytest.mark.parametrize("offset,v2_bonus,v21_bonus,penalised", [
+    ((3, 2), True, False, True),      # 3.6 cells: v2 pays the bonus and charges the near penalty for the same neighbour
+    ((4, 2), True, True, False),      # 4.5 cells
+    ((6, 3), False, False, False),    # 6.7 cells, outside social_sense_dist: neither term
+])
+def test_v2_1_separates_the_near_penalty_from_the_margin_bonus(offset, v2_bonus, v21_bonus, penalised):
+    from sim2d import kernels
+
+    pos = np.array([[10, 10], [10 + offset[0], 10 + offset[1]]], dtype=np.int32)   # cells, as env.step passes them
+    active = np.ones(2, dtype=np.bool_)
+
+    def terms(cfg):   # the two calls env.step makes for these terms
+        prox = kernels.pairwise_proximity_penalty(pos, active, 2.0, 4.0, cfg.proximity_penalty_close, cfg.proximity_penalty_near)
+        bonus = kernels.social_margin_bonus(pos, active, cfg.social_sense_dist, cfg.social_margin_dist, cfg.social_margin_bonus)
+        return prox, bonus
+
+    for cfg, expect_bonus in ((reward_preset("v2"), v2_bonus), (reward_preset("v2.1"), v21_bonus)):
+        prox, bonus = terms(cfg)
+        assert bool((bonus > 0).all()) is expect_bonus
+        assert bool((prox < 0).all()) is penalised
+    prox, bonus = terms(reward_preset("v2.1"))
+    assert not ((prox < 0) & (bonus > 0)).any()                           # never both for one agent
 
 
 def test_fault_presets():

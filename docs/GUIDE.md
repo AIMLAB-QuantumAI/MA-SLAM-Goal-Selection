@@ -155,7 +155,7 @@ n * (b - 1) + 1
 
 환경 생성자의 `execution_mode`는 `"grid"`(기본값) 또는 `"kinematic"` 두 가지다.
 
-**grid 백엔드(`env.py::_execute_grid`).** 하나의 결정마다 `max_travel_per_decision`(기본 5)번의 마이크로스텝을 돌며, A\*로 계획한 경로를 따라 에이전트를 한 번에 한 칸씩 이산적으로 이동시킨다. 여러 에이전트의 이동 제안은 `sim2d.kernels.resolve_moves` 커널이 한 번에 해소하며, 고장 에이전트가 있거나 `strict_moves`가 설정된 경우 캐스케이드 방식(뒤에서 거부된 이웃 자리로는 아무도 들어갈 수 없음)으로 처리한다. 이 백엔드는 `planners.types.RobotLimits`를 전혀 참조하지 않는다.
+**grid 백엔드(`env.py::_execute_grid`).** 하나의 결정마다 `max_travel_per_decision`(기본 5)번의 마이크로스텝을 돌며, A\*로 계획한 경로를 따라 에이전트를 한 번에 한 칸씩 이산적으로 이동시킨다. 여러 에이전트의 이동 제안은 `sim2d.kernels.resolve_moves` 커널이 한 번에 해소하며, 기본으로 캐스케이드 방식(뒤에서 거부된 이웃 자리로는 아무도 들어갈 수 없음)으로 처리해, 두 로봇이 한 칸에 겹치는 일이 없다. 예전 판정 방식(`strict_moves=False`)은 예전 기록을 재현할 때만 쓴다(2026-10-08부터, 그 전에는 50x30 단일 타일·전체 지도 관측·고장 없음 설정에서 예전 방식이 기본이었다). 이 백엔드는 `planners.types.RobotLimits`를 전혀 참조하지 않는다.
 
 **kinematic 백엔드(`sim2d/execution.py::KinematicExecutor`).** 계획된 목표 셀을 전역 계획기 -> 지역 계획기 -> 안전 필터 -> 제어기 -> 실제 플랜트로 이어지는 계층형 파이프라인에 넘겨 연속 좌표 위에서 로봇을 움직이고, 매 마이크로스텝이 끝난 뒤 반올림된 셀 위치를 환경에 돌려준다. `ExecutionConfig`(`sim2d/execution.py`) 기본값은 다음과 같다.
 
@@ -852,12 +852,13 @@ aux_dim(k) = k * KNN_FEATURES + AUX_EXTRA = k * 5 + 6
 
 ### 6.2 보상 프리셋
 
-`sim2d/presets.py`의 `reward_preset(name)`은 `"legacy"`와 `"v2"` 두 이름만 받는다.
+`sim2d/presets.py`의 `reward_preset(name)`은 `"legacy"`, `"v2"`, `"v2.1"` 세 이름을 받는다. `v2.1`은 `v2`에서 `social_margin_dist`만 3에서 4로 바꿔, 근접 벌점(4칸 안)과 안전 거리 보너스가 같은 거리(3~4칸)에 함께 붙던 것을 없앤 프리셋이다(아래 표의 `v2` 열과 그 한 값만 다르다).
 
 | 이름       | 구현                           | 내용                                                                  |
 | ---------- | ------------------------------ | --------------------------------------------------------------------- |
 | `"legacy"` | `RewardConfig.legacy()`        | `RewardConfig()`와 완전히 동일 — 6.1절 표의 기본값 그대로.            |
 | `"v2"`     | `RewardConfig.v2(**overrides)` | 아래 9개 필드만 명시적으로 바꾸고, 나머지는 기본값을 그대로 상속한다. |
+| `"v2.1"`   | `RewardConfig.v2_1(**overrides)` | `v2`와 같고 `social_margin_dist`만 4.0이다(근접 벌점과 보너스의 겹침 제거). |
 
 `v2` 프리셋이 바꾸는 필드:
 

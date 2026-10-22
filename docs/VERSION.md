@@ -582,3 +582,14 @@
 - `notebooks/README.md`: 04 행, 02와 04의 역할, 모델별 자료 저장 구조 표, `model_benchmark.py` 설명
 - 영향 경로: `notebooks/04_benchmark_models.ipynb`, `notebooks/README.md`, `scripts/model_benchmark.py`,
   `tests/test_model_benchmark.py`, `docs/VERSION.md`
+
+
+# v0.2.41
+
+## 2026-10-22
+
+### feat: 보상 프리셋 v2.1 추가 및 기본 이동 충돌 판정을 캐스케이드로 변경 (14:06)
+- `env.py`, `sim2d/presets.py`: `RewardConfig.v2_1()`(프리셋 이름 `"v2.1"`) 추가. `v2`에서 `social_margin_dist`만 3.0에서 4.0으로 바꿔, 근접 벌점(`proximity_penalty_near`, 4칸 미만)과 안전 거리 보너스가 3~4칸 거리에서 동시에 붙던 구간 겹침을 없앴다. 기존 `v2`로 학습한 모델과의 비교를 위해 `v2`는 그대로 두었다
+- `env.py`: `MultiAgentExplorationEnv`의 `strict_moves` 기본값(`None`)이 지도 크기·관측 방식과 무관하게 항상 캐스케이드 이동 판정(`resolve_moves(cascade=True)`)을 쓰도록 변경해 두 로봇이 한 칸에 겹치지 않는다. 예전 판정 방식은 `strict_moves=False`를 명시할 때만 쓰며, 레거시 골든 기록 재생(`tests/test_env_legacy_equivalence.py`)은 `strict_moves=False`로 유지한다
+- `docs/GUIDE.md`, `docs/QUICKSTART.md`, `docs/large_scale/SPEC_LARGE_SCALE_ENV.md`, `tests/test_presets.py`, `tests/test_env_features.py` 갱신
+- 영향 경로: `env.py`, `sim2d/presets.py`, `tests/test_presets.py`, `tests/test_env_features.py`, `tests/test_env_legacy_equivalence.py`, `docs/GUIDE.md`, `docs/QUICKSTART.md`, `docs/large_scale/SPEC_LARGE_SCALE_ENV.md`, `docs/VERSION.md`

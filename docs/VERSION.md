@@ -593,3 +593,13 @@
 - `env.py`: `MultiAgentExplorationEnv`의 `strict_moves` 기본값(`None`)이 지도 크기·관측 방식과 무관하게 항상 캐스케이드 이동 판정(`resolve_moves(cascade=True)`)을 쓰도록 변경해 두 로봇이 한 칸에 겹치지 않는다. 예전 판정 방식은 `strict_moves=False`를 명시할 때만 쓰며, 레거시 골든 기록 재생(`tests/test_env_legacy_equivalence.py`)은 `strict_moves=False`로 유지한다
 - `docs/GUIDE.md`, `docs/QUICKSTART.md`, `docs/large_scale/SPEC_LARGE_SCALE_ENV.md`, `tests/test_presets.py`, `tests/test_env_features.py` 갱신
 - 영향 경로: `env.py`, `sim2d/presets.py`, `tests/test_presets.py`, `tests/test_env_features.py`, `tests/test_env_legacy_equivalence.py`, `docs/GUIDE.md`, `docs/QUICKSTART.md`, `docs/large_scale/SPEC_LARGE_SCALE_ENV.md`, `docs/VERSION.md`
+
+# v0.2.42
+
+## 2026-10-22
+
+### docs: 64대 공통 벤치마크·16대 고장 학습 보고서 009와 중계 재활용 문헌·연구 제안서 추가 (14:07)
+- `docs/research/report/009_LARGE64_COMMON_BENCHMARK_AND_LARGE16_FAULT_TRAINING.md`: 64대 6개 모델(C0 시드 7·13·29, C3, shutdown5e3, meshlos)과 16대 4개 모델(C0, 구동부 고장, 마모, 구동부 고장+노후화)을 공통 평가 시드(20000~20019)와 조건으로 교차 비교한 분석 보고서
+- `docs/research/literature_insights/comm_limited_relay_reuse.md`, `docs/research/literature_insights/README.md`: 통신 제한 탐색에서 고장 로봇을 정지 중계로 재활용하는 주제의 선행 문헌 검토와 남는 연구 빈틈 정리
+- `docs/research/proposal/261012_entanglement_assisted_coordination.md`: 통신이 끊기는 다중 로봇 탐색에서 얽힘을 소모·보충하는 조율 자원으로 쓰는 연구 제안서
+- 영향 경로: `docs/research/report/`, `docs/research/literature_insights/`, `docs/research/proposal/`, `docs/VERSION.md`

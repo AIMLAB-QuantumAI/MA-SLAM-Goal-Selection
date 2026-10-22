@@ -20,6 +20,8 @@
 - [fault_tolerance_relay.md](fault_tolerance_relay.md) — 로봇 고장·통신 릴레이·네트워크 복원력
 - [evaluation_methodology.md](evaluation_methodology.md) — 에이전트 수·맵 크기·고장 상태·이동거리·소요시간별
   비교 실험 설계
+- [comm_limited_relay_reuse.md](comm_limited_relay_reuse.md) — 통신 제한 탐색에서 고장 로봇을 정지 중계로 다시 쓰는 주제의
+  선행 연구와 남는 빈틈(2026-10-06). 읽은 논문 목록과 확인 방법은 그 파일 안에 따로 있고, 아래 "처리한 논문" 표에는 넣지 않았다.
 
 ## 우리 설계 (비교 기준, 요약)
 

@@ -631,3 +631,16 @@
 ### feat(viz): 노트북 02 에이전트 탐색 중복 막대그래프 개선과 고장 시뮬레이션 절 보강 (14:08)
 - `notebooks/02_analyze_visualize.ipynb`: 4.2절 에이전트별 탐색 영역·경로 중복 막대그래프(`exploration_area_bar.png`)의 하단 눈금을 숫자만 표시하고 좌측에 `Agent` 라벨을 배치하며, 평균 점선과 제목 설명을 보강해 시인성을 높였다. 6절 고장 시뮬레이션은 대상 모델의 학습 설정(`fault_preset`, `fault_json`)과 체크포인트를 그대로 불러와 원인·시점·에피소드별 커버리지와 활성 로봇 수를 1x3 그림(`fault_sim.png`)으로 그리도록 갱신했다
 - 영향 경로: `notebooks/02_analyze_visualize.ipynb`, `docs/VERSION.md`
+
+# v0.2.46
+
+## 2026-10-22
+
+### feat: 노트북 04 전수 모델 자료 재사용·가중치 표·다중 지표 시각 순위표와 벤치마크 산출물 추가 (14:08)
+- `scripts/model_benchmark.py`, `notebooks/04_benchmark_models.ipynb`
+  - 전역 자료 재활용 파이프라인(`INFO_VERSION = 3`): 기존 `runs/`·`model/`·`outputs/<모델 이름>/` 자료를 우선 재사용하고, 빠진 학습 곡선·에이전트 분석 산출물만 저장된 로그(`metrics.csv`, `trajectory.csv`, `known_map_final.npy`)에서 재실행 없이 합성해 캐시한다
+  - 2.3~3.4절 모델 카드 시각화 배치 개편: 초기화/종료 지도(1x2), 학습·평가 진행(1x2 2장), PPO 진단(1x2 3장), 에피소드 커버리지·보상 곡선(1x2 1장)으로 나누고 에이전트별 분석 그림 8종은 개별 원본 이미지를 한 장씩 표시한다
+  - 학습별 주요 가중치 정리(`weights.json`, `model_weights.csv`): PPO 하이퍼파라미터, 실효 보상 가중치(스케일링 반영), 체크포인트(`best`·`last`) 파라미터 L2 노름 및 이동 거리를 전수 대조표(2.5절)와 모델 카드 표(3절)로 수록한다
+  - 4절 학습·PPO·표본 효율성(AULC)·에이전트 공정성(Gini·경로 중복·최하위 기여) 비교, 6절 공통 벤치마크 세부 세션(6.1~6.11) 비교 방법 설명과 파레토 프런티어·조건 일반화 행렬·저하 후회 그림, 7절 트랙 A(전체 33개 학습 시도 전수 대시보드·Stage 1a 시드 집계)와 트랙 B(공통 벤치마크 스위트 다중 지표 시각 순위표·`best` 대 `last` 교차 비교) 추가
+- `notebooks/benchmark/`: 다중 모델 비교 그림(PNG 31장), 순위표·대장·가중치 CSV 6종, 스위트 조건 JSON 2종 추적 등록
+- 영향 경로: `scripts/model_benchmark.py`, `notebooks/04_benchmark_models.ipynb`, `notebooks/benchmark/`, `docs/VERSION.md`

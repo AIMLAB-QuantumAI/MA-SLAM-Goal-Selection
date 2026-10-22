@@ -1,0 +1,9 @@
+model,kind,key,none_success,none_steps,none_hicoll,A_success,A_steps,A_hicoll,W_success,W_steps,W_hicoll,AH_success,AH_steps,AH_hicoll,conditions_done,mean_success_rate,mean_steps_median,mean_high_coll_rate,mean_travel_per_explored
+16a C0 s7,best,20260930_180203_246x146_16agents_large16_C0_seed7_2000upd,20/20,96.5,45%,16/20,101.5,35%,20/20,96.5,0%,18/20,98.5,35%,4/4,0.925,98.2,0.287,0.246
+16a C0 s7,last,20260930_180203_246x146_16agents_large16_C0_seed7_2000upd,19/20,98.5,75%,16/20,111.0,60%,17/20,101.5,0%,16/20,105.5,70%,4/4,0.85,104.1,0.512,0.251
+16a wear s7,last,20260930_223035_246x146_16agents_large16_wear_seed7_2000upd,15/20,111.0,65%,10/20,119.5,50%,11/20,113.5,0%,12/20,114.0,65%,4/4,0.6,114.5,0.45,0.264
+16a wear s7,best,20260930_223035_246x146_16agents_large16_wear_seed7_2000upd,13/20,112.0,55%,8/20,120.0,60%,12/20,113.5,0%,9/20,120.0,55%,4/4,0.525,116.4,0.425,0.266
+16a actuatorhazard s7,last,20261001_005840_246x146_16agents_large16_actuatorhazard_seed7_2000upd,12/20,113.0,80%,8/20,120.0,75%,8/20,120.0,0%,9/20,120.0,85%,4/4,0.462,118.2,0.6,0.27
+16a actuatorhazard s7,best,20261001_005840_246x146_16agents_large16_actuatorhazard_seed7_2000upd,12/20,118.0,90%,7/20,120.0,60%,8/20,120.0,0%,7/20,120.0,75%,4/4,0.425,119.5,0.562,0.286
+16a actuator s7,last,20260930_202749_246x146_16agents_large16_actuator_seed7_2000upd,12/20,115.5,75%,5/20,120.0,65%,8/20,120.0,0%,5/20,120.0,70%,4/4,0.375,118.9,0.525,0.282
+16a actuator s7,best,20260930_202749_246x146_16agents_large16_actuator_seed7_2000upd,9/20,120.0,80%,4/20,120.0,65%,7/20,120.0,0%,5/20,120.0,70%,4/4,0.312,120.0,0.538,0.29

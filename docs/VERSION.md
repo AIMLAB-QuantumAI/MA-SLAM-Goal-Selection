@@ -603,3 +603,14 @@
 - `docs/research/literature_insights/comm_limited_relay_reuse.md`, `docs/research/literature_insights/README.md`: 통신 제한 탐색에서 고장 로봇을 정지 중계로 재활용하는 주제의 선행 문헌 검토와 남는 연구 빈틈 정리
 - `docs/research/proposal/261012_entanglement_assisted_coordination.md`: 통신이 끊기는 다중 로봇 탐색에서 얽힘을 소모·보충하는 조율 자원으로 쓰는 연구 제안서
 - 영향 경로: `docs/research/report/`, `docs/research/literature_insights/`, `docs/research/proposal/`, `docs/VERSION.md`
+
+# v0.2.43
+
+## 2026-10-22
+
+### feat: 통신 성분별 지도 공유와 분산 조율·작업 수행·합류 실험 환경 추가 (14:07)
+- `sim2d/component_maps.py`, `tests/test_component_maps.py`: `ComponentMapEnv` 추가. 전체 팀 단일 지도 대신 로봇별 신념 지도를 두고 매 마이크로스텝 통신 연결 성분 안에서만 지도를 병합하며, 구동부 고장 로봇이 통신 중계로 남는 조건과 완전 정지 조건을 비교할 수 있게 한다
+- `sim2d/coordination.py`, `tests/test_coordination.py`: `CoordinatedEnv` 추가. 같은 칸 진입·자리 맞바꾸기 충돌 시 우선순위로 한쪽을 통과시키는 대칭 깨기(규칙 A)와 막힌 주머니 입구 문지기 양보(규칙 B) 구현
+- `sim2d/tasks.py`, `tests/test_tasks.py`: `TaskSyncEnv` 추가. 타일당 미지 작업 배치·발견·완료 추적과 주기적 전역 동기화 오라클(`sync_period`) 구현
+- `sim2d/rendezvous.py`, `tests/test_rendezvous.py`: `RendezvousEnv` 추가. 서로 다른 통신 성분이 만났을 때 열린 작업 소유권을 배정하는 만남 분담(`encounter_split`)과 짝 합류(`pair_rendezvous`) 구현
+- 영향 경로: `sim2d/component_maps.py`, `sim2d/coordination.py`, `sim2d/tasks.py`, `sim2d/rendezvous.py`, `tests/test_component_maps.py`, `tests/test_coordination.py`, `tests/test_tasks.py`, `tests/test_rendezvous.py`, `docs/VERSION.md`

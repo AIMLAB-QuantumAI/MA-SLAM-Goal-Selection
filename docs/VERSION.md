@@ -614,3 +614,12 @@
 - `sim2d/tasks.py`, `tests/test_tasks.py`: `TaskSyncEnv` 추가. 타일당 미지 작업 배치·발견·완료 추적과 주기적 전역 동기화 오라클(`sync_period`) 구현
 - `sim2d/rendezvous.py`, `tests/test_rendezvous.py`: `RendezvousEnv` 추가. 서로 다른 통신 성분이 만났을 때 열린 작업 소유권을 배정하는 만남 분담(`encounter_split`)과 짝 합류(`pair_rendezvous`) 구현
 - 영향 경로: `sim2d/component_maps.py`, `sim2d/coordination.py`, `sim2d/tasks.py`, `sim2d/rendezvous.py`, `tests/test_component_maps.py`, `tests/test_coordination.py`, `tests/test_tasks.py`, `tests/test_rendezvous.py`, `docs/VERSION.md`
+
+# v0.2.44
+
+## 2026-10-22
+
+### feat: 조율 장면 재현 모듈(mockup.py)과 노트북 05 실험 시각화·결과 해석 추가 (14:07)
+- `scripts/mockup.py`: 수제 미로 장면(막힌 주머니, 통로 맞섬, 고장 중계, 양갈래 문지기)과 학습된 정책 에피소드 장면을 마이크로스텝 단위로 기록하고 나란히 GIF·확대 크롭으로 렌더링하는 도구 추가
+- `notebooks/05_simul_mockup.ipynb`: 0~7절 계층 번호 체계로 통일·세분화하고, 수제 장면 검증(1~3절), 16대 학습 정책 에피소드 및 교착 구역 확대 비교(4절), 20시드 대칭 깨기·구동부 고장 중계 통계 검증(5절), 미지 작업 수행·동기화 오라클 비교(6절), 만남 시 작업 분담과 짝 합류 실험(7절)의 실행 출력 및 로그 기반 결과 해석 정리
+- 영향 경로: `scripts/mockup.py`, `notebooks/05_simul_mockup.ipynb`, `docs/VERSION.md`

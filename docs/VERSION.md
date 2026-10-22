@@ -644,3 +644,17 @@
   - 4절 학습·PPO·표본 효율성(AULC)·에이전트 공정성(Gini·경로 중복·최하위 기여) 비교, 6절 공통 벤치마크 세부 세션(6.1~6.11) 비교 방법 설명과 파레토 프런티어·조건 일반화 행렬·저하 후회 그림, 7절 트랙 A(전체 33개 학습 시도 전수 대시보드·Stage 1a 시드 집계)와 트랙 B(공통 벤치마크 스위트 다중 지표 시각 순위표·`best` 대 `last` 교차 비교) 추가
 - `notebooks/benchmark/`: 다중 모델 비교 그림(PNG 31장), 순위표·대장·가중치 CSV 6종, 스위트 조건 JSON 2종 추적 등록
 - 영향 경로: `scripts/model_benchmark.py`, `notebooks/04_benchmark_models.ipynb`, `notebooks/benchmark/`, `docs/VERSION.md`
+
+# v0.2.47
+
+## 2026-10-22
+
+### docs: 노트북 04·05 해설 수치를 원시 로그에 맞춰 정정하고 모델·장면별 mp4 추가 (17:06)
+- `notebooks/05_simul_mockup.ipynb`
+  - 원시 로그(`results/`) 재집계로 정정: 정보만 공유한 `T_irr_P40`의 성분 간 중복 배정 127.0 → 231.5, 작업 수행 60시드 기준선 122.4 → 122.1, 5.5절 `T_largest` 문턱 라벨 0.90 → 0.95, 5.1절 고장 중계 이득(149.3 대 165.5, +16.2; 64대 행은 근거 로그가 없어 미확인으로 변경), 5.2절 규칙 A+B(5칸) 완전 정지 137.9 → 138.4와 회수 여지 +6.7 → +7.2
+  - 8절에 체크포인트·원시 로그·집계 정의(`T_union`, `T_largest`, `T_task95`)와 정정 내역을 고정하고 9절에 추가 연구 사항 5건을 기록
+  - 6.2절 `render_tasks`를 3행 1열에서 1행 3열 배치로 바꾸고 6.3절에 시뮬레이션 설명을 추가
+- `notebooks/04_benchmark_models.ipynb`: 4.3·4.5·6.10·6.11·8.1절 해설 수치를 저장된 요약표와 `episodes.jsonl` 재집계 값에 맞추고(`16a C0 s7` best 99.0스텝·92.5%, 64대 best 저장 update 475~2000 등), 7.2절 순위 기준의 스텝이 실패 에피소드의 마지막 스텝을 포함한 중앙값임을 명시하며, 8.3절에 집계 기준과 정정 내역을 추가
+- `assets/movie/04_benchmark_models/`: 체크포인트가 있는 31개 모델의 `last`·시드 7 재생 영상(저장된 `episode_last` 요약·`trajectory.csv`와 31개 모두 일치)
+- `assets/movie/05_simul_mockup/`: 노트북 05 장면 11개 영상(6.3절은 1행 3열)
+- 영향 경로: `notebooks/04_benchmark_models.ipynb`, `notebooks/05_simul_mockup.ipynb`, `assets/movie/`, `docs/VERSION.md`

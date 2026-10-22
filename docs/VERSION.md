@@ -623,3 +623,11 @@
 - `scripts/mockup.py`: 수제 미로 장면(막힌 주머니, 통로 맞섬, 고장 중계, 양갈래 문지기)과 학습된 정책 에피소드 장면을 마이크로스텝 단위로 기록하고 나란히 GIF·확대 크롭으로 렌더링하는 도구 추가
 - `notebooks/05_simul_mockup.ipynb`: 0~7절 계층 번호 체계로 통일·세분화하고, 수제 장면 검증(1~3절), 16대 학습 정책 에피소드 및 교착 구역 확대 비교(4절), 20시드 대칭 깨기·구동부 고장 중계 통계 검증(5절), 미지 작업 수행·동기화 오라클 비교(6절), 만남 시 작업 분담과 짝 합류 실험(7절)의 실행 출력 및 로그 기반 결과 해석 정리
 - 영향 경로: `scripts/mockup.py`, `notebooks/05_simul_mockup.ipynb`, `docs/VERSION.md`
+
+# v0.2.45
+
+## 2026-10-22
+
+### feat(viz): 노트북 02 에이전트 탐색 중복 막대그래프 개선과 고장 시뮬레이션 절 보강 (14:08)
+- `notebooks/02_analyze_visualize.ipynb`: 4.2절 에이전트별 탐색 영역·경로 중복 막대그래프(`exploration_area_bar.png`)의 하단 눈금을 숫자만 표시하고 좌측에 `Agent` 라벨을 배치하며, 평균 점선과 제목 설명을 보강해 시인성을 높였다. 6절 고장 시뮬레이션은 대상 모델의 학습 설정(`fault_preset`, `fault_json`)과 체크포인트를 그대로 불러와 원인·시점·에피소드별 커버리지와 활성 로봇 수를 1x3 그림(`fault_sim.png`)으로 그리도록 갱신했다
+- 영향 경로: `notebooks/02_analyze_visualize.ipynb`, `docs/VERSION.md`

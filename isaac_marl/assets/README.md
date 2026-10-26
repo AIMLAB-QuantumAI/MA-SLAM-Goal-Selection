@@ -30,5 +30,10 @@ USDs for the Deploy fleet:
    [`tasks/active_slam_lowlevel/env.py`](../isaac_marl/tasks/active_slam_lowlevel/env.py)
    (`_lidar_cfg`) to match the imported USD.
 
+**Local copy (2026-09-21):** converted LoCoBot WX250s and Stretch USDs, the Tesla world and furniture are in
+[`usd/`](usd/README.md) (git-ignored; provenance and checksums are in that README). Point `LOCOBOT_USD` at
+`usd/locobot_wx250s.usd` and `STRETCH_USD` at `usd/stretch.usd`. The joint/link names have **not** been checked against
+`robots.py` yet, so step 3 above is still open.
+
 Until then, the world + screenshot path works fully offline; the training env constructs but cannot
 spawn real articulations.

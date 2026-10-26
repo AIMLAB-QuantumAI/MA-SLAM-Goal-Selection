@@ -1,0 +1,19 @@
+{
+  "none": {
+    "comm_preset": "ideal"
+  },
+  "A": {
+    "fault_json": {
+      "actuator_rate": 0.002,
+      "max_failed_fraction": 0.5
+    },
+    "comm_preset": "ideal"
+  },
+  "S": {
+    "fault_json": {
+      "shutdown_rate": 0.005,
+      "max_failed_fraction": 0.5
+    },
+    "comm_preset": "ideal"
+  }
+}

@@ -43,13 +43,12 @@ MA-SLAM-Goal-Selection/
 ├── notebooks/                         # 학습·분석 노트북
 ├── scripts/                           # 프로젝트 전역 스크립트
 ├── docs/
-│   ├── QUICKSTART.md  NAMING_CONVENTION.md  VERSION.md
+│   ├── QUICKSTART.md  GUIDE.md  NAMING_CONVENTION.md  VERSION.md
 │   ├── LOCAL_ENV_REPORT.md
 │   ├── legacy/                        #   보관 문서(work-summary.md)
 │   ├── research/                      #   NNN_CATEGORY_DESCRIPTION.md 문서, audits/, bundles/
 │   ├── vendor/                        #   제3자 환경의 출처·무결성 기록
 │   └── agents/                        #   multi-agent 체계 문서 (git 추적 제외)
-├── GUIDE.md                           # 이 머신의 실행 환경 가이드
 ├── outputs/                           # Hydra 실행 산출물
 └── runs/  logs/  checkpoints/  visualizations/   # 학습·시각화 산출물 (git 추적 제외)
 ```
@@ -77,7 +76,8 @@ MA-SLAM-Goal-Selection/
 | 문서 | 내용 |
 |---|---|
 | [docs/QUICKSTART.md](docs/QUICKSTART.md) | 지금 실행할 수 있는 명령과 각 명령이 하는 일 |
-| [GUIDE.md](GUIDE.md) | 로컬 머신에서 무엇이 되고 안 되는지 |
+| [docs/GUIDE.md](docs/GUIDE.md) | 연구 전반 가이드 — 학습 환경·방식·아키텍처·loss·입출력·보상함수 |
+| [docs/LOCAL_ENV_REPORT.md](docs/LOCAL_ENV_REPORT.md) | 로컬 머신에서 무엇이 되고 안 되는지, 이 머신의 함정 |
 | [docs/NAMING_CONVENTION.md](docs/NAMING_CONVENTION.md) | `docs/` 문서 이름 규칙 (`<NNN>_<CATEGORY>_<DESCRIPTION>.md`) |
 | [docs/VERSION.md](docs/VERSION.md) | 리팩토링 변경 이력(커밋별 버전) |
 | `docs/research/` | 연구 범위·의사결정·실험 로그·명세·보고서(`001`~`014`) |
@@ -103,7 +103,8 @@ runs/<run_name>_<timestamp>/
   config.json
   metrics.csv
   metrics.jsonl
-logs/<run_name>_<timestamp>.log      # legacy text-log copy
+logs/<name>/train.log               # copy under the run's shared name (run_naming.py):
+                                    # <YYYYMMDD>_<HHMMSS>_<W>x<H>_<N>agents[_<run_name>], same as model/<name>/, outputs/<name>/
 checkpoints/best_masked_ippo_frontier.pth
 checkpoints/last_masked_ippo_frontier.pth
 ```
@@ -140,8 +141,10 @@ Visualization outputs:
 visualizations/<name>/
   frames/step_000.png ...
   episode.gif              # when --gif is passed
+  initial_map.png          # after reset, before the first decision (spawn positions + first lidar sweep)
   final_map.png
-  trajectory.csv
+  known_map_final.npy      # team map at the end (-1 wall, 0 unknown, 1 free)
+  trajectory.csv           # per step: team metrics, per-agent position/goal, reward, discovered cells, moved, status
   coverage_curve.png
   reward_curve.png
   summary.json

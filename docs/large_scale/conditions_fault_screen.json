@@ -1,0 +1,14 @@
+{
+  "none": {},
+  "A": {"fault_json": {"actuator_rate": 0.002, "max_failed_fraction": 0.5}},
+  "C": {"fault_json": {"collision_breakdown": true, "impact_threshold": 1.5, "breakdown_mode": "random_one", "max_failed_fraction": 0.5}},
+  "W": {"fault_json": {"wear_enabled": true, "max_failed_fraction": 0.5}},
+  "AH": {"fault_json": {"actuator_rate": 0.001, "hazard_growth": 3.0, "max_failed_fraction": 0.5}},
+  "AC": {"fault_json": {"actuator_rate": 0.002, "collision_breakdown": true, "impact_threshold": 1.5, "breakdown_mode": "random_one", "max_failed_fraction": 0.5}},
+  "AW": {"fault_json": {"actuator_rate": 0.002, "wear_enabled": true, "max_failed_fraction": 0.5}},
+  "CW": {"fault_json": {"collision_breakdown": true, "impact_threshold": 1.5, "breakdown_mode": "random_one", "wear_enabled": true, "max_failed_fraction": 0.5}},
+  "ACW": {"fault_json": {"actuator_rate": 0.002, "collision_breakdown": true, "impact_threshold": 1.5, "breakdown_mode": "random_one", "wear_enabled": true, "max_failed_fraction": 0.5}},
+  "ACH": {"fault_json": {"actuator_rate": 0.001, "hazard_growth": 3.0, "collision_breakdown": true, "impact_threshold": 1.5, "breakdown_mode": "random_one", "max_failed_fraction": 0.5}},
+  "AWH": {"fault_json": {"actuator_rate": 0.001, "hazard_growth": 3.0, "wear_enabled": true, "max_failed_fraction": 0.5}},
+  "ACWH": {"fault_json": {"actuator_rate": 0.001, "hazard_growth": 3.0, "collision_breakdown": true, "impact_threshold": 1.5, "breakdown_mode": "random_one", "wear_enabled": true, "max_failed_fraction": 0.5}}
+}

@@ -1,0 +1,17 @@
+{
+  "ideal": {
+    "comm_preset": "ideal"
+  },
+  "R0.5": {
+    "comm_preset": "mesh",
+    "comm_json": {
+      "comm_range": 0.5
+    }
+  },
+  "LOS30": {
+    "comm_preset": "mesh",
+    "comm_json": {
+      "require_los": true
+    }
+  }
+}

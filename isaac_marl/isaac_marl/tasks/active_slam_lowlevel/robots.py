@@ -23,9 +23,11 @@ from ...shared_spec import COSTMAP, TYPE_LOCOBOT, TYPE_STRETCH, V_MAX, W_MAX
 LOCOBOT_USD: str = os.environ.get("LOCOBOT_USD", "")
 STRETCH_USD: str = os.environ.get("STRETCH_USD", "")
 
-# diff-drive base geometry (override per real robot once USDs are wired in)
-WHEEL_RADIUS = {TYPE_LOCOBOT: 0.035, TYPE_STRETCH: 0.050}   # [m]
-WHEEL_BASE = {TYPE_LOCOBOT: 0.230, TYPE_STRETCH: 0.340}     # track width [m]
+# diff-drive base geometry. LoCoBot values are the real Interbotix/Create3 URDF figures
+# (docs/equipment/LoCoBot/SPEC_MOBILE_BASE_CREATE3.md sect.2, Gazebo-verified 1st-party source);
+# Stretch is still a placeholder pending the same treatment for that platform.
+WHEEL_RADIUS = {TYPE_LOCOBOT: 0.03575, TYPE_STRETCH: 0.050}   # [m]
+WHEEL_BASE = {TYPE_LOCOBOT: 0.233, TYPE_STRETCH: 0.340}       # track width [m]
 WHEEL_JOINTS = {
     TYPE_LOCOBOT: ("left_wheel_joint", "right_wheel_joint"),
     TYPE_STRETCH: ("left_wheel_joint", "right_wheel_joint"),

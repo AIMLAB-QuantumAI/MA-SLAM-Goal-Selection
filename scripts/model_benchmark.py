@@ -448,9 +448,11 @@ def model_visual_lines(m: TrainedModel, kind: str = "last", seed: int = 7, image
     (3) PPO diagnostic pairs, (4) episode pair + every agents_<kind>/ image on its own line. Missing files are skipped.
     image_base None: paths relative to notebooks/; "" : relative to outputs/<key>/benchmark/ (card.md)."""
     if image_base is None:
-        base, abase = f"../outputs/{m.key}/benchmark/", f"../outputs/{m.key}/agents_{kind}/"
+        base = f"../assets/figure/04_benchmark_models/{m.key}/benchmark/"
+        abase = f"../assets/figure/04_benchmark_models/{m.key}/agents_{kind}/"
+        mbase = "../assets/movie/04_benchmark_models/"
     else:
-        base, abase = image_base, f"../agents_{kind}/"
+        base, abase, mbase = image_base, f"../agents_{kind}/", f"../../../assets/movie/04_benchmark_models/"
     out: List[str] = []
 
     def add(caption: str, alt: str, rel: str, path: Path) -> None:
@@ -460,6 +462,9 @@ def model_visual_lines(m: TrainedModel, kind: str = "last", seed: int = 7, image
     if kind in m.checkpoints:
         sp = snapshot_path(m, kind, seed)
         add(f"- 그림 1. 시뮬레이션(학습 조건, `{kind}`, 시드 {seed}): 왼쪽 초기화, 오른쪽 종료", f"{m.short} 초기화 / 종료", base + sp.name, sp)
+        gif_name = f"{m.key}_{kind}_seed{seed}.gif"
+        gif_path = ROOT / "assets" / "movie" / "04_benchmark_models" / gif_name
+        add(f"- 대표 에피소드 재생 영상(학습 조건, `{kind}`, 시드 {seed}):", f"{m.short} 재생 영상", mbase + gif_name, gif_path)
     first = True
     for name in ("progress_a", "progress_b"):
         p = pair_path(m, name)
@@ -1942,6 +1947,35 @@ def compose_episode_agents_row(m: TrainedModel, kind: str = "last", seed: int = 
                          (edir / "reward_curve.png", "Episode Reward Curve")], episode_pair_path(m, kind, seed), regenerate=regenerate)
 
 
+def _sync_model_figures_to_assets(m: TrainedModel, kind: str = "last", seed: int = 7) -> None:
+    """Copy a model's card PNGs into git-tracked assets/figure/04_benchmark_models/<key>/ so GitHub renders them."""
+    import shutil
+    froot = ROOT / "assets" / "figure" / "04_benchmark_models" / m.key
+    b_dst = froot / "benchmark"
+    b_dst.mkdir(parents=True, exist_ok=True)
+    for name in PAIR_SPECS:
+        p = pair_path(m, name)
+        if p.exists():
+            dst = b_dst / p.name
+            if not dst.exists() or dst.stat().st_mtime < p.stat().st_mtime:
+                shutil.copy2(p, dst)
+    if kind in m.checkpoints:
+        for p in (snapshot_path(m, kind, seed), episode_pair_path(m, kind, seed)):
+            if p.exists():
+                dst = b_dst / p.name
+                if not dst.exists() or dst.stat().st_mtime < p.stat().st_mtime:
+                    shutil.copy2(p, dst)
+        adir = agents_dir(m, kind, seed)
+        a_dst = froot / f"agents_{kind}"
+        a_dst.mkdir(parents=True, exist_ok=True)
+        for fn in AGENT_SINGLE_PNGS:
+            p = adir / fn
+            if p.exists():
+                dst = a_dst / fn
+                if not dst.exists() or dst.stat().st_mtime < p.stat().st_mtime:
+                    shutil.copy2(p, dst)
+
+
 def ensure_model_visuals(m: TrainedModel, kind: str = "last", seed: int = 7,
                          make_missing_replay: bool = False, regenerate: bool = False) -> Dict[str, str]:
     """Ensure all reusable visual artifacts for model ``m`` exist:
@@ -1955,6 +1989,7 @@ def ensure_model_visuals(m: TrainedModel, kind: str = "last", seed: int = 7,
         res["snapshot"] = "no_checkpoint"
         res["agent_plots"] = "no_checkpoint"
         res["episode_agents_row"] = "no_checkpoint"
+        _sync_model_figures_to_assets(m, kind=kind, seed=seed)
         return res
     edir = episode_dir(m, kind, seed)
     if not (edir / "final_map.png").exists():
@@ -1966,6 +2001,7 @@ def ensure_model_visuals(m: TrainedModel, kind: str = "last", seed: int = 7,
             res["snapshot"] = "missing"
             res["agent_plots"] = "missing"
             res["episode_agents_row"] = "missing"
+            _sync_model_figures_to_assets(m, kind=kind, seed=seed)
             return res
     else:
         res["replay"] = "reused"
@@ -1976,6 +2012,7 @@ def ensure_model_visuals(m: TrainedModel, kind: str = "last", seed: int = 7,
     res["snapshot"] = "reused" if (before is not None and before == after) else ("composed" if after is not None else "missing")
     res["agent_plots"] = ensure_agent_artifacts(m, kind=kind, seed=seed, regenerate=regenerate)
     _, res["episode_agents_row"] = compose_episode_agents_row(m, kind=kind, seed=seed, regenerate=regenerate)
+    _sync_model_figures_to_assets(m, kind=kind, seed=seed)
     return res
 
 

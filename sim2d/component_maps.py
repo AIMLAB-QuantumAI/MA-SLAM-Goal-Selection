@@ -1,4 +1,4 @@
-"""Experimental, evaluation-only variant of the exploration env: the known map is shared inside a communication component.
+"""Component-local exploration; opt-in training contract is enforced by train.py.
 
 ``MultiAgentExplorationEnv`` keeps one ``global_map`` for the whole team whatever the communication graph says
 (docs/research/report/008 section 2.1). ``ComponentMapEnv`` gives every robot its own belief map instead:
@@ -29,8 +29,35 @@ belief of the largest component) and ``coverage_best``.
 
 Scope: local observation mode, grid backend, no relay policy. With communication off (one component) every observation,
 mask, path and reward equals the base class (tests/test_component_maps.py). The frontier-utility reward term reads the
-gain map of ``global_map`` (not of the component), which matters for training only; this class is for evaluating
-existing policies and has not been wired into train.py.
+gain map of ``global_map`` (not of the component). The opt-in train.py component variant requires that coefficient
+to be explicitly zero. Shared team reward/coverage remain training/observer quantities, not policy observations.
+External-map scoring uses the source evaluation_mask for union, largest and best component coverage.
+
+``delivery_mode`` (default ``"instant"``, everything above)
+-----------------------------------------------------------
+Everything above describes ``delivery_mode="instant"``: being in one component *is* holding one map, merged in full at
+every micro-step. ``delivery_mode="transport"`` keeps the connectivity model (``comm_graph``) and the failed-robot
+knowledge (``known_failed``) exactly as they are and changes only *what gets merged when*:
+
+  - a lidar sweep writes into the sweeping robot's **own** belief only, and the cells it reveals are appended to that
+    robot's own-discovery log. Discovery credit is per robot, since nothing is shared in the same breath any more;
+  - the log is what travels. For every ordered pair of robots in one component, the entries of the sender's log that
+    have not gone to that receiver yet are enqueued as a ``MAP_DELTA`` on a :class:`sim2d.comm.CommTransport` whose
+    adjacency is the component graph restricted to radio endpoints and whose ``forwarding_enabled`` is
+    :func:`sim2d.comm.can_forward`. A receiver's belief takes a cell only once ``apply_delivered()`` hands the
+    message over -- a route that needs a hop through a robot with ``forward_enabled=False`` never arrives;
+  - only own-sensed cells enter a robot's log. A receiver never re-announces what it was told, so a third party's
+    cells reach it through the transport's relay path and nowhere else -- which is what makes ``forward_enabled`` the
+    single thing that differs between the two arms of a radio-only contrast;
+  - per-robot beliefs mean every non-SHUTDOWN robot is its own belief group: masks, gain, A* path and observation come
+    from its own belief. ``info["num_components"]`` keeps reporting the communication components, and
+    ``coverage_largest`` / ``coverage_best`` keep their meaning of "what that component holds between them" by taking
+    the union of the member beliefs (in ``"instant"`` mode the members share one belief, so the union is that belief
+    and the figure is unchanged).
+
+Transport mode is an instrument for small, focused causal contrasts, not a training setting: it sweeps and builds
+observations per robot and enqueues one message per ordered in-component pair, so its cost grows with the square of
+the fleet.
 """
 from __future__ import annotations
 
@@ -43,11 +70,17 @@ from sim2d import comm as _comm
 from sim2d import fields as _fields
 from sim2d import kernels as _kernels
 from sim2d import knn as _knn
-from sim2d.faults import AgentStatus
+from sim2d.faults import AgentStatus, FaultCapabilities
 
 _ACTIVE = int(AgentStatus.ACTIVE)
 _ACTUATOR_FAILED = int(AgentStatus.ACTUATOR_FAILED)
 _SHUTDOWN = int(AgentStatus.SHUTDOWN)
+
+DELIVERY_MODES = ("instant", "transport")
+
+_CAP_SENSE = FaultCapabilities.FIELDS.index("can_sense")
+_CAP_EXPORT = FaultCapabilities.FIELDS.index("can_export_storage")
+_CAP_ENDPOINT = FaultCapabilities.FIELDS.index("radio_endpoint_enabled")
 
 
 def segment_clear(gt_map: np.ndarray, x0: int, y0: int, x1: int, y1: int) -> bool:
@@ -84,7 +117,14 @@ class ComponentMapEnv(MultiAgentExplorationEnv):
 
     last_stats: Dict[str, Any] = {}
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, delivery_mode: str = "instant",
+                 transport_config: Optional[_comm.TransportConfig] = None, **kwargs: Any) -> None:
+        if delivery_mode not in DELIVERY_MODES:
+            raise ValueError(f"delivery_mode must be one of {DELIVERY_MODES}, got {delivery_mode!r}")
+        if transport_config is not None and delivery_mode != "transport":
+            raise ValueError("transport_config needs delivery_mode='transport'")
+        self.delivery_mode = delivery_mode
+        self._transport_config = transport_config or _comm.TransportConfig()
         super().__init__(*args, **kwargs)
         if self.obs_mode != "local":
             raise ValueError("ComponentMapEnv needs obs_mode='local'")
@@ -109,9 +149,17 @@ class ComponentMapEnv(MultiAgentExplorationEnv):
         self._groups: List[np.ndarray] = []                    # members of every group of the current derived state
         self._group_planning: List[np.ndarray] = []
         self._agent_group = np.full(self.num_agents, -1, dtype=np.int64)
-        self._num_components = 0                               # groups[:_num_components] are communication components
+        self._num_components = 0                               # groups[:_num_components] are the belief groups
+        self._comm_members: List[np.ndarray] = []              # members of every communication component
+        self._comm_components = 0                              # len(_comm_members); what info["num_components"] shows
         self._shutdown_key: Tuple[int, ...] = ()
         self.episode_stats: Dict[str, Any] = {}
+        # transport mode only (see the module docstring); untouched and unused while delivery_mode == "instant"
+        self._transport: Optional[_comm.CommTransport] = None
+        self._own_log: List[List[Tuple[int, int, int]]] = [[] for _ in range(self.num_agents)]
+        self._sent_upto = np.zeros((self.num_agents, self.num_agents), dtype=np.int64)
+        self._transport_clock = 0.0
+        self._msg_seq = 0
 
     # ------------------------------------------------------------------ beliefs
     def _init_beliefs(self) -> None:
@@ -133,11 +181,111 @@ class ComponentMapEnv(MultiAgentExplorationEnv):
         self._prev_live = []
         self._prev_status = np.zeros(self.num_agents, dtype=np.int8)
         self._groups, self._group_planning, self._group_overlay = [], [], []
+        self._comm_members, self._comm_components = [], 0
         self._agent_group.fill(-1)
         self._shutdown_key = ()
+        self._transport = None
+        self._own_log = [[] for _ in range(self.num_agents)]
+        self._sent_upto[:] = 0
+        self._transport_clock = 0.0
+        self._msg_seq = 0
+        if self.delivery_mode == "transport":
+            # the first sweep is own sensing like any other: it is what each robot has to announce
+            for i in range(self.num_agents):
+                c = cells[offsets[i]:offsets[i + 1]]
+                if c.shape[0]:
+                    self._log_cells(i, c[:, 1].astype(np.int64), c[:, 0].astype(np.int64))
 
     def _comm_enabled(self) -> bool:
         return self.comm_config is not None and bool(self.comm_config.enabled)
+
+    # -------------------------------------------------------------- transport delivery (delivery_mode="transport")
+    def _capability_table(self) -> np.ndarray:
+        """``bool[N, 5]`` of :attr:`FaultCapabilities.FIELDS`. Without a fault injector every robot is ACTIVE, hence
+        fully capable; with one it is the injector's table, which equals the status table until an override is set."""
+        faults = self._faults
+        if faults is not None:
+            return faults.capability_table()
+        return np.ones((self.num_agents, len(FaultCapabilities.FIELDS)), dtype=np.bool_)
+
+    def _log_cells(self, robot: int, ys: np.ndarray, xs: np.ndarray) -> None:
+        """Append the cells a robot has just sensed itself to its own-discovery log (the payload that travels)."""
+        belief = self.beliefs[robot]
+        log = self._own_log[robot]
+        for y, x in zip(ys.tolist(), xs.tolist()):
+            log.append((int(x), int(y), int(belief[y, x])))
+
+    def _ensure_transport(self) -> "_comm.CommTransport":
+        if self._transport is None:
+            n = self.num_agents
+            self._transport = _comm.CommTransport(np.zeros((n, n), dtype=np.bool_), self._transport_config)
+        return self._transport
+
+    def _transport_share(self, comm_state, status: np.ndarray) -> None:
+        """One store-and-forward exchange round: re-point the transport at the current graph, enqueue what every robot
+        still owes the other members of its component, let the clock run one tick and merge whatever arrived.
+
+        The adjacency is the component graph restricted to radio endpoints and ``forwarding_enabled`` is
+        :func:`sim2d.comm.can_forward`, so a robot that is an endpoint but not a relay keeps talking for itself while
+        transit traffic through it is dropped. Only own-sensed cells are ever enqueued (a receiver does not
+        re-announce), which is what leaves relaying entirely to the transport.
+
+        ``_sent_upto[i, j]`` moves on as soon as a batch is handed to the transport, so reliability is the transport's
+        ACK/retry loop and nothing else: a batch the transport finally gives up on (``retry_exhausted``) is not
+        re-announced here, and a receiver that is unreachable when the batch goes out does not get a second chance at
+        it. That is the point in the forwarding-off arm -- the knowledge is meant not to arrive -- but it also means a
+        lossy or capacity-starved ``TransportConfig`` loses cells permanently; ``metrics()["drop_reasons"]`` is where
+        that shows up.
+        """
+        caps = self._capability_table()
+        transport = self._ensure_transport()
+        endpoint = caps[:, _CAP_ENDPOINT]
+        transport.adjacency = np.ascontiguousarray(
+            np.asarray(comm_state.adjacency, dtype=np.bool_) & endpoint[:, None] & endpoint[None, :])
+        transport.forwarding_enabled = _comm.forward_mask(caps, self.num_agents)
+        comp = comm_state.component_id
+        senders = np.flatnonzero(endpoint & caps[:, _CAP_EXPORT] & (comp >= 0))
+        for i in senders:
+            i = int(i)
+            log = self._own_log[i]
+            if not log:
+                continue
+            for j in np.flatnonzero((comp == comp[i]) & endpoint):
+                j = int(j)
+                if j == i:
+                    continue
+                start = int(self._sent_upto[i, j])
+                if start >= len(log):
+                    continue
+                payload = [list(entry) for entry in log[start:]]
+                self._msg_seq += 1
+                self._sent_upto[i, j] = len(log)
+                transport.enqueue(_comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, self._msg_seq,
+                                                self._transport_clock, payload))
+        self._transport_clock += 1.0
+        transport.advance(self._transport_clock)
+        for message in transport.apply_delivered():
+            if message.kind != _comm.MessageKind.MAP_DELTA:
+                continue
+            belief = self.beliefs[int(message.receiver)]
+            for x, y, value in message.payload:
+                if belief[y, x] == self.UNKNOWN:
+                    belief[y, x] = value
+                    self._belief_dirty = True
+
+    def transport_metrics(self) -> Dict[str, Any]:
+        """``CommTransport.metrics()`` of this episode, or ``{}`` outside transport mode / before the first round."""
+        return self._transport.metrics() if self._transport is not None else {}
+
+    def _members_belief(self, members: np.ndarray) -> np.ndarray:
+        """The belief of a communication component: its shared map in ``"instant"`` mode (the members hold the same
+        one), the union of the member beliefs in ``"transport"`` mode."""
+        if self.delivery_mode == "instant" or members.size == 1:
+            return self.beliefs[members[0]]
+        union = np.zeros_like(self.global_map)
+        for i in members:
+            np.copyto(union, self.beliefs[i], where=union == self.UNKNOWN)
+        return union
 
     def _detects(self, positions: np.ndarray, i: int, j: int) -> bool:
         """Robot ``i`` senses the body of robot ``j``: within lidar radius and no OCCUPIED cell of the ground truth on
@@ -180,13 +328,17 @@ class ComponentMapEnv(MultiAgentExplorationEnv):
                     for f in failed:
                         if i != f and self._detects(positions, int(i), int(f)):
                             self.known_failed[i, int(positions[f, 1]), int(positions[f, 0])] = True
+        instant = self.delivery_mode == "instant"
         for g in live:
             if g.size > 1:
-                known = self.beliefs[g[0]]
-                for j in g[1:]:
-                    np.copyto(known, self.beliefs[j], where=known == self.UNKNOWN)
-                self.beliefs[g[1:]] = known
+                if instant:
+                    known = self.beliefs[g[0]]
+                    for j in g[1:]:
+                        np.copyto(known, self.beliefs[j], where=known == self.UNKNOWN)
+                    self.beliefs[g[1:]] = known
                 self.known_failed[g] = self.known_failed[g].any(axis=0)
+        if not instant:      # the maps travel as messages instead; known_failed above stays the ground-truth signal
+            self._transport_share(comm_state, status)
         self._prev_live = live
         self._prev_status = np.array(status, dtype=np.int8, copy=True)
         return comm_state, live
@@ -199,7 +351,10 @@ class ComponentMapEnv(MultiAgentExplorationEnv):
         self.map_version += 1
 
     def _coverage_of(self, belief: np.ndarray) -> float:
-        return float(np.count_nonzero(belief == self.FREE)) / float(self._free_space_total)
+        known = belief == self.FREE
+        if self.external_map is not None:
+            known = known & self.evaluation_mask
+        return float(np.count_nonzero(known)) / float(self._free_space_total)
 
     # ------------------------------------------------------------------ gym API
     def reset(self, seed: Optional[int] = None, options: Optional[dict] = None):
@@ -240,6 +395,8 @@ class ComponentMapEnv(MultiAgentExplorationEnv):
     ) -> Tuple[int, int]:
         """Sweep from every robot in ``agents``; a cell is new when the robot's own component did not know it. The
         credit rule is the base one, applied inside each component. Returns the cells that are new to ``global_map``."""
+        if self.delivery_mode == "transport":
+            return self._sense_transport(agents, rewards, discovery_share, positions)
         src = self.agent_positions if positions is None else positions
         cfg = self.reward_config
         new_free = new_obs = 0
@@ -276,6 +433,49 @@ class ComponentMapEnv(MultiAgentExplorationEnv):
         self.map_version += 1
         return new_free, new_obs
 
+    def _sense_transport(
+        self,
+        agents: np.ndarray,
+        rewards: np.ndarray,
+        discovery_share: np.ndarray,
+        positions: Optional[np.ndarray] = None,
+    ) -> Tuple[int, int]:
+        """``_sense`` under ``delivery_mode="transport"``: every robot sweeps against its **own** belief and writes
+        only there, so discovery credit is per robot. The revealed cells go into the robot's own-discovery log, which
+        is what :meth:`_transport_share` then puts on the wire. The ``global_map`` union and the returned counts keep
+        their base-class meaning."""
+        src = self.agent_positions if positions is None else positions
+        cfg = self.reward_config
+        new_free = new_obs = 0
+        status = np.asarray(self._status_array())
+        self._share(src, status)      # one exchange round first, exactly where the instant path merges
+        can_sense = self._capability_table()[:, _CAP_SENSE]
+        for i in agents[can_sense[agents] & (status[agents] != _SHUTDOWN)]:
+            i = int(i)
+            known = self.beliefs[i]
+            offsets, cells = _kernels.batch_lidar_new_cells(
+                np.ascontiguousarray(src[i:i + 1]), known, self.gt_map, self.lidar_radius, self.lidar_rays
+            )
+            if cells.shape[0] == 0:
+                continue
+            _apply_discovery(
+                offsets, cells, np.array([i], dtype=np.int32), self.gt_map, known, self._discovery_scratch,
+                cfg.free_cell_reward, cfg.obstacle_cell_reward, rewards, discovery_share,
+            )
+            self._belief_dirty = True
+            flat = np.unique(cells[:, 1].astype(np.int64) * self.map_width + cells[:, 0])
+            ys, xs = flat // self.map_width, flat % self.map_width
+            self._log_cells(i, ys, xs)
+            fresh = self.global_map[ys, xs] == self.UNKNOWN
+            if fresh.any():
+                ys, xs = ys[fresh], xs[fresh]
+                values = known[ys, xs]
+                self.global_map[ys, xs] = values
+                new_free += int(np.count_nonzero(values == self.FREE))
+                new_obs += int(np.count_nonzero(values == self.OCCUPIED))
+        self.map_version += 1
+        return new_free, new_obs
+
     # ------------------------------------------------------------------ derived state
     def _ensure_derived(self) -> _Derived:
         if self._belief_dirty:       # a sweep changed a belief: positions and global_map alone would not show it
@@ -293,7 +493,11 @@ class ComponentMapEnv(MultiAgentExplorationEnv):
 
         comm_state, live = self._share(pos, status)      # the components of the cells the robots stand on now
         comp = comm_state.component_id
-        groups = list(live)
+        self._comm_members, self._comm_components = live, len(live)
+        # a belief group is a set of robots that hold the same map: a whole component when it is merged instantly,
+        # a single robot when the maps have to travel as messages
+        groups = ([np.array([int(i)], dtype=np.int64) for i in np.flatnonzero(comp >= 0)]
+                  if self.delivery_mode == "transport" else list(live))
         num_components = len(groups)
         groups += [np.array([i], dtype=np.int64) for i in np.flatnonzero(comp < 0)]   # SHUTDOWN: frozen, alone
 
@@ -431,15 +635,18 @@ class ComponentMapEnv(MultiAgentExplorationEnv):
 
     def _build_info(self, *args: Any, **kwargs: Any) -> Dict[str, object]:
         info = super()._build_info(*args, **kwargs)
-        comps = self._groups[:self._num_components]
+        comps = self._comm_members
         if comps:
             sizes = np.array([g.size for g in comps])
-            coverages = np.array([self._coverage_of(self.beliefs[g[0]]) for g in comps])
+            coverages = np.array([self._coverage_of(self._members_belief(g)) for g in comps])
             largest = np.flatnonzero(sizes == sizes.max())
             info["coverage_largest"] = float(coverages[largest].max())
             info["coverage_best"] = float(coverages.max())
         else:
             info["coverage_largest"] = info["coverage_best"] = 0.0
-        info["num_components"] = int(self._num_components)
+        info["num_components"] = int(self._comm_components)
         info["map_sharing"] = "component"
+        if self.delivery_mode != "instant":
+            info["delivery_mode"] = self.delivery_mode
+            info["transport"] = self.transport_metrics()
         return info

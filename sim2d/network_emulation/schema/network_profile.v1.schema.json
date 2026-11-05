@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aimlab.local/ma-slam/network-profile/1",
+  "title": "network-profile/1",
+  "description": "Reproducible description of one EMULATED network for sim2d.network_emulation. These values are hand-chosen, not measured from a radio link. A claim built on a profile of this version must say 'socket-level emulation on loopback'; it may not say 'real Wi-Fi', 'field measurement' or 'measured link'.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "profile_id", "seed", "horizon_s", "provenance", "topology", "transport", "emulator"],
+  "properties": {
+    "schema_version": {"const": "network-profile/1"},
+    "profile_id": {"type": "string", "minLength": 1},
+    "description": {"type": "string"},
+    "seed": {"type": "integer"},
+    "horizon_s": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Delivery deadline in seconds. A message whose last fragment is reassembled after this time is recorded but is not an in-horizon delivery, matching CommTransport.advance(now)."
+    },
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tick_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Seconds per simulator tick. Must be 1.0 for the CommTransport comparison, whose rate_bps is documented as bits per tick."
+        },
+        "sim_engine": {"type": "string"},
+        "counted_byte_layer": {
+          "type": "string",
+          "description": "Which byte layer both engines count. Must be identical on both sides of a comparison report."
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "measured", "claim_label"],
+      "properties": {
+        "kind": {
+          "enum": ["synthetic_emulation"],
+          "description": "Version 1 accepts synthetic emulation only. 'derived_from_measurement' is reserved: this version carries no measurement metadata (point id, distance, wall count, band, link topology, raw CSV reference), so a measured profile needs its own schema version."
+        },
+        "measured": {"const": false},
+        "claim_label": {"const": "emulation"},
+        "source": {"type": "string"},
+        "notes": {"type": "string"}
+      }
+    },
+    "topology": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_count", "links"],
+      "properties": {
+        "node_count": {"type": "integer", "minimum": 2},
+        "node_ids": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+        "relay_nodes": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 0},
+          "uniqueItems": true,
+          "description": "Nodes the experiment declares as relays. A declared relay must have at least two links."
+        },
+        "forward_enabled": {
+          "type": "array",
+          "items": {"type": "boolean"},
+          "description": "Per node: may carry a third party's message (transit traffic). False blocks transit only; the node still sends and receives its own messages."
+        },
+        "radio_endpoint_enabled": {
+          "type": "array",
+          "items": {"type": "boolean"},
+          "description": "Per node: has a working radio at all. False removes every edge of that node, as in comm_graph's active_mask."
+        },
+        "links": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["a", "b"],
+            "properties": {
+              "a": {"type": "integer", "minimum": 0},
+              "b": {"type": "integer", "minimum": 0},
+              "bandwidth_bps": {"type": "number", "exclusiveMinimum": 0},
+              "propagation_delay_s": {
+                "type": "number",
+                "minimum": 0,
+                "description": "One-way delay in seconds. Never derive this by halving a round-trip ping without justifying the symmetry; derive one-way numbers from send/receive timestamps on the same clock."
+              },
+              "loss_probability": {"type": "number", "minimum": 0, "maximum": 1},
+              "queue_capacity_bytes": {"type": "integer", "minimum": 0}
+            }
+          }
+        }
+      }
+    },
+    "transport": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mtu_bytes": {"type": "integer", "minimum": 13},
+        "ack_timeout_s": {"type": "number", "exclusiveMinimum": 0},
+        "max_retries": {"type": "integer", "minimum": 0}
+      }
+    },
+    "emulator": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "backend": {
+          "enum": ["thread"],
+          "description": "One thread per node inside one process; each binds its own real socket. A separate-process backend is future work."
+        },
+        "bind_host": {
+          "type": "string",
+          "pattern": "^(127\\.|localhost$|::1$)",
+          "description": "Loopback only in this phase. A multi-machine testbed is separate work and needs its own validity statement."
+        },
+        "blocked_transit_action": {
+          "enum": ["drop", "reset"],
+          "description": "'drop': the relay reads the frame off its socket, discards it and sends a REFUSE notice back. 'reset': the relay closes the connection with SO_LINGER 0, so the sender observes a TCP reset."
+        },
+        "kernel_traffic_shaping": {
+          "const": false,
+          "description": "Hard false. No tc/netem qdisc, no Windows QoS policy, no dummynet is configured; shaping is sleep-based in user space."
+        },
+        "shaping_model": {"type": "string"},
+        "sleep_mode": {"type": "string"},
+        "loss_model": {"type": "string"}
+      }
+    }
+  }
+}

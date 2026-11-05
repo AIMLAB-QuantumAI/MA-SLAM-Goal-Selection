@@ -263,8 +263,7 @@ def few_free_cells_env(mode, n=10, free=6):
 
 @pytest.mark.parametrize("mode", [
     "random",
-    pytest.param("clustered", marks=pytest.mark.xfail(strict=True, reason="S2: clustered silently keeps stale cells, "
-                                                                          "e.g. (0, 0) = outer wall, for the surplus agents")),
+    "clustered",
 ])
 def test_more_agents_than_free_cells_is_an_error(mode):
     env = few_free_cells_env(mode)

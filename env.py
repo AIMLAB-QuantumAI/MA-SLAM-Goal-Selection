@@ -43,7 +43,8 @@ from sim2d import fields as _fields
 from sim2d import kernels as _kernels
 from sim2d import knn as _knn
 from sim2d import relay_policy as _relay_policy
-from sim2d.faults import AgentStatus, FaultConfig, FaultEvent, FaultInjector
+from sim2d.faults import (CAPABILITIES_BY_STATUS, AgentStatus, FaultCapabilities, FaultConfig, FaultEvent,
+                          FaultInjector)
 from sim2d.ids import agent_ids as _make_agent_ids
 from sim2d.ids import validate_num_agents
 from sim2d.maps import BASE_HEIGHT, BASE_WIDTH, MapConfig, build_base_tile, build_map, tiled_shape
@@ -486,6 +487,7 @@ class MultiAgentExplorationEnv(gym.Env):
         execution_config: Optional[Any] = None,
         strict_moves: Optional[bool] = None,
         track_scaling_terms: bool = False,
+        map_source: Optional[Any] = None,
     ):
         """Arguments are described in docs/large_scale/SPEC_LARGE_SCALE_ENV.md section 2. ``strict_moves`` is not part of that table:
 
@@ -522,7 +524,16 @@ class MultiAgentExplorationEnv(gym.Env):
 
         tiles = _check_tiles(map_tiles)
         self.map_tiles = tiles
-        base_h, base_w = tiled_shape(tiles)  # neighbouring tiles share one border wall (sim2d/maps.py)
+        self.external_map = None
+        if map_source is not None:
+            from sim2d.external_maps import ExternalMap, load_external_map
+
+            if tiles != (1, 1) or map_config is not None:
+                raise ValueError('map_source cannot be combined with tile transforms or map_config')
+            self.external_map = map_source if isinstance(map_source, ExternalMap) else load_external_map(map_source)
+            base_h, base_w = self.external_map.gt_map.shape
+        else:
+            base_h, base_w = tiled_shape(tiles)  # neighbouring tiles share one border wall (sim2d/maps.py)
         if map_width is not None and int(map_width) != base_w:
             raise ValueError(f"map_width={map_width} does not match map_tiles={tiles} (expected {base_w})")
         if map_height is not None and int(map_height) != base_h:
@@ -586,7 +597,18 @@ class MultiAgentExplorationEnv(gym.Env):
             self.action_width, self.action_height = self.map_width, self.map_height
             obs_h, obs_w = self.map_height, self.map_width
 
-        self.gt_map = self._build_map(tiles, map_config)
+        if self.external_map is None:
+            self.gt_map = self._build_map(tiles, map_config)
+            self._source_map_info: Optional[Dict[str, Any]] = None
+        else:
+            self.gt_map = self.external_map.gt_map.copy()
+            self.map_report = dict(self.external_map.metadata)
+            # Identity of the loaded map, attached to every info dict of the episode (``info["source_map"]``), so a
+            # result can be traced back to its source building and content hash (sim2d/map_sources.py). The map of an
+            # instance never changes, so this is built once; the tile path keeps it None and its info unchanged.
+            self._source_map_info = dict(self.map_report)
+        self.evaluation_mask = (self.gt_map != self.OCCUPIED if self.external_map is None
+                                else self.external_map.evaluation_mask.copy())
         self.global_map = np.zeros((self.map_height, self.map_width), dtype=np.int8)
         self.agent_positions = np.zeros((self.num_agents, 2), dtype=np.int32)
         self.visit_counts = np.zeros((self.num_agents, self.map_height, self.map_width), dtype=np.int16)
@@ -601,7 +623,7 @@ class MultiAgentExplorationEnv(gym.Env):
             dtype=np.float32,
         )
 
-        self._free_space_total = max(1, int(np.sum(self.gt_map != self.OCCUPIED)))
+        self._free_space_total = max(1, int(self.evaluation_mask.sum()))
         self._prev_explored_free = 0
         self.step_count = 0
         self._last_info: Dict[str, object] = {}
@@ -642,6 +664,11 @@ class MultiAgentExplorationEnv(gym.Env):
         self.profile: Optional[Dict[str, float]] = None
 
     # ------------------------------------------------------------------ construction helpers
+    def _count_evaluation_free(self) -> int:
+        if self.external_map is None:
+            return int(np.count_nonzero(self.global_map == self.FREE))
+        return int(np.count_nonzero((self.global_map == self.FREE) & self.evaluation_mask))
+
     def _build_map(self, tiles: Tuple[int, int], map_config: Optional[MapConfig]) -> np.ndarray:
         if tiles == (1, 1):
             self.map_report: Dict[str, Any] = {"tiles": (1, 1), "shape": (BASE_HEIGHT, BASE_WIDTH), "base": True}
@@ -852,7 +879,7 @@ class MultiAgentExplorationEnv(gym.Env):
             rewards += cfg.team_delta_free_coef * float(delta_free) / float(n)
         self._prev_explored_free = explored_free
 
-        coverage = explored_free / float(self._free_space_total)
+        coverage = self._count_evaluation_free() / float(self._free_space_total)
         terminated = bool(coverage >= self.target_coverage)
         fleet_lost = not bool(active_end.any())
         truncated = bool(self.step_count >= self.max_episode_steps) or fleet_lost
@@ -988,7 +1015,7 @@ class MultiAgentExplorationEnv(gym.Env):
             cur = self.agent_positions.copy()
             idx = np.minimum(micro + 1, last)
             status = self._status_array()
-            immobile = status != _ACTIVE
+            immobile = ~self._capability_mask("can_move", status == _ACTIVE)
             follow = has_path & ~aborted & ~immobile
             prop = cur.copy()
             if follow.any():
@@ -1009,9 +1036,13 @@ class MultiAgentExplorationEnv(gym.Env):
             t0 = self._tick("moves", t0)
 
             status = self._status_array()  # collision breakdown may have shut agents down
-            sensing = moved & (status != _SHUTDOWN)
+            senses = self._capability_mask("can_sense", status != _SHUTDOWN)
+            sensing = moved & senses
             if micro == 0:
-                sensing |= status == _ACTUATOR_FAILED
+                # a robot that cannot move sweeps once per decision from where it stands (by status: exactly the
+                # ACTUATOR_FAILED ones, since ~(status == ACTIVE) & (status != SHUTDOWN) is that set). That is still a
+                # sweep, so it needs can_sense as well, and an override that takes can_sense away stops it.
+                sensing |= ~self._capability_mask("can_move", status == _ACTIVE) & senses
             sweepers = np.flatnonzero(sensing)
             if sweepers.size:
                 new_free, new_obs = self._sense(sweepers, rewards, discovery_share)
@@ -1374,6 +1405,19 @@ class MultiAgentExplorationEnv(gym.Env):
         """``int8[N]`` of ``AgentStatus`` values (read-only view)."""
         return self._faults.statuses if self._faults is not None else self._zero_status
 
+    def _capability_mask(self, field: str, status_mask: np.ndarray) -> np.ndarray:
+        """``bool[N]`` of one ``FaultCapabilities`` field, as the masks in the motion and sensing loops need it.
+
+        ``status_mask`` is the legacy mask derived from ``AgentStatus`` alone and is handed straight back while no
+        robot carries a capability override -- the default path is therefore the old expression, untouched. Once a
+        harness overrides a field (``FaultInjector.set_capability_override``), that field decides instead of the
+        status, which is how sensing, motion and the radio can be varied one at a time.
+        """
+        faults = self._faults
+        if faults is None or not faults.capability_overrides:
+            return status_mask
+        return faults.capability_mask(field)
+
     @property
     def agent_status(self) -> np.ndarray:
         """Copy of the current ``int8[N]`` status vector."""
@@ -1392,6 +1436,24 @@ class MultiAgentExplorationEnv(gym.Env):
         self._pending_events.append(event)
         self._sync_overlay()
         return event.as_dict()
+
+    def set_capability_override(self, agent: Union[int, str], **kwargs: object):
+        """Pin :class:`~sim2d.faults.FaultCapabilities` fields of one robot without touching its ``AgentStatus``.
+
+        The research instrument behind a one-factor contrast: freeze a robot (``can_move=False``), keep or stop its
+        sensing (``can_sense``) and its stored cells (``can_export_storage``), and vary its radio
+        (``radio_endpoint_enabled`` / ``forward_enabled``) on its own. Returns the robot's resulting capabilities. A
+        fault injector is created on demand, exactly as ``inject_fault`` does, so no fault configuration is needed.
+        """
+        if self._faults is None:
+            self._faults = FaultInjector(FaultConfig(enabled=False), self.num_agents, np.random.default_rng(0))
+        return self._faults.set_capability_override(agent, **kwargs)
+
+    def capabilities(self, agent: Union[int, str]):
+        """Current :class:`~sim2d.faults.FaultCapabilities` of one robot (its status ones unless overridden)."""
+        if self._faults is None:
+            return CAPABILITIES_BY_STATUS[AgentStatus.ACTIVE]
+        return self._faults.capabilities(agent)
 
     def _start_of_step_faults(self, step_index: int) -> List[FaultEvent]:
         """Scheduled and random faults of the step about to run. ``step_index`` is 0 for the first ``step()`` after a
@@ -1631,7 +1693,7 @@ class MultiAgentExplorationEnv(gym.Env):
         t0 = self._t0()
         d = self._ensure_derived()  # the masks are computed here once and reused by the next step
         t0 = self._tick("masks", t0)
-        explored_free = int(np.count_nonzero(self.global_map == self.FREE))
+        explored_free = self._count_evaluation_free()
         coverage = explored_free / float(self._free_space_total)
         status = np.array(d.status, dtype=np.int8, copy=True)
         counts = np.bincount(status, minlength=3)
@@ -1653,6 +1715,8 @@ class MultiAgentExplorationEnv(gym.Env):
             "fault_counts": {s.name: int(counts[int(s)]) for s in AgentStatus},
             "fleet_lost": not bool((status == _ACTIVE).any()),
         }
+        if self._source_map_info is not None:
+            info["source_map"] = dict(self._source_map_info)
         if scaling_term_sums is not None:
             info["scaling_term_sums"] = scaling_term_sums
         if self.comm_config is not None and self.comm_config.enabled:
@@ -1677,8 +1741,11 @@ class MultiAgentExplorationEnv(gym.Env):
 
     # ------------------------------------------------------------------ spawning and action decoding
     def _spawn_agents(self) -> None:
-        free_y, free_x = np.where(self.gt_map != self.OCCUPIED)
+        spawn_mask = (self.gt_map != self.OCCUPIED if self.external_map is None else self.external_map.spawn_mask)
+        free_y, free_x = np.where(spawn_mask)
         free = np.stack([free_x, free_y], axis=1)
+        if len(free) < self.num_agents:
+            raise ValueError('not enough feasible spawn cells for num_agents')
         if self.spawn_mode == "clustered":
             center = np.array([self.map_width // 2, self.map_height // 2], dtype=np.int32)
             order = np.argsort(np.sum((free - center) ** 2, axis=1))

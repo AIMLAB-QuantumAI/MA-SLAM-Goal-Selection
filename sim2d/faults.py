@@ -27,6 +27,20 @@ spec-derived numbers):
   same way a random or collision fault would. The tally is internal bookkeeping only -- it is never exposed to the
   policy (an agent cannot observe its own accumulated damage, matching how a real machine's internal wear is not
   self-evident without inspection).
+
+Capabilities (``FaultCapabilities``, ``capability_table``, ``set_capability_override``)
+--------------------------------------------------------------------------------------
+The status ladder bundles five physically separate abilities into three states. ``FaultCapabilities`` names them
+(``can_move``, ``can_sense``, ``can_export_storage``, ``radio_endpoint_enabled``, ``forward_enabled``) and
+``CAPABILITIES_BY_STATUS`` derives them from ``AgentStatus`` exactly as the ``can_move``/``can_sense``/
+``can_communicate`` masks above already imply: ACTIVE everything, ACTUATOR_FAILED everything but ``can_move``,
+SHUTDOWN nothing. Without an override the capability masks are therefore the status masks, bit for bit.
+
+``set_capability_override(robot_id, **kwargs)`` (or the ``capability_overrides`` constructor argument) pins individual
+fields for individual robots *without touching AgentStatus*, which is what makes a radio-only causal contrast possible:
+freeze a robot's location, sensing and stored data, then vary ``forward_enabled`` alone and nothing else about the
+episode changes. An override is a research-harness instrument, not a fault source -- no automatic source ever writes
+one, and the status ladder keeps its own semantics.
 """
 from __future__ import annotations
 
@@ -43,6 +57,48 @@ class AgentStatus(IntEnum):
     ACTIVE = 0
     ACTUATOR_FAILED = 1
     SHUTDOWN = 2
+
+
+@dataclass(frozen=True)
+class FaultCapabilities:
+    """What a robot may physically still do, as five independent booleans.
+
+    ``can_move``                move to another cell;
+    ``can_sense``               run its lidar and write new cells into its own belief;
+    ``can_export_storage``      hand the cells it already holds to somebody else;
+    ``radio_endpoint_enabled``  originate and receive messages addressed to or from itself;
+    ``forward_enabled``         relay a message whose origin and destination are both other robots.
+
+    The last two are deliberately separate: a radio that still talks for its owner but refuses transit traffic is
+    exactly the "no relay" arm of the radio-only contrast (see :func:`sim2d.comm.can_forward`).
+    """
+
+    can_move: bool = True
+    can_sense: bool = True
+    can_export_storage: bool = True
+    radio_endpoint_enabled: bool = True
+    forward_enabled: bool = True
+
+    FIELDS = ("can_move", "can_sense", "can_export_storage", "radio_endpoint_enabled", "forward_enabled")
+
+    def replace(self, **kwargs: object) -> "FaultCapabilities":
+        """Copy with the named fields replaced; unknown names raise."""
+        unknown = sorted(str(k) for k in kwargs if k not in FaultCapabilities.FIELDS)
+        if unknown:
+            raise ValueError(f"unknown capability field(s) {unknown}; valid fields: {list(FaultCapabilities.FIELDS)}")
+        for key, value in kwargs.items():
+            if not isinstance(value, (bool, np.bool_)):
+                raise ValueError(f"capability {key} must be a bool, got {value!r}")
+        return FaultCapabilities(**{**{f: getattr(self, f) for f in FaultCapabilities.FIELDS},
+                                    **{k: bool(v) for k, v in kwargs.items()}})
+
+
+# Exactly what the can_move / can_sense / can_communicate masks below already imply for each status, written out.
+CAPABILITIES_BY_STATUS = {
+    AgentStatus.ACTIVE: FaultCapabilities(True, True, True, True, True),
+    AgentStatus.ACTUATOR_FAILED: FaultCapabilities(False, True, True, True, True),
+    AgentStatus.SHUTDOWN: FaultCapabilities(False, False, False, False, False),
+}
 
 
 BREAKDOWN_MODES = ("faster", "both", "random_one")
@@ -171,7 +227,8 @@ class FaultInjector:
     seeds and inputs stay in lockstep.
     """
 
-    def __init__(self, config: FaultConfig, num_agents: int, rng: np.random.Generator) -> None:
+    def __init__(self, config: FaultConfig, num_agents: int, rng: np.random.Generator,
+                 capability_overrides: Optional[dict] = None) -> None:
         if not isinstance(rng, np.random.Generator):
             raise TypeError(f"rng must be a numpy Generator, got {type(rng).__name__}")
         self.config = config
@@ -184,12 +241,17 @@ class FaultInjector:
         self._wear = np.zeros(self.num_agents, dtype=np.float32)
         self.history: list[FaultEvent] = []
         self.events_suppressed = 0
+        # {robot index: {field: bool}}; empty means "capabilities are exactly the status masks" (the default)
+        self._capability_overrides: dict = {}
         self.reset()
+        for agent, fields in (capability_overrides or {}).items():
+            self.set_capability_override(agent, **dict(fields))
 
     # ------------------------------------------------------------------ state
     def reset(self) -> None:
         """Back to an all-ACTIVE fleet with empty history and zero wear. The generator is left alone (the caller owns
-        its seed)."""
+        its seed), and so are the capability overrides: they describe the experiment, not the fleet's damage, so a
+        harness sets them once and every episode keeps them (clear them with ``clear_capability_overrides``)."""
         self._status = np.zeros(self.num_agents, dtype=np.int8)
         self._wear = np.zeros(self.num_agents, dtype=np.float32)
         self.history = []
@@ -224,14 +286,90 @@ class FaultInjector:
         """Agents per status, keyed by ``AgentStatus`` name."""
         return {s.name: int(np.count_nonzero(self._status == s)) for s in AgentStatus}
 
+    # ------------------------------------------------------------------ capabilities
+    def set_capability_override(self, robot_id: object, **kwargs: object) -> FaultCapabilities:
+        """Pin capability fields for one robot, leaving its ``AgentStatus`` alone. Returns its new capabilities.
+
+        ``robot_id`` is an index or an ``"agent_007"`` id; every keyword must name a :class:`FaultCapabilities` field
+        and take a bool. Fields not named keep following the status. This is the decoupling instrument of the
+        radio-only contrast -- nothing in the fault model itself ever calls it.
+        """
+        idx = _coerce_index(robot_id, self.num_agents)
+        if not kwargs:
+            return self.capabilities(idx)
+        probe = FaultCapabilities().replace(**kwargs)      # validates names and bool-ness before anything is stored
+        pinned = dict(self._capability_overrides.get(idx, {}))
+        pinned.update({key: bool(getattr(probe, key)) for key in kwargs})
+        self._capability_overrides[idx] = pinned
+        return self.capabilities(idx)
+
+    def clear_capability_overrides(self, robot_id: object = None) -> None:
+        """Drop the overrides of one robot, or of every robot when ``robot_id`` is ``None``."""
+        if robot_id is None:
+            self._capability_overrides.clear()
+        else:
+            self._capability_overrides.pop(_coerce_index(robot_id, self.num_agents), None)
+
+    @property
+    def capability_overrides(self) -> dict:
+        """Copy of the override table, ``{robot index: {field: bool}}``."""
+        return {idx: dict(fields) for idx, fields in self._capability_overrides.items()}
+
+    def capabilities(self, robot_id: object) -> FaultCapabilities:
+        """Capabilities of one robot: those of its status, with its overrides laid on top."""
+        idx = _coerce_index(robot_id, self.num_agents)
+        base = CAPABILITIES_BY_STATUS[AgentStatus(int(self._status[idx]))]
+        pinned = self._capability_overrides.get(idx)
+        return base.replace(**pinned) if pinned else base
+
+    def capability_table(self) -> np.ndarray:
+        """``bool[N, 5]`` of the :attr:`FaultCapabilities.FIELDS`, in that order, for the whole fleet.
+
+        With no override set this is exactly the status table, so every mask below keeps its legacy value.
+        """
+        table = np.empty((self.num_agents, len(FaultCapabilities.FIELDS)), dtype=np.bool_)
+        for status in AgentStatus:
+            rows = self._status == status
+            if rows.any():
+                base = CAPABILITIES_BY_STATUS[status]
+                table[rows] = [getattr(base, f) for f in FaultCapabilities.FIELDS]
+        for idx, pinned in self._capability_overrides.items():
+            for key, value in pinned.items():
+                table[idx, FaultCapabilities.FIELDS.index(key)] = bool(value)
+        return table
+
+    def capability_mask(self, field: str) -> np.ndarray:
+        """``bool[N]`` of one :class:`FaultCapabilities` field."""
+        column = self.capability_table()[:, FaultCapabilities.FIELDS.index(field)]
+        return np.ascontiguousarray(column)
+
     # ------------------------------------------------------------------ masks
     def can_move(self) -> np.ndarray:
+        if self._capability_overrides:
+            return self.capability_mask("can_move")
         return self._status == AgentStatus.ACTIVE
 
     def can_sense(self) -> np.ndarray:
+        if self._capability_overrides:
+            return self.capability_mask("can_sense")
         return self._status != AgentStatus.SHUTDOWN
 
     def can_communicate(self) -> np.ndarray:
+        """Radio endpoint: may originate and receive its own messages (relaying is ``can_forward``)."""
+        if self._capability_overrides:
+            return self.capability_mask("radio_endpoint_enabled")
+        return self._status != AgentStatus.SHUTDOWN
+
+    def can_forward(self) -> np.ndarray:
+        """May relay a third party's message. Follows ``can_communicate`` until an override separates them."""
+        if self._capability_overrides:
+            return self.capability_mask("forward_enabled")
+        return self._status != AgentStatus.SHUTDOWN
+
+    def can_export_storage(self) -> np.ndarray:
+        """May hand the cells it already holds to somebody else."""
+        if self._capability_overrides:
+            return self.capability_mask("can_export_storage")
         return self._status != AgentStatus.SHUTDOWN
 
     def is_relay(self) -> np.ndarray:

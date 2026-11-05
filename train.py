@@ -2,6 +2,7 @@ import argparse
 import csv
 import json
 import logging
+import math
 import os
 import random
 from dataclasses import asdict, dataclass
@@ -100,6 +101,16 @@ class PPOConfig:
     controller: str = "pid"
     robot_limits_json: Optional[str] = None  # RobotLimits (planners/types.py) overrides; kinematic mode only
     relay_policy: str = "none"  # "none" | "greedy_cds" (docs/large_scale/SPEC_ABLATION_CAMPAIGN_REWARD_COOPERATION.md P3)
+    map_manifest: Optional[str] = None  # opt-in external 2D maps; isolated launcher/notebook only
+    env_variant: str = 'shared'  # shared | component | task_assignment (evaluation-only)
+    delivery_mode: str = 'instant'
+    transport_json: Optional[str] = None
+    comm_range_m: Optional[float] = None  # converted per external map; None keeps comm_json cell units
+    sensor_range_m: Optional[float] = None
+    travel_distance_m: Optional[float] = None
+    allow_inferred_map_resolution: bool = False
+    task_json: Optional[str] = None
+    allow_oracle_baseline: bool = False
 
 
 class RolloutBuffer:
@@ -322,6 +333,11 @@ def resolved_map_size(cfg: PPOConfig) -> Tuple[int, int]:
     ``cfg.map_width/height`` may be left at the PPOConfig defaults (meaning "derive it from the tiles") or match the tile
     grid; any other value contradicts ``map_tiles_x/y`` and is refused.
     """
+    if cfg.map_manifest is not None:
+        from sim2d.external_maps import read_map_plan
+        records = read_map_plan(cfg.map_manifest)
+        shapes = [r['shape_hw'] for side in ('train', 'validation') for r in records[side]]
+        return max(s[1] for s in shapes), max(s[0] for s in shapes)  # allocation envelope for run naming
     tiles = (cfg.map_tiles_x, cfg.map_tiles_y)
     for name, value in (("map_tiles_x", tiles[0]), ("map_tiles_y", tiles[1])):
         if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or int(value) < 1:
@@ -392,11 +408,54 @@ def _execution_config(cfg: PPOConfig):
     )
 
 
-def make_env(cfg: PPOConfig) -> MultiAgentExplorationEnv:
+def resolve_transport_config(cfg: PPOConfig):
+    """Validate opt-in transport settings and return effective transport fields, if used."""
+    from sim2d.comm import TransportConfig
+    if cfg.delivery_mode not in ('instant', 'transport'):
+        raise ValueError("delivery_mode must be instant or transport")
+    if cfg.transport_json is not None and cfg.delivery_mode != 'transport':
+        raise ValueError("transport_json requires delivery_mode=transport")
+    if cfg.delivery_mode == 'instant':
+        return None
+    if cfg.env_variant != 'component':
+        raise ValueError("delivery_mode=transport requires env_variant=component")
+    _, _, comm = _env_configs(cfg, warn=False)
+    if comm.enabled is not True:
+        raise ValueError("delivery_mode=transport requires comm.enabled=true")
+    try:
+        values = {} if cfg.transport_json is None else json.loads(cfg.transport_json)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("transport_json must be a JSON object") from exc
+    if not isinstance(values, dict):
+        raise ValueError("transport_json must be a JSON object")
+    valid = set(TransportConfig.__dataclass_fields__)
+    if set(values) - valid:
+        raise ValueError(f"unknown transport_json fields: {sorted(set(values) - valid)}")
+    integers = {'queue_capacity_bytes', 'mtu', 'max_retries', 'seed'}
+    for name, value in values.items():
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(f"transport_json {name} must be numeric")
+        if name in integers and not isinstance(value, int):
+            raise ValueError(f"transport_json {name} must be an integer")
+        try:
+            finite = math.isfinite(value)
+        except OverflowError:
+            finite = False
+        if not finite:
+            raise ValueError(f"transport_json {name} must be finite")
+    if values.get('seed', 0) < 0:
+        raise ValueError("transport_json seed must be nonnegative")
+    return TransportConfig(**values)
+
+
+def make_env(cfg: PPOConfig, *, evaluation: bool = False, episode_log=None) -> MultiAgentExplorationEnv:
+    from sim2d.research_environments import validate_environment_options
+    validate_environment_options(cfg)
+    transport = resolve_transport_config(cfg)
     width, height = resolved_map_size(cfg)
     reward, fault, comm = _env_configs(cfg)
     execution_config = _execution_config(cfg) if cfg.execution_mode == "kinematic" else None
-    return MultiAgentExplorationEnv(
+    kwargs = dict(
         num_agents=cfg.num_agents,
         map_width=width,
         map_height=height,
@@ -416,6 +475,22 @@ def make_env(cfg: PPOConfig) -> MultiAgentExplorationEnv:
         execution_config=execution_config,
         relay_policy=_relay_policy_instance(cfg.relay_policy),
     )
+    if cfg.env_variant == 'component' and cfg.delivery_mode == 'transport':
+        kwargs.update(delivery_mode=cfg.delivery_mode, transport_config=transport)
+    if cfg.map_manifest is not None:
+        from sim2d.external_maps import EpisodeMapEnv
+        from sim2d.research_environments import task_settings
+        for key in ('map_width', 'map_height', 'map_tiles'):
+            kwargs.pop(key)
+        return EpisodeMapEnv(cfg.map_manifest, 'validation' if evaluation else 'train', kwargs,
+                             variant=cfg.env_variant, task=task_settings(cfg) if cfg.env_variant == 'task_assignment' else None,
+                             comm_range_m=cfg.comm_range_m, allow_inferred=cfg.allow_inferred_map_resolution,
+                             sensor_range_m=cfg.sensor_range_m,travel_distance_m=cfg.travel_distance_m,episode_log=episode_log)
+    if any(v is not None for v in (cfg.comm_range_m,cfg.sensor_range_m,cfg.travel_distance_m)):
+        raise ValueError('meter ranges require an external map manifest')
+    if cfg.env_variant == 'shared': return MultiAgentExplorationEnv(**kwargs)
+    from sim2d.research_environments import make_variant_env, task_settings
+    return make_variant_env(cfg.env_variant, kwargs, task_settings(cfg) if cfg.env_variant == 'task_assignment' else None)
 
 
 def policy_input_size(env: MultiAgentExplorationEnv) -> Tuple[int, int]:
@@ -466,6 +541,12 @@ def validate_config(cfg: PPOConfig) -> Dict[str, float]:
     in map and local mode alike; a map-mode rollout whose observations alone exceed it is always over.
     """
     check_run_name(cfg.run_name)
+    from sim2d.research_environments import validate_environment_options
+    validate_environment_options(cfg)
+    resolve_transport_config(cfg)
+    if cfg.map_manifest is not None:
+        if cfg.obs_mode != 'local' or cfg.execution_mode != 'grid' or (cfg.map_tiles_x, cfg.map_tiles_y) != (1, 1):
+            raise ValueError('external maps require local observations, grid execution, and default map_tiles')
     validate_num_agents(cfg.num_agents)
     for name, allowed in (("obs_mode", OBS_MODES), ("neighbor_obs", NEIGHBOR_OBS_MODES), ("execution_mode", EXECUTION_MODES),
                           ("relay_policy", RELAY_POLICIES)):
@@ -550,7 +631,9 @@ def format_config_summary(cfg: PPOConfig, env: MultiAgentExplorationEnv, memory:
                       f"controller={cfg.controller})")
     return "\n".join([
         f"agents        : {env.num_agents} ({ids[0]} .. {ids[-1]})",
-        f"map           : {env.map_width}x{env.map_height} cells, tiles {env.map_tiles[0]}x{env.map_tiles[1]}",
+        (f"map           : {env.map_width}x{env.map_height} cells, external native raster (varies per episode)"
+         if cfg.map_manifest is not None else
+         f"map           : {env.map_width}x{env.map_height} cells, tiles {env.map_tiles[0]}x{env.map_tiles[1]}"),
         obs_line,
         f"policy input  : {width}x{height}, action grid {env.action_width}x{env.action_height}, aux_dim={env.aux_dim}",
         presets_line,
@@ -812,6 +895,11 @@ def evaluate(env: MultiAgentExplorationEnv, model: MARLActorCriticMasked, cfg: P
 
 def train(cfg: PPOConfig) -> None:
     memory = validate_config(cfg)  # before any directory or log file is created
+    from sim2d.research_environments import validate_training_contract
+    validate_training_contract(cfg)
+    if cfg.map_manifest is not None:
+        from sim2d.external_training import assert_isolated_training
+        assert_isolated_training(cfg)
     logger, run_dir = setup_logging(cfg.run_name, cfg)
     metrics = MetricWriter(run_dir, cfg)
     _, fault_config, comm_config = _env_configs(cfg, warn=False)
@@ -827,7 +915,7 @@ def train(cfg: PPOConfig) -> None:
         logger.info("run_dir=%s", run_dir)
 
         env = make_env(cfg)
-        eval_env = make_env(cfg)
+        eval_env = make_env(cfg, evaluation=True) if cfg.map_manifest is not None else make_env(cfg)
         logger.info("configuration summary\n%s", format_config_summary(cfg, env, memory))
         obs, info = env.reset(seed=cfg.seed)
         mask = info["action_mask"]
@@ -1058,6 +1146,9 @@ def build_parser() -> argparse.ArgumentParser:
                         help='RewardConfig overrides, e.g. \'{"collision_wall_penalty": -1.5}\'')
     parser.add_argument("--fault-json", type=_json_object("--fault-json"), default=d.fault_json,
                         help='FaultConfig overrides, e.g. \'{"schedule": [[10, 3, "shutdown"]]}\'')
+    parser.add_argument("--env-variant", choices=["shared", "component", "task_assignment"], default=d.env_variant)
+    parser.add_argument("--delivery-mode", choices=["instant", "transport"], default=d.delivery_mode)
+    parser.add_argument("--transport-json", type=_json_object("--transport-json"), default=d.transport_json)
     parser.add_argument("--comm-json", type=_json_object("--comm-json"), default=d.comm_json,
                         help='CommConfig overrides, e.g. \'{"comm_range": 20}\'')
     parser.add_argument("--minibatch-size", type=_positive_int, default=d.minibatch_size)
@@ -1111,6 +1202,9 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> PPOConfig:
         reward_json=args.reward_json,
         fault_json=args.fault_json,
         comm_json=args.comm_json,
+        env_variant=args.env_variant,
+        delivery_mode=args.delivery_mode,
+        transport_json=args.transport_json,
         execution_mode=args.execution_mode,
         global_planner=args.global_planner,
         local_planner=args.local_planner,

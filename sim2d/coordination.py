@@ -440,7 +440,7 @@ class CoordinatedEnv(ComponentMapEnv):
             self._micro = micro
             t0 = self._t0()
             status = np.array(self._status_array(), copy=True)
-            immobile = status != _ACTIVE
+            immobile = ~self._capability_mask("can_move", status == _ACTIVE)
             for i in np.flatnonzero(aborted | immobile):
                 self._plans[i] = None
             for i in np.flatnonzero(offpath & ~immobile):
@@ -496,9 +496,11 @@ class CoordinatedEnv(ComponentMapEnv):
             t0 = self._tick("moves", t0)
 
             status = self._status_array()
-            sensing = moved & (status != _SHUTDOWN)
+            senses = self._capability_mask("can_sense", status != _SHUTDOWN)
+            sensing = moved & senses
             if micro == 0:
-                sensing |= status == _ACTUATOR_FAILED
+                # same rule as env._execute_grid: a robot that cannot move sweeps once, and only if it can sense
+                sensing |= ~self._capability_mask("can_move", status == _ACTIVE) & senses
             sweepers = np.flatnonzero(sensing)
             if sweepers.size:
                 new_free, new_obs = self._sense(sweepers, rewards, discovery_share)

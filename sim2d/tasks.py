@@ -5,6 +5,8 @@ not know in advance:
 
   - placement: ``tasks_per_tile`` task cells in every tile of the map, drawn from the free cells of the tile with a
     generator seeded by the episode seed (cells a robot starts on are left out);
+    external maps instead require ``total_tasks`` sampled from reachable evaluation cells with an independent
+    ``task_seed`` stream; no resizing or tile placement is performed;
   - discovery: a robot knows of a task once the task cell is in its belief. Beliefs are merged inside a communication
     component (``ComponentMapEnv``), so the members of a component know the same tasks;
   - assignment, every decision and inside each component: the open tasks the component knows and its ACTIVE robots are
@@ -40,6 +42,7 @@ the robot was sent to do.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -65,12 +68,46 @@ class TaskSyncConfig:
     tasks_per_tile: int = 0      # 0: no task layer
     sync_period: int = 0         # 0: no synchronisation oracle
     sync_split: bool = False     # at a synchronisation the team also settles which robot does which task
+    total_tasks: Optional[int] = None  # opt-in mask placement; required for external-map tasks
+    task_seed: int = 0             # a separate placement stream; combined with the episode seed
+    assignment_enabled: bool = True  # False: same tasks/monitoring, unchanged policy goals (paired control)
+    termination_objective: str = 'coverage'  # opt-in evaluation version; legacy default unchanged
+    task_completion_target: float = .95
 
     def __post_init__(self) -> None:
+        if not isinstance(self.sync_split, bool): raise ValueError('sync_split must be bool')
+        if not isinstance(self.assignment_enabled, bool): raise ValueError('assignment_enabled must be bool')
+        if self.termination_objective not in ('coverage','tasks'): raise ValueError('invalid termination_objective')
+        if not math.isfinite(self.task_completion_target) or not 0<self.task_completion_target<=1:
+            raise ValueError('task_completion_target must be in (0,1]')
+        for name in ('tasks_per_tile', 'sync_period', 'task_seed', 'total_tasks'):
+            value = getattr(self, name)
+            if value is None and name == 'total_tasks': continue
+            if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < 0:
+                raise ValueError(f'{name} must be a non-negative integer')
+        if self.total_tasks is not None and self.tasks_per_tile:
+            raise ValueError('choose total_tasks or tasks_per_tile')
         if self.tasks_per_tile < 0 or self.sync_period < 0:
             raise ValueError("tasks_per_tile and sync_period must be non-negative")
         if self.sync_split and self.sync_period <= 0:
             raise ValueError("sync_split settles the owners at a synchronisation: it needs sync_period > 0")
+
+
+def place_tasks_in_mask(mask: np.ndarray, count: int, seed: int, excluded=(), *, task_seed=0) -> np.ndarray:
+    """Sample distinct accessible target cells without tile-size assumptions."""
+    if mask.ndim != 2 or mask.dtype != bool:
+        raise ValueError('task placement requires a bool HxW mask')
+    for value in (count, seed, task_seed):
+        if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < 0:
+            raise ValueError('task count and seeds must be non-negative integers')
+    allowed = mask.copy()
+    for x, y in excluded:
+        if 0 <= y < mask.shape[0] and 0 <= x < mask.shape[1]: allowed[y, x] = False
+    ys, xs = np.nonzero(allowed)
+    if len(xs) < count: raise ValueError(f'{len(xs)} reachable targets are insufficient for {count} tasks')
+    rng = np.random.default_rng([int(seed), int(task_seed), _TASK_STREAM])
+    chosen = rng.choice(len(xs), size=count, replace=False)
+    return np.column_stack((xs[chosen], ys[chosen])).astype(np.int64)
 
 
 def place_tasks(gt_map: np.ndarray, tiles: Tuple[int, int], per_tile: int, seed: int, occupied: int,
@@ -100,6 +137,8 @@ class TaskSyncEnv(CoordinatedEnv):
         self._tasks_ready = False
         super().__init__(*args, **kwargs)
         self.task_sync = task_sync if task_sync is not None else TaskSyncConfig()
+        if self.external_map is not None and self.task_sync.tasks_per_tile:
+            raise ValueError('external maps require total_tasks instead of tasks_per_tile')
         n = self.num_agents
         self.task_xy = np.zeros((0, 2), dtype=np.int64)
         self.task_done = np.zeros(0, dtype=np.bool_)                # the truth
@@ -116,7 +155,15 @@ class TaskSyncEnv(CoordinatedEnv):
         out = super().reset(seed=seed, options=options)
         self.task_stats = {k: 0.0 for k in _STAT_KEYS}
         self.task_of = np.full(self.num_agents, -1, dtype=np.int64)
-        if self.task_sync.tasks_per_tile > 0:
+        if self.task_sync.total_tasks is not None:
+            mask = self.evaluation_mask.copy()
+            if self.external_map is not None:
+                from sim2d.maps import connected_components
+                labels, _ = connected_components(self.gt_map)
+                mask &= labels == self.external_map.metadata['spawn_component']
+            self.task_xy = place_tasks_in_mask(mask, self.task_sync.total_tasks, 0 if seed is None else seed,
+                                               [tuple(p) for p in self.agent_positions], task_seed=self.task_sync.task_seed)
+        elif self.task_sync.tasks_per_tile > 0:
             self.task_xy = place_tasks(self.gt_map, self.map_tiles, self.task_sync.tasks_per_tile, 0 if seed is None else seed,
                                        self.OCCUPIED, [tuple(p) for p in self.agent_positions])
         else:
@@ -127,13 +174,31 @@ class TaskSyncEnv(CoordinatedEnv):
         self.done_known = np.zeros((self.num_agents, m), dtype=np.bool_)
         self.owner_known = np.full((self.num_agents, m), -1, dtype=np.int64)
         self._tasks_ready = True
+        out[1].update(self._task_info())
         return out
+
+    def _task_info(self):
+        return dict(tasks_total=len(self.task_xy), tasks_done=int(self.task_done.sum()),
+                    task_completion_fraction=float(self.task_done.mean()) if len(self.task_done) else 0.0,
+                    all_tasks_done=bool(len(self.task_done) and self.task_done.all()),
+                    assignment_host_ids=([self.agent_ids[int(g[0])] for g in self._groups[:self._num_components]]
+                                         if self.task_sync.assignment_enabled else []),
+                    task_assignment_enabled=self.task_sync.assignment_enabled,
+                    task_assignment=('component-local greedy distance, path-repair; evaluation-only'
+                                     if self.task_sync.assignment_enabled else 'monitoring only; policy goals unchanged'),
+                    task_required_count=math.ceil(self.task_sync.task_completion_target*len(self.task_xy)),
+                    task_completion_target=self.task_sync.task_completion_target,
+                    primary_objective=self.task_sync.termination_objective)
 
     def step(self, actions: Sequence[Any]):
         obs, rewards, terminated, truncated, info = super().step(actions)
         info["task_stats"] = dict(self.task_stats)
         info["tasks_done"] = int(self.task_done.sum())
         info["tasks_known"] = int(self.tasks_known().sum())
+        info.update(self._task_info())
+        if self.task_sync.termination_objective=='tasks':
+            terminated=bool(len(self.task_xy) and self.task_done.sum()>=info['task_required_count'])
+            if not len(self.task_xy): raise ValueError('task endpoint requires nonempty task placement')
         return obs, rewards, terminated, truncated, info
 
     def tasks_known(self) -> np.ndarray:
@@ -166,6 +231,8 @@ class TaskSyncEnv(CoordinatedEnv):
         ``struck`` (``bool[N, M]``: no path) and, with ``sync_split``, tasks another robot is known to own are left out."""
         n = self.num_agents
         task_of = np.full(n, -1, dtype=np.int64)
+        if not self.task_sync.assignment_enabled:
+            return task_of
         cfg = self.comm_config if self.comm_config is not None else _comm.CommConfig(enabled=False)
         comp = _comm.comm_graph(self.agent_positions, status, cfg, self.gt_map).component_id
         tx, ty = self.task_xy[:, 0], self.task_xy[:, 1]

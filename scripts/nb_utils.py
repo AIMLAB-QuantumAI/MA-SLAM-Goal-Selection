@@ -217,6 +217,99 @@ def start_training(settings, dry_run: bool = False, name: str = "train_2d_ippo")
     return rc, started
 
 
+def start_detached(cmd, name: str, cwd=None, env=None, dry_run: bool = False) -> dict | None:
+    """Launch ``cmd`` as a process independent of this kernel: output goes straight to
+    ``LOG_DIR/<name>_<timestamp>.log`` (no pipe back to this process), so closing or restarting the kernel,
+    interrupting a cell, or even this Python process crashing does not touch the child. It does **not** survive an
+    actual machine reboot -- nothing short of a Windows service/scheduled task does, and this does not create one.
+
+    Returns ``{"log_path": Path, "pid": int, "started_at": float}`` (or ``None`` for a dry run); pass the dict to
+    :func:`watch_log` -- from this kernel or a fresh one after a restart, any time, as often as you like.
+    """
+    cmd = [str(c) for c in cmd]
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    started_at = time.time()
+    log_path = LOG_DIR / f"{name}_{datetime.now():%Y%m%d_%H%M%S}.log"
+    print("$", " ".join(cmd))
+    print("log:", log_path, "(detached -- survives kernel restart/interrupt, not a machine reboot)")
+    if dry_run:
+        print("(dry run - not started)")
+        return None
+
+    child_env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8", **(env or {})}
+    log_file = open(log_path, "w", encoding="utf-8")
+    popen_kwargs: dict = {}
+    if sys.platform == "win32":
+        # CREATE_NEW_PROCESS_GROUP: Ctrl+C in this console does not reach the child.
+        # DETACHED_PROCESS: the child gets no console of its own and outlives this process.
+        popen_kwargs["creationflags"] = 0x00000200 | 0x00000008
+    else:
+        popen_kwargs["start_new_session"] = True  # POSIX equivalent: new session, detached from this controlling tty
+    proc = subprocess.Popen(
+        cmd, cwd=str(cwd or PROJECT_ROOT), env=child_env, stdout=log_file, stderr=subprocess.STDOUT,
+        stdin=subprocess.DEVNULL, close_fds=True, **popen_kwargs,
+    )
+    log_file.close()  # the child already holds its own OS-level handle to the file; this process does not need it
+    print(f"started pid={proc.pid}; this cell returned immediately, training keeps running if you close this kernel")
+    return {"log_path": log_path, "pid": proc.pid, "started_at": started_at}
+
+
+def _pid_alive(pid: int) -> bool:
+    if sys.platform == "win32":
+        PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+        import ctypes
+        handle = ctypes.windll.kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+        if not handle:
+            return False
+        exit_code = ctypes.c_ulong()
+        ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code))
+        ctypes.windll.kernel32.CloseHandle(handle)
+        STILL_ACTIVE = 259
+        return exit_code.value == STILL_ACTIVE
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def watch_log(handle: dict, poll_s: float = 20.0, max_polls: int | None = None) -> None:
+    """Follow a :func:`start_detached` run: print new log lines and redraw the coverage/reward plot every
+    ``poll_s`` seconds (reuses :func:`make_metrics_plot`, which reads ``runs/*/metrics.jsonl`` directly -- not the
+    log file -- so the curve is correct regardless of who started the run or how many times this cell is re-run).
+
+    Interrupting this cell (Kernel > Interrupt, or the stop button) only stops *watching*; the detached process in
+    ``handle`` is untouched and keeps training. Re-run this same cell (same ``handle``) any time, including after a
+    full kernel restart, to resume watching -- it always re-reads the log and the run's metrics file from scratch.
+    Stops on its own once the process has exited and prints its final status.
+    """
+    log_path: Path = handle["log_path"]
+    pid: int = handle["pid"]
+    started_at: float = handle["started_at"]
+    live_plot = make_metrics_plot(started_at)
+    seen = 0
+    polls = 0
+    try:
+        while True:
+            if log_path.exists():
+                lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+                for line in lines[seen:]:
+                    print(line)
+                seen = len(lines)
+            live_plot()
+            alive = _pid_alive(pid)
+            if not alive:
+                print(f"[pid {pid} has exited -- watch stopped on its own]")
+                break
+            polls += 1
+            if max_polls is not None and polls >= max_polls:
+                print(f"[stopped after {max_polls} polls; process pid={pid} is still running -- re-run to keep watching]")
+                break
+            time.sleep(poll_s)
+    except KeyboardInterrupt:
+        print(f"\n[stopped watching -- pid={pid} keeps running untouched; re-run this cell to resume watching]")
+
+
 def backup_checkpoints(enabled: bool = True, dry_run: bool = False) -> Path | None:
     """Copy the existing ``checkpoints/*.pth`` to ``checkpoints/backups/<timestamp>/``.
 

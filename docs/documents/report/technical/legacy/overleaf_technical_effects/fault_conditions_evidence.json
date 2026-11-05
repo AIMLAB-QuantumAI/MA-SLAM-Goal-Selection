@@ -1,0 +1,106 @@
+[
+  {
+    "label": "R20 Off / comp r4",
+    "A": 149.3,
+    "S": 165.5,
+    "delta": 16.2,
+    "ci": [
+      6.3,
+      26.9
+    ],
+    "sources": [
+      {
+        "path": "results\\recoverable_loss\\20261006_comp_r4\\R20_k4A40.jsonl",
+        "sha256": "ae5d68f5bc1d836ea5103694b6226bba43919ee79556cd51b0047f185454453f",
+        "env_sha": [
+          "d6e4fcf9b139d8f2"
+        ]
+      },
+      {
+        "path": "results\\recoverable_loss\\20261006_comp_r4\\R20_k4S40.jsonl",
+        "sha256": "bcd7ab8440c2222ccf7b06b2ca8884230a332369ec94337f06dcc3bc11ff8077",
+        "env_sha": [
+          "d6e4fcf9b139d8f2"
+        ]
+      }
+    ]
+  },
+  {
+    "label": "R40 Off / comp r4",
+    "A": 128.5,
+    "S": 129.5,
+    "delta": 1.0,
+    "ci": [
+      -4.15,
+      6.1
+    ],
+    "sources": [
+      {
+        "path": "results\\recoverable_loss\\20261006_comp_r4\\R40_k4A40.jsonl",
+        "sha256": "500d4276b0e96a6345e8e68acae79d024cf9aa85f92c49ae5f90c22750c7bc9f",
+        "env_sha": [
+          "d6e4fcf9b139d8f2"
+        ]
+      },
+      {
+        "path": "results\\recoverable_loss\\20261006_comp_r4\\R40_k4S40.jsonl",
+        "sha256": "62e63baf3b8f3366f74a9457b1366b8ca3fd3c2a35ce0d00863680c30c7aca66",
+        "env_sha": [
+          "d6e4fcf9b139d8f2"
+        ]
+      }
+    ]
+  },
+  {
+    "label": "R20 Off / coord",
+    "A": 153.35,
+    "S": 170.35,
+    "delta": 17.0,
+    "ci": [
+      3.1,
+      32.55
+    ],
+    "sources": [
+      {
+        "path": "results\\coordination\\20261008_coord\\R20_k4A40_off.jsonl",
+        "sha256": "183fed836ee3aeaa3e7913ff3fa1249c2efd2820034d3733de4b6a7614a27d9e",
+        "env_sha": [
+          "1be145eea639db23"
+        ]
+      },
+      {
+        "path": "results\\coordination\\20261008_coord\\R20_k4S40_off.jsonl",
+        "sha256": "8453a93e71086e3353156f301fa778b59b1aa385e837808dc3aad29325bdd4a7",
+        "env_sha": [
+          "1be145eea639db23"
+        ]
+      }
+    ]
+  },
+  {
+    "label": "R20 A+B / coord",
+    "A": 131.25,
+    "S": 138.4,
+    "delta": 7.15,
+    "ci": [
+      3.85,
+      10.65124999999989
+    ],
+    "sources": [
+      {
+        "path": "results\\coordination\\20261008_coord\\R20_k4A40_AB_r5_d0.jsonl",
+        "sha256": "d2b4107af087b4c0d2baf6b91f7057b8c5cc6bad5b0abc90606f985836134758",
+        "env_sha": [
+          "1be145eea639db23"
+        ]
+      },
+      {
+        "path": "results\\coordination\\20261008_coord\\R20_k4S40_AB_r5_d0.jsonl",
+        "sha256": "f7b699d7ec403aed6cdd4e8e42c3be61cfdb2e9fa4862b82930112f109a5ac1b",
+        "env_sha": [
+          "1be145eea639db23"
+        ]
+      }
+    ]
+  }
+]

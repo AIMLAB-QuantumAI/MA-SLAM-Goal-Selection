@@ -1,0 +1,23 @@
+\documentclass[a4paper,landscape]{article}
+\usepackage[margin=1.5cm]{geometry}
+\pagestyle{empty}
+\usepackage{pgfplots,booktabs,array,graphicx}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{compat=1.18,every axis/.append style={font=\small,axis line style={black},tick style={black},label style={black},legend style={draw=none,font=\footnotesize},grid style={gray!20},major grid style={gray!20},width=7.2cm,height=5.4cm}}
+\definecolor{pblue}{RGB}{112,162,193}
+\definecolor{ppeach}{RGB}{227,172,123}
+\begin{document}
+\vspace*{\fill}\begin{center}\resizebox{\textwidth}{!}{\input{parts/fig06_learning_replay.tex}}\end{center}\vfill
+\newpage
+\vspace*{\fill}\begin{center}\resizebox{\textwidth}{!}{\input{parts/fig07_benchmark.tex}}\end{center}\vfill
+\newpage
+\vspace*{\fill}\begin{center}\resizebox{\textwidth}{!}{\input{parts/tab01_benchmark.tex}}\end{center}\vfill
+\newpage
+\vspace*{\fill}\begin{center}\resizebox{\textwidth}{!}{\input{parts/fig08_fault_conditions.tex}}\end{center}\vfill
+\newpage
+\vspace*{\fill}\begin{center}\resizebox{\textwidth}{!}{\input{parts/tab02_fault.tex}}\end{center}\vfill
+\newpage
+\vspace*{\fill}\begin{center}\resizebox{\textwidth}{!}{\input{parts/fig09_coordination.tex}}\end{center}\vfill
+\newpage
+\vspace*{\fill}\begin{center}\resizebox{\textwidth}{!}{\input{parts/tab03_coordination.tex}}\end{center}\vfill
+\end{document}

@@ -1,0 +1,7 @@
+
+\begin{tikzpicture}\begin{groupplot}[group style={group size=2 by 1,horizontal sep=1.5cm},width=8.1cm,ybar,/pgf/bar width=22pt,ymajorgrids=true,ylabel={Decisions to 48/50 tasks},ymin=0,ymax=170,nodes near coords,nodes near coords style={font=\footnotesize},point meta=explicit symbolic]
+\nextgroupplot[title={(a) Zero-cost synchronization study},xtick={0,1,2,3},xticklabels={Now,Info only,+Owners,Team},xmin=-.6,xmax=3.6]
+\addplot[draw=black,fill=pblue,point meta=y] table[x=x,y=time,col sep=comma]{data/sync.csv};
+\nextgroupplot[title={(b) Movement-cost rendezvous study},xtick={0,1,2},xticklabels={R0,R1,R2},xmin=-.6,xmax=2.6]
+\addplot[draw=black,fill=ppeach,point meta=y] table[x=x,y=time,col sep=comma]{data/rendezvous.csv};
+\end{groupplot}\end{tikzpicture}

@@ -28,6 +28,8 @@ WidowX-250 6DOF(WX250s) 팔** — 의 하드웨어 스펙을 시뮬레이션(Isa
 | [`SPEC_COMPUTER_POWER.md`](SPEC_COMPUTER_POWER.md) | Intel NUC 컴퓨터, MAXOAK K2 파워뱅크, Create 3 자체 배터리 |
 | [`SPEC_LIDAR_OPTIONAL.md`](SPEC_LIDAR_OPTIONAL.md) | RPLIDAR A2(선택 장착) — 공식 데이터시트 수치 (WX250s용 "large" 타워 반영) |
 | [`SPEC_MASS_SIMULATION.md`](SPEC_MASS_SIMULATION.md) | 링크별 질량/장착 위치 종합표, 설치 높이 스택, 총중량 대조, `robots.py` 기존 가정과의 비교, Isaac Lab 반영 가이드 |
+| [`SPEC_COMMUNICATION.md`](SPEC_COMMUNICATION.md) | 로봇 간 링크(NUC Wi-Fi), 베이스 내부 이더넷, ROS 1·2 구성, 전원과 통신 생존, 시뮬레이터에 쓸 때의 한계 |
+| [`PROTOCOL_LINK_MEASUREMENT.md`](PROTOCOL_LINK_MEASUREMENT.md) | 링크 실측 절차(네트워크 구성, 측정값과 `CommConfig` 매개변수 대응, 배치, 명령, 측정 후 단계). 도구는 `scripts/measure_link.py` |
 | [`vendor/`](vendor/) | 1차 출처 원문 스냅샷(Interbotix 공식 URDF/xacro, 공식 치수 도면, RPLIDAR 공식 PDF) + 체크섬 |
 
 ## 조사 원칙

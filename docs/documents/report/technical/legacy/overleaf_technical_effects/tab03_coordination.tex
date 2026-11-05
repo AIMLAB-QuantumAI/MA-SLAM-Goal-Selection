@@ -1,0 +1,27 @@
+\documentclass[border=6pt]{standalone}
+\usepackage{pgfplots,booktabs,array,graphicx}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{compat=1.18,every axis/.append style={font=\small,axis line style={black},tick style={black},label style={black},legend style={draw=none,font=\footnotesize},grid style={gray!20},major grid style={gray!20},width=7.2cm,height=5.4cm}}
+\definecolor{pblue}{RGB}{112,162,193}
+\definecolor{ppeach}{RGB}{227,172,123}
+\begin{document}
+\begin{minipage}{18cm}\centering
+\textbf{Table 3. Information sharing, ownership and application limits}\par\medskip
+\begin{tabular}{lrlrr}\toprule
+Condition & Time & Gain [paired 95\% CI] & Wasted decisions & Meeting moves\\\midrule
+\multicolumn{5}{l}{\textit{A. Zero-cost synchronization study}}\\
+Now & 124.25 & Reference & 56.65 & 0.00 \\
+Information only & 133.45 & -9.20 [-22.40, +3.60] & 276.35 & 0.00 \\
+Sync + ownership & 110.95 & +13.30 [+2.95, +23.60] & 32.70 & 0.00 \\
+Team-map oracle & 95.50 & +28.75 [+20.30, +37.25] & 0.00 & 0.00 \\
+\multicolumn{5}{l}{\textit{B. Meeting-cost study (separate environment snapshot)}}\\
+R0: baseline & 124.25 & Reference & 56.65 & 0.00 \\
+R1: encounter ownership & 121.35 & +2.90 [-8.05, +13.00] & 25.95 & 0.00 \\
+R2: pair rendezvous & 143.00 & -18.75 [-30.50, -7.55] & 32.55 & 575.00 \\\bottomrule\end{tabular}\par\medskip
+\footnotesize Time = decisions to complete 48 of 50 tasks (not 95\% map coverage); unreached episodes use horizon 400.
+20 matched evaluation seeds in each study; gains are baseline minus condition (positive is faster).
+The synchronization oracle removes communication/travel cost. R1 adds ownership on incidental contact;
+R2 adds pair meetings (period 40, wait 16). Environment snapshots are analyzed separately.
+Intervals recomputed with 20,000 paired percentile bootstrap resamples, RNG seed 20261026.
+\end{minipage}
+\end{document}

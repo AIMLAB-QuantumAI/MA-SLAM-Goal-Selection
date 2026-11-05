@@ -1,0 +1,71 @@
+{
+  "title": "Goal Point Selection and SLAM Algorithm for Multi-Agent Systems",
+  "figures": [
+    {
+      "number": 1,
+      "file": "ma_slam_fig01_architecture.png",
+      "caption": "이상적 SLAM 아래 분산 목표 선택과 탐사 순환의 개념도"
+    },
+    {
+      "number": 2,
+      "file": "ma_slam_fig02_network.png",
+      "caption": "좌표 채널과 잔차 블록을 사용하는 공유 IPPO Actor–Critic 구조"
+    },
+    {
+      "number": 3,
+      "file": "ma_slam_fig03_pipeline.png",
+      "caption": "학습·분석·공통 벤치마크·목업의 증거 생성 파이프라인"
+    },
+    {
+      "number": 4,
+      "file": "ma_slam_fig04_components.png",
+      "caption": "구동부 고장과 완전 정지의 통신·센싱 차이"
+    },
+    {
+      "number": 5,
+      "file": "ma_slam_fig05_learning_and_replay.png",
+      "caption": "16대 C0의 기존 학습 기록과 단일 대표 재생의 탐색률"
+    },
+    {
+      "number": 6,
+      "file": "ma_slam_fig06_saved_map.png",
+      "caption": "같은 대표 재생의 최종 지도와 로봇 궤적"
+    },
+    {
+      "number": 7,
+      "file": "ma_slam_fig07_benchmark.png",
+      "caption": "64대 C0의 조건별 평균 도달 결정 수와 충돌 수"
+    },
+    {
+      "number": 8,
+      "file": "ma_slam_fig08_failure_comparison.png",
+      "caption": "성분 지도에서 두 고장 조건의 95% 탐색률 도달 비교"
+    }
+  ],
+  "tables": [
+    {
+      "number": 1,
+      "caption": "대표 2D 학습 및 평가 설정",
+      "rows": 6
+    },
+    {
+      "number": 2,
+      "caption": "64대 C0 last 공통 평가 결과",
+      "rows": 5
+    },
+    {
+      "number": 3,
+      "caption": "생존 로봇 지도 합집합의 95% 최초 도달 결정 수",
+      "rows": 2
+    },
+    {
+      "number": 4,
+      "caption": "05에 저장된 기제별 평가와 판정",
+      "rows": 4
+    }
+  ],
+  "header_date_parts": [
+    "word/header1.xml"
+  ],
+  "reference_sha256": "4abda0fbe81246776601874f8659b5a981a62f86e62174606781a14e81562956"
+}

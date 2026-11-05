@@ -1,0 +1,69 @@
+{
+  "status": "PASS",
+  "pages": 10,
+  "figures": 8,
+  "body_tables": 4,
+  "cover_tables": 2,
+  "unchanged_reference_sha256": "4abda0fbe81246776601874f8659b5a981a62f86e62174606781a14e81562956",
+  "notebooks_unchanged": true,
+  "raw_sources_unchanged": true,
+  "cover_table_geometry_unchanged": true,
+  "sections_and_numbering_preserved": true,
+  "changed_existing_package_parts": [
+    "word/document.xml",
+    "word/_rels/document.xml.rels",
+    "word/header1.xml",
+    "docProps/core.xml"
+  ],
+  "new_package_parts": [
+    "word/media/image13.png",
+    "word/media/image14.png",
+    "word/media/image15.png",
+    "word/media/image16.png",
+    "word/media/image17.png",
+    "word/media/image18.png",
+    "word/media/image19.png",
+    "word/media/image20.png"
+  ],
+  "preserve_only_parts_verified": true,
+  "xml_zip_relationships_valid": true,
+  "all_pages_visually_reviewed": true,
+  "renderer": "Native Microsoft Word read-only PDF export plus pypdfium2 rasterization",
+  "docx_sha256": "4329c5036c96f19a117cfc064d54f30393078f8b2dcd50e722a277b25c43c9c6",
+  "docx_bytes": 2539733,
+  "paragraph_outline": [
+    [
+      0,
+      "기술 명칭"
+    ],
+    [
+      0,
+      "기술 요약"
+    ],
+    [
+      1,
+      "기술 요약"
+    ],
+    [
+      1,
+      "기술의 내용"
+    ],
+    [
+      0,
+      "기술 설명"
+    ],
+    [
+      1,
+      "기술의 구체적인 내용"
+    ],
+    [
+      1,
+      "기술의 구조"
+    ],
+    [
+      1,
+      "기술의 효과"
+    ]
+  ],
+  "no_training_evaluation_or_rollout": true
+}

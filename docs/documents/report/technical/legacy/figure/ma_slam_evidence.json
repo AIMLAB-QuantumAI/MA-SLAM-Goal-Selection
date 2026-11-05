@@ -1,0 +1,219 @@
+{
+  "episode": {
+    "steps": 86,
+    "final_coverage": 0.9522508038585209,
+    "total_invalid_goals": 0,
+    "total_collisions": 10,
+    "seed": 7
+  },
+  "benchmark": [
+    {
+      "seed": 7,
+      "condition": "Ideal",
+      "n": 20,
+      "success": 20,
+      "steps": 18.35,
+      "collisions": 8.7
+    },
+    {
+      "seed": 7,
+      "condition": "R0.5",
+      "n": 20,
+      "success": 20,
+      "steps": 20.35,
+      "collisions": 128.55
+    },
+    {
+      "seed": 7,
+      "condition": "LOS30",
+      "n": 20,
+      "success": 20,
+      "steps": 18.55,
+      "collisions": 8.8
+    },
+    {
+      "seed": 7,
+      "condition": "A",
+      "n": 20,
+      "success": 20,
+      "steps": 18.8,
+      "collisions": 9.5
+    },
+    {
+      "seed": 7,
+      "condition": "S",
+      "n": 20,
+      "success": 20,
+      "steps": 19.35,
+      "collisions": 8.7
+    },
+    {
+      "seed": 13,
+      "condition": "Ideal",
+      "n": 20,
+      "success": 20,
+      "steps": 18.5,
+      "collisions": 10.0
+    },
+    {
+      "seed": 13,
+      "condition": "R0.5",
+      "n": 20,
+      "success": 20,
+      "steps": 20.8,
+      "collisions": 157.0
+    },
+    {
+      "seed": 13,
+      "condition": "LOS30",
+      "n": 20,
+      "success": 20,
+      "steps": 18.8,
+      "collisions": 18.95
+    },
+    {
+      "seed": 13,
+      "condition": "A",
+      "n": 20,
+      "success": 20,
+      "steps": 19.05,
+      "collisions": 11.4
+    },
+    {
+      "seed": 13,
+      "condition": "S",
+      "n": 20,
+      "success": 20,
+      "steps": 19.45,
+      "collisions": 11.9
+    },
+    {
+      "seed": 29,
+      "condition": "Ideal",
+      "n": 20,
+      "success": 20,
+      "steps": 18.3,
+      "collisions": 9.9
+    },
+    {
+      "seed": 29,
+      "condition": "R0.5",
+      "n": 20,
+      "success": 20,
+      "steps": 20.15,
+      "collisions": 132.35
+    },
+    {
+      "seed": 29,
+      "condition": "LOS30",
+      "n": 20,
+      "success": 20,
+      "steps": 18.4,
+      "collisions": 19.75
+    },
+    {
+      "seed": 29,
+      "condition": "A",
+      "n": 20,
+      "success": 20,
+      "steps": 18.7,
+      "collisions": 13.6
+    },
+    {
+      "seed": 29,
+      "condition": "S",
+      "n": 20,
+      "success": 20,
+      "steps": 19.35,
+      "collisions": 13.15
+    }
+  ],
+  "fault_comparison": [
+    {
+      "range": 20,
+      "actuator": 149.3,
+      "shutdown": 165.5,
+      "delta": 16.2,
+      "ci": [
+        6.3,
+        26.9
+      ],
+      "n": 20
+    },
+    {
+      "range": 40,
+      "actuator": 128.5,
+      "shutdown": 129.5,
+      "delta": 1.0,
+      "ci": [
+        -4.15,
+        6.1
+      ],
+      "n": 20
+    }
+  ],
+  "bootstrap": {
+    "seed": 20261026,
+    "resamples": 20000,
+    "method": "paired percentile bootstrap",
+    "level": 0.95
+  },
+  "sources": {
+    "runs/large16_C0_seed7_2000upd_20260930_180203/metrics.csv": {
+      "sha256": "09c4b8bde93282c2173ab606a325bee1e0adaaf454e35ebbca491a9bc37aeca3",
+      "bytes": 481090
+    },
+    "outputs/20260930_180203_246x146_16agents_large16_C0_seed7_2000upd/episode/trajectory.csv": {
+      "sha256": "7e8068ab2108d06528e14208e7febe877f7f53e601a211d4e84dfd4c18e1dc90",
+      "bytes": 51516
+    },
+    "outputs/20260930_180203_246x146_16agents_large16_C0_seed7_2000upd/episode/summary.json": {
+      "sha256": "4a4755e29f4af29c3112c987ac38db32152d5c795805b36b46ae1dbb62fef022",
+      "bytes": 1402
+    },
+    "outputs/20260930_180203_246x146_16agents_large16_C0_seed7_2000upd/episode/final_map.png": {
+      "sha256": "17bb5d5f7eb33decb3f4fbeed48546ab090ec46dc51868aeb20e8758bb102db1",
+      "bytes": 167758
+    },
+    "results/compare_episodes/bench_large64_comm_20260930_025428_246x146_64agents_large64_C0_seed7_2000upd_last/episodes.jsonl": {
+      "sha256": "519babc0bf7f71aa55832ebddaf0bf033494e3f67aab266010dfe39bde992e28",
+      "bytes": 188407
+    },
+    "results/compare_episodes/bench_large64_faults_20260930_025428_246x146_64agents_large64_C0_seed7_2000upd_last_20261005_215637_39908/episodes.jsonl": {
+      "sha256": "2ff5f9b74bcce71cef9d04903079001b094d3db1367e6ab26fa5dcb9c29adb88",
+      "bytes": 209318
+    },
+    "results/compare_episodes/bench_large64_comm_20261001_030314_246x146_64agents_large64_C0_seed13_2000upd_last/episodes.jsonl": {
+      "sha256": "059bebcd40c67639ec4afe058cb629173fdd96a43d9de44012bf1dd385ba2546",
+      "bytes": 188855
+    },
+    "results/compare_episodes/bench_large64_faults_20261001_030314_246x146_64agents_large64_C0_seed13_2000upd_last_20261005_222317_39908/episodes.jsonl": {
+      "sha256": "aee5e55c0e25f8f02733a302565e69781f05125111ae942132a1a8a6ee9118ac",
+      "bytes": 210274
+    },
+    "results/compare_episodes/bench_large64_comm_20261001_101836_246x146_64agents_large64_C0_seed29_2000upd_last_20261005_212705_39908/episodes.jsonl": {
+      "sha256": "e8675630a987e840fb9a21c234b479961030b3baeea071b3d195b4b8e637b130",
+      "bytes": 192400
+    },
+    "results/compare_episodes/bench_large64_faults_20261001_101836_246x146_64agents_large64_C0_seed29_2000upd_last_20261005_222429_39908/episodes.jsonl": {
+      "sha256": "2dcf586a438512ce0843f478511a9bb778bf5402febd324c0d6cc4e4ccff0536",
+      "bytes": 209563
+    },
+    "results/recoverable_loss/20261006_comp_r4/R20_k4A40.jsonl": {
+      "sha256": "ae5d68f5bc1d836ea5103694b6226bba43919ee79556cd51b0047f185454453f",
+      "bytes": 203047
+    },
+    "results/recoverable_loss/20261006_comp_r4/R20_k4S40.jsonl": {
+      "sha256": "bcd7ab8440c2222ccf7b06b2ca8884230a332369ec94337f06dcc3bc11ff8077",
+      "bytes": 220515
+    },
+    "results/recoverable_loss/20261006_comp_r4/R40_k4A40.jsonl": {
+      "sha256": "500d4276b0e96a6345e8e68acae79d024cf9aa85f92c49ae5f90c22750c7bc9f",
+      "bytes": 169121
+    },
+    "results/recoverable_loss/20261006_comp_r4/R40_k4S40.jsonl": {
+      "sha256": "62e63baf3b8f3366f74a9457b1366b8ca3fd3c2a35ce0d00863680c30c7aca66",
+      "bytes": 168242
+    }
+  }
+}

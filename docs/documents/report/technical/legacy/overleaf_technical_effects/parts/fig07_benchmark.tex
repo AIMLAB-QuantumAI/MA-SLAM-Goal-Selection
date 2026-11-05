@@ -1,0 +1,11 @@
+
+\begin{tikzpicture}\begin{groupplot}[group style={group size=2 by 1,horizontal sep=1.5cm},width=8cm,xtick={0,1,2,3,4},xticklabels={Ideal,R0.5,LOS30,A,S},xmin=-.4,xmax=4.4,ymajorgrids=true,legend pos=north west]
+\nextgroupplot[title={(a) Decisions to 95\%},ylabel={Decisions},ymin=0,ymax=25]
+\addplot[black,mark=o] table[x=x,y=steps7,col sep=comma]{data/benchmark.csv};\addlegendentry{Train seed 7}
+\addplot[black,dashed,mark=square] table[x=x,y=steps13,col sep=comma]{data/benchmark.csv};\addlegendentry{Train seed 13}
+\addplot[black,dotted,mark=triangle] table[x=x,y=steps29,col sep=comma]{data/benchmark.csv};\addlegendentry{Train seed 29}
+\nextgroupplot[title={(b) Collision rejections},ylabel={Rejections / episode},ymin=0,ymax=180]
+\addplot[black,mark=o] table[x=x,y=collisions7,col sep=comma]{data/benchmark.csv};
+\addplot[black,dashed,mark=square] table[x=x,y=collisions13,col sep=comma]{data/benchmark.csv};
+\addplot[black,dotted,mark=triangle] table[x=x,y=collisions29,col sep=comma]{data/benchmark.csv};
+\end{groupplot}\end{tikzpicture}

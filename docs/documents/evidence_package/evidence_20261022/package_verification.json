@@ -1,0 +1,86 @@
+{
+  "date": "2026-10-22",
+  "checks": "static documents and files only; no simulation/training",
+  "preexisting_file_count": 44405,
+  "preexisting_text_hash_count": 1096,
+  "preexisting_text_hash_changes": [],
+  "preexisting_metadata_changes": [],
+  "notebook_hash_changes": [],
+  "pdfs": [
+    {
+      "id": "P01",
+      "pages": 12,
+      "bytes": 760800,
+      "valid": true
+    },
+    {
+      "id": "P02",
+      "pages": 21,
+      "bytes": 9313395,
+      "valid": true
+    },
+    {
+      "id": "P03",
+      "pages": 17,
+      "bytes": 4332022,
+      "valid": true
+    },
+    {
+      "id": "P04",
+      "pages": 8,
+      "bytes": 1474973,
+      "valid": true
+    },
+    {
+      "id": "P05",
+      "pages": 8,
+      "bytes": 8768750,
+      "valid": true
+    },
+    {
+      "id": "P06",
+      "pages": 9,
+      "bytes": 2317776,
+      "valid": true
+    },
+    {
+      "id": "P07",
+      "pages": 9,
+      "bytes": 3664708,
+      "valid": true
+    },
+    {
+      "id": "P08",
+      "pages": 9,
+      "bytes": 5513854,
+      "valid": true
+    },
+    {
+      "id": "P09",
+      "pages": 8,
+      "bytes": 1149172,
+      "valid": true
+    },
+    {
+      "id": "P10",
+      "pages": 8,
+      "bytes": 1687517,
+      "valid": true
+    },
+    {
+      "id": "P11",
+      "pages": 15,
+      "bytes": 6056598,
+      "valid": true
+    },
+    {
+      "id": "P12",
+      "pages": 204,
+      "bytes": 25956854,
+      "valid": true
+    }
+  ],
+  "authored_markdown_checked": 21,
+  "wikilinks_checked": 96,
+  "errors": []
+}

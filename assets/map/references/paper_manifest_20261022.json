@@ -1,0 +1,42 @@
+[
+  {
+    "key": "houseexpo",
+    "arxiv": "1903.09845",
+    "status": "full_text_available",
+    "url": "https://arxiv.org/pdf/1903.09845",
+    "pdf": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\archive\\papers\\houseexpo_1903.09845.pdf",
+    "pages": 8,
+    "sha256": "cc3b6a6e06654e5e6d4114547d486b25b8a92b83800caf1252028951853c1558",
+    "text": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\assets\\map\\references\\houseexpo_1903.09845_fulltext.md"
+  },
+  {
+    "key": "explore_bench",
+    "arxiv": "2202.11931",
+    "status": "full_text_available",
+    "url": "https://arxiv.org/pdf/2202.11931",
+    "pdf": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\archive\\papers\\explore_bench_2202.11931.pdf",
+    "pages": 7,
+    "sha256": "0f44483f7a298463668d27aaba97cddbdfe0834a27d004234913f2298eb061c9",
+    "text": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\assets\\map\\references\\explore_bench_2202.11931_fulltext.md"
+  },
+  {
+    "key": "mapex",
+    "arxiv": "2409.15590",
+    "status": "full_text_available",
+    "url": "https://arxiv.org/pdf/2409.15590",
+    "pdf": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\archive\\papers\\mapex_2409.15590.pdf",
+    "pages": 7,
+    "sha256": "6317f72099f23efd6a8138e40dfcb84c16d17fc6855a83e110c4ab595b60a03b",
+    "text": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\assets\\map\\references\\mapex_2409.15590_fulltext.md"
+  },
+  {
+    "key": "arena4",
+    "arxiv": "2409.12471",
+    "status": "full_text_available",
+    "url": "https://arxiv.org/pdf/2409.12471",
+    "pdf": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\archive\\papers\\arena4_2409.12471.pdf",
+    "pages": 7,
+    "sha256": "fc8607c08dde3a861a56c001f77af82bae71bd8dfb044bb3aa83a3e486480e8c",
+    "text": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\assets\\map\\references\\arena4_2409.12471_fulltext.md"
+  }
+]

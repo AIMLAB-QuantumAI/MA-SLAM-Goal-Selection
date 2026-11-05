@@ -1,0 +1,64 @@
+[
+  {
+    "id": "houseexpo",
+    "repository": "https://github.com/TeaganLi/HouseExpo",
+    "commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+    "purpose": "training layouts; synthetic residential",
+    "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+    "checked_on": "2026-10-22",
+    "runtime_tested": false
+  },
+  {
+    "id": "kth_mapex",
+    "repository": "https://github.com/castacks/MapEx",
+    "commit": "53636bd1c79153acc3c74a532837d78c926bae5e",
+    "purpose": "real architectural blueprint holdout",
+    "license_status": "BSD-3-Clause-Clear repository; original floorplan terms not separately established",
+    "checked_on": "2026-10-22",
+    "runtime_tested": false
+  },
+  {
+    "id": "ipa_floorplans",
+    "repository": "https://github.com/ipa320/ipa_coverage_planning",
+    "commit": "986c18384ed884dadd3bc857cd0c47c13b7d4716",
+    "purpose": "segmentation/coverage floor maps; variants grouped",
+    "license_status": "package.xml: LGPL for academic/non-commercial; commercial use contact Fraunhofer IPA",
+    "checked_on": "2026-10-22",
+    "runtime_tested": false
+  },
+  {
+    "id": "arena_rosnav",
+    "repository": "https://github.com/Arena-Rosnav/arena-simulation-setup",
+    "commit": "55fb30840f2ba69c5d31fbb3a2f13bc1c6474adc",
+    "purpose": "industrial/application simulation maps",
+    "license_status": "package.xml license TODO; dataset license unresolved",
+    "checked_on": "2026-10-22",
+    "runtime_tested": false
+  },
+  {
+    "id": "open_rmf",
+    "repository": "https://github.com/open-rmf/rmf_demos",
+    "commit": "be62a6b11e98dc75ed3afd274b2ca67c3dc97595",
+    "purpose": "structured building/traffic assets; not normalized occupancy",
+    "license_status": "Apache-2.0 repository/package; source notices retained",
+    "checked_on": "2026-10-22",
+    "runtime_tested": false
+  },
+  {
+    "id": "explore_bench",
+    "repository": "https://github.com/efc-robot/Explore-Bench",
+    "commit": "ce3b98a09bf593b0716b26555dc4cccbd9e83cd3",
+    "purpose": "diagnostic exploration topology",
+    "license_status": "package.xml license TODO; dataset license unresolved",
+    "checked_on": "2026-10-22",
+    "runtime_tested": false
+  },
+  {
+    "id": "movingai",
+    "repository": "https://movingai.com/benchmarks/mapf/index.html",
+    "purpose": "warehouse MAPF congestion stress only",
+    "license_status": "ODC Attribution according to publisher-operated index",
+    "checked_on": "2026-10-22",
+    "runtime_tested": false
+  }
+]

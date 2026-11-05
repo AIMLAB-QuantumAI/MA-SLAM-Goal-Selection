@@ -1,0 +1,3044 @@
+{
+  "sha": "986c18384ed884dadd3bc857cd0c47c13b7d4716",
+  "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/986c18384ed884dadd3bc857cd0c47c13b7d4716",
+  "tree": [
+    {
+      "path": ".gitignore",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5243d90a0497f68e10c42c9b7792e1caa6eda3d6",
+      "size": 481,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/5243d90a0497f68e10c42c9b7792e1caa6eda3d6"
+    },
+    {
+      "path": ".travis.rosinstall",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1bb8bf6d7fd4c8d09aea89b47de20fb8bbb61626",
+      "size": 8,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/1bb8bf6d7fd4c8d09aea89b47de20fb8bbb61626"
+    },
+    {
+      "path": ".travis.rosinstall.melodic",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0bce2970bee993d676282d3ff4200120d64bcaf4",
+      "size": 238,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/0bce2970bee993d676282d3ff4200120d64bcaf4"
+    },
+    {
+      "path": ".travis.yml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4babe297369da1fcac4286b25b80a95ac35a7c72",
+      "size": 889,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/4babe297369da1fcac4286b25b80a95ac35a7c72"
+    },
+    {
+      "path": "README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "eae5963078257aa1d7f83e02cc5110e40bbbedee",
+      "size": 2669,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/eae5963078257aa1d7f83e02cc5110e40bbbedee"
+    },
+    {
+      "path": "ipa_building_msgs",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "4276b79a5dedd72d104e873fae7d16a24f7a306e",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/4276b79a5dedd72d104e873fae7d16a24f7a306e"
+    },
+    {
+      "path": "ipa_building_msgs/CHANGELOG.rst",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f8a38796d521ab6288be69736f4b2fe9323816ae",
+      "size": 398,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/f8a38796d521ab6288be69736f4b2fe9323816ae"
+    },
+    {
+      "path": "ipa_building_msgs/CMakeLists.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4488268886166aac24baf4c8f6da57e10ca7b588",
+      "size": 1777,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/4488268886166aac24baf4c8f6da57e10ca7b588"
+    },
+    {
+      "path": "ipa_building_msgs/action",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "27c52323eead3fbdf23a00a2ea9df14b10a3ffbd",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/27c52323eead3fbdf23a00a2ea9df14b10a3ffbd"
+    },
+    {
+      "path": "ipa_building_msgs/action/FindRoomSequenceWithCheckpoints.action",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b4367712c082b55b34962d2ad6746fb3ffbead65",
+      "size": 1166,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/b4367712c082b55b34962d2ad6746fb3ffbead65"
+    },
+    {
+      "path": "ipa_building_msgs/action/MapSegmentation.action",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9f443ced594dfd4d300f1567371ff9e11805692c",
+      "size": 2841,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/9f443ced594dfd4d300f1567371ff9e11805692c"
+    },
+    {
+      "path": "ipa_building_msgs/action/RoomExploration.action",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3e9e029cdfa46daea86966b8a9cfd16eaf81e622",
+      "size": 2586,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/3e9e029cdfa46daea86966b8a9cfd16eaf81e622"
+    },
+    {
+      "path": "ipa_building_msgs/msg",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "830cde5aa7663c681fbf4943a37c0b2ee4337a33",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/830cde5aa7663c681fbf4943a37c0b2ee4337a33"
+    },
+    {
+      "path": "ipa_building_msgs/msg/RoomInformation.msg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5ee2539dfb19bea1a4e8ee1a4d9ab5a0dbb3e47d",
+      "size": 273,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/5ee2539dfb19bea1a4e8ee1a4d9ab5a0dbb3e47d"
+    },
+    {
+      "path": "ipa_building_msgs/msg/RoomSequence.msg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "87439d130c043c397e3b3300afdd447482ac4079",
+      "size": 565,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/87439d130c043c397e3b3300afdd447482ac4079"
+    },
+    {
+      "path": "ipa_building_msgs/package.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2162e5a96b00d2e79ede407eab292cf88f573436",
+      "size": 871,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/2162e5a96b00d2e79ede407eab292cf88f573436"
+    },
+    {
+      "path": "ipa_building_msgs/srv",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "059b47c4f21b5bffda7b70f3309b80814db80b47",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/059b47c4f21b5bffda7b70f3309b80814db80b47"
+    },
+    {
+      "path": "ipa_building_msgs/srv/CheckCoverage.srv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "76b676240cc7d4cd96ce88a07d2a34f562abd844",
+      "size": 1852,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/76b676240cc7d4cd96ce88a07d2a34f562abd844"
+    },
+    {
+      "path": "ipa_building_msgs/srv/ExtractAreaMapFromLabeledMap.srv",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "401834a0cd146f39e2aa753cdaa704f53b2e29cf",
+      "size": 994,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/401834a0cd146f39e2aa753cdaa704f53b2e29cf"
+    },
+    {
+      "path": "ipa_building_navigation",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "7a39c0fa666a56fd03ae7259f7982f0aac08bd29",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/7a39c0fa666a56fd03ae7259f7982f0aac08bd29"
+    },
+    {
+      "path": "ipa_building_navigation/CMakeLists.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c9fbd4f674c8cdf31715d6b96a3a81d2c721817a",
+      "size": 5692,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/c9fbd4f674c8cdf31715d6b96a3a81d2c721817a"
+    },
+    {
+      "path": "ipa_building_navigation/cfg",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "ad7dda19ae11813f67da73885cbf596c417d4e40",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/ad7dda19ae11813f67da73885cbf596c417d4e40"
+    },
+    {
+      "path": "ipa_building_navigation/cfg/BuildingNavigation.cfg",
+      "mode": "100755",
+      "type": "blob",
+      "sha": "cb41b522b9283fbf7ea9293a54e94cef2395458e",
+      "size": 2942,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/cb41b522b9283fbf7ea9293a54e94cef2395458e"
+    },
+    {
+      "path": "ipa_building_navigation/common",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "13d6d6ccbd0110731995eb97444b780337c9f5c8",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/13d6d6ccbd0110731995eb97444b780337c9f5c8"
+    },
+    {
+      "path": "ipa_building_navigation/common/include",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "1e89dd4618bbe7bacbc11692e5b2b801c4deeb35",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/1e89dd4618bbe7bacbc11692e5b2b801c4deeb35"
+    },
+    {
+      "path": "ipa_building_navigation/common/include/ipa_building_navigation",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "6e58c1e1eaeabd3cdc928830b8db5bde2490548c",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/6e58c1e1eaeabd3cdc928830b8db5bde2490548c"
+    },
+    {
+      "path": "ipa_building_navigation/common/include/ipa_building_navigation/A_star_pathplanner.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cd75565e8c34884529d64138c0815b9dcd1c7f2e",
+      "size": 3043,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/cd75565e8c34884529d64138c0815b9dcd1c7f2e"
+    },
+    {
+      "path": "ipa_building_navigation/common/include/ipa_building_navigation/concorde_TSP.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2bb13365642d8944084d08dce659625a70dac0df",
+      "size": 4139,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/2bb13365642d8944084d08dce659625a70dac0df"
+    },
+    {
+      "path": "ipa_building_navigation/common/include/ipa_building_navigation/contains.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "29b1c9f8025a04ea3d08d54e3538145fb72713a3",
+      "size": 619,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/29b1c9f8025a04ea3d08d54e3538145fb72713a3"
+    },
+    {
+      "path": "ipa_building_navigation/common/include/ipa_building_navigation/distance_matrix.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "29b79f8fa970de3550f704c7618a2c71855ef152",
+      "size": 10975,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/29b79f8fa970de3550f704c7618a2c71855ef152"
+    },
+    {
+      "path": "ipa_building_navigation/common/include/ipa_building_navigation/genetic_TSP.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e2a24e29da77a65fb6ef79e158e030225ae3e73a",
+      "size": 3968,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/e2a24e29da77a65fb6ef79e158e030225ae3e73a"
+    },
+    {
+      "path": "ipa_building_navigation/common/include/ipa_building_navigation/maximal_clique_finder.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d1fcff31c429d95d3ce29e7b410ee61736dff78e",
+      "size": 2849,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/d1fcff31c429d95d3ce29e7b410ee61736dff78e"
+    },
+    {
+      "path": "ipa_building_navigation/common/include/ipa_building_navigation/nearest_neighbor_TSP.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "45ff13a9da012ffcf7770d0df440939670637fca",
+      "size": 3162,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/45ff13a9da012ffcf7770d0df440939670637fca"
+    },
+    {
+      "path": "ipa_building_navigation/common/include/ipa_building_navigation/node.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "181b53b1d96c306047689535a728da5c18f71b4a",
+      "size": 1368,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/181b53b1d96c306047689535a728da5c18f71b4a"
+    },
+    {
+      "path": "ipa_building_navigation/common/include/ipa_building_navigation/set_cover_solver.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "aaf1ca3cdd106b8795b255c706fb4fb46666e5b0",
+      "size": 3363,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/aaf1ca3cdd106b8795b255c706fb4fb46666e5b0"
+    },
+    {
+      "path": "ipa_building_navigation/common/include/ipa_building_navigation/timer.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "552d5f5a38b62aa059ba034e443104b4aa8cd6b7",
+      "size": 4408,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/552d5f5a38b62aa059ba034e443104b4aa8cd6b7"
+    },
+    {
+      "path": "ipa_building_navigation/common/include/ipa_building_navigation/trolley_position_finder.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2ab9f91dafc049e209d72b109f6fd0250313cab6",
+      "size": 2932,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/2ab9f91dafc049e209d72b109f6fd0250313cab6"
+    },
+    {
+      "path": "ipa_building_navigation/common/include/ipa_building_navigation/tsp_solver_defines.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4ce6a459ab806a42246f385aef386628675cde47",
+      "size": 2223,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/4ce6a459ab806a42246f385aef386628675cde47"
+    },
+    {
+      "path": "ipa_building_navigation/common/include/ipa_building_navigation/tsp_solvers.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5bc5d1bb52fc65e979df4338c76e7ceead7c122a",
+      "size": 2364,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/5bc5d1bb52fc65e979df4338c76e7ceead7c122a"
+    },
+    {
+      "path": "ipa_building_navigation/common/src",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "bfb8ee1a8abac24a771fd7b4a89421e0d164114a",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/bfb8ee1a8abac24a771fd7b4a89421e0d164114a"
+    },
+    {
+      "path": "ipa_building_navigation/common/src/A_star_pathplanner.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "067c2a4b994def6b3379d99fc090e5ed63450848",
+      "size": 12185,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/067c2a4b994def6b3379d99fc090e5ed63450848"
+    },
+    {
+      "path": "ipa_building_navigation/common/src/concorde_TSP.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "711d718500b1c3a1510de87be89baef90da8cfa7",
+      "size": 12696,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/711d718500b1c3a1510de87be89baef90da8cfa7"
+    },
+    {
+      "path": "ipa_building_navigation/common/src/genetic_TSP.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c5b7bb57b1e1597db1d49e281d34920bdb00335d",
+      "size": 13787,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/c5b7bb57b1e1597db1d49e281d34920bdb00335d"
+    },
+    {
+      "path": "ipa_building_navigation/common/src/maximal_clique_finder.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "40e517470b8606d727ef36aa1906541eb8d2077d",
+      "size": 6612,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/40e517470b8606d727ef36aa1906541eb8d2077d"
+    },
+    {
+      "path": "ipa_building_navigation/common/src/nearest_neighbor_TSP.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "33e2af4b1083ca50c32404e292b3f5acc8f2cf0d",
+      "size": 4682,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/33e2af4b1083ca50c32404e292b3f5acc8f2cf0d"
+    },
+    {
+      "path": "ipa_building_navigation/common/src/node.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5103c53ab28203b79e528404418c19c18893ac3",
+      "size": 1323,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/d5103c53ab28203b79e528404418c19c18893ac3"
+    },
+    {
+      "path": "ipa_building_navigation/common/src/set_cover_solver.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5cce36bf8c4c314a592bef373ab31f8b2bd44fa6",
+      "size": 12238,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/5cce36bf8c4c314a592bef373ab31f8b2bd44fa6"
+    },
+    {
+      "path": "ipa_building_navigation/common/src/trolley_position_finder.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ea3144e0c86a2440562a00f027b731aca6eb0527",
+      "size": 9454,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/ea3144e0c86a2440562a00f027b731aca6eb0527"
+    },
+    {
+      "path": "ipa_building_navigation/package.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "dc875b824d9ad160e1cb4ec13bb491a4ed6a60f4",
+      "size": 2764,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/dc875b824d9ad160e1cb4ec13bb491a4ed6a60f4"
+    },
+    {
+      "path": "ipa_building_navigation/readme.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f3b84174e2bf811729a6f98608615a7b49211928",
+      "size": 8991,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/f3b84174e2bf811729a6f98608615a7b49211928"
+    },
+    {
+      "path": "ipa_building_navigation/ros",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "5084de365a0a23ff35b2a7a8e8e17b4c0c4e4880",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/5084de365a0a23ff35b2a7a8e8e17b4c0c4e4880"
+    },
+    {
+      "path": "ipa_building_navigation/ros/include",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "0a18b0210870458c081a1bd4e764ec82214945f3",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/0a18b0210870458c081a1bd4e764ec82214945f3"
+    },
+    {
+      "path": "ipa_building_navigation/ros/include/ipa_building_navigation",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "f0a3be204df72ed232eeff24cf4054c6d4ce655f",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/f0a3be204df72ed232eeff24cf4054c6d4ce655f"
+    },
+    {
+      "path": "ipa_building_navigation/ros/include/ipa_building_navigation/dynamic_reconfigure_client.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8c9907fc156f0a38e61b306c386f022c25a127d6",
+      "size": 8210,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/8c9907fc156f0a38e61b306c386f022c25a127d6"
+    },
+    {
+      "path": "ipa_building_navigation/ros/include/ipa_building_navigation/room_sequence_planning_action_server.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "eb4a2948392556293ae2f66bb63a5c9198bded50",
+      "size": 7058,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/eb4a2948392556293ae2f66bb63a5c9198bded50"
+    },
+    {
+      "path": "ipa_building_navigation/ros/launch",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "cb9e4be4018cc29a7b078edca4d781dab81be5bd",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/cb9e4be4018cc29a7b078edca4d781dab81be5bd"
+    },
+    {
+      "path": "ipa_building_navigation/ros/launch/room_sequence_planning_action_server.launch",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9eea76807deedbb1b612a58333c5ec3487c479ce",
+      "size": 379,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/9eea76807deedbb1b612a58333c5ec3487c479ce"
+    },
+    {
+      "path": "ipa_building_navigation/ros/launch/room_sequence_planning_action_server_params.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2af851cb0aecc097ff23341e20a82a62edb653f4",
+      "size": 2048,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/2af851cb0aecc097ff23341e20a82a62edb653f4"
+    },
+    {
+      "path": "ipa_building_navigation/ros/src",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "6882f439be5ba06f7eaae43e1768044cc468e658",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/6882f439be5ba06f7eaae43e1768044cc468e658"
+    },
+    {
+      "path": "ipa_building_navigation/ros/src/boosttest.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3f00ca12adea4ae0abc3768708129caaf3649f76",
+      "size": 9105,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/3f00ca12adea4ae0abc3768708129caaf3649f76"
+    },
+    {
+      "path": "ipa_building_navigation/ros/src/room_sequence_planning_action_client.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e062e69e548bbfa4a25023e9c16f8bc863becc79",
+      "size": 5708,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/e062e69e548bbfa4a25023e9c16f8bc863becc79"
+    },
+    {
+      "path": "ipa_building_navigation/ros/src/room_sequence_planning_action_server.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "df4f92a6e6252578c3c9273502f3f4fe4eade8a1",
+      "size": 40546,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/df4f92a6e6252578c3c9273502f3f4fe4eade8a1"
+    },
+    {
+      "path": "ipa_building_navigation/ros/src/room_sequence_planning_evaluation.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1ff6f70b2a4bbf78dc8f4c0c63af20a8371a5219",
+      "size": 108715,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/1ff6f70b2a4bbf78dc8f4c0c63af20a8371a5219"
+    },
+    {
+      "path": "ipa_building_navigation/ros/src/tester.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "86ce0501f3afbe5e7fb4393fc9f1029dc3a0600f",
+      "size": 6208,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/86ce0501f3afbe5e7fb4393fc9f1029dc3a0600f"
+    },
+    {
+      "path": "ipa_building_navigation/ros/test",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "4bbb61bb86d559ead8898e34918c94a466b535f0",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/4bbb61bb86d559ead8898e34918c94a466b535f0"
+    },
+    {
+      "path": "ipa_building_navigation/ros/test/room_sequence_planning_action_client.launch",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c5e8b1b838b82c8a2707250bd7650b97574ffbcb",
+      "size": 210,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/c5e8b1b838b82c8a2707250bd7650b97574ffbcb"
+    },
+    {
+      "path": "ipa_building_navigation/ros/test/room_sequence_planning_evaluation.launch",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9788e899e3da3675b7520adb175776dc61cc264a",
+      "size": 218,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/9788e899e3da3675b7520adb175776dc61cc264a"
+    },
+    {
+      "path": "ipa_coverage_planning",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "53ffa27d382b8be306b35fcb5812620187a1b69e",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/53ffa27d382b8be306b35fcb5812620187a1b69e"
+    },
+    {
+      "path": "ipa_coverage_planning/CMakeLists.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "28f230ffd5e072befd3fbebb3a22e26414e3eab6",
+      "size": 120,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/28f230ffd5e072befd3fbebb3a22e26414e3eab6"
+    },
+    {
+      "path": "ipa_coverage_planning/package.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c9a3077ecf326a95ae68a1c371ed19ea59d80be2",
+      "size": 891,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/c9a3077ecf326a95ae68a1c371ed19ea59d80be2"
+    },
+    {
+      "path": "ipa_room_exploration",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "ee6701221a4e467f11a48929295884ba48f13999",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/ee6701221a4e467f11a48929295884ba48f13999"
+    },
+    {
+      "path": "ipa_room_exploration/CHANGELOG.rst",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2bcc44d831aa1471fa08e60d5e2c3f8696d91384",
+      "size": 501,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/2bcc44d831aa1471fa08e60d5e2c3f8696d91384"
+    },
+    {
+      "path": "ipa_room_exploration/CMakeLists.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e1a946e75f592c51d15cdb88c4f9506caf65838c",
+      "size": 7928,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/e1a946e75f592c51d15cdb88c4f9506caf65838c"
+    },
+    {
+      "path": "ipa_room_exploration/cfg",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "20eb659a400fcd4abcc3d7386307958f974d0e0a",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/20eb659a400fcd4abcc3d7386307958f974d0e0a"
+    },
+    {
+      "path": "ipa_room_exploration/cfg/CoverageMonitor.cfg",
+      "mode": "100755",
+      "type": "blob",
+      "sha": "31b7de4d6e37f19a3799731f059dd7e2f898bd34",
+      "size": 1115,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/31b7de4d6e37f19a3799731f059dd7e2f898bd34"
+    },
+    {
+      "path": "ipa_room_exploration/cfg/RoomExploration.cfg",
+      "mode": "100755",
+      "type": "blob",
+      "sha": "fa0680c650c327ba8ae1a36e410d1142633d34e5",
+      "size": 8450,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/fa0680c650c327ba8ae1a36e410d1142633d34e5"
+    },
+    {
+      "path": "ipa_room_exploration/cmake",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "4378c645ce990af0bcd22388d7cc4630fc96479c",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/4378c645ce990af0bcd22388d7cc4630fc96479c"
+    },
+    {
+      "path": "ipa_room_exploration/cmake/FindGUROBI.cmake",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "eeb7abf640ef822247404044b4edce78cf5502be",
+      "size": 1823,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/eeb7abf640ef822247404044b4edce78cf5502be"
+    },
+    {
+      "path": "ipa_room_exploration/common",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "6e5f6db606da7c01f2dcf05943d8f8da795023f3",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/6e5f6db606da7c01f2dcf05943d8f8da795023f3"
+    },
+    {
+      "path": "ipa_room_exploration/common/include",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "43bcae72a3b5c30ee4fe465b54c06bc36b6bf29f",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/43bcae72a3b5c30ee4fe465b54c06bc36b6bf29f"
+    },
+    {
+      "path": "ipa_room_exploration/common/include/ipa_room_exploration",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "73937e13ebfcba11913ab20a54bafb14508eca73",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/73937e13ebfcba11913ab20a54bafb14508eca73"
+    },
+    {
+      "path": "ipa_room_exploration/common/include/ipa_room_exploration/boustrophedon_explorator.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "63ef4383860c94f9523660798becc33af1ca6ea8",
+      "size": 13273,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/63ef4383860c94f9523660798becc33af1ca6ea8"
+    },
+    {
+      "path": "ipa_room_exploration/common/include/ipa_room_exploration/convex_sensor_placement_explorator.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7a40c39c51829d51cc212807177a28d4079875ed",
+      "size": 7685,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/7a40c39c51829d51cc212807177a28d4079875ed"
+    },
+    {
+      "path": "ipa_room_exploration/common/include/ipa_room_exploration/energy_functional_explorator.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "aaec33be0324666ed5d4a0d1bcba3afb8f93b4fe",
+      "size": 6164,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/aaec33be0324666ed5d4a0d1bcba3afb8f93b4fe"
+    },
+    {
+      "path": "ipa_room_exploration/common/include/ipa_room_exploration/fast_math.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "372bf150e3f959c38e91f1cb617bf55f9538b3fd",
+      "size": 59304,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/372bf150e3f959c38e91f1cb617bf55f9538b3fd"
+    },
+    {
+      "path": "ipa_room_exploration/common/include/ipa_room_exploration/flow_network_explorator.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "12258649fe9af935c210e7c1a259aa0e194da5ca",
+      "size": 21842,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/12258649fe9af935c210e7c1a259aa0e194da5ca"
+    },
+    {
+      "path": "ipa_room_exploration/common/include/ipa_room_exploration/grid.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d3c41a47efae5208c66aec06c8a3f4f7b1cd47c5",
+      "size": 20472,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/d3c41a47efae5208c66aec06c8a3f4f7b1cd47c5"
+    },
+    {
+      "path": "ipa_room_exploration/common/include/ipa_room_exploration/grid_point_explorator.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "40f968804e55b36d6c37f697fabf6a26c0700252",
+      "size": 4483,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/40f968804e55b36d6c37f697fabf6a26c0700252"
+    },
+    {
+      "path": "ipa_room_exploration/common/include/ipa_room_exploration/histogram.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "152b05579a0d2c4e700cb08e1898ad3bb1f219c7",
+      "size": 3931,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/152b05579a0d2c4e700cb08e1898ad3bb1f219c7"
+    },
+    {
+      "path": "ipa_room_exploration/common/include/ipa_room_exploration/meanshift2d.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d1ae641e70a7e088b183f882532f2a8e3dbc571f",
+      "size": 2774,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/d1ae641e70a7e088b183f882532f2a8e3dbc571f"
+    },
+    {
+      "path": "ipa_room_exploration/common/include/ipa_room_exploration/nanoflann.hpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "445aa2998c37f387e30e72c6d4fa27606c7100be",
+      "size": 48525,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/445aa2998c37f387e30e72c6d4fa27606c7100be"
+    },
+    {
+      "path": "ipa_room_exploration/common/include/ipa_room_exploration/neural_network_explorator.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cfa0f0eab33bf2988319f1d5d94507906ade7642",
+      "size": 5644,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/cfa0f0eab33bf2988319f1d5d94507906ade7642"
+    },
+    {
+      "path": "ipa_room_exploration/common/include/ipa_room_exploration/neuron_class.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "37c33abb90b9cfd768d4e2080f3ab2a506607888",
+      "size": 6328,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/37c33abb90b9cfd768d4e2080f3ab2a506607888"
+    },
+    {
+      "path": "ipa_room_exploration/common/include/ipa_room_exploration/room_rotator.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5a56e76438d68907aaee5b0b84e3f15b3393d36a",
+      "size": 4047,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/5a56e76438d68907aaee5b0b84e3f15b3393d36a"
+    },
+    {
+      "path": "ipa_room_exploration/common/include/ipa_room_exploration/timer.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "552d5f5a38b62aa059ba034e443104b4aa8cd6b7",
+      "size": 4408,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/552d5f5a38b62aa059ba034e443104b4aa8cd6b7"
+    },
+    {
+      "path": "ipa_room_exploration/common/include/ipa_room_exploration/voronoi.hpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d7dfcb30b4ec8cee7a3f1d52a1f6492936535629",
+      "size": 36208,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/d7dfcb30b4ec8cee7a3f1d52a1f6492936535629"
+    },
+    {
+      "path": "ipa_room_exploration/common/src",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "d10ee7dce1ea8760c36c4f5d4976b2f97eac5705",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/d10ee7dce1ea8760c36c4f5d4976b2f97eac5705"
+    },
+    {
+      "path": "ipa_room_exploration/common/src/boustrophedon_explorator.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ecdac878980448db545b9051a9fdcf115a79a52f",
+      "size": 53921,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/ecdac878980448db545b9051a9fdcf115a79a52f"
+    },
+    {
+      "path": "ipa_room_exploration/common/src/convex_sensor_placement_explorator.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1dbbd1fe5ea4603eef14cfd19859484a776cbb43",
+      "size": 26397,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/1dbbd1fe5ea4603eef14cfd19859484a776cbb43"
+    },
+    {
+      "path": "ipa_room_exploration/common/src/energy_functional_explorator.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c30ea9504c09c0a3948a606ed3a074d000ccfa03",
+      "size": 17698,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/c30ea9504c09c0a3948a606ed3a074d000ccfa03"
+    },
+    {
+      "path": "ipa_room_exploration/common/src/flow_network_explorator.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "24a68cd07fa595420a7a358f90a2d32bdfbf4f7e",
+      "size": 80559,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/24a68cd07fa595420a7a358f90a2d32bdfbf4f7e"
+    },
+    {
+      "path": "ipa_room_exploration/common/src/grid_point_explorator.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c8906270f24e8aac16d0c01dd44a5ea1019a207b",
+      "size": 12368,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/c8906270f24e8aac16d0c01dd44a5ea1019a207b"
+    },
+    {
+      "path": "ipa_room_exploration/common/src/meanshift2d.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b955d515fcff7c91d1282b5c0f5d90c9696f1125",
+      "size": 5804,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/b955d515fcff7c91d1282b5c0f5d90c9696f1125"
+    },
+    {
+      "path": "ipa_room_exploration/common/src/neural_network_explorator.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d3fe3ca9ee1dcc8953bb5a11a772ff1a9f9034f6",
+      "size": 15021,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/d3fe3ca9ee1dcc8953bb5a11a772ff1a9f9034f6"
+    },
+    {
+      "path": "ipa_room_exploration/common/src/room_rotator.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "053c66b726db4594882d00207873842d76db8ddd",
+      "size": 9188,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/053c66b726db4594882d00207873842d76db8ddd"
+    },
+    {
+      "path": "ipa_room_exploration/package.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c33f94aa482cf1aff79cbf9b2a071aac09d0b411",
+      "size": 1593,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/c33f94aa482cf1aff79cbf9b2a071aac09d0b411"
+    },
+    {
+      "path": "ipa_room_exploration/readme.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "109b41e4da69b44e9f368538b02010e1716c6fc5",
+      "size": 3934,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/109b41e4da69b44e9f368538b02010e1716c6fc5"
+    },
+    {
+      "path": "ipa_room_exploration/ros",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "40c58c84aa86811f5a8b81edc13340e2df5293d4",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/40c58c84aa86811f5a8b81edc13340e2df5293d4"
+    },
+    {
+      "path": "ipa_room_exploration/ros/include",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "d96ea501e87c6da9a6f67548da8be43b84b32f83",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/d96ea501e87c6da9a6f67548da8be43b84b32f83"
+    },
+    {
+      "path": "ipa_room_exploration/ros/include/ipa_room_exploration",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "d8ff8e9a61806540495ffc79527447c3f1cd71f7",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/d8ff8e9a61806540495ffc79527447c3f1cd71f7"
+    },
+    {
+      "path": "ipa_room_exploration/ros/include/ipa_room_exploration/coverage_check_server.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0e6b93828329a55beb041d8991c100798e9efd7a",
+      "size": 3784,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/0e6b93828329a55beb041d8991c100798e9efd7a"
+    },
+    {
+      "path": "ipa_room_exploration/ros/include/ipa_room_exploration/dynamic_reconfigure_client.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8c9907fc156f0a38e61b306c386f022c25a127d6",
+      "size": 8210,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/8c9907fc156f0a38e61b306c386f022c25a127d6"
+    },
+    {
+      "path": "ipa_room_exploration/ros/include/ipa_room_exploration/fov_to_robot_mapper.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6df6eb5827a7414330ee8350586bdb25a491ed44",
+      "size": 4257,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/6df6eb5827a7414330ee8350586bdb25a491ed44"
+    },
+    {
+      "path": "ipa_room_exploration/ros/include/ipa_room_exploration/room_exploration_action_server.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8b26f061f57311030aea3ab8db68744d93bf206b",
+      "size": 15623,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/8b26f061f57311030aea3ab8db68744d93bf206b"
+    },
+    {
+      "path": "ipa_room_exploration/ros/launch",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "ac9d88d1f7211d9ae932d860cebf282e7cdd10b7",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/ac9d88d1f7211d9ae932d860cebf282e7cdd10b7"
+    },
+    {
+      "path": "ipa_room_exploration/ros/launch/cob_map_accessibility_analysis.launch",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c8eb09477f16aa401021c77303448d63751237a6",
+      "size": 684,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/c8eb09477f16aa401021c77303448d63751237a6"
+    },
+    {
+      "path": "ipa_room_exploration/ros/launch/cob_map_accessibility_analysis_params.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cb9501e1dca772f07ca949ca85c51b96b4b4f393",
+      "size": 457,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/cb9501e1dca772f07ca949ca85c51b96b4b4f393"
+    },
+    {
+      "path": "ipa_room_exploration/ros/launch/coverage_check_server.launch",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ebf28a889ea255fb4bff3c928512c517e78ed123",
+      "size": 262,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/ebf28a889ea255fb4bff3c928512c517e78ed123"
+    },
+    {
+      "path": "ipa_room_exploration/ros/launch/coverage_monitor_server.launch",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cb9efb4496f5c1ada50e40085013da7c8179bdd7",
+      "size": 379,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/cb9efb4496f5c1ada50e40085013da7c8179bdd7"
+    },
+    {
+      "path": "ipa_room_exploration/ros/launch/coverage_monitor_server_params.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0a58600eae4e3a9c22224fc69480471c0ccdab1e",
+      "size": 538,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/0a58600eae4e3a9c22224fc69480471c0ccdab1e"
+    },
+    {
+      "path": "ipa_room_exploration/ros/launch/room_exploration_action_server.launch",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ab3537987d623c8be8dc9c94b7045e3c85d1acf3",
+      "size": 744,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/ab3537987d623c8be8dc9c94b7045e3c85d1acf3"
+    },
+    {
+      "path": "ipa_room_exploration/ros/launch/room_exploration_action_server_params.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "570631eac86de4b9846da01ff3cfb2f2aaed057a",
+      "size": 7600,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/570631eac86de4b9846da01ff3cfb2f2aaed057a"
+    },
+    {
+      "path": "ipa_room_exploration/ros/src",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "c2a5b726f7dd952a6bd72f473a63036146c32acb",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/c2a5b726f7dd952a6bd72f473a63036146c32acb"
+    },
+    {
+      "path": "ipa_room_exploration/ros/src/coverage_check_server.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7c5d1f87806f4896de8bd97e8c3af2008c5e612e",
+      "size": 9109,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/7c5d1f87806f4896de8bd97e8c3af2008c5e612e"
+    },
+    {
+      "path": "ipa_room_exploration/ros/src/coverage_check_server_main.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9bcc32e2af22f9ef918f423b079e8fff94dd21a0",
+      "size": 239,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/9bcc32e2af22f9ef918f423b079e8fff94dd21a0"
+    },
+    {
+      "path": "ipa_room_exploration/ros/src/coverage_monitor_server.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b658e0d151b22fe2257ded4c8e2e105339c71c5f",
+      "size": 22017,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/b658e0d151b22fe2257ded4c8e2e105339c71c5f"
+    },
+    {
+      "path": "ipa_room_exploration/ros/src/fov_to_robot_mapper.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fa09703673517363bdcc809a3c08b5fc572425df",
+      "size": 18995,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/fa09703673517363bdcc809a3c08b5fc572425df"
+    },
+    {
+      "path": "ipa_room_exploration/ros/src/room_exploration_action_client.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7492cd024e9fd3ff3d18b71a94891d840019739e",
+      "size": 7887,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/7492cd024e9fd3ff3d18b71a94891d840019739e"
+    },
+    {
+      "path": "ipa_room_exploration/ros/src/room_exploration_action_server.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e6893ed7d12860b6e45fe3995f5792d935451b12",
+      "size": 55914,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/e6893ed7d12860b6e45fe3995f5792d935451b12"
+    },
+    {
+      "path": "ipa_room_exploration/ros/src/room_exploration_evaluation.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9d31d1b1f1b396d4327e2f6d13f55b38a9915ff6",
+      "size": 80856,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/9d31d1b1f1b396d4327e2f6d13f55b38a9915ff6"
+    },
+    {
+      "path": "ipa_room_exploration/ros/test",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "d4736e176352e4ff6c26ab2eeb597060ae79407d",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/d4736e176352e4ff6c26ab2eeb597060ae79407d"
+    },
+    {
+      "path": "ipa_room_exploration/ros/test/room_exploration_client.launch",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "525727bcd230c83329484bdc47b032c6bc89a135",
+      "size": 846,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/525727bcd230c83329484bdc47b032c6bc89a135"
+    },
+    {
+      "path": "ipa_room_exploration/ros/test/room_exploration_evaluation.launch",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cd5b6439ccebc0b8e84b5a566f027f80a0356687",
+      "size": 197,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/cd5b6439ccebc0b8e84b5a566f027f80a0356687"
+    },
+    {
+      "path": "ipa_room_segmentation",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "bb757fdd066a7708102b752dd0fe7002408a43a1",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/bb757fdd066a7708102b752dd0fe7002408a43a1"
+    },
+    {
+      "path": "ipa_room_segmentation/CMakeLists.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "28e9bf120b462116cf4f1a5847216a1e5b0a462e",
+      "size": 5010,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/28e9bf120b462116cf4f1a5847216a1e5b0a462e"
+    },
+    {
+      "path": "ipa_room_segmentation/cfg",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "383d1d9b79c33a8433515e156533b9a4c895077f",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/383d1d9b79c33a8433515e156533b9a4c895077f"
+    },
+    {
+      "path": "ipa_room_segmentation/cfg/RoomSegmentation.cfg",
+      "mode": "100755",
+      "type": "blob",
+      "sha": "b66e22463a64041b7758116bca9cc0f1eac1b1b6",
+      "size": 5507,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/b66e22463a64041b7758116bca9cc0f1eac1b1b6"
+    },
+    {
+      "path": "ipa_room_segmentation/common",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "838cf4d1cbf492e284c88e30120b3b751c64e315",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/838cf4d1cbf492e284c88e30120b3b751c64e315"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "2c26e454d78283097dea6c15e85fb8e735bc3b5f",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/2c26e454d78283097dea6c15e85fb8e735bc3b5f"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/classifier_models",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "78abae87f0879cbee7e897107add099708956436",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/78abae87f0879cbee7e897107add099708956436"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/classifier_models/semantic_hallway_SVM.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0cf657b19e2cef59f12d71517febca90a267df33",
+      "size": 962,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/0cf657b19e2cef59f12d71517febca90a267df33"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/classifier_models/semantic_hallway_boost.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "538572fe7c3f36d703d8a070104ea595792db6ba",
+      "size": 1124425,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/538572fe7c3f36d703d8a070104ea595792db6ba"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/classifier_models/semantic_room_SVM.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0cf657b19e2cef59f12d71517febca90a267df33",
+      "size": 962,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/0cf657b19e2cef59f12d71517febca90a267df33"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/classifier_models/semantic_room_boost.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "537f8a7b0804ec6069d5507578bc952203563885",
+      "size": 1124362,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/537f8a7b0804ec6069d5507578bc952203563885"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/classifier_models/vrf_conditional_field_weights.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bf28f591a8ab558cb40af4af3cc0c064f236b0e0",
+      "size": 420,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/bf28f591a8ab558cb40af4af3cc0c064f236b0e0"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/classifier_models/vrf_doorway_boost.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bc1c3b7ea263f1b4ae3dae08c6a24389780dc1f7",
+      "size": 112791,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/bc1c3b7ea263f1b4ae3dae08c6a24389780dc1f7"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/classifier_models/vrf_hallway_boost.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "19711777af3b01f7523c55f0b0609c3c94663d6d",
+      "size": 112974,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/19711777af3b01f7523c55f0b0609c3c94663d6d"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/classifier_models/vrf_room_boost.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6ab40dfdf8c9598a3e429e25b1a508ed322bda8e",
+      "size": 112872,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/6ab40dfdf8c9598a3e429e25b1a508ed322bda8e"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "a71d0a303315a4115194da4f6358a0d8a4c49081",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/a71d0a303315a4115194da4f6358a0d8a4c49081"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/Freiburg101_scan.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "66f92ebdd26c02d3b9df201d4892b8c673bbf518",
+      "size": 8942,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/66f92ebdd26c02d3b9df201d4892b8c673bbf518"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/Freiburg101_scan_furnitures.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "79fcd94dbdd218df06e4c0641dad5851428a40f3",
+      "size": 21405,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/79fcd94dbdd218df06e4c0641dad5851428a40f3"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/Freiburg101_scan_furnitures_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "498a6898b77996fe7862ffc1a921d310832f0998",
+      "size": 22851,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/498a6898b77996fe7862ffc1a921d310832f0998"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/Freiburg101_scan_gt_segmentation.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f3b9e09e5671bd33f7ecbf0921ff7742fca550fd",
+      "size": 15500,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/f3b9e09e5671bd33f7ecbf0921ff7742fca550fd"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/Freiburg101_scan_gt_segmentation.svg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "10c4446a668d2744e782e6e79271a97eb1e55ac0",
+      "size": 25099,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/10c4446a668d2744e782e6e79271a97eb1e55ac0"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/Freiburg101_scan_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "791884c4a9f5b46b1147cded313baf6c422acd61",
+      "size": 14474,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/791884c4a9f5b46b1147cded313baf6c422acd61"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/Freiburg52_scan.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ec433098cd014804ac3d928572f0fc2045956355",
+      "size": 3106,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/ec433098cd014804ac3d928572f0fc2045956355"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/Freiburg52_scan_furnitures.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cd72b20f05182c7237237924c52599f865a16ae8",
+      "size": 11589,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/cd72b20f05182c7237237924c52599f865a16ae8"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/Freiburg52_scan_furnitures_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9d8287af8544a3cb7c66d0a9fc5e584580383eed",
+      "size": 13559,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/9d8287af8544a3cb7c66d0a9fc5e584580383eed"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/Freiburg52_scan_gt_segmentation.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e984e4aca6970c0cdfd206ce29abb70de2bec30f",
+      "size": 6123,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/e984e4aca6970c0cdfd206ce29abb70de2bec30f"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/Freiburg52_scan_gt_segmentation.svg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5c9fb8931a9ba414f6026cd27dd4652130e3577b",
+      "size": 12590,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/5c9fb8931a9ba414f6026cd27dd4652130e3577b"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/Freiburg52_scan_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "db4e321339116c82ccb9497d6200289d413650f1",
+      "size": 5116,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/db4e321339116c82ccb9497d6200289d413650f1"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/Freiburg79_scan.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "027a6895735355ae0354582479626958ceadbb2c",
+      "size": 4146,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/027a6895735355ae0354582479626958ceadbb2c"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/Freiburg79_scan_furnitures.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1c73ed82e0d9a1884ac1a347f4425d9f68e2c741",
+      "size": 13116,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/1c73ed82e0d9a1884ac1a347f4425d9f68e2c741"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/Freiburg79_scan_furnitures_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e4a2d9e244153b17b66723133f133366219a74f1",
+      "size": 15290,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/e4a2d9e244153b17b66723133f133366219a74f1"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/Freiburg79_scan_gt_segmentation.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "15212c24d389d4b5698dd1575423da8ce9dc651d",
+      "size": 6233,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/15212c24d389d4b5698dd1575423da8ce9dc651d"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/Freiburg79_scan_gt_segmentation.svg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e909e0e33c7038779af70ef68b8de5934dceded5",
+      "size": 14987,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/e909e0e33c7038779af70ef68b8de5934dceded5"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/Freiburg79_scan_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ffdb9b07f92e0bf9093941375bf2af337c0760a0",
+      "size": 6070,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/ffdb9b07f92e0bf9093941375bf2af337c0760a0"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/NLB.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1a622910a7d5ca4fa8751042d2d7bbae67498572",
+      "size": 17494,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/1a622910a7d5ca4fa8751042d2d7bbae67498572"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/NLB_furnitures.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f3cf5547eb22cdebe86f5ffc9e41c8481a959e7b",
+      "size": 48153,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/f3cf5547eb22cdebe86f5ffc9e41c8481a959e7b"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/NLB_furnitures_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5a6477ce39e590220a1f6a45929dfb025e55a87",
+      "size": 59796,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/d5a6477ce39e590220a1f6a45929dfb025e55a87"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/NLB_gt_segmentation.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "282fb853eeded5d044e9d3b7eb13a0cf51407ff3",
+      "size": 33822,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/282fb853eeded5d044e9d3b7eb13a0cf51407ff3"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/NLB_gt_segmentation.svg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "03b55c2f8fe415941e969b59a3babb2e0722064b",
+      "size": 67996,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/03b55c2f8fe415941e969b59a3babb2e0722064b"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/NLB_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "83cd262314ae0a48db52bea7b1dc22f77b92b00f",
+      "size": 33177,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/83cd262314ae0a48db52bea7b1dc22f77b92b00f"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/freiburg_building101.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1cb8b12b9b9abc9fd90376d979fea51f49175c04",
+      "size": 7781,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/1cb8b12b9b9abc9fd90376d979fea51f49175c04"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/freiburg_building52.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fc33e83e4dbe4ce0057c3c3aad3b4512f1115016",
+      "size": 16458,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/fc33e83e4dbe4ce0057c3c3aad3b4512f1115016"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/freiburg_building52_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "567a1ab37f4ac69e32c6150a17ab714c0ea4b89a",
+      "size": 16552,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/567a1ab37f4ac69e32c6150a17ab714c0ea4b89a"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/freiburg_building79.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "52abf37cc9146eb9f9bd2623a8b88f2da28d2710",
+      "size": 12448,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/52abf37cc9146eb9f9bd2623a8b88f2da28d2710"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/intel_map.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "958cd987d8619a5b5b96ada185e35aa4985187cd",
+      "size": 99405,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/958cd987d8619a5b5b96ada185e35aa4985187cd"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_a.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a58e9c2f000519298c38949f7664599e51fbf81d",
+      "size": 111595,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/a58e9c2f000519298c38949f7664599e51fbf81d"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_a_scan.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "21610d901219341e1c4ea56c49b7f686ef7148a2",
+      "size": 6725,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/21610d901219341e1c4ea56c49b7f686ef7148a2"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_a_scan_furnitures.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3aa44ef4f55e62dfdeff0fadbf8d2737bd098572",
+      "size": 24998,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/3aa44ef4f55e62dfdeff0fadbf8d2737bd098572"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_a_scan_furnitures_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "639cfff1b918de36bf2751b0f44bf4a7ff7e607f",
+      "size": 31874,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/639cfff1b918de36bf2751b0f44bf4a7ff7e607f"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_a_scan_gt_segmentation.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9bd32a4121a6363ffd1eb986dd05847610c96e4a",
+      "size": 13340,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/9bd32a4121a6363ffd1eb986dd05847610c96e4a"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_a_scan_gt_segmentation.svg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c1ccef3ca23fe9f7e98760098166e666eb3df807",
+      "size": 25490,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/c1ccef3ca23fe9f7e98760098166e666eb3df807"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_a_scan_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5ab87f8fa2cb5bd8f4336a9a38818fd12c4b6552",
+      "size": 12004,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/5ab87f8fa2cb5bd8f4336a9a38818fd12c4b6552"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_b.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9486878539efbd045e90c524fc7a7827d22f710f",
+      "size": 210668,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/9486878539efbd045e90c524fc7a7827d22f710f"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_b_scan.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "559e040a7cb3258c6c7b44f94b790623dc3f1c5a",
+      "size": 8374,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/559e040a7cb3258c6c7b44f94b790623dc3f1c5a"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_b_scan_furnitures.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "249255cf9f1bf0d7b07be7bc8c355d1d872e0552",
+      "size": 26908,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/249255cf9f1bf0d7b07be7bc8c355d1d872e0552"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_b_scan_furnitures_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bc522f94426beab34888a52967bbeed0db3b2ced",
+      "size": 12642,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/bc522f94426beab34888a52967bbeed0db3b2ced"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_b_scan_gt_segmentation.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5324fe67301c6a328d696895f3f4eb05ac3c5263",
+      "size": 8211,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/5324fe67301c6a328d696895f3f4eb05ac3c5263"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_b_scan_gt_segmentation.svg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a5a8adcce83be491b547337b15b7bdef6c8d24d9",
+      "size": 16938,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/a5a8adcce83be491b547337b15b7bdef6c8d24d9"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_b_scan_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "25718d27467a1bfd49afc51d2ca724c878b62d54",
+      "size": 7954,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/25718d27467a1bfd49afc51d2ca724c878b62d54"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_c.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8e466c7ec723887e93863d065556cb81899074f8",
+      "size": 36615,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/8e466c7ec723887e93863d065556cb81899074f8"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_c_scan.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "272a13ed15c0872c2b222a6ac28555598f7215c6",
+      "size": 3488,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/272a13ed15c0872c2b222a6ac28555598f7215c6"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_c_scan_furnitures.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "92feb65fd4ec25a4a7fae0756f9b6cda217ae8b6",
+      "size": 16806,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/92feb65fd4ec25a4a7fae0756f9b6cda217ae8b6"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_c_scan_furnitures_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2c1be6c15c3e7780345c61bf1b7b02c1ee0f2fc1",
+      "size": 20978,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/2c1be6c15c3e7780345c61bf1b7b02c1ee0f2fc1"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_c_scan_gt_segmentation.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8f0d2379f70c6faa1fdf93df18187b3a030c1683",
+      "size": 6222,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/8f0d2379f70c6faa1fdf93df18187b3a030c1683"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_c_scan_gt_segmentation.svg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5f58990ea4de849c4abccec57845908777514f8c",
+      "size": 14546,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/5f58990ea4de849c4abccec57845908777514f8c"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_c_scan_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b2c90ba9161a2a1c41d69f46de276d6167c1cf27",
+      "size": 5531,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/b2c90ba9161a2a1c41d69f46de276d6167c1cf27"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_d.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8880b8addab518fe60fdb220ba4f2f13de2bc1d0",
+      "size": 5152,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/8880b8addab518fe60fdb220ba4f2f13de2bc1d0"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_d_scan.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8d8f99022b478db2269dc48449b8b14badb83530",
+      "size": 4866,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/8d8f99022b478db2269dc48449b8b14badb83530"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_d_scan_furnitures.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d45061c6224948dc1a019bd183e40a387e34b7d3",
+      "size": 12350,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/d45061c6224948dc1a019bd183e40a387e34b7d3"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_d_scan_gt_segmentation.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "54457715023c8c01ee7dc15dde85b2ac2c2674a6",
+      "size": 6932,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/54457715023c8c01ee7dc15dde85b2ac2c2674a6"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_d_scan_gt_segmentation.svg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4315b8217f5072c77b19b10003547a521cc10eb2",
+      "size": 17034,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/4315b8217f5072c77b19b10003547a521cc10eb2"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_d_scan_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f29314886739fcf2a4efb20d030bb825544d0e4c",
+      "size": 6798,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/f29314886739fcf2a4efb20d030bb825544d0e4c"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_e.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2eda5e6448178d47388b1783a9d049ff6ed54520",
+      "size": 21039,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/2eda5e6448178d47388b1783a9d049ff6ed54520"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_f_scan.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4c94c244d3596a11d2f37544aa40ddab2615bc28",
+      "size": 14462,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/4c94c244d3596a11d2f37544aa40ddab2615bc28"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_f_scan_furnitures.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "58f3ec20ecda4780b50ab4cdaaf15c0a6881f707",
+      "size": 47603,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/58f3ec20ecda4780b50ab4cdaaf15c0a6881f707"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_f_scan_furnitures_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9ce1736a90343081ab7278623932c08a19755c33",
+      "size": 56005,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/9ce1736a90343081ab7278623932c08a19755c33"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_f_scan_gt_segmentation.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "43c75dfe5efa3054ed17fac958311d1c00de79f9",
+      "size": 26901,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/43c75dfe5efa3054ed17fac958311d1c00de79f9"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_f_scan_gt_segmentation.svg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "96f78900c5955a1ff20b07cf6fd83bccb9fbe370",
+      "size": 56370,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/96f78900c5955a1ff20b07cf6fd83bccb9fbe370"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_f_scan_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3b4ac969f59a6eecacf320b5c32e161fe33a2f73",
+      "size": 27955,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/3b4ac969f59a6eecacf320b5c32e161fe33a2f73"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_intel.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "773794cfa8ca505f2c804081268bf38ae601962f",
+      "size": 12499,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/773794cfa8ca505f2c804081268bf38ae601962f"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_intel_furnitures.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "685d35327a144e9ab63dbf0091407f3d15a64081",
+      "size": 33022,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/685d35327a144e9ab63dbf0091407f3d15a64081"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_intel_furnitures_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "52a9518357050f22a6a7aa2439acacea407c771d",
+      "size": 40942,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/52a9518357050f22a6a7aa2439acacea407c771d"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_intel_gt_segmentation.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6ab48cbe4b2677f399f0a750b02d06cc9f68631a",
+      "size": 25847,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/6ab48cbe4b2677f399f0a750b02d06cc9f68631a"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_intel_gt_segmentation.svg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fc7cda0289bb4f2c928c5335ccef2fb576068dbc",
+      "size": 44627,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/fc7cda0289bb4f2c928c5335ccef2fb576068dbc"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_intel_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "04354e54ef8c6999b18988c957415e317f8b1b78",
+      "size": 24372,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/04354e54ef8c6999b18988c957415e317f8b1b78"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_ipa.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3d290982c63e74f7f432182272cfbc4226ab0916",
+      "size": 6911,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/3d290982c63e74f7f432182272cfbc4226ab0916"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_ipa_furnitures.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "690b1794d84bc3e9cb5d1a687df29bf5cbbd3d39",
+      "size": 18712,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/690b1794d84bc3e9cb5d1a687df29bf5cbbd3d39"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_ipa_furnitures_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d11e28aab290b554d93ad2dd9de998d2a08b6da8",
+      "size": 22624,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/d11e28aab290b554d93ad2dd9de998d2a08b6da8"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_ipa_gt_segmentation.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "175de42bc199a93bd69c5beea5f662fb84a22fd3",
+      "size": 6585,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/175de42bc199a93bd69c5beea5f662fb84a22fd3"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_ipa_gt_segmentation.svg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "322238b9abac59d547c67f91b21e97c2ea131832",
+      "size": 16690,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/322238b9abac59d547c67f91b21e97c2ea131832"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/lab_ipa_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0b726fc15488bde795d4cd6af84a9df290166cb1",
+      "size": 6152,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/0b726fc15488bde795d4cd6af84a9df290166cb1"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/map.pgm",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "197d908c9cbd546abf1f5f5cd4977d7d92e84877",
+      "size": 417846,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/197d908c9cbd546abf1f5f5cd4977d7d92e84877"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_a.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "52be27ff9ce1f7a681456e35b4cc82b7ae65a28e",
+      "size": 28121,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/52be27ff9ce1f7a681456e35b4cc82b7ae65a28e"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_a_furnitures.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f4268143b3c24036d95d467d512a0de929183173",
+      "size": 67194,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/f4268143b3c24036d95d467d512a0de929183173"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_a_furnitures_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4ed0749131fb96800f584d288d51e365e25feb52",
+      "size": 67428,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/4ed0749131fb96800f584d288d51e365e25feb52"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_a_gt_segmentation.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b097c48bbb55300799e9a56e2d8904ff604e7952",
+      "size": 30187,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/b097c48bbb55300799e9a56e2d8904ff604e7952"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_a_gt_segmentation.svg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3b2b18730b9f6f07b002919369fac3eb8f9ee7e4",
+      "size": 50039,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/3b2b18730b9f6f07b002919369fac3eb8f9ee7e4"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_a_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8445df956f7a5ad6af85cd75ba2c4a285712458f",
+      "size": 28368,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/8445df956f7a5ad6af85cd75ba2c4a285712458f"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_b.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "28232c37b6a6d3d3642d6f5a1b8367870a448a7f",
+      "size": 7688,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/28232c37b6a6d3d3642d6f5a1b8367870a448a7f"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_b_furnitures.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1aa82ba30ca8163de641506a196cb18c45db34ec",
+      "size": 48409,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/1aa82ba30ca8163de641506a196cb18c45db34ec"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_b_furnitures_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "56fe39c07d72dc414756f61588f25ee88fe516c0",
+      "size": 52209,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/56fe39c07d72dc414756f61588f25ee88fe516c0"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_b_gt_segmentation.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6495b76c7d1b9243dd4f205c4d7414ea36a0c43e",
+      "size": 20900,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/6495b76c7d1b9243dd4f205c4d7414ea36a0c43e"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_b_gt_segmentation.svg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0c20837b292add47a420d849d7e167813c799b76",
+      "size": 35803,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/0c20837b292add47a420d849d7e167813c799b76"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_b_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d25d636e192c755b406f4e2be8197d406b24b1a4",
+      "size": 18688,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/d25d636e192c755b406f4e2be8197d406b24b1a4"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_c.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3f737a6f6e79a0a54aab8f3700b22d9f45f24fce",
+      "size": 27132,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/3f737a6f6e79a0a54aab8f3700b22d9f45f24fce"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_c_furnitures.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5ec543e81352e4d10a1b8560c88cd5ad75b01ce6",
+      "size": 92602,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/5ec543e81352e4d10a1b8560c88cd5ad75b01ce6"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_c_furnitures_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e1fb20346c1070712d5b276779fa2cad65ba1497",
+      "size": 100752,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/e1fb20346c1070712d5b276779fa2cad65ba1497"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_c_gt_segmentation.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "27dd57e1c5cea783016343138a3f76e96840290c",
+      "size": 67563,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/27dd57e1c5cea783016343138a3f76e96840290c"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_c_gt_segmentation.svg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "61c3c2b16b871e3bef4357ff7cd2bc5e603e8159",
+      "size": 97819,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/61c3c2b16b871e3bef4357ff7cd2bc5e603e8159"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_c_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3efd40460c8b0253386f2d13ccbfa9ca90d5d286",
+      "size": 69560,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/3efd40460c8b0253386f2d13ccbfa9ca90d5d286"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_d.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b12d408bdec6be87287924e45dd25d994882931a",
+      "size": 11743,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/b12d408bdec6be87287924e45dd25d994882931a"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_d_furnitures.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "938e2b8dc8b371df8a2511b655362bdd9e68a440",
+      "size": 45384,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/938e2b8dc8b371df8a2511b655362bdd9e68a440"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_d_furnitures_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "662d15d7cb5667e9aee445d5a2a6bd01f6c9611e",
+      "size": 51071,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/662d15d7cb5667e9aee445d5a2a6bd01f6c9611e"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_d_gt_segmentation.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e56979d14a62b3be6bb732d0a4a766bb108e29f6",
+      "size": 27346,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/e56979d14a62b3be6bb732d0a4a766bb108e29f6"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_d_gt_segmentation.svg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e04836cf99838e763f7ed4a531c2c5ba9bfc852e",
+      "size": 44405,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/e04836cf99838e763f7ed4a531c2c5ba9bfc852e"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_d_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d7c0556fa3bb21743b15238b4645e857dfb2063a",
+      "size": 27437,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/d7c0556fa3bb21743b15238b4645e857dfb2063a"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_e.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8d4e282ed238b877cfebfecceec924999fec5b19",
+      "size": 39595,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/8d4e282ed238b877cfebfecceec924999fec5b19"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_e_furnitures.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "21a26ee79f5d545f0af6686481bac4fde8b53ce0",
+      "size": 144540,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/21a26ee79f5d545f0af6686481bac4fde8b53ce0"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_e_furnitures_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "964b0b85c72a4ce6f80936f1c49e75cd656adb99",
+      "size": 144767,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/964b0b85c72a4ce6f80936f1c49e75cd656adb99"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_e_gt_segmentation.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c1772175d31d51b80ecc02237fba491f85216bb7",
+      "size": 105851,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/c1772175d31d51b80ecc02237fba491f85216bb7"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_e_gt_segmentation.svg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a7a69304a8bd4bec9802ee8ef3922b9519c53246",
+      "size": 161608,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/a7a69304a8bd4bec9802ee8ef3922b9519c53246"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_e_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e4e13a88ae61232840ab12a853782197f5f6e28e",
+      "size": 101987,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/e4e13a88ae61232840ab12a853782197f5f6e28e"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_f.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2d9bb94680130f63382034f474dea77836ba10f9",
+      "size": 5230,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/2d9bb94680130f63382034f474dea77836ba10f9"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_f_furnitures.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6a4b7c02b066c701f41c8ba4ab282dcae323e841",
+      "size": 46791,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/6a4b7c02b066c701f41c8ba4ab282dcae323e841"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_f_furnitures_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "dda17f2bb6ad0fe89e01c77d2e514250a170d14d",
+      "size": 50095,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/dda17f2bb6ad0fe89e01c77d2e514250a170d14d"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_f_gt_segmentation.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2f5f29e034af84f7c69ee7fc23c5f3f3dc17e5ba",
+      "size": 14255,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/2f5f29e034af84f7c69ee7fc23c5f3f3dc17e5ba"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_f_gt_segmentation.svg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cec93392bb68d7f593e03d1ac4262f420f55cffe",
+      "size": 24895,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/cec93392bb68d7f593e03d1ac4262f420f55cffe"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_f_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d203805417070dea01e4414d3d3031b86048adff",
+      "size": 12063,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/d203805417070dea01e4414d3d3031b86048adff"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_g.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2c4f7dbc90b91c789aebd24b0700f00569ba9a65",
+      "size": 28709,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/2c4f7dbc90b91c789aebd24b0700f00569ba9a65"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_g_furnitures.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b442450acbffde704419e9a7f368986b48c6d340",
+      "size": 178878,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/b442450acbffde704419e9a7f368986b48c6d340"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_g_furnitures_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b73a9ba40311cbbaa186d7381d26f92566589b8d",
+      "size": 179207,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/b73a9ba40311cbbaa186d7381d26f92566589b8d"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_g_gt_segmentation.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "770c989cae81909eb955c19c800c97639b493f08",
+      "size": 59561,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/770c989cae81909eb955c19c800c97639b493f08"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_g_gt_segmentation.svg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9831f914ba12b2f85f886ceee43f67da0efd71e4",
+      "size": 122481,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/9831f914ba12b2f85f886ceee43f67da0efd71e4"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_g_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9e52399aea30fdd43d0c105e0208bb17927795a6",
+      "size": 70178,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/9e52399aea30fdd43d0c105e0208bb17927795a6"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_h.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "da0ce9617e8b4ad9edae9f12ecf189757a7ec534",
+      "size": 8648,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/da0ce9617e8b4ad9edae9f12ecf189757a7ec534"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_h_furnitures.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "523c62931bfab838245040df156b6e752c13acfa",
+      "size": 92613,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/523c62931bfab838245040df156b6e752c13acfa"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_h_furnitures_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e2294f4db96be8ad320bc458e7259cc597470b8a",
+      "size": 92790,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/e2294f4db96be8ad320bc458e7259cc597470b8a"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_h_gt_segmentation.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5d3d2c8cb3d9762e17b256179c4416d26986f692",
+      "size": 21059,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/5d3d2c8cb3d9762e17b256179c4416d26986f692"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_h_gt_segmentation.svg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5dfb1f09cc5e5c9cbe9bd1d87f5a5ad43b7bfe2c",
+      "size": 37097,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/5dfb1f09cc5e5c9cbe9bd1d87f5a5ad43b7bfe2c"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_h_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "32ff7cdc1c9bb7d6e90e1f4cc5386ebefc49c0c1",
+      "size": 20752,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/32ff7cdc1c9bb7d6e90e1f4cc5386ebefc49c0c1"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_i.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e0843c3a83c175df65e63869f988d54826184b9d",
+      "size": 22629,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/e0843c3a83c175df65e63869f988d54826184b9d"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_i_furnitures.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "75b0e79d170de94f3ae89454adb0edb1b388db04",
+      "size": 141666,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/75b0e79d170de94f3ae89454adb0edb1b388db04"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_i_furnitures_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8e51f267bf691e9fd48835061348e6f68b09d395",
+      "size": 141917,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/8e51f267bf691e9fd48835061348e6f68b09d395"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_i_gt_segmentation.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "315817ad1a6a1a4e4e60fe839ea1a5ed070e603b",
+      "size": 41178,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/315817ad1a6a1a4e4e60fe839ea1a5ed070e603b"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_i_gt_segmentation.svg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "231ff003eb6ebec8fd793b05ffe241c472842b63",
+      "size": 86947,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/231ff003eb6ebec8fd793b05ffe241c472842b63"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/office_i_trashbins.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2358791cca24dcb4ddbb5c5646ff39f072cfb0e4",
+      "size": 42517,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/2358791cca24dcb4ddbb5c5646ff39f072cfb0e4"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/test_maps/quellen.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b6ec3546d4cba0324df56342684aef5e75516ff6",
+      "size": 799,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/b6ec3546d4cba0324df56342684aef5e75516ff6"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "86a8a8325bda0e5d50408a5a5633c8354b69bb03",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/86a8a8325bda0e5d50408a5a5633c8354b69bb03"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/Freiburg52_scan_furnitures_hallway_training.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cf2e2c9e239dcf7442c6049a689a3100e5d07050",
+      "size": 3441,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/cf2e2c9e239dcf7442c6049a689a3100e5d07050"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/Freiburg52_scan_furnitures_room_training.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "45e6b403cbc721d991672e646548904635c83329",
+      "size": 3433,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/45e6b403cbc721d991672e646548904635c83329"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/Freiburg52_scan_hallway_training.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4414126915975199cd4e13e946c65003efbc1927",
+      "size": 1191,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/4414126915975199cd4e13e946c65003efbc1927"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/Freiburg52_scan_room_training.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0c67c1e84df6701da551ea9d20b6d8bfaf7e5553",
+      "size": 1211,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/0c67c1e84df6701da551ea9d20b6d8bfaf7e5553"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/lab_a_hallway_training_map.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4ea800d4a518252aa3f7a06ed1cd9ec6e1d39b83",
+      "size": 5906,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/4ea800d4a518252aa3f7a06ed1cd9ec6e1d39b83"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/lab_d_room_training_map.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "307421c49c4903a8359e6cf992d782957b120198",
+      "size": 5430,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/307421c49c4903a8359e6cf992d782957b120198"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/lab_intel_furnitures_room_training_map.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0b5f4e60730d9b7b14e2deef0b73587c6b9966ef",
+      "size": 9364,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/0b5f4e60730d9b7b14e2deef0b73587c6b9966ef"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/lab_intel_hallway_training_map.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "27b2b958ee7b2ac406d9ef32d4b02a046c275629",
+      "size": 3945,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/27b2b958ee7b2ac406d9ef32d4b02a046c275629"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/lab_ipa_hallway_training_map.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "eb1ac68b0e65c10b57b83d54ce6b29313df8d7ae",
+      "size": 4354,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/eb1ac68b0e65c10b57b83d54ce6b29313df8d7ae"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/lab_ipa_room_training_map.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "111f95b33e315f3c3632986e9a105121ad824cd9",
+      "size": 4433,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/111f95b33e315f3c3632986e9a105121ad824cd9"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "8aa1e1a0790f1f183b272c6d4fb1b040d44dcbd1",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/8aa1e1a0790f1f183b272c6d4fb1b040d44dcbd1"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/original_maps",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "ce7d5eec6bdc115cf73cbf07f90e65b62d8d4c82",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/ce7d5eec6bdc115cf73cbf07f90e65b62d8d4c82"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/original_maps/Fr101_original.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fd57558a47cbd299680213900ebf3b295e1e60e8",
+      "size": 5013,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/fd57558a47cbd299680213900ebf3b295e1e60e8"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/original_maps/Fr52_original.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "dd3570d235a5785afc1ba9f9c0b0c253a7a6622b",
+      "size": 858,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/dd3570d235a5785afc1ba9f9c0b0c253a7a6622b"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/original_maps/NLB_original.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "eb16707bd011f277571341a48f3ba2b7e36fb895",
+      "size": 8670,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/eb16707bd011f277571341a48f3ba2b7e36fb895"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/original_maps/lab_c_furnitures_original.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "42af73285f20020ec52b53bc4f7b01ed4978bf28",
+      "size": 8207,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/42af73285f20020ec52b53bc4f7b01ed4978bf28"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/original_maps/lab_d_furnitures_original.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "22828b490c6f97313287283437949d2cec8a17e3",
+      "size": 5347,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/22828b490c6f97313287283437949d2cec8a17e3"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/original_maps/lab_intel_original.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0df7cc051ee43fd6062875127ebcd6a95a03eb0e",
+      "size": 2938,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/0df7cc051ee43fd6062875127ebcd6a95a03eb0e"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/original_maps/lab_ipa_original.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "00835a1dbdfaf37c4d040d854b91e5cff29af54a",
+      "size": 4196,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/00835a1dbdfaf37c4d040d854b91e5cff29af54a"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/original_maps/office_e_original.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7d811c11eabcf5fc3e288fbeb112c4d74b4070f0",
+      "size": 15549,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/7d811c11eabcf5fc3e288fbeb112c4d74b4070f0"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/original_maps/office_h_original.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a4e5fed2ac193400e37b36d70885ad204c7d67dd",
+      "size": 2969,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/a4e5fed2ac193400e37b36d70885ad204c7d67dd"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/training_maps",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "7d757e431bc889cde8a3d6bb3779a689fe8a145b",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/7d757e431bc889cde8a3d6bb3779a689fe8a145b"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/training_maps/training_Fr101.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5463c1b4fcffd5b4f71e99ab5fd82bbe30db9579",
+      "size": 5611,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/5463c1b4fcffd5b4f71e99ab5fd82bbe30db9579"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/training_maps/training_Fr52.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e8b55e4956c7ca5f14109532770591d4ac332d26",
+      "size": 1016,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/e8b55e4956c7ca5f14109532770591d4ac332d26"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/training_maps/training_NLB_furniture.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fb33120a614ef50d48e909cde93344c4afefc1cb",
+      "size": 9709,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/fb33120a614ef50d48e909cde93344c4afefc1cb"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/training_maps/training_intel.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b6f0152826abbe9652015df0b3a8e49d6adc925d",
+      "size": 3827,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/b6f0152826abbe9652015df0b3a8e49d6adc925d"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/training_maps/training_lab_c_furnitures.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ca347e76fbd0238b4d08cf0fe98c446944da484f",
+      "size": 4907,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/ca347e76fbd0238b4d08cf0fe98c446944da484f"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/training_maps/training_lab_d_furniture.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e27ed8f2d224d57e7e9fe2a75eebb5c9bb188173",
+      "size": 5753,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/e27ed8f2d224d57e7e9fe2a75eebb5c9bb188173"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/training_maps/training_lab_ipa.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5d2145077b46226d21c1a1080959cf1f92c63643",
+      "size": 4685,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/5d2145077b46226d21c1a1080959cf1f92c63643"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/training_maps/training_office_e.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "237a9474d1abe0621b479edaaaf25b6f8352a355",
+      "size": 18931,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/237a9474d1abe0621b479edaaaf25b6f8352a355"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/training_maps/training_office_h.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "36636b193cc9a5ed9ef28428f656e2a615edb6ab",
+      "size": 3769,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/36636b193cc9a5ed9ef28428f656e2a615edb6ab"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/voronoi_maps",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "e7eccdccf6501895323be300cfc96ba0896cefa9",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/e7eccdccf6501895323be300cfc96ba0896cefa9"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/voronoi_maps/Fr101_voronoi.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6771c9fc82bf7c5a6eb1d59484f5b4781e86e815",
+      "size": 18191,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/6771c9fc82bf7c5a6eb1d59484f5b4781e86e815"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/voronoi_maps/Fr52_voronoi.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d60ef4903a9c9cdf4da70f07652e570d8bbd77b6",
+      "size": 8559,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/d60ef4903a9c9cdf4da70f07652e570d8bbd77b6"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/voronoi_maps/NLB_voronoi.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5522fe577b8a01feeab2d97a081d4af111748628",
+      "size": 55107,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/5522fe577b8a01feeab2d97a081d4af111748628"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/voronoi_maps/lab_c_furnitures_voronoi.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "74411cc64a0b229f6ef144aceaa829657daa5873",
+      "size": 18623,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/74411cc64a0b229f6ef144aceaa829657daa5873"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/voronoi_maps/lab_d_furnitures_voronoi.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4b36fdcfd5f074880f233c677f55101cdd2614b7",
+      "size": 20694,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/4b36fdcfd5f074880f233c677f55101cdd2614b7"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/voronoi_maps/lab_intel_voronoi.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9095d83a30a85dbe91493da5021b7f4282729466",
+      "size": 20853,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/9095d83a30a85dbe91493da5021b7f4282729466"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/voronoi_maps/lab_ipa_voronoi.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bd84baf92a8418459e8fd9292387f696b7e8d95d",
+      "size": 11542,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/bd84baf92a8418459e8fd9292387f696b7e8d95d"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/voronoi_maps/office_e_voronoi.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ad58cd99d3d45b145a0ea90a7d17e61a2f812fce",
+      "size": 42043,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/ad58cd99d3d45b145a0ea90a7d17e61a2f812fce"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/voronoi_maps/office_h_voronoi.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "40fc2882a3baac6b3524205cd5f02447e95c2219",
+      "size": 28586,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/40fc2882a3baac6b3524205cd5f02447e95c2219"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/voronoi_node_maps",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "dd774209c397e5d09da0960337d755b8f0610145",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/dd774209c397e5d09da0960337d755b8f0610145"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/voronoi_node_maps/Fr101_voronoi_nodes.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "45370f03ca0066d555a8f81171f99a160fa28691",
+      "size": 7376,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/45370f03ca0066d555a8f81171f99a160fa28691"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/voronoi_node_maps/Fr52_voronoi_nodes.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c58ad9e305943366f404822fdfe880d40894d92d",
+      "size": 1642,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/c58ad9e305943366f404822fdfe880d40894d92d"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/voronoi_node_maps/NLB_voronoi_nodes.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3c24f1f4f40d07706109e3462d50de57e8ad7caa",
+      "size": 15750,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/3c24f1f4f40d07706109e3462d50de57e8ad7caa"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/voronoi_node_maps/lab_c_furnitures_voronoi_nodes.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "74dc5b4194fcb80b47bc560139e40bcb05906efb",
+      "size": 7062,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/74dc5b4194fcb80b47bc560139e40bcb05906efb"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/voronoi_node_maps/lab_d_furnitures_voronoi_nodes.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f2231d9dbdab5f425501675f99897d18bb1b2902",
+      "size": 7960,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/f2231d9dbdab5f425501675f99897d18bb1b2902"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/voronoi_node_maps/lab_intel_voronoi_nodes.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ae2e9743164e447f1844925e9ed60830c563b5f9",
+      "size": 5269,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/ae2e9743164e447f1844925e9ed60830c563b5f9"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/voronoi_node_maps/lab_ipa_voronoi_nodes.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a48ddf2190b0efa3e950a83cdcdfa074bc35afe1",
+      "size": 5353,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/a48ddf2190b0efa3e950a83cdcdfa074bc35afe1"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/voronoi_node_maps/office_e_voronoi_nodes.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "55e3e6383f2675e4cf4d1fa11030a295f1b3b19d",
+      "size": 20799,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/55e3e6383f2675e4cf4d1fa11030a295f1b3b19d"
+    },
+    {
+      "path": "ipa_room_segmentation/common/files/training_maps/voronoi_random_field_training/voronoi_node_maps/office_h_voronoi_nodes.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2599b315213b41b2023b89af1d75fe1c15f84a3b",
+      "size": 6628,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/2599b315213b41b2023b89af1d75fe1c15f84a3b"
+    },
+    {
+      "path": "ipa_room_segmentation/common/include",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "440a66adf83e7b4dc492b65a4c8c416fa403a29e",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/440a66adf83e7b4dc492b65a4c8c416fa403a29e"
+    },
+    {
+      "path": "ipa_room_segmentation/common/include/ipa_room_segmentation",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "f28de3af0a1763d38649207b6bf6fb0f92983c19",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/f28de3af0a1763d38649207b6bf6fb0f92983c19"
+    },
+    {
+      "path": "ipa_room_segmentation/common/include/ipa_room_segmentation/abstract_voronoi_segmentation.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "03650940942b4f47634b83d37747709c4965bff7",
+      "size": 5058,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/03650940942b4f47634b83d37747709c4965bff7"
+    },
+    {
+      "path": "ipa_room_segmentation/common/include/ipa_room_segmentation/adaboost_classifier.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c9bb64065bf4633d8c0bccf1d81fbc1265862032",
+      "size": 1495,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/c9bb64065bf4633d8c0bccf1d81fbc1265862032"
+    },
+    {
+      "path": "ipa_room_segmentation/common/include/ipa_room_segmentation/clique_class.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e7ea5ffe328354b970f1b30a2713246db3cfe8ba",
+      "size": 5180,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/e7ea5ffe328354b970f1b30a2713246db3cfe8ba"
+    },
+    {
+      "path": "ipa_room_segmentation/common/include/ipa_room_segmentation/contains.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d50d9ada5ab5b9a57022f051b8ca139bf3b1533a",
+      "size": 479,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/d50d9ada5ab5b9a57022f051b8ca139bf3b1533a"
+    },
+    {
+      "path": "ipa_room_segmentation/common/include/ipa_room_segmentation/cv_boost_loader.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "64d3b95967c8a029e87df5b4f0200b6bb4a19460",
+      "size": 220,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/64d3b95967c8a029e87df5b4f0200b6bb4a19460"
+    },
+    {
+      "path": "ipa_room_segmentation/common/include/ipa_room_segmentation/distance_segmentation.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c99fc12bba99077d5f6b4b7c39fb2982e56258e9",
+      "size": 471,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/c99fc12bba99077d5f6b4b7c39fb2982e56258e9"
+    },
+    {
+      "path": "ipa_room_segmentation/common/include/ipa_room_segmentation/evaluation_segmentation.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6568413d5e1d54954f54e2ccb89d4e3d7aedc1ea",
+      "size": 1540,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/6568413d5e1d54954f54e2ccb89d4e3d7aedc1ea"
+    },
+    {
+      "path": "ipa_room_segmentation/common/include/ipa_room_segmentation/fast_math.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "61cfc9b1f2230bae1ebc0cecb2b0c7c32ac04eca",
+      "size": 58491,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/61cfc9b1f2230bae1ebc0cecb2b0c7c32ac04eca"
+    },
+    {
+      "path": "ipa_room_segmentation/common/include/ipa_room_segmentation/features.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9b43051e9a1d4b61dfa4786b20f9630198097f1c",
+      "size": 4907,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/9b43051e9a1d4b61dfa4786b20f9630198097f1c"
+    },
+    {
+      "path": "ipa_room_segmentation/common/include/ipa_room_segmentation/meanshift2d.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "50b4ba6bf6a496634179c6e92c5cf3490c4d0a95",
+      "size": 2760,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/50b4ba6bf6a496634179c6e92c5cf3490c4d0a95"
+    },
+    {
+      "path": "ipa_room_segmentation/common/include/ipa_room_segmentation/morphological_segmentation.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a10d0a7691fb250e0d74cde38679f64113fdd1a2",
+      "size": 423,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/a10d0a7691fb250e0d74cde38679f64113fdd1a2"
+    },
+    {
+      "path": "ipa_room_segmentation/common/include/ipa_room_segmentation/raycasting.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "de5184f2a25e84ac0499a4e17d0ea2d267e78c14",
+      "size": 689,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/de5184f2a25e84ac0499a4e17d0ea2d267e78c14"
+    },
+    {
+      "path": "ipa_room_segmentation/common/include/ipa_room_segmentation/room_class.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bdc8de05eaec3f639ccba3656d3f9ec5948b4f28",
+      "size": 2266,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/bdc8de05eaec3f639ccba3656d3f9ec5948b4f28"
+    },
+    {
+      "path": "ipa_room_segmentation/common/include/ipa_room_segmentation/timer.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "797978cc317696090b14a6a000b0905d281381d1",
+      "size": 4790,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/797978cc317696090b14a6a000b0905d281381d1"
+    },
+    {
+      "path": "ipa_room_segmentation/common/include/ipa_room_segmentation/voronoi_random_field_features.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "920c122da8cf5dc81b390b1e66fef673ff14626e",
+      "size": 6302,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/920c122da8cf5dc81b390b1e66fef673ff14626e"
+    },
+    {
+      "path": "ipa_room_segmentation/common/include/ipa_room_segmentation/voronoi_random_field_segmentation.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5d4d2253ce177c238f0ff1f5a421369aae010d5e",
+      "size": 13089,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/5d4d2253ce177c238f0ff1f5a421369aae010d5e"
+    },
+    {
+      "path": "ipa_room_segmentation/common/include/ipa_room_segmentation/voronoi_segmentation.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "635b18cec549a3b055f81527244932f9c5d861fb",
+      "size": 775,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/635b18cec549a3b055f81527244932f9c5d861fb"
+    },
+    {
+      "path": "ipa_room_segmentation/common/include/ipa_room_segmentation/wavefront_region_growing.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b1a8c20e058830c071b601b2f229255895f639d0",
+      "size": 187,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/b1a8c20e058830c071b601b2f229255895f639d0"
+    },
+    {
+      "path": "ipa_room_segmentation/common/src",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "9825db63ad22d26bb4796e32383e5d273a045758",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/9825db63ad22d26bb4796e32383e5d273a045758"
+    },
+    {
+      "path": "ipa_room_segmentation/common/src/abstract_voronoi_segmentation.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d1cfc423cd9980c8e56c4bc1511d832f64854b60",
+      "size": 19931,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/d1cfc423cd9980c8e56c4bc1511d832f64854b60"
+    },
+    {
+      "path": "ipa_room_segmentation/common/src/adaboost_classifier.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "94071f3b56c76980fe806894de6784bd2131b3d1",
+      "size": 22338,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/94071f3b56c76980fe806894de6784bd2131b3d1"
+    },
+    {
+      "path": "ipa_room_segmentation/common/src/clique_class.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6dba2c5335f17a6a814fc54e75272c0ec5418069",
+      "size": 1939,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/6dba2c5335f17a6a814fc54e75272c0ec5418069"
+    },
+    {
+      "path": "ipa_room_segmentation/common/src/cv_boost_loader.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "63696c4383dd724a1bb78a2de54ae5c8a19af0d1",
+      "size": 438,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/63696c4383dd724a1bb78a2de54ae5c8a19af0d1"
+    },
+    {
+      "path": "ipa_room_segmentation/common/src/distance_segmentation.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5928a313b51506ec73b770bcf4a4b734fca46c08",
+      "size": 5735,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/5928a313b51506ec73b770bcf4a4b734fca46c08"
+    },
+    {
+      "path": "ipa_room_segmentation/common/src/evaluation_segmentation.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bb2714e4daf9025281e4917c3d528f0c4c5fbaad",
+      "size": 14393,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/bb2714e4daf9025281e4917c3d528f0c4c5fbaad"
+    },
+    {
+      "path": "ipa_room_segmentation/common/src/features.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "55e7f2d03bf4733b0ea4df24419b9fe62f84d311",
+      "size": 25935,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/55e7f2d03bf4733b0ea4df24419b9fe62f84d311"
+    },
+    {
+      "path": "ipa_room_segmentation/common/src/meanshift2d.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "da90204c7ae2f7a9c30b6dfcb31980be78c919ad",
+      "size": 5805,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/da90204c7ae2f7a9c30b6dfcb31980be78c919ad"
+    },
+    {
+      "path": "ipa_room_segmentation/common/src/morphological_segmentation.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fc7c46e8079094e2395f206712e3912d217dc40f",
+      "size": 6311,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/fc7c46e8079094e2395f206712e3912d217dc40f"
+    },
+    {
+      "path": "ipa_room_segmentation/common/src/raycasting.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "74eac846e29727f7fce490a9b6a8fe49ce6c5388",
+      "size": 5492,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/74eac846e29727f7fce490a9b6a8fe49ce6c5388"
+    },
+    {
+      "path": "ipa_room_segmentation/common/src/room_class.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f48d94cec1f77140b2cbb1710c05a7f08f782a60",
+      "size": 7199,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/f48d94cec1f77140b2cbb1710c05a7f08f782a60"
+    },
+    {
+      "path": "ipa_room_segmentation/common/src/segmentation_tester.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3c5d571f758f0b7b2cac5d9625bd4c0273670e2b",
+      "size": 11268,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/3c5d571f758f0b7b2cac5d9625bd4c0273670e2b"
+    },
+    {
+      "path": "ipa_room_segmentation/common/src/voronoi_random_field_features.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5292cb73d84dbcb29c7ca65010c16022c349d85b",
+      "size": 32510,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/5292cb73d84dbcb29c7ca65010c16022c349d85b"
+    },
+    {
+      "path": "ipa_room_segmentation/common/src/voronoi_random_field_segmentation.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "40997cae84d54ec660f8515173e94c7cb687713a",
+      "size": 93393,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/40997cae84d54ec660f8515173e94c7cb687713a"
+    },
+    {
+      "path": "ipa_room_segmentation/common/src/voronoi_segmentation.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e0cb7dbfe801b89b43767bada940c4791db1d01a",
+      "size": 19065,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/e0cb7dbfe801b89b43767bada940c4791db1d01a"
+    },
+    {
+      "path": "ipa_room_segmentation/common/src/wavefront_region_growing.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "877ce8ac4aa55f09e573ab2f770ffb1d802c20b7",
+      "size": 1447,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/877ce8ac4aa55f09e573ab2f770ffb1d802c20b7"
+    },
+    {
+      "path": "ipa_room_segmentation/package.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0341cf7caf3b1355641331dfb550129533694e9f",
+      "size": 2606,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/0341cf7caf3b1355641331dfb550129533694e9f"
+    },
+    {
+      "path": "ipa_room_segmentation/readme.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a9f0d67e8c615b6e4cb4803fa59152efbbbac200",
+      "size": 11754,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/a9f0d67e8c615b6e4cb4803fa59152efbbbac200"
+    },
+    {
+      "path": "ipa_room_segmentation/ros",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "a70a398d5860cbbe7c90055aef34258ee036b7e9",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/a70a398d5860cbbe7c90055aef34258ee036b7e9"
+    },
+    {
+      "path": "ipa_room_segmentation/ros/include",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "65e4ce122ee416eb94c8a4e3d77a0d3d8b0db076",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/65e4ce122ee416eb94c8a4e3d77a0d3d8b0db076"
+    },
+    {
+      "path": "ipa_room_segmentation/ros/include/ipa_room_segmentation",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "80bca6d969dad91cfa28b27a9594e266079f6549",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/80bca6d969dad91cfa28b27a9594e266079f6549"
+    },
+    {
+      "path": "ipa_room_segmentation/ros/include/ipa_room_segmentation/dynamic_reconfigure_client.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8c9907fc156f0a38e61b306c386f022c25a127d6",
+      "size": 8210,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/8c9907fc156f0a38e61b306c386f022c25a127d6"
+    },
+    {
+      "path": "ipa_room_segmentation/ros/include/ipa_room_segmentation/room_segmentation_server.h",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8192fd584f3c31960343fab2ce8f1826e7f1864f",
+      "size": 8574,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/8192fd584f3c31960343fab2ce8f1826e7f1864f"
+    },
+    {
+      "path": "ipa_room_segmentation/ros/launch",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "2e5681bcbc6f24384f7609c764dd21f5d77b04fd",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/2e5681bcbc6f24384f7609c764dd21f5d77b04fd"
+    },
+    {
+      "path": "ipa_room_segmentation/ros/launch/room_segmentation_action_server.launch",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6a14b1fca0cd1926dfb3c3b08bb686f5064c0db8",
+      "size": 7225,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/6a14b1fca0cd1926dfb3c3b08bb686f5064c0db8"
+    },
+    {
+      "path": "ipa_room_segmentation/ros/launch/room_segmentation_action_server_params.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "eac28aff8fa153a2cee1b8241f9470dc95e1bff4",
+      "size": 3669,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/eac28aff8fa153a2cee1b8241f9470dc95e1bff4"
+    },
+    {
+      "path": "ipa_room_segmentation/ros/src",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "1cf428e19ce6585890f0cc696830fbc95f01f5c9",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/1cf428e19ce6585890f0cc696830fbc95f01f5c9"
+    },
+    {
+      "path": "ipa_room_segmentation/ros/src/evaluation_numeric_properties.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e96da71dbcfe8c196c44e7f0c602a11f11bec6cc",
+      "size": 37494,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/e96da71dbcfe8c196c44e7f0c602a11f11bec6cc"
+    },
+    {
+      "path": "ipa_room_segmentation/ros/src/room_segmentation_client.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1a1450ad964c294a23c005d12f42ce970a6a09c4",
+      "size": 8176,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/1a1450ad964c294a23c005d12f42ce970a6a09c4"
+    },
+    {
+      "path": "ipa_room_segmentation/ros/src/room_segmentation_server.cpp",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8dbe04db87bcf9dfd6f8186cf21d718676cf22ae",
+      "size": 43999,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/8dbe04db87bcf9dfd6f8186cf21d718676cf22ae"
+    },
+    {
+      "path": "ipa_room_segmentation/ros/test",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "a3a90009db5700a952ec0bb632a9423f43e0f5b5",
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/trees/a3a90009db5700a952ec0bb632a9423f43e0f5b5"
+    },
+    {
+      "path": "ipa_room_segmentation/ros/test/room_segmentation_action_client.launch",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "367022e7332a3be8bad5a0f0ee91fb6d99ece31a",
+      "size": 195,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/367022e7332a3be8bad5a0f0ee91fb6d99ece31a"
+    },
+    {
+      "path": "ipa_room_segmentation/ros/test/room_segmentation_evaluation.launch",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5390037a23f8a75ed329db9ff8d0f09cd03351df",
+      "size": 167,
+      "url": "https://api.github.com/repos/ipa320/ipa_coverage_planning/git/blobs/5390037a23f8a75ed329db9ff8d0f09cd03351df"
+    }
+  ],
+  "truncated": false
+}

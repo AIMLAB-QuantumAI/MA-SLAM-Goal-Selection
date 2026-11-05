@@ -1,0 +1,72 @@
+[
+  {
+    "byu": "test_maps/env1/occ_map.npy",
+    "mapex": "kth_test_maps/50052749/occ_map.npy",
+    "git_blob_sha1": "1cd8e581fe95f1d2129397572a129ce9f65c55f1"
+  },
+  {
+    "byu": "test_maps/env1/valid_space.npy",
+    "mapex": "kth_test_maps/50052749/valid_space.npy",
+    "git_blob_sha1": "e4303ba1ce6fb193890410522008a5129cb66862"
+  },
+  {
+    "byu": "test_maps/env2/occ_map.npy",
+    "mapex": "kth_test_maps/50052750/occ_map.npy",
+    "git_blob_sha1": "309c1aeada792bad42a102f504dd063fb47bcba8"
+  },
+  {
+    "byu": "test_maps/env2/valid_space.npy",
+    "mapex": "kth_test_maps/50052750/valid_space.npy",
+    "git_blob_sha1": "623ee1e6f2d9dc17b7f1b22a3189f86d1fb6596e"
+  },
+  {
+    "byu": "test_maps/env3/occ_map.npy",
+    "mapex": "kth_test_maps/50010535_PLAN1/occ_map.npy",
+    "git_blob_sha1": "08f4ee299168e7c971c51cee7d9d2573b0894610"
+  },
+  {
+    "byu": "test_maps/env3/valid_space.npy",
+    "mapex": "kth_test_maps/50010535_PLAN1/valid_space.npy",
+    "git_blob_sha1": "ce33654e6552b84161c9f7b9ebc7b11942f189f9"
+  },
+  {
+    "byu": "test_maps/env4/occ_map.npy",
+    "mapex": "kth_test_maps/50010535_PLAN2/occ_map.npy",
+    "git_blob_sha1": "7d090de7176a0bac9e6baa1d68653addd271884d"
+  },
+  {
+    "byu": "test_maps/env4/valid_space.npy",
+    "mapex": "kth_test_maps/50010535_PLAN2/valid_space.npy",
+    "git_blob_sha1": "ec4deaf33d68d42502d3fc564f5f11ba72378556"
+  },
+  {
+    "byu": "test_maps/env5/occ_map.npy",
+    "mapex": "kth_test_maps/50010536_PLAN3/occ_map.npy",
+    "git_blob_sha1": "4bbe9b3e37c7bfd80e94448120a62cc8b352a276"
+  },
+  {
+    "byu": "test_maps/env5/valid_space.npy",
+    "mapex": "kth_test_maps/50010536_PLAN3/valid_space.npy",
+    "git_blob_sha1": "67da14ae8639c7914c48723d756da3827e276fab"
+  },
+  {
+    "byu": "test_maps/env6/occ_map.npy",
+    "mapex": "kth_test_maps/50015847/occ_map.npy",
+    "git_blob_sha1": "b697efb7e2895a3a1ba480193dd57ba50969e176"
+  },
+  {
+    "byu": "test_maps/env6/valid_space.npy",
+    "mapex": "kth_test_maps/50015847/valid_space.npy",
+    "git_blob_sha1": "ab52bb188d04f896b0e1f85edfea24625e19dd4b"
+  },
+  {
+    "byu": "test_maps/env7/occ_map.npy",
+    "mapex": "kth_test_maps/50015848/occ_map.npy",
+    "git_blob_sha1": "970bc08012c21ba1fa3a8152a24ba469fa3ca5af"
+  },
+  {
+    "byu": "test_maps/env7/valid_space.npy",
+    "mapex": "kth_test_maps/50015848/valid_space.npy",
+    "git_blob_sha1": "a88e0996d383886c6c2faab13e0108fa612f1503"
+  }
+]

@@ -34,6 +34,11 @@ isaac_marl/outputs/
 # Third-party upstream: include only after redistribution approval
 environment/
 
+# Third-party literature PDFs and raw external map datasets: large and separately licensed;
+# keep the project-local copy out of git (mirror to D:\AIMLAB or archive/papers/ instead)
+archive/reference/
+assets/map/raw/
+
 # Third-party USD assets: include only after redistribution approval (see isaac_marl/assets/usd/README.md)
 isaac_marl/assets/usd/*
 !isaac_marl/assets/usd/README.md

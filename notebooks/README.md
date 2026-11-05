@@ -1,5 +1,21 @@
 # notebooks
 
+## 현재 IoT-J 연구 진입점 (2026-11-03)
+
+현재 새 지도 학습은 `06_train_external_maps.ipynb`의 목차를 따라 진행한다. 커널은 `MA-SLAM 2D (env_2dsimul)`이다. 순서는 **실행 환경 및 학습 설정 → 지도 데이터 사전 검증 → 지도 비교 및 공간 구조 분석 → 학습 실행 준비 → 백그라운드 학습 실행 → 학습 모니터링 및 실행 재연결**이다. 준비·시작·관찰 옵션은 각 섹션 코드 상단에서 바꾼다. 배포 기본값은 False지만 사용자가 실행·저장한 파일에는 True가 남을 수 있으므로, 실행 중인 학습에 다시 시작 명령을 보내지 않는다.
+
+2026-11-04 모니터 깜빡임과 프로세스 종료 관측 경로를 수정했다. 커널 재시작 후 「학습 실행 준비」에서 기본 지정된 새 준비본의 READY를 확인하고 「백그라운드 학습 실행」으로 진행한다. 이전 71-update 실행을 정확히 이어 학습하는 기능은 제공하지 않는다. [수정·복구 안내](../docs/research/proposal/20261104_restart_and_monitor_fix.md)를 따른다.
+
+01번은 기존 타일 지도 학습, 02번은 보관 모델 분석, 06번은 4/16/64대 합성 외부 지도 학습을 담당한다. 기존/새 지도 비교, 지도군 갤러리·mask·보관 초기 상태는 「지도 비교 및 공간 구조 분석」에 있다. 부록 A는 확장 실험·진단 도구이며 주 학습 절차와 변수 구성이 다르다. 실행 방법과 재연결은 [섹션별 실행 안내](../docs/research/proposal/20261103_external_training_visual_guide.md), 확증 연구 계획은 [연구계획](../docs/plans/2026-11-03-iotj-next-research-plan.md)을 따른다.
+
+아래 01–05 설명은 기존 실험 체계다. 01번의 저장된 `DRY_RUN` 값은 False이므로 전체 실행을 기본 안전 경로로 취급하지 않는다. 현재 새 지도 학습은 06, 후속 분석은 07·08을 사용한다. 기존 성분·작업 환경 진단 노트북은 `09_component_task_environments.ipynb`다.
+
+### 06 이후 새 지도 결과 분석
+
+`07_benchmark_models.ipynb`는 04의 모델 대장·학습 곡선·동일 조건 성능 비교 역할을, `08_simul_mockup.ipynb`는 05의 대표 장면·경로·에이전트 행동 진단 역할을 맡는다. 두 노트북의 기본 대상은 `runs/active_exploration/iotj_training/20261104_003150_e6ab2b82d7e2`다. 학습 중에는 기록과 준비 상태를 조회하고, 평가·재생 스위치는 기본 False로 둔다. 체크포인트가 없을 때 과거 모델을 자동 선택하지 않는다.
+
+새 지도 manifest와 component/transport 조건을 그대로 보존해야 하므로 기존 04·05의 기본 타일 지도 명령으로 대체하지 않는다. 검증 지도와 최종 test/OOD를 분리하며, 실제 평가·재생 검증 범위는 [후속 연구 계획](../docs/research/proposal/20261104_posttraining_research_plan.md)과 [통합 작업 기록](../docs/research/logs/TASK-157_posttraining-research-integration_20261104-011100+0900.md)을 따른다. 논문별 적용 아이디어와 미구현 확장은 [원문 검토 행렬](../docs/research/proposal/20261104_primary_paper_extension_matrix.md)에 정리한다.
+
 학습·분석용 Jupyter 노트북 모음. 스크립트를 직접 고치지 않고 **서브프로세스로 실행**하며, 학습 로그를 셀 출력에
 실시간으로 표시하는 동시에 `runs/active_exploration/notebook_logs/`에 파일로 저장한다.
 
@@ -7,7 +23,7 @@
 
 | 순서 | 파일 | 용도 | 실행하는 것 | 기본 `DRY_RUN` |
 |---|---|---|---|---|
-| 1 | `01_train_2d_ippo.ipynb` | 2D 시뮬 IPPO 학습 관리 — 단일 런(12절)과 체크포인트 보호 그리드/캠페인(14절) 둘 다 | 루트 `train.py`(직접, 또는 `scripts/run_campaign.py` 경유) | **True** |
+| 1 | `01_train_2d_ippo.ipynb` | 기존 2D 시뮬 IPPO 학습 관리 — 현재 IoT-J는 06번 사용 | 루트 `train.py`(직접, 또는 `scripts/run_campaign.py` 경유) | 현재 저장값 **False** |
 | 2 | `02_analyze_visualize.ipynb` | 로그 분석(`analysis_outputs/`), 에피소드 시각화(`visualizations/`), 다축 그리드 비교(`results/compare_episodes/`), 보관된 모델 목록(`model/`) | `analyze_logs.py`, `visualize_episode.py`, `scripts/compare_episodes.py` | False |
 | 3 | `03_launch_isaac_mappo.ipynb` | Isaac Lab MAPPO(3D) 학습 런처 | `isaac_marl/scripts/train.py` | **True** |
 | 4 | `04_benchmark_models.ipynb` | 학습한 모든 모델의 대장(모델 카드 누적 기록)과 같은 규모 모델끼리의 공통 벤치마크 비교(성공률·스텝·교착·고장 히트맵, 기준 모델 대비 짝지은 차이, 순위표 → `outputs/benchmark/`) | `scripts/model_benchmark.py`, 빠진 평가만 `scripts/compare_episodes.py`(CPU, 가장 낮은 우선순위) | 스위치 `RUN_MISSING_BENCHMARKS` 기본 False |
@@ -30,7 +46,7 @@ CPU 스레드 2개)로 정한다.
 | `outputs/<이름>/benchmark/` | 04의 모델별 자료: `model_info.json`(학습 요약, 원본이 바뀔 때만 다시 계산), `snapshot_<종류>_s<시드>.png`(초기화/종료), `episodes.jsonl`(벤치마크 기록, `results/compare_episodes/`와 양방향 동기화), `card.md`(카드 초안) | 04 |
 | `outputs/benchmark/` | 여러 모델을 함께 보는 표·그림 | 04 |
 
-**학습을 시작하는 곳은 01번 하나뿐이다.** 그 안에 서로 다른 두 경로가 있다 — 12절(설정 하나로 런 한 번)과
+기존 공유 체크포인트 학습은 01번의 두 경로를 사용한다. 현재 IoT-J의 격리 준비와 제한된 4대 CPU 점검은 06번에서 관리한다. 01번에는 12절(설정 하나로 런 한 번)과
 14절(JSON 그리드로 여러 런을 순서대로). 둘 다 같은 `checkpoints/best_*.pth`/`last_*.pth` 고정 경로를 쓰는
 `train.py`를 실행하므로, **동시에 두 경로를 켜 두지 않는다** — 쓰지 않는 쪽의 학습-시작 함수 호출 줄(각각
 `nb.start_training(...)`, `camp.run_grid(...)`) 한 줄만 주석 처리하면 된다.
@@ -39,7 +55,7 @@ CPU 스레드 2개)로 정한다.
 
 01번은 **설정과 실행 관리**만 맡는다. 반복되는 코드(지도·에이전트 그리기, 설정 검증, 서브프로세스 실행)는 모두
 [`scripts/`](../scripts/README.md)에 있고 노트북은 그것을 불러다 쓴다. 각 코드 셀 맨 위에는 무엇을 하는 셀인지,
-어떤 값을 바꿔도 되는지가 주석으로 적혀 있다. 전체를 위에서부터 실행해도 기본 `DRY_RUN = True`라서 학습은 시작되지 않는다.
+어떤 값을 바꿔도 되는지가 주석으로 적혀 있다. 현재 저장된 `DRY_RUN`은 False이므로 전체 실행 시 학습이 시작될 수 있다.
 **셀 6~9는 서로 독립**이다(셀 5까지만 실행해 두면 원하는 것만 골라 돌릴 수 있다).
 
 | 절 | 내용 | 바꾸는 값 |

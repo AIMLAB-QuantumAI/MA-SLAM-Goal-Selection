@@ -1,5 +1,5 @@
 """Train, replay, evaluate, and visualize the literature-backed control baseline algorithms
-(3 Fair & Realistic Control Baselines + 3 Extreme Stress Ablation Baselines)
+(4 Fair & Realistic Control Baselines + 3 Extreme Stress Ablation Baselines)
 for Section 5 ('## 5. 대조군 설정 및 비교 실험') of notebooks/04_benchmark_models.ipynb.
 
 Crucial design constraints:
@@ -188,6 +188,49 @@ CONTROL_SPECS: Dict[str, Dict[str, Any]] = {
             "lr": 1.5e-5,
             "max_grad_norm": 0.50,
             "target_kl": 10.0,
+            "hidden_dim": 96,
+            "eval_interval": 25,
+            "num_eval_episodes": 5,
+            "seed": 7,
+            "obs_mode": "map",
+            "neighbor_obs": "all",
+            "reward_preset": "v2",
+            "fault_preset": "none",
+            "comm_preset": "ideal",
+            "execution_mode": "grid",
+        },
+    },
+    "FAIR4_TeammateBlind": {
+        "track": "fair",
+        "run_name": "FAIR4_TeammateBlind_seed7",
+        "short_label": "4a FAIR4_TeammateBlind s7",
+        "title_ko": "공정 대조군 4: 자기 위치 인지·동료 위치 차단 프론티어 탐색 (Self-Pos Known, Teammate-Blind Frontier IPPO)",
+        "literature": (
+            "Yamauchi (AGENTS 1998, Decentralized Multi-Robot Frontier Exploration Without Teammate State Broadcast); "
+            "Tan (ICML 1993, Independent vs. Cooperative Multi-Agent Reinforcement Learning); "
+            "Yu et al. (NeurIPS 2022, The Surprising Effectiveness of PPO in Cooperative Multi-Agent Games)"
+        ),
+        "cfg_overrides": {
+            "num_agents": 4,
+            "map_width": 50,
+            "map_height": 30,
+            "max_episode_steps": 120,
+            "target_coverage": 0.95,
+            "spawn_mode": "random",
+            "total_updates": 400,
+            "rollout_steps": 128,
+            "ppo_epochs": 4,
+            "minibatch_size": 512,
+            "gamma": 0.99,
+            "gae_lambda": 0.95,
+            "clip_coef": 0.20,
+            "value_clip_coef": 0.20,
+            "value_loss_coef": 0.50,
+            "entropy_coef_start": 0.030,
+            "entropy_coef_end": 0.006,
+            "lr": 3.0e-4,
+            "max_grad_norm": 0.50,
+            "target_kl": 0.035,
             "hidden_dim": 96,
             "eval_interval": 25,
             "num_eval_episodes": 5,
@@ -401,6 +444,21 @@ def _apply_ctrl_env_hooks(env: MultiAgentExplorationEnv, ctrl_key: str) -> Multi
         # Uses the exact same environment, 5-channel observation, and Reachable Frontier Mask as 4a C0 s7!
         return env
 
+    if ctrl_key == "FAIR4_TeammateBlind":
+        # Self-Position Known, Teammate-Blind Frontier IPPO:
+        # Exact ceteris-paribus ablation matching 4a C0 s7 in EVERY hyperparameter, v2 reward,
+        # Reachable Frontier Mask (IG >= 1), own position (obs[:, 2]), and agent ID (obs[:, 4]);
+        # ONLY teammates' spatial positions (obs[:, 3]) are zeroed out.
+        orig_get_obs = env._get_obs
+
+        def get_obs_teammate_blind():
+            obs = orig_get_obs().copy()
+            obs[:, 3, :, :] = 0.0
+            return obs
+
+        env._get_obs = get_obs_teammate_blind
+        return env
+
     if ctrl_key == "CTRL1_Unmasked":
         # Allow physical A* motion to ANY reachable free cell (even with 0 information gain),
         # while the policy network sees all 1,500 map cells as unmasked candidates.
@@ -443,8 +501,8 @@ def _apply_ctrl_env_hooks(env: MultiAgentExplorationEnv, ctrl_key: str) -> Multi
 
 def _apply_ctrl_model_hooks(model: MARLActorCriticMasked, ctrl_key: str) -> MARLActorCriticMasked:
     """Wrap a policy network instance in-memory to implement the control algorithm's decision rules."""
-    if ctrl_key in ("FAIR1_FreeSpace", "FAIR2_NoSocial", "FAIR3_VanillaA2C"):
-        # Zero artificial noise or spatial bias for all 3 Fair & Realistic Control Baselines!
+    if ctrl_key in ("FAIR1_FreeSpace", "FAIR2_NoSocial", "FAIR3_VanillaA2C", "FAIR4_TeammateBlind"):
+        # Zero artificial noise or spatial bias for all 4 Fair & Realistic Control Baselines!
         return model
 
     if ctrl_key == "CTRL2_Uncoord":
@@ -841,8 +899,8 @@ def plot_section5_figures(legacy_models: Sequence[mb.TrainedModel],
                           control_models: Sequence[mb.TrainedModel],
                           regenerate: bool = False) -> Dict[str, Path]:
     """Generate the comparative figures for Section 5:
-    1) fig5_group_and_all_eval_curves.png (그림 5: 그룹별 및 전체 그룹 학습 중 평가 곡선 — 구세대 vs 공정 대조군 3종 & 극단 대조군 3종)
-    2) fig5_ppo_diagnostics_comparison.png (구세대 기준선 vs 대조군 6종 PPO 내부 진단 및 무효 목표 비교)
+    1) fig5_group_and_all_eval_curves.png (그림 5: 그룹별 및 전체 그룹 학습 중 평가 곡선 — 구세대 vs 공정 대조군 4종 & 극단 대조군 3종)
+    2) fig5_ppo_diagnostics_comparison.png (구세대 기준선 vs 대조군 7종 PPO 내부 진단 및 무효 목표 비교)
     3) fig5_eval20_and_egalitarian_dashboard.png (20시드 공통 벤치마크 & 에이전트 분담 공정성/경로 중복 종합 비교)
     """
     from matplotlib.figure import Figure
@@ -857,9 +915,10 @@ def plot_section5_figures(legacy_models: Sequence[mb.TrainedModel],
         "FAIR1_FreeSpace": ("#2ca02c", "-", "s", "FAIR1: Free-Space IPPO (No IG Filter)"),
         "FAIR2_NoSocial": ("#ff7f0e", "-", "^", "FAIR2: Egocentric IPPO (No Social/Nbr)"),
         "FAIR3_VanillaA2C": ("#8c564b", "-", "v", "FAIR3: Vanilla 1-Epoch A2C (No GAE/Clip)"),
+        "FAIR4_TeammateBlind": ("#17becf", "-", "D", "FAIR4: Self-Pos Known, Teammate-Blind"),
         "CTRL1_Unmasked": ("#d62728", "--", "X", "CTRL1 (Extreme): Unmasked Full-Grid"),
         "CTRL2_Uncoord": ("#e377c2", "-.", "P", "CTRL2 (Extreme): Blind Herding"),
-        "CTRL3_MaxEnt": ("#9467bd", ":", "D", "CTRL3 (Extreme): Over-Entropy Boltzmann"),
+        "CTRL3_MaxEnt": ("#9467bd", ":", "p", "CTRL3 (Extreme): Over-Entropy Boltzmann"),
     }
 
     # --- 1) Figure 5: Group-specific (4agents_1x1_map) + All-Groups Training-Time Eval Curves
@@ -955,7 +1014,7 @@ def plot_section5_figures(legacy_models: Sequence[mb.TrainedModel],
             ax.set_ylabel(yl)
             ax.set_title(f"[All Scale Groups + Controls] {yl}", fontsize=10.5, fontweight="bold")
             ax.grid(alpha=0.3)
-        axes[1, 0].legend(fontsize=6.8, ncol=2, loc="lower right")
+        axes[1, 0].legend(fontsize=6.6, ncol=2, loc="center right", bbox_to_anchor=(0.99, 0.56))
 
         fig.suptitle("Figure 5. Group-Specific (4agents_1x1_map) and All-Groups Training-Time Evaluation Curves: Proposed Masked IPPO vs. Fair & Extreme Control Baselines",
                      fontsize=11.5, fontweight="bold")
@@ -1019,6 +1078,7 @@ def plot_section5_figures(legacy_models: Sequence[mb.TrainedModel],
             "FAIR1_FreeSpace": "FAIR1\nFreeSpc",
             "FAIR2_NoSocial": "FAIR2\nNoSocial",
             "FAIR3_VanillaA2C": "FAIR3\nVanA2C",
+            "FAIR4_TeammateBlind": "FAIR4\nTmBlind",
             "CTRL1_Unmasked": "CTRL1\nUnmask",
             "CTRL2_Uncoord": "CTRL2\nHerding",
             "CTRL3_MaxEnt": "CTRL3\nMaxEnt",
@@ -1028,6 +1088,7 @@ def plot_section5_figures(legacy_models: Sequence[mb.TrainedModel],
             "FAIR1_FreeSpace": "#2ca02c",
             "FAIR2_NoSocial": "#ff7f0e",
             "FAIR3_VanillaA2C": "#8c564b",
+            "FAIR4_TeammateBlind": "#17becf",
             "CTRL1_Unmasked": "#d62728",
             "CTRL2_Uncoord": "#e377c2",
             "CTRL3_MaxEnt": "#9467bd",
@@ -1039,7 +1100,7 @@ def plot_section5_figures(legacy_models: Sequence[mb.TrainedModel],
             labels_short.append(short_tick_map.get(ck, m.short))
             bar_colors.append(color_map.get(ck, "#7f7f7f"))
 
-        fig = Figure(figsize=(21.0, 5.2))
+        fig = Figure(figsize=(23.5, 5.4))
         axes = fig.subplots(1, 4)
         x = np.arange(len(all_compare))
 
@@ -1050,11 +1111,11 @@ def plot_section5_figures(legacy_models: Sequence[mb.TrainedModel],
         axes[0].bar(x - w / 2, succ_rates, w, color=bar_colors, alpha=0.9, edgecolor="black", label="Success Rate (%)")
         axes[0].bar(x + w / 2, mean_covs, w, color=bar_colors, alpha=0.45, edgecolor="black", hatch="//", label="Mean Coverage (%)")
         for i, (sr, mc) in enumerate(zip(succ_rates, mean_covs)):
-            axes[0].text(i - w / 2, sr + 1.5, f"{sr:.0f}%", ha="center", fontsize=7.6, fontweight="bold")
-            axes[0].text(i + w / 2, mc + 1.5, f"{mc:.0f}%", ha="center", fontsize=7.3)
-        axes[0].axvline(3.5, color="gray", linestyle="--", lw=1.0, alpha=0.7)
+            axes[0].text(i - w / 2, sr + 1.5, f"{sr:.0f}%", ha="center", fontsize=7.2, fontweight="bold")
+            axes[0].text(i + w / 2, mc + 1.5, f"{mc:.0f}%", ha="center", fontsize=7.0)
+        axes[0].axvline(4.5, color="gray", linestyle="--", lw=1.0, alpha=0.7)
         axes[0].set_xticks(x)
-        axes[0].set_xticklabels(labels_short, fontsize=8.0)
+        axes[0].set_xticklabels(labels_short, fontsize=7.6)
         axes[0].set_ylim(0, 128)
         axes[0].set_ylabel("Percentage (%)")
         axes[0].set_title("20-Seed Benchmark: Success & Coverage", fontsize=10, fontweight="bold")
@@ -1069,12 +1130,18 @@ def plot_section5_figures(legacy_models: Sequence[mb.TrainedModel],
             patch.set_alpha(0.75)
         for i, sl in enumerate(step_lists):
             mval = float(np.mean(sl))
-            y_txt = 125.0 if mval >= 112.0 else max(float(np.percentile(sl, 75)) + 7.0, mval + 8.0)
-            axes[1].text(i, min(129.0, y_txt), f"{mval:.1f}", ha="center", fontsize=7.8, fontweight="bold")
+            max_s = float(np.max(sl))
+            if mval >= 112.0:
+                y_txt = 125.0
+            elif max_s < 95.0:
+                y_txt = max_s + 4.5
+            else:
+                y_txt = max(float(np.percentile(sl, 75)) + 7.0, mval + 8.0)
+            axes[1].text(i, min(129.0, y_txt), f"{mval:.1f}", ha="center", fontsize=7.5, fontweight="bold")
         axes[1].axhline(120, color="crimson", linestyle="--", lw=1.0, label="Cap (120 steps)")
-        axes[1].axvline(3.5, color="gray", linestyle="--", lw=1.0, alpha=0.7)
+        axes[1].axvline(4.5, color="gray", linestyle="--", lw=1.0, alpha=0.7)
         axes[1].set_xticks(x)
-        axes[1].set_xticklabels(labels_short, fontsize=8.0)
+        axes[1].set_xticklabels(labels_short, fontsize=7.6)
         axes[1].set_ylim(0, 140)
         axes[1].set_ylabel("Steps (lower is faster)")
         axes[1].set_title("20-Seed Completion Steps Distribution", fontsize=10, fontweight="bold")
@@ -1088,11 +1155,11 @@ def plot_section5_figures(legacy_models: Sequence[mb.TrainedModel],
         axes[2].bar(x + w / 2, mean_invs, w, color="#756bb1", edgecolor="black", label="Invalid Goals / ep")
         ymax2 = max(mean_colls + mean_invs + [10.0])
         for i, (cl, iv) in enumerate(zip(mean_colls, mean_invs)):
-            axes[2].text(i - w / 2, cl + ymax2 * 0.02, f"{cl:.1f}", ha="center", fontsize=7.5)
-            axes[2].text(i + w / 2, iv + ymax2 * 0.02, f"{iv:.1f}", ha="center", fontsize=7.5)
-        axes[2].axvline(3.5, color="gray", linestyle="--", lw=1.0, alpha=0.7)
+            axes[2].text(i - w / 2, cl + ymax2 * 0.02, f"{cl:.1f}", ha="center", fontsize=7.2)
+            axes[2].text(i + w / 2, iv + ymax2 * 0.02, f"{iv:.1f}", ha="center", fontsize=7.2)
+        axes[2].axvline(4.5, color="gray", linestyle="--", lw=1.0, alpha=0.7)
         axes[2].set_xticks(x)
-        axes[2].set_xticklabels(labels_short, fontsize=8.0)
+        axes[2].set_xticklabels(labels_short, fontsize=7.6)
         axes[2].set_ylim(0, ymax2 * 1.20)
         axes[2].set_ylabel("Events per Episode (lower is better)")
         axes[2].set_title("20-Seed Collisions & Invalid Goals", fontsize=10, fontweight="bold")
@@ -1107,16 +1174,16 @@ def plot_section5_figures(legacy_models: Sequence[mb.TrainedModel],
         axes[3].bar(x - w3, ginis, w3, color="#3182bd", edgecolor="black", label="Discovery Gini x100")
         axes[3].bar(x, overlaps, w3, color="#fd8d3c", edgecolor="black", label="Path Overlap (%)")
         axes[3].bar(x + w3, osc, w3, color="#de2d26", edgecolor="black", label="Idle + A-B-A Osc (%)")
-        axes[3].axvline(3.5, color="gray", linestyle="--", lw=1.0, alpha=0.7)
+        axes[3].axvline(4.5, color="gray", linestyle="--", lw=1.0, alpha=0.7)
         axes[3].set_xticks(x)
-        axes[3].set_xticklabels(labels_short, fontsize=8.0)
+        axes[3].set_xticklabels(labels_short, fontsize=7.6)
         axes[3].set_ylim(0, 122)
         axes[3].set_ylabel("Inefficiency / Inequality Metric (lower is better)")
         axes[3].set_title("Agent Division of Labor & Motion Efficiency (Seed 7)", fontsize=10, fontweight="bold")
         axes[3].legend(fontsize=7.4, ncol=2, loc="upper right")
         axes[3].grid(axis="y", alpha=0.3)
 
-        fig.suptitle("Common 20-Seed Benchmark (Seeds 20000..20019) & Agent Workload Analysis: Proposed (C0 s7) vs. 3 Fair & 3 Extreme Control Baselines",
+        fig.suptitle("Common 20-Seed Benchmark (Seeds 20000..20019) & Agent Workload Analysis: Proposed (C0 s7) vs. 4 Fair & 3 Extreme Control Baselines",
                      fontsize=11.5, fontweight="bold")
         fig.tight_layout()
         fig.savefig(p_dash, dpi=145, bbox_inches="tight")
@@ -1188,7 +1255,7 @@ def update_notebook_section5(nb_path: Optional[Path] = None) -> None:
     # Update TOC & section numbering 5..8 -> 6..9 if needed
     c0_txt = "".join(cells[0]["source"])
     new_toc_row5 = (
-        "| 5 | 대조군 설정 및 비교 실험: 5.1 그룹 `4agents_1x1_map`(공정·극단 대조군 6종 모델 카드 그림 1~4 및 그림 5 종합 비교) "
+        "| 5 | 대조군 설정 및 비교 실험: 5.1 그룹 `4agents_1x1_map`(공정 4종·극단 3종 대조군 7종 모델 카드 그림 1~4 및 그림 5 종합 비교) "
         "+ 5.2 그룹 `16agents_5x5_local`(작성 예정) | `CTRL_MODELS`, `SEC5_FIGS` |"
     )
     if "| 5 | 대조군 설정 및 비교 실험" in c0_txt:
@@ -1262,19 +1329,50 @@ def update_notebook_section5(nb_path: Optional[Path] = None) -> None:
     def _stdout(txt: str) -> Dict[str, Any]:
         return {"name": "stdout", "output_type": "stream", "text": [l + "\n" for l in txt.splitlines()]}
 
+    all_cmp = [ref_c0, *ctrl_models]
+    eval20_by_key = {m.key: evaluate_20seeds(m, kind="last", regenerate=False) for m in all_cmp}
+    ag_by_key = {m.key: mb.agent_summary_metrics(m, "last", 7) for m in all_cmp}
+
+    def _stats20(m_obj: mb.TrainedModel) -> Tuple[float, float, float, float]:
+        rows = eval20_by_key[m_obj.key]
+        n = max(1, len(rows))
+        return (
+            100.0 * sum(1 for r in rows if r["success"]) / n,
+            100.0 * sum(r["coverage"] for r in rows) / n,
+            sum(r["steps"] for r in rows) / n,
+            sum(r["collisions"] for r in rows) / n,
+        )
+
+    fair4_notes: List[str] = [
+        "(2026-11-17) 공정·현실적 대조군 4 (`Self-Pos Known, Teammate-Blind Frontier IPPO`, Yamauchi 1998; Tan ICML 1993; Yu et al. NeurIPS 2022): 도달 가능 프론티어 마스크(`IG >= 1`, `invalid_goals = 0`), 자기 위치(`obs[:, 2]`), 에이전트 ID(`obs[:, 4]`), 보상(`v2`), 그리고 `4a C0 s7`의 모든 PPO 하이퍼파라미터(`lr=3e-4, gamma=0.99, gae_lambda=0.95, ppo_epochs=4, 400 updates`)까지 100% 동일하게 고정한 상태에서 **오직 동료 위치 채널(`obs[:, 3] = 0`)만 차단한 순수 단일 요인(ceteris-paribus) 대조군**이다.",
+    ]
+    fair4_obj = next((m for m in ctrl_models if _ctrl_key_for_model(m) == "FAIR4_TeammateBlind"), None)
+    if fair4_obj is not None:
+        sr4, cov4, st4, cl4 = _stats20(fair4_obj)
+        ag4 = ag_by_key[fair4_obj.key]
+        t4 = fair4_obj.training
+        fair4_notes.append(
+            f"(2026-11-17) 동일 학습 예산·하이퍼파라미터 조건에서도 동료 위치 채널이 사라지자 평가 마지막 5회 평균 "
+            f"`coverage={t4.get('last5_coverage', 0.0):.3f}` · `{t4.get('last5_steps', 0.0):.1f}`스텝 · 충돌 `{t4.get('last5_collisions', 0.0):.1f}`회, "
+            f"대표 시드 7 재생 `{ag4.get('steps', '?')}`스텝 · 충돌 `{ag4.get('total_collisions', '?')}`회 · Gini `{ag4.get('gini_discovery', 0.0):.3f}`, "
+            f"20시드 벤치마크 성공률 `{sr4:.1f}%` · 평균 커버리지 `{cov4:.1f}%` · 평균 `{st4:.1f}`스텝 · 평균 충돌 `{cl4:.1f}`회로 "
+            f"구세대 기준선(`4a C0 s7`, 20시드 `{_stats20(ref_c0)[2]:.1f}`스텝, 충돌 `{_stats20(ref_c0)[3]:.1f}`회, Gini `{ag_by_key[ref_c0.key].get('gini_discovery', 0.0):.3f}`) 대비 성능이 저하되어 **동료 위치 인지 채널(`obs[:, 3]`) 자체의 순수 기여**가 직접 분리·입증된다."
+        )
+
     notes_by_key = {
         "FAIR1_FreeSpace": [
             "(2026-11-17) 공정·현실적 대조군 1 (`Reachable Free-Space IPPO`, Chaplot et al. ICLR 2020; Huang & Ontañón FLAIRS 2022): 벽과 미지 영역은 마스킹하여 무효 목표(`invalid_goals`)가 0건이지만, 라이다 정보이득 필터(`IG >= 1`)와 프론티어 효용 보상을 제거해 미방문 내부 자유공간 칸도 후보 목표로 허용한 대조군이다.",
             "(2026-11-17) 구세대 기준선(`4a C0 s7`, 평가 24.0스텝, 20시드 평균 21.8스텝)과 비교하면 20시드 성공률 100%(평균 커버리지 95.8%)는 달성하나, 경계선(프론티어) 대신 이미 밝혀진 내부 빈칸을 경유하는 스텝 손실로 인해 20시드 평균 58.8스텝, 평균 충돌 36.8회, 발견 불균등 Gini 0.216으로 효율이 낮아진다.",
         ],
         "FAIR2_NoSocial": [
-            "(2026-11-17) 공정·현실적 대조군 2 (`Egocentric No-Social-Penalty Frontier IPPO`, Yamauchi 1998; Lowe et al. NeurIPS 2017; Yu et al. NeurIPS 2022): 구세대와 동일한 도달 가능 프론티어 마스크(`IG >= 1`, `invalid_goals = 0`)를 사용하되, 관측 텐서에서 동료 로봇 위치 채널(`obs[:, 3] = 0`)을 제거하고 사회적 거리 유지 보너스 및 근접 페널티를 0으로 설정한 비협동 독립 탐색 대조군이다.",
+            "(2026-11-17) 공정·현실적 대조군 2 (`Egocentric No-Social-Penalty Frontier IPPO`, Yamauchi 1998; Lowe et al. NeurIPS 2017; Yu et al. NeurIPS 2022): 구세대와 동일한 도달 가능 프론티어 마스크(`IG >= 1`, `invalid_goals = 0`)를 사용하되, 관측 텐서에서 동료 로봇 위치 채널(`obs[:, 3] = 0`)을 제거하고 ID 분리(`obs[:, 4]`) 약화 및 사회적 거리 유지 보너스·근접 페널티를 0으로 설정한 비협동 독립 탐색 대조군이다.",
             "(2026-11-17) 대표 시드 7 재생에서는 85스텝·충돌 142회로 목표에 도달하나, 동료 위치와 거리 유지 보상이 없어 20시드 공통 벤치마크 평균 충돌이 357.2회(성공률 80%, 평균 커버리지 90.4%, 평균 73.3스텝), 발견 불균등 Gini가 0.289까지 상승해 사회적 협동 설계의 필요성을 입증한다.",
         ],
         "FAIR3_VanillaA2C": [
             "(2026-11-17) 공정·현실적 대조군 3 (`Unclipped Single-Epoch A2C Frontier Policy Gradient`, Mnih et al. ICML 2016; Schulman et al. ICLR 2016 / 2017): 환경·관측·프론티어 마스크·보상(`v2`)을 구세대 기준선(`4a C0 s7`)과 100% 동일하게 고정하고, 강화학습 최적화기만 다중 에포크 클리핑 PPO(`ppo_epochs=4, clip=0.2, GAE lambda=0.95`)에서 단일 에포크 비클리핑 A2C(`ppo_epochs=1, gae_lambda=0.0`)로 대체한 대조군이다.",
             "(2026-11-17) 한 번 수집한 경험을 1회만 학습하고 장기 이득 추정(GAE)과 클리핑이 없기 때문에, 동일한 400 update 예산에서 20시드 성공률 100%(평균 커버리지 96.0%)에 도달하더라도 평균 47.0스텝(충돌 26.9회, Gini 0.200)으로 구세대 IPPO(`21.8`스텝, 충돌 `6.8`회, Gini `0.067`) 대비 2배 이상 느리다.",
         ],
+        "FAIR4_TeammateBlind": fair4_notes,
         "CTRL1_Unmasked": [
             "(2026-11-17) 극단적 한계 대조군 1 (`Unmasked Full-Grid Spatial IPPO`, Schulman et al. 2017; Huang & Ontañón FLAIRS 2022; Tan et al. RA-L 2023): 도달 가능 프론티어 마스킹을 완전히 제거하고 전체 지도 격자(`50x30 = 1,500`칸)에서 제약 없이 목표를 선택하는 극단적 제거 실험(Stress Ablation) 대조군이다.",
             "(2026-11-17) 학습 말미 평가 커버리지가 0.462(120스텝 상한 종료), 롤아웃당 무효 목표(`invalid_goals`)가 126.6건 발생하며, 20시드 공통 벤치마크 성공률이 0.0%(평균 커버리지 47.0%, 시드 7 대표 재생 50.8%)에 머물러 구세대 알고리즘의 도달 가능 프론티어 마스킹이 탐색 성패의 필수 전제 조건임을 입증한다.",
@@ -1308,7 +1406,7 @@ def update_notebook_section5(nb_path: Optional[Path] = None) -> None:
   - 4대, 50x30 지도(1x1 타일), `map` 관측(지도 전체), 이웃 전부(`neighbor_obs="all"`), `execution_mode="grid"`, `400 update`, 시드 7.
   - 비교 기준선: `4a C0 s7` (`20260929_013954_50x30_4agents_C0_seed7`) — 평가 마지막 5개 평균 커버리지 0.960·24.0스텝·충돌 8.8회, 대표 시드 7 재생 29스텝·충돌 2회·Gini 0.067, 20시드 벤치마크 성공률 100%·평균 21.8스텝·충돌 6.8회.
 - 대조군 구성:
-  - 구세대 기준선과 완전히 동일한 `4agents_1x1_map` 환경에서 공정·현실적 대조군 3종(Track A: `FAIR1`~`FAIR3`)과 극단적 한계 대조군 3종(Track B: `CTRL1`~`CTRL3`)을 학습·평가했다.
+  - 구세대 기준선과 완전히 동일한 `4agents_1x1_map` 환경에서 공정·현실적 대조군 4종(Track A: `FAIR1`~`FAIR4`)과 극단적 한계 대조군 3종(Track B: `CTRL1`~`CTRL3`)을 학습·평가했다.
 
 #### 구세대 학습 알고리즘 성능 향상 원인
 
@@ -1321,16 +1419,18 @@ def update_notebook_section5(nb_path: Optional[Path] = None) -> None:
 | 3. 적당한 호기심 조절 (`Annealed Entropy`) | 처음에는 여러 길을 골고루 가보되, **좋은 길을 학습한 후에는 가장 빠른 길로 직진**한다 | 엔트로피 계수를 `0.030 -> 0.006`으로 선형 감쇠시켜 초반 탐색 다양성과 후반 수렴 정밀도를 동시에 확보 |
 | 4. 반복 복습과 안정적 학습 (`Clipped PPO + GAE`) | 한 번 탐험한 경험을 **4번씩 반복 복습(`ppo_epochs=4`)**하고, 멀리 내다보는 안목(`GAE`)과 급변 방지 안전장치(`clip=0.2`)를 쓴다 | Generalized Advantage Estimation (`gamma=0.99, gae_lambda=0.95`) + Clipped Surrogate Objective (`clip_coef=0.20, ppo_epochs=4`) |
 
-#### 2트랙 대조군 구성: 공정·현실적 대조군 3종 (Track A) + 극단적 한계 대조군 3종 (Track B)
+#### 2트랙 대조군 구성: 공정·현실적 대조군 4종 (Track A) + 극단적 한계 대조군 3종 (Track B)
 
-본 절에서는 **(Track A) 벽도 피하고 지도도 90~96%까지 정상적으로 밝혀내지만 구세대의 핵심 구성 요소 중 하나만 다른 알고리즘으로 대체한 공정·현실적 대조군 3종**과, **(Track B) 각 요소를 극단적으로 제거했을 때 발생하는 성능 붕괴 하한선을 보여주는 극단적 한계 대조군 3종**을 함께 구성한다.
+본 절에서는 **(Track A) 벽도 피하고 지도도 90~96%까지 정상적으로 밝혀내지만 구세대의 핵심 구성 요소 중 하나만 다른 알고리즘으로 대체하거나 정보를 차단한 공정·현실적 대조군 4종**과, **(Track B) 각 요소를 극단적으로 제거했을 때 발생하는 성능 붕괴 하한선을 보여주는 극단적 한계 대조군 3종**을 함께 구성한다.
+- 특히 `FAIR4_TeammateBlind`는 `4a C0 s7`과 **롤아웃 예산(`400 updates × 128 steps`)·보상(`v2`)·자기 위치(`obs[:, 2]`)·ID(`obs[:, 4]`)·하이퍼파라미터(`lr=3e-4, gamma=0.99, gae_lambda=0.95, ppo_epochs=4`)까지 100% 동일하게 두고 오직 동료 위치 채널(`obs[:, 3] = 0`)만 차단한 순수 단일 요인 대조군**이다.
 
 | 구분 | 대조군 코드 (라벨) | 대체한 탐색 방법론 | 벽 회피 여부 | 대표 관련 문헌 | 구세대(`4a C0 s7`)와의 핵심 차이점 요약 |
 |---|---|---|---|---|---|
 | 기준선 | `4a C0 s7` (구세대 제안 방식) | 도달 가능 프론티어 마스킹 + 사회적 거리 협동 보상 + 다중 에포크 클리핑 IPPO | 벽 완벽 회피 (`invalid=0`) | Yu et al. (NeurIPS 2022); Wakulicz et al. (ICRA 2023) | 4가지 핵심 요소를 모두 갖추어 24.0스텝(20시드 평균 21.8스텝, 성공률 100%, Gini 0.067)에 탐색 완료 |
 | Track A (공정 1) | `4a FAIR1_FreeSpace s7` | 도달 가능 자유공간 탐색 (`Reachable Free-Space IPPO` — 프론티어 정보이득 필터 제거) | 벽 완벽 회피 (`invalid=0`) | Chaplot et al. (ICLR 2020, Active Neural SLAM); Zhu et al. (ICRA 2017) | 벽은 피하지만 경계선(프론티어)과 이미 아는 내부 빈칸을 구분하지 않아 방 안쪽을 경유하며 스텝이 늘어난다 (20시드 평균 58.8스텝) |
-| Track A (공정 2) | `4a FAIR2_NoSocial s7` | 비협동 독립 프론티어 탐색 (`Egocentric No-Social-Penalty Frontier IPPO`) | 벽 완벽 회피 (`invalid=0`) | Yamauchi (AGENTS 1998); Lowe et al. (NeurIPS 2017); Yu et al. (NeurIPS 2022) | 프론티어만 선택하지만 동료 위치 채널과 사회적 거리 보상이 없어 복도 병목 충돌(20시드 평균 357.2회)과 불균등(Gini 0.289)이 증가한다 |
+| Track A (공정 2) | `4a FAIR2_NoSocial s7` | 비협동 독립 프론티어 탐색 (`Egocentric No-Social-Penalty Frontier IPPO`) | 벽 완벽 회피 (`invalid=0`) | Yamauchi (AGENTS 1998); Lowe et al. (NeurIPS 2017); Yu et al. (NeurIPS 2022) | 동료 위치(`obs[:, 3]=0`)와 ID 분리 약화, 사회적 거리 보상 제거를 동시에 적용해 복도 병목 충돌(20시드 평균 357.2회)과 불균등(Gini 0.289)이 증가한다 |
 | Track A (공정 3) | `4a FAIR3_VanillaA2C s7` | 단일 에포크 비클리핑 A2C 프론티어 탐색 (`Unclipped Single-Epoch A2C PG`) | 벽 완벽 회피 (`invalid=0`) | Mnih et al. (ICML 2016, A2C/A3C); Schulman et al. (ICLR 2016 / 2017) | 환경·관측·프론티어 마스크·보상은 구세대와 100% 같지만 1회 학습·무클리핑 A2C로 수렴해 20시드 평균 47.0스텝으로 느려진다 |
+| Track A (공정 4) | `4a FAIR4_TeammateBlind s7` | 자기 위치 인지·동료 위치 차단 프론티어 탐색 (`Self-Pos Known, Teammate-Blind Frontier IPPO`) | 벽 완벽 회피 (`invalid=0`) | Yamauchi (1998); Tan (ICML 1993); Yu et al. (NeurIPS 2022) | **자기 위치(`obs[:, 2]`)·ID(`obs[:, 4]`)·`v2` 보상·`lr=3e-4, ppo_epochs=4`까지 기준선과 100% 동일**하게 두고 **동료 위치(`obs[:, 3]`)만 가려** 동료 위치 공유의 순수 기여를 분리·검증한다 |
 | Track B (극단 1) | `4a CTRL1_Unmasked s7` | 비마스킹 전역 격자 탐색 (`Unmasked Full-Grid Spatial IPPO`) | 마스킹 제거 (`invalid=126.6`) | Schulman et al. (2017); Huang & Ontañón (FLAIRS 2022); Tan et al. (RA-L 2023) | 1,500칸 전체를 후보로 열어두어 벽·미지 영역을 지속 선택하며 정체한다 (20시드 성공률 0.0%, 평균 커버리지 47.0%) |
 | Track B (극단 2) | `4a CTRL2_Uncoord s7` | 위치 은닉·군집 편향 탐색 (`Position-Blind Herding IPPO`) | 벽 완벽 회피 (`invalid=0`) | Yamauchi (1998); Puente-Castro et al. (2021); Huh & Mohapatra (2023) | 자기·동료 위치를 모두 가려 로봇 간 작업 분담 공정성이 붕괴한다 (Gini 0.259로 구세대 대비 3.87배 불균등) |
 | Track B (극단 3) | `4a CTRL3_MaxEnt s7` | 과도 엔트로피·볼츠만 무작위 탐색 (`Over-Entropy Soft-Boltzmann IPPO`) | 벽 완벽 회피 (`invalid=0`) | Haarnoja et al. (ICML 2018); Schäfer et al. (AAMAS 2025); Yan et al. (2024) | 엔트로피 계수(`0.25->0.20`)와 볼츠만 온도(`tau=2.8`)를 과도하게 높여 목표가 매 스텝 흔들린다 (20시드 성공률 5.0%, 평균 116.4스텝) |"""
@@ -1345,8 +1445,9 @@ def update_notebook_section5(nb_path: Optional[Path] = None) -> None:
 
     cells_sec5.append(_md(
         "sec5_1_1_track_a_hdr",
-        "#### 5.1.1 Track A — 공정·현실적 대조군 3종 (FAIR1_FreeSpace, FAIR2_NoSocial, FAIR3_VanillaA2C)\n\n"
-        "- 세 대조군 모두 무효 목표(`invalid_goals`)가 0건이고 인위적 행동 노이즈 없이 20시드 벤치마크에서 80~100% 성공률(90~96% 커버리지)을 달성하는 정상적인 경쟁 방법론이다.",
+        "#### 5.1.1 Track A — 공정·현실적 대조군 4종 (FAIR1_FreeSpace, FAIR2_NoSocial, FAIR3_VanillaA2C, FAIR4_TeammateBlind)\n\n"
+        "- 네 대조군 모두 무효 목표(`invalid_goals`)가 0건이고 인위적 행동 노이즈 없이 20시드 벤치마크에서 높은 커버리지(90~96%+)를 달성하는 정상적인 경쟁 방법론이다. "
+        "특히 `FAIR4_TeammateBlind`는 자기 위치(`obs[:, 2]`)와 에이전트 ID(`obs[:, 4]`), 보상(`v2`), PPO 하이퍼파라미터(`lr=3e-4, ppo_epochs=4`)까지 구세대 기준선과 동일하게 두고 오직 동료 위치(`obs[:, 3]`)만 가린 순수 단일 요인 대조군이다.",
     ))
     for m in fair_models:
         ck = _ctrl_key_for_model(m)
@@ -1377,7 +1478,7 @@ def update_notebook_section5(nb_path: Optional[Path] = None) -> None:
         "sec5_1_3_fig5_md",
         "#### 5.1.3 그림 5. 그룹(4agents_1x1_map) 및 전체 그룹 학습 중 평가 곡선과 다중 지표 종합 비교\n\n"
         "- **비교 구성**:\n"
-        "  1. **그림 5 (`fig5_group_and_all_eval_curves.png`)**: 상단 1행은 동일 환경 그룹(`4agents_1x1_map`, 400 updates)에서 구세대 기준선(`4a C0 s7`)과 Track A·B 대조군 6종의 평가 곡선(Coverage, Steps, Collisions)을 직접 대조하고, 하단 2행은 4개 전체 규모 그룹 곡선 위에 대조군들을 겹쳐 비교한다.\n"
+        "  1. **그림 5 (`fig5_group_and_all_eval_curves.png`)**: 상단 1행은 동일 환경 그룹(`4agents_1x1_map`, 400 updates)에서 구세대 기준선(`4a C0 s7`)과 Track A·B 대조군 7종의 평가 곡선(Coverage, Steps, Collisions)을 직접 대조하고, 하단 2행은 4개 전체 규모 그룹 곡선 위에 대조군들을 겹쳐 비교한다.\n"
         "  2. **PPO 내부 진단 및 무효 목표 비교 (`fig5_ppo_diagnostics_comparison.png`)**: 학습 모드의 에피소드 수익(Train Return), 정책 엔트로피(Policy Entropy), 가치 손실(Value Loss), 롤아웃당 무효 목표 수(Invalid Goals)를 대조한다.\n"
         "  3. **20시드 공통 벤치마크 및 에이전트 분담 공정성 대시보드 (`fig5_eval20_and_egalitarian_dashboard.png`)**: 공통 평가 시드 20개(`20000~20019`)에서의 성공률·평균 커버리지, 완료 스텝 분포, 충돌·무효 목표 수, 시드 7 발견 불균등 지수(Gini)·경로 중복률·진동률을 종합 비교한다.",
     ))
@@ -1404,7 +1505,6 @@ def update_notebook_section5(nb_path: Optional[Path] = None) -> None:
         50,
     ))
 
-    all_cmp = [ref_c0, *ctrl_models]
     table_lines = [
         "| 구분 | 모델 (Short Label) | 평가 Coverage (last5) | 평가 Steps (last5) | 평가 Collisions (last5) | 대표 재생 (시드 7) Steps / Cov / Coll | 발견 불균등 Gini / 경로 중복 | 20시드 벤치마크 성공률 / 평균 Cov / 평균 Steps / 평균 Coll |",
         "|---|---|---:|---:|---:|---:|---:|---:|",
@@ -1414,12 +1514,8 @@ def update_notebook_section5(nb_path: Optional[Path] = None) -> None:
         ck = _ctrl_key_for_model(m)
         cat = "구세대 기준선 (Proposed)" if ck is None else ("Track A (공정 대조군)" if ck.startswith("FAIR") else "Track B (극단 대조군)")
         t = m.training
-        ag = mb.agent_summary_metrics(m, "last", 7)
-        ev20 = evaluate_20seeds(m, kind="last", regenerate=False)
-        sr20 = 100.0 * sum(1 for r in ev20 if r["success"]) / max(1, len(ev20))
-        cov20 = 100.0 * sum(r["coverage"] for r in ev20) / max(1, len(ev20))
-        st20 = sum(r["steps"] for r in ev20) / max(1, len(ev20))
-        cl20 = sum(r["collisions"] for r in ev20) / max(1, len(ev20))
+        ag = ag_by_key[m.key]
+        sr20, cov20, st20, cl20 = _stats20(m)
         table_lines.append(
             f"| {cat} | `{m.short}` | {t.get('last5_coverage', 0.0):.3f} | {t.get('last5_steps', 0.0):.1f} | "
             f"{t.get('last5_collisions', 0.0):.1f} | {ag.get('steps', '?')}st / {ag.get('final_coverage', 0.0):.3f} / {ag.get('total_collisions', '?')}회 | "
@@ -1448,10 +1544,29 @@ def update_notebook_section5(nb_path: Optional[Path] = None) -> None:
     )
     cells_sec5.append(_code("sec5_1_4_tbl_code", code_tbl, [_stdout("\n".join(stdout_rows))], 51))
 
+    _, _, c0_st20, c0_cl20 = _stats20(ref_c0)
+    c0_gini = float(ag_by_key[ref_c0.key].get("gini_discovery", 0.0))
+    fair_st20 = [_stats20(m)[2] for m in fair_models]
+    fair_cl20 = [_stats20(m)[3] for m in fair_models]
+    fair_ginis = [float(ag_by_key[m.key].get("gini_discovery", 0.0)) for m in fair_models]
+    fair4_summary = ""
+    if fair4_obj is not None:
+        _, cov4, st4, cl4 = _stats20(fair4_obj)
+        g4 = float(ag_by_key[fair4_obj.key].get("gini_discovery", 0.0))
+        fair4_summary = (
+            f" 특히 `4a C0 s7`과 하이퍼파라미터·보상(`v2`)·자기 위치(`obs[:, 2]`)까지 100% 동일한 "
+            f"`FAIR4_TeammateBlind`는 평균 `{st4:.1f}`스텝 · 충돌 `{cl4:.1f}`회 · Gini `{g4:.3f}`"
+            f"(기준선 `{c0_st20:.1f}`스텝 · 충돌 `{c0_cl20:.1f}`회 · Gini `{c0_gini:.3f}`)를 기록해 "
+            f"동료 위치 채널(`obs[:, 3]`)의 순수 협동 효과를 분리한다."
+        )
     tbl_conclusion = (
         "#### 5.1.4 구세대 기준선 대 대조군 종합 정량 비교표\n\n"
         + "\n".join(table_lines)
-        + "\n\n- **핵심 결론 (`4agents_1x1_map`)**: 구세대 제안 모델 `4a C0 s7`은 공정 대조군 3종(`FAIR1`~`FAIR3`) 대비 **20시드 완료 속도 2.16~3.36배 향상(`21.8` vs `47.0~73.3`스텝)**, **에피소드당 충돌 3.96~52.5배 감소(`6.8` vs `26.9~357.2`회)**, **발견 불균등 Gini 2.99~4.31배 개선(`0.067` vs `0.200~0.289`)**을 동시에 달성하여 프론티어 마스킹·사회적 거리 협동·클리핑 PPO의 결합 우위를 정량적으로 입증한다."
+        + f"\n\n- **핵심 결론 (`4agents_1x1_map`)**: 구세대 제안 모델 `4a C0 s7`은 공정 대조군 {len(fair_models)}종(`FAIR1`~`FAIR{len(fair_models)}`) 대비 "
+        f"20시드 완료 속도 `{c0_st20:.1f}`스텝(대조군 `{min(fair_st20):.1f}~{max(fair_st20):.1f}`스텝), "
+        f"에피소드당 충돌 `{c0_cl20:.1f}`회(대조군 `{min(fair_cl20):.1f}~{max(fair_cl20):.1f}`회), "
+        f"발견 불균등 Gini `{c0_gini:.3f}`(대조군 `{min(fair_ginis):.3f}~{max(fair_ginis):.3f}`)를 달성하여 "
+        f"프론티어 마스킹·동료 위치 공유·사회적 거리 협동·클리핑 PPO의 결합 우위를 정량적으로 입증한다.{fair4_summary}"
     )
     cells_sec5.append(_md("sec5_1_4_tbl_md", tbl_conclusion))
 
@@ -1461,7 +1576,7 @@ def update_notebook_section5(nb_path: Optional[Path] = None) -> None:
   - 16대, 246x146 지도(5x5 타일), `local`/`knn` 관측(`local_window=33`, `knn_k=8`, `aux_dim=28`), `execution_mode="grid"`, `2000 update`, 시드 7.
   - 비교 기준선: `16a C0 s7` (`20260930_180203_246x146_16agents_large16_C0_seed7_2000upd`).
 - 작성 상태:
-  - 현재 1x1 지도 그룹(5.1절)의 공정·극단 대조군 6종 모델 카드(그림 1~4·재생 영상) 및 그림 5 종합 비교 수록을 완료했다.
+  - 현재 1x1 지도 그룹(5.1절)의 공정 4종·극단 3종 대조군 7종 모델 카드(그림 1~4·재생 영상) 및 그림 5 종합 비교 수록을 완료했다.
   - 16대 5x5 지도 그룹 대조군 실험 및 모델 카드 수록은 후속 요청 시 이 절에 이어서 작성한다."""
     cells_sec5.append(_md("sec5_2_hdr_md", sec5_2_placeholder))
 

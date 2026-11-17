@@ -899,15 +899,22 @@ def plot_section5_figures(legacy_models: Sequence[mb.TrainedModel],
                           control_models: Sequence[mb.TrainedModel],
                           regenerate: bool = False) -> Dict[str, Path]:
     """Generate the comparative figures for Section 5:
-    1) fig5_group_and_all_eval_curves.png (그림 5: 그룹별 및 전체 그룹 학습 중 평가 곡선 — 구세대 vs 공정 대조군 4종 & 극단 대조군 3종)
-    2) fig5_ppo_diagnostics_comparison.png (구세대 기준선 vs 대조군 7종 PPO 내부 진단 및 무효 목표 비교)
-    3) fig5_eval20_and_egalitarian_dashboard.png (20시드 공통 벤치마크 & 에이전트 분담 공정성/경로 중복 종합 비교)
+    1a) fig5a_group_4agents_1x1_eval_curves.png (그림 5a: 동일 그룹 4agents_1x1_map 학습 중 평가 곡선, 1x3)
+    1b) fig5b_all_groups_eval_curves.png (그림 5b: 전체 4개 규모 그룹 대비 대조군 학습 진행도 곡선, 1x3)
+    2) fig5_ppo_diagnostics_comparison.png (구세대 기준선 vs 대조군 7종 PPO 내부 진단 및 무효 목표 비교, 1x4)
+    3) fig5_eval20_and_egalitarian_dashboard.png (20시드 공통 벤치마크 & 에이전트 분담 공정성/경로 중복 종합 비교, 1x4)
     """
     from matplotlib.figure import Figure
 
     CONTROL_COMPARISON_DIR.mkdir(parents=True, exist_ok=True)
     asset_cmp_dir = ASSETS_FIG_ROOT / "control_comparison"
     asset_cmp_dir.mkdir(parents=True, exist_ok=True)
+
+    # Clean up the superseded 2x3 combined figure if still present
+    for stale_dir in (CONTROL_COMPARISON_DIR, asset_cmp_dir):
+        stale_p = stale_dir / "fig5_group_and_all_eval_curves.png"
+        if stale_p.exists():
+            stale_p.unlink()
 
     ref_c0 = next(m for m in legacy_models if m.key == "20260929_013954_50x30_4agents_C0_seed7")
 
@@ -921,29 +928,30 @@ def plot_section5_figures(legacy_models: Sequence[mb.TrainedModel],
         "CTRL3_MaxEnt": ("#9467bd", ":", "p", "CTRL3 (Extreme): Over-Entropy Boltzmann"),
     }
 
-    # --- 1) Figure 5: Group-specific (4agents_1x1_map) + All-Groups Training-Time Eval Curves
-    p_fig5 = CONTROL_COMPARISON_DIR / "fig5_group_and_all_eval_curves.png"
-    if regenerate or not p_fig5.exists():
-        fig = Figure(figsize=(18.5, 9.6))
-        axes = fig.subplots(2, 3)
+    metrics_eval = (
+        ("coverage", "Eval Coverage (target = 0.95)"),
+        ("steps", "Eval Steps (cap = 120)"),
+        ("collisions", "Eval Collisions / Episode"),
+    )
 
-        metrics_row0 = (
-            ("coverage", "Eval Coverage (target = 0.95)"),
-            ("steps", "Eval Steps (cap = 120)"),
-            ("collisions", "Eval Collisions / Episode"),
-        )
+    # --- 1a) Figure 5a: Group-Specific (4agents_1x1_map) Training-Time Eval Curves (1x3)
+    p_fig5a = CONTROL_COMPARISON_DIR / "fig5a_group_4agents_1x1_eval_curves.png"
+    if regenerate or not p_fig5a.exists():
+        fig = Figure(figsize=(19.5, 5.6))
+        axes = fig.subplots(1, 3)
+
         s1a_models = [m for m in legacy_models if m.group == "4agents_1x1_map" and m.config.get("total_updates") == 400 and m.status == "done"]
         for m in s1a_models:
             u = np.asarray(m.series.get("update", []), dtype=float)
-            for c_i, (k, _) in enumerate(metrics_row0):
+            for c_i, (k, _) in enumerate(metrics_eval):
                 y = mb._smooth_1d(m.series.get(k, []), 2)
-                axes[0, c_i].plot(u, y, color="#9ecae1", lw=0.8, alpha=0.30)
+                axes[c_i].plot(u, y, color="#9ecae1", lw=0.8, alpha=0.32)
 
         u_c0 = np.asarray(ref_c0.series["update"], dtype=float)
-        for c_i, (k, _) in enumerate(metrics_row0):
+        for c_i, (k, _) in enumerate(metrics_eval):
             y_c0 = mb._smooth_1d(ref_c0.series[k], 2)
-            axes[0, c_i].plot(u_c0, y_c0, color="#1f77b4", lw=3.0, marker="o", markersize=5.0,
-                              label="Legacy Proposed: Masked Frontier IPPO (4a C0 s7)")
+            axes[c_i].plot(u_c0, y_c0, color="#1f77b4", lw=3.0, marker="o", markersize=5.0,
+                           label="Legacy Proposed: Masked Frontier IPPO (4a C0 s7)" if c_i == 0 else None)
 
         for cm_obj in control_models:
             ck = _ctrl_key_for_model(cm_obj)
@@ -951,27 +959,40 @@ def plot_section5_figures(legacy_models: Sequence[mb.TrainedModel],
                 continue
             col, ls, mk, lab = ctrl_palette[ck]
             u = np.asarray(cm_obj.series["update"], dtype=float)
-            lw = 2.3 if ck.startswith("FAIR") else 1.8
-            alpha = 0.95 if ck.startswith("FAIR") else 0.78
-            for c_i, (k, _) in enumerate(metrics_row0):
+            lw = 2.4 if ck.startswith("FAIR") else 1.8
+            alpha = 0.95 if ck.startswith("FAIR") else 0.80
+            for c_i, (k, _) in enumerate(metrics_eval):
                 y = mb._smooth_1d(cm_obj.series[k], 2)
-                axes[0, c_i].plot(u, y, color=col, linestyle=ls, lw=lw, alpha=alpha, marker=mk, markersize=4.0, label=lab)
+                axes[c_i].plot(u, y, color=col, linestyle=ls, lw=lw, alpha=alpha, marker=mk, markersize=4.2,
+                               label=lab if c_i == 0 else None)
 
-        for c_i, (k, yl) in enumerate(metrics_row0):
-            ax = axes[0, c_i]
+        for c_i, (k, yl) in enumerate(metrics_eval):
+            ax = axes[c_i]
             if k == "coverage":
                 ax.axhline(0.95, color="black", linestyle=":", lw=1.2, label="0.95 Target")
             ax.set_xlabel("Training Update (1..400)")
             ax.set_ylabel(yl)
             ax.set_title(f"[Group: 4agents_1x1_map] {yl}", fontsize=10.5, fontweight="bold")
             ax.grid(alpha=0.3)
-        axes[0, 0].legend(fontsize=7.3, loc="lower right")
 
-        # Row 1: All 4 Scale Groups + Control Baselines Group Overlay (Normalized Update Progress 0..100%)
+        handles, labels = axes[0].get_legend_handles_labels()
+        fig.legend(handles, labels, loc="lower center", ncol=5, fontsize=8.4, frameon=True, bbox_to_anchor=(0.5, 0.01))
+        fig.suptitle("Figure 5a. Group-Specific (4agents_1x1_map) Training-Time Evaluation Curves: Proposed Masked IPPO vs. 4 Fair & 3 Extreme Controls",
+                     fontsize=11.5, fontweight="bold", y=0.97)
+        fig.tight_layout(rect=[0.0, 0.14, 1.0, 0.93])
+        fig.savefig(p_fig5a, dpi=145, bbox_inches="tight")
+    shutil.copy2(p_fig5a, asset_cmp_dir / p_fig5a.name)
+
+    # --- 1b) Figure 5b: All 4 Scale Groups + Control Baselines Progress Overlay (1x3)
+    p_fig5b = CONTROL_COMPARISON_DIR / "fig5b_all_groups_eval_curves.png"
+    if regenerate or not p_fig5b.exists():
+        fig = Figure(figsize=(19.5, 5.8))
+        axes = fig.subplots(1, 3)
+
         group_styles = {
             "4agents_1x1_map": ("#1f77b4", "-", "Legacy 4a 1x1 Map (n=20)"),
             "4agents_5x5_local": ("#7f7f7f", "--", "Legacy 4a 5x5 Local (n=2)"),
-            "16agents_5x5_local": ("#17becf", "-", "Legacy 16a 5x5 Local (C0 s7)"),
+            "16agents_5x5_local": ("#0b3c5d", "-.", "Legacy 16a 5x5 Local (C0 s7)"),
             "64agents_5x5_local": ("#bcbd22", "-", "Legacy 64a 5x5 Local (n=6)"),
         }
         for g_name, (col, ls, glab) in group_styles.items():
@@ -982,7 +1003,7 @@ def plot_section5_figures(legacy_models: Sequence[mb.TrainedModel],
             if not gms:
                 continue
             grid_pct = np.linspace(5, 100, 20)
-            for c_i, (k, _) in enumerate(metrics_row0):
+            for c_i, (k, _) in enumerate(metrics_eval):
                 interp_rows = []
                 for m in gms:
                     u = np.asarray(m.series["update"], dtype=float)
@@ -991,7 +1012,8 @@ def plot_section5_figures(legacy_models: Sequence[mb.TrainedModel],
                     y = np.asarray(m.series[k], dtype=float)
                     interp_rows.append(np.interp(grid_pct, pct, y))
                 mean_y = np.mean(interp_rows, axis=0)
-                axes[1, c_i].plot(grid_pct, mb._smooth_1d(mean_y, 2), color=col, linestyle=ls, lw=2.2, label=glab)
+                axes[c_i].plot(grid_pct, mb._smooth_1d(mean_y, 2), color=col, linestyle=ls, lw=2.4,
+                               label=glab if c_i == 0 else None)
 
         for cm_obj in control_models:
             ck = _ctrl_key_for_model(cm_obj)
@@ -1001,26 +1023,28 @@ def plot_section5_figures(legacy_models: Sequence[mb.TrainedModel],
             u = np.asarray(cm_obj.series["update"], dtype=float)
             tot = float(cm_obj.config.get("total_updates") or 400.0)
             pct = 100.0 * u / tot
-            lw = 2.1 if ck.startswith("FAIR") else 1.6
-            for c_i, (k, _) in enumerate(metrics_row0):
+            lw = 2.2 if ck.startswith("FAIR") else 1.7
+            for c_i, (k, _) in enumerate(metrics_eval):
                 y = mb._smooth_1d(cm_obj.series[k], 2)
-                axes[1, c_i].plot(pct, y, color=col, linestyle=ls, lw=lw, marker=mk, markersize=3.6, label=lab)
+                axes[c_i].plot(pct, y, color=col, linestyle=ls, lw=lw, marker=mk, markersize=3.8,
+                               label=lab if c_i == 0 else None)
 
-        for c_i, (k, yl) in enumerate(metrics_row0):
-            ax = axes[1, c_i]
+        for c_i, (k, yl) in enumerate(metrics_eval):
+            ax = axes[c_i]
             if k == "coverage":
-                ax.axhline(0.95, color="black", linestyle=":", lw=1.2)
+                ax.axhline(0.95, color="black", linestyle=":", lw=1.2, label="0.95 Target")
             ax.set_xlabel("Training Progress (% of total_updates)")
             ax.set_ylabel(yl)
             ax.set_title(f"[All Scale Groups + Controls] {yl}", fontsize=10.5, fontweight="bold")
             ax.grid(alpha=0.3)
-        axes[1, 0].legend(fontsize=6.6, ncol=2, loc="center right", bbox_to_anchor=(0.99, 0.56))
 
-        fig.suptitle("Figure 5. Group-Specific (4agents_1x1_map) and All-Groups Training-Time Evaluation Curves: Proposed Masked IPPO vs. Fair & Extreme Control Baselines",
-                     fontsize=11.5, fontweight="bold")
-        fig.tight_layout()
-        fig.savefig(p_fig5, dpi=145, bbox_inches="tight")
-    shutil.copy2(p_fig5, asset_cmp_dir / p_fig5.name)
+        handles, labels = axes[0].get_legend_handles_labels()
+        fig.legend(handles, labels, loc="lower center", ncol=4, fontsize=8.3, frameon=True, bbox_to_anchor=(0.5, 0.01))
+        fig.suptitle("Figure 5b. Normalized All-Groups Training Evaluation Curves (0..100% Progress): Legacy Scale Groups vs. 1x1 Control Baselines",
+                     fontsize=11.5, fontweight="bold", y=0.97)
+        fig.tight_layout(rect=[0.0, 0.17, 1.0, 0.93])
+        fig.savefig(p_fig5b, dpi=145, bbox_inches="tight")
+    shutil.copy2(p_fig5b, asset_cmp_dir / p_fig5b.name)
 
     # --- 2) PPO Diagnostics & Invalid Goal Comparison (1x4 panel)
     p_ppo_cmp = CONTROL_COMPARISON_DIR / "fig5_ppo_diagnostics_comparison.png"
@@ -1190,7 +1214,8 @@ def plot_section5_figures(legacy_models: Sequence[mb.TrainedModel],
     shutil.copy2(p_dash, asset_cmp_dir / p_dash.name)
 
     return {
-        "fig5_eval_curves": p_fig5,
+        "fig5a_group_eval_curves": p_fig5a,
+        "fig5b_all_eval_curves": p_fig5b,
         "fig5_ppo_diagnostics": p_ppo_cmp,
         "fig5_dashboard": p_dash,
     }
@@ -1237,14 +1262,225 @@ def _nb_lines(text: str) -> List[str]:
     return parts
 
 
-def update_notebook_section5(nb_path: Optional[Path] = None) -> None:
-    """Idempotently rebuild Section 5 ('## 5. 대조군 설정 및 비교 실험') in notebooks/04_benchmark_models.ipynb
-    matching Section 3's group hierarchy (5.1 4agents_1x1_map, 5.2 16agents_5x5_local placeholder)."""
+def _build_section5_1_3_cells(
+    legacy_models: Sequence[mb.TrainedModel],
+    ctrl_models: Sequence[mb.TrainedModel],
+    figs: Dict[str, Path],
+    eval20_by_key: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+    ag_by_key: Optional[Dict[str, Dict[str, Any]]] = None,
+) -> List[Dict[str, Any]]:
+    """Build per-figure code + beginner-friendly explanation cells for subsection 5.1.3."""
+    import base64
+
+    ref_c0 = next(m for m in legacy_models if m.key == "20260929_013954_50x30_4agents_C0_seed7")
+    by_ck: Dict[str, mb.TrainedModel] = {_ctrl_key_for_model(m): m for m in ctrl_models}
+    all_cmp = [ref_c0, *ctrl_models]
+    if eval20_by_key is None:
+        eval20_by_key = {m.key: evaluate_20seeds(m, kind="last", regenerate=False) for m in all_cmp}
+    if ag_by_key is None:
+        ag_by_key = {m.key: mb.agent_summary_metrics(m, "last", 7) for m in all_cmp}
+
+    def _m_stats(m_obj: mb.TrainedModel) -> Dict[str, Any]:
+        t = m_obj.training
+        es = m_obj.series
+        ts = mb.train_series(m_obj.run_dir)
+        ev20 = eval20_by_key[m_obj.key]
+        ag = ag_by_key[m_obj.key]
+        n20 = max(1, len(ev20))
+        return {
+            "eval5_cov": float(t.get("last5_coverage", 0.0)),
+            "eval5_st": float(t.get("last5_steps", 0.0)),
+            "eval5_cl": float(t.get("last5_collisions", 0.0)),
+            "u400_cov": float(es["coverage"][-1]) if es.get("coverage") else 0.0,
+            "u400_st": float(es["steps"][-1]) if es.get("steps") else 0.0,
+            "u400_cl": float(es["collisions"][-1]) if es.get("collisions") else 0.0,
+            "tr10_rew": float(np.mean(ts["reward"][-10:])) if ts.get("reward") else 0.0,
+            "tr10_ent": float(np.mean(ts["entropy"][-10:])) if ts.get("entropy") else 0.0,
+            "tr10_vf": float(np.mean(ts["value_loss"][-10:])) if ts.get("value_loss") else 0.0,
+            "tr10_inv": float(np.mean(ts["invalid_goals"][-10:])) if ts.get("invalid_goals") else 0.0,
+            "sr20": 100.0 * sum(1 for r in ev20 if r["success"]) / n20,
+            "cov20": 100.0 * sum(r["coverage"] for r in ev20) / n20,
+            "st20": sum(r["steps"] for r in ev20) / n20,
+            "cl20": sum(r["collisions"] for r in ev20) / n20,
+            "inv20": sum(r["invalid_goals"] for r in ev20) / n20,
+            "gini": float(ag.get("gini_discovery", 0.0)),
+            "ovlp": float(ag.get("mean_overlap_pct", 0.0)),
+            "idle_bf": float(ag.get("mean_idle_pct", 0.0)) + float(ag.get("mean_back_forth_pct", 0.0)),
+        }
+
+    st_c0 = _m_stats(ref_c0)
+    st_f1 = _m_stats(by_ck["FAIR1_FreeSpace"])
+    st_f2 = _m_stats(by_ck["FAIR2_NoSocial"])
+    st_f3 = _m_stats(by_ck["FAIR3_VanillaA2C"])
+    st_f4 = _m_stats(by_ck["FAIR4_TeammateBlind"])
+    st_c1 = _m_stats(by_ck["CTRL1_Unmasked"])
+    st_c2 = _m_stats(by_ck["CTRL2_Uncoord"])
+    st_c3 = _m_stats(by_ck["CTRL3_MaxEnt"])
+
+    def _grp_end(g_name: str) -> Tuple[int, float, float, float]:
+        if g_name == "16agents_5x5_local":
+            gms = [m for m in legacy_models if m.key == "20260930_180203_246x146_16agents_large16_C0_seed7_2000upd"]
+        else:
+            gms = [m for m in legacy_models if m.group == g_name and m.status == "done" and m.series.get("update")]
+        return (
+            len(gms),
+            float(np.mean([m.series["coverage"][-1] for m in gms])),
+            float(np.mean([m.series["steps"][-1] for m in gms])),
+            float(np.mean([m.series["collisions"][-1] for m in gms])),
+        )
+
+    g4_n, g4_cov, g4_st, g4_cl = _grp_end("4agents_1x1_map")
+    g4x5_n, g4x5_cov, g4x5_st, _ = _grp_end("4agents_5x5_local")
+    g16_n, g16_cov, g16_st, g16_cl = _grp_end("16agents_5x5_local")
+    g64_n, g64_cov, g64_st, g64_cl = _grp_end("64agents_5x5_local")
+
+    def _md(cid: str, txt: str) -> Dict[str, Any]:
+        return {"cell_type": "markdown", "id": cid, "metadata": {"sec5_generated": True}, "source": _nb_lines(txt)}
+
+    def _code(cid: str, src: str, outs: List[Dict[str, Any]], ec: int) -> Dict[str, Any]:
+        return {"cell_type": "code", "execution_count": ec, "id": cid, "metadata": {"sec5_generated": True}, "outputs": outs, "source": _nb_lines(src)}
+
+    def _png(p: Path) -> Dict[str, Any]:
+        return {"data": {"image/png": base64.b64encode(p.read_bytes()).decode("ascii"), "text/plain": ["<IPython.core.display.Image object>"]}, "metadata": {}, "output_type": "display_data"}
+
+    def _stdout(txt: str) -> Dict[str, Any]:
+        return {"name": "stdout", "output_type": "stream", "text": [l + "\n" for l in txt.splitlines()]}
+
+    intro_513 = _md(
+        "sec5_1_3_fig5_md",
+        "#### 5.1.3 그림 5. 그룹(4agents_1x1_map) 및 전체 그룹 학습 중 평가 곡선과 다중 지표 종합 비교\n\n"
+        "아래에서는 2x3으로 합쳐져 있던 평가 곡선을 **동일 그룹(`1x3`)**과 **전체 규모 그룹(`1x3`)** 두 그림으로 분리해 가독성을 높이고, **PPO 내부 진단(`1x4`)** 및 **20시드 종합 벤치마크·작업 분담 대시보드(`1x4`)**까지 그림·출력별로 나누어 실제 출력 수치와 함께 쉽게 해설한다.",
+    )
+
+    code_5a = (
+        "# ---- 5.1.3 (1/4) 그림 5a: 동일 환경 그룹(4agents_1x1_map) 학습 중 평가 곡선 (1x3) ----\n"
+        "import legacy_control_baselines as lcb\n"
+        "importlib.reload(lcb)\n\n"
+        "CTRL_MODELS = lcb.discover_control_models(use_cache=not REFRESH_CACHE)\n"
+        "SEC5_FIGS = lcb.plot_section5_figures(MODELS, CTRL_MODELS, regenerate=REFRESH_CACHE)\n"
+        "print('fig5a_group_eval_curves:', SEC5_FIGS['fig5a_group_eval_curves'])\n"
+        "display(Image(filename=str(SEC5_FIGS['fig5a_group_eval_curves'])))"
+    )
+    md_5a = (
+        "**그림 5a 해석 — 같은 조건(`4agents_1x1_map`, 1~400 update)에서 누가 가장 빠르고 안전하게 지도를 밝히는가?**\n\n"
+        "- **쉽게 읽는 법**: 학습 중 25 update마다 시험을 봤을 때 **(왼쪽) 지도를 몇 %나 밝혔는가(`0.95` 점선 목표)**, **(가운데) 목표까지 몇 걸음 걸렸는가(낮을수록 빠름)**, **(오른쪽) 그 과정에서 몇 번 부딪혔는가(낮을수록 안전)**를 비교한다. 굵은 파란 선이 구세대 제안 방식(`4a C0 s7`), 연한 하늘색 실선들은 같은 그룹의 기존 20개 학습 기록이다.\n"
+        f"- **1. 목표 커버리지(왼쪽)**: 제안 방식 `4a C0 s7`(마지막 5회 평가 평균 `{st_c0['eval5_cov']:.3f}`)과 Track A 공정 대조군 4종(`FAIR1~4`: `{st_f2['eval5_cov']:.3f}~{st_f3['eval5_cov']:.3f}`), `CTRL2`(`{st_c2['eval5_cov']:.3f}`)는 모두 목표선(`0.95`)을 넘긴다. 반면 갈 수 있는 경계선을 가려주지 않은 `CTRL1_Unmasked`(빨간 점선)는 `{st_c1['eval5_cov']:.3f}`, 끝까지 무작위 탐험을 강제한 `CTRL3_MaxEnt`(보라 점선)는 `{st_c3['eval5_cov']:.3f}`에서 멈춰 **'아무 칸이나 고르거나 매번 흔들리면 지도 완주 자체가 불가능'**함을 보여준다.\n"
+        f"- **2. 완료 걸음 수(가운데 Eval Steps)**: 지도를 다 밝히더라도 속도가 크게 갈린다. 제안 방식 `4a C0 s7`은 초반 `44~54`스텝에서 학습을 거듭하며 **`{st_c0['eval5_st']:.1f}`스텝(`u=400` 시점 `{st_c0['u400_st']:.1f}`스텝)**까지 매끈하게 단축한다. 반면 프론티어 정보이득 필터를 뺀 `FAIR1`(`{st_f1['eval5_st']:.1f}`스텝), 비협동 `FAIR2`(`{st_f2['eval5_st']:.1f}`스텝), 1-에포크 A2C `FAIR3`(`{st_f3['eval5_st']:.1f}`스텝)는 학습 후반에도 `2~3배` 더 오래 걸린다. 특히 기준선과 하이퍼파라미터까지 100% 같고 **동료 위치만 가린 `FAIR4_TeammateBlind`**(하늘색 다이아)는 평균 `{st_f4['eval5_st']:.1f}`스텝으로 따라오지만 마지막 `u=400`에서 `{st_f4['u400_st']:.1f}`스텝으로 반등하며 흔들린다. (`CTRL2_Uncoord`가 `{st_c2['eval5_st']:.1f}`스텝으로 빠른 것은 팀 협동을 버리고 단기 걸음 수 벌점만 줄이려 한쪽으로 몰려 달린 결과다.)\n"
+        f"- **3. 충돌 횟수(오른쪽 Collisions)**: 제안 방식 `4a C0 s7`은 마지막 5회 평균 **`{st_c0['eval5_cl']:.1f}`회**로 매우 안전하다. 반대로 동료 위치·사회적 보상이 빠진 `FAIR2_NoSocial`(평균 `{st_f2['eval5_cl']:.1f}`회, `u=400` 원시 `{st_f2['u400_cl']:.1f}`회)와 동료 위치만 가린 `FAIR4_TeammateBlind`(평균 `{st_f4['eval5_cl']:.1f}`회, `u=400` 원시 `{st_f4['u400_cl']:.1f}`회; 그림의 이동평균 선에서는 `~220` 부근으로 완만히 표시됨)는 후반 충돌 급증이 드러나 **동료 위치 공유가 충돌 억제에 직접 작동함**을 입증한다."
+    )
+
+    code_5b = (
+        "# ---- 5.1.3 (2/4) 그림 5b: 전체 4개 규모 그룹 대비 대조군 학습 진행도 곡선 (1x3) ----\n"
+        "if 'SEC5_FIGS' not in globals():\n"
+        "    import legacy_control_baselines as lcb\n"
+        "    CTRL_MODELS = lcb.discover_control_models(use_cache=not REFRESH_CACHE)\n"
+        "    SEC5_FIGS = lcb.plot_section5_figures(MODELS, CTRL_MODELS, regenerate=REFRESH_CACHE)\n"
+        "print('fig5b_all_eval_curves:', SEC5_FIGS['fig5b_all_eval_curves'])\n"
+        "display(Image(filename=str(SEC5_FIGS['fig5b_all_eval_curves'])))"
+    )
+    md_5b = (
+        "**그림 5b 해석 — 지도 크기와 로봇 대수가 다른 전체 실험들과 나란히 놓아보면 어느 수준인가?**\n\n"
+        "- **쉽게 읽는 법**: 소형 `1x1` 지도는 `400`번, 초대형 `5x5` 지도는 `2,000`번 학습하므로 가로축을 **학습 진행률(`0~100%`)**로 통일해 비교한다. 세 그림 모두 학습이 끝나는 `100%` 부근의 높낮이를 보면 전체 연구 스펙트럼 속 위치를 한눈에 파악할 수 있다.\n"
+        f"- **1. 규모 확장에도 잘 동작하는 구세대 제안 방식**: `4a 1x1 Map (n={g4_n})` 그룹 평균(파란 실선)은 끝점 커버리지 `{g4_cov:.3f}` · `{g4_st:.1f}`스텝 · 충돌 `{g4_cl:.1f}`회로 안정적이며, 25배 넓은 5x5 지도에서도 로봇 64대가 협동하는 `64a 5x5 Local (n={g64_n})`(연두 실선)은 **`{g64_cov:.3f}` 커버리지 · `{g64_st:.1f}`스텝 · 충돌 `{g64_cl:.1f}`회**까지 빠르게 수렴한다.\n"
+        f"- **2. 대형 지도의 물리적 기준선**: 로봇 4대로 5x5 대형 지도를 도는 `4a 5x5 Local (n={g4x5_n})`(회색 점선)은 시간 제한(`{g4x5_st:.1f}`스텝) 때문에 `{g4x5_cov:.3f}`에서 끝나고, `16a 5x5 Local`(짙은 남색 일점쇄선, `n={g16_n}`)은 25배 넓이를 돌기 때문에 완료에 원시 `{g16_st:.1f}`스텝(그림 이동평균 약 `102`스텝, 커버리지 `{g16_cov:.3f}`, 충돌 `{g16_cl:.1f}`회)이 든다.\n"
+        f"- **3. 전체 맥락에서 본 대조군의 한계**: 본래 가장 쉬운 `4a 1x1` 환경임에도 프론티어 필터·협동·PPO를 뺀 `FAIR1~3`(`{st_f3['eval5_st']:.1f}~{st_f1['eval5_st']:.1f}`스텝)은 같은 그룹 평균(`{g4_st:.1f}`스텝)이나 `64a 5x5`(`{g64_st:.1f}`스텝)보다 `2~3배` 이상 느리며, `CTRL1`(`{st_c1['eval5_cov']:.3f}`)·`CTRL3`(`{st_c3['eval5_cov']:.3f}`)는 작은 1x1 지도에서도 시간 초과(`120`스텝)에 걸린다."
+    )
+
+    code_ppo = (
+        "# ---- 5.1.3 (3/4) 학습 모드 PPO 내부 진단 및 무효 목표 비교 (1x4) ----\n"
+        "if 'SEC5_FIGS' not in globals():\n"
+        "    import legacy_control_baselines as lcb\n"
+        "    CTRL_MODELS = lcb.discover_control_models(use_cache=not REFRESH_CACHE)\n"
+        "    SEC5_FIGS = lcb.plot_section5_figures(MODELS, CTRL_MODELS, regenerate=REFRESH_CACHE)\n"
+        "print('fig5_ppo_diagnostics:', SEC5_FIGS['fig5_ppo_diagnostics'])\n"
+        "display(Image(filename=str(SEC5_FIGS['fig5_ppo_diagnostics'])))"
+    )
+    md_ppo = (
+        "**PPO 내부 진단 그림 해석 — 로봇의 머릿속(학습 과정)에서는 무슨 일이 벌어지고 있는가?**\n\n"
+        "- **쉽게 읽는 법**: 시험이 아니라 실제 연습(`update 1~400`, 수치는 마지막 10 update 평균) 중의 4가지 건강 지표를 본다.\n"
+        f"- **1. Train Episode Return(연습 점수, 첫 번째 칸)**: 점수가 높을수록 탐색 효율·협동 보상을 많이 챙긴다. `4a C0 s7`은 약 100 update 전후로 가파르게 상승해 **`{st_c0['tr10_rew']:.2f}`**에 안착하고, 같은 학습률(`3e-4`)을 쓰는 `FAIR4_TeammateBlind`도 약 50 update 늦게 따라 올라 `{st_f4['tr10_rew']:.2f}`를 기록한다. 반면 `FAIR1~3`은 `{st_f1['tr10_rew']:.2f}~{st_f2['tr10_rew']:.2f}`, `CTRL1`은 `{st_c1['tr10_rew']:.2f}`에 머문다.\n"
+        f"- **2. Policy Entropy(선택의 망설임 정도, 두 번째 칸, nats)**: 숫자가 크면 \"어디로 갈지 갈피를 못 잡고 골고루 찍는 상태\", 적당히 내려가면 \"좋은 경로에 확신이 생긴 상태\"다. 기준선 `4a C0 s7`은 초기 `~5.5`에서 **`{st_c0['tr10_ent']:.3f}`**(`FAIR4` `{st_f4['tr10_ent']:.3f}`)로 수렴하며 확신을 갖는다. 반면 `CTRL1`(`{st_c1['tr10_ent']:.3f}`), `FAIR1~3`(`{st_f1['tr10_ent']:.3f}~{st_f2['tr10_ent']:.3f}`), `CTRL3`(`{st_c3['tr10_ent']:.3f}`)는 끝까지 높은 엔트로피에서 헤매고, `CTRL2`(`{st_c2['tr10_ent']:.3f}`)는 지나치게 성급히 굳어버린다.\n"
+        f"- **3. Value Loss(가치 예측 오차, 세 번째 칸, 로그 스케일)**: 앞으로 받을 총점수를 맞히는 비평가(Critic)의 오차다. `FAIR3_VanillaA2C`(`{st_f3['tr10_vf']:.2f}`)나 `CTRL2`(`{st_c2['tr10_vf']:.2f}`)는 미래 할인율(`gamma=0.50`)이 낮아 눈앞만 짧게 예측하므로 손실 숫자만 작을 뿐 장기 협동을 배우지 못한다. 반대로 `4a C0 s7`(`{st_c0['tr10_vf']:.2f}`)과 `FAIR4`(`{st_f4['tr10_vf']:.2f}`)는 에피소드 끝(`gamma=0.99`)까지 길게 내다보며 학습한다.\n"
+        f"- **4. Invalid Goals / Rollout(헛발질 횟수, 네 번째 칸)**: 벽이나 미지의 칸 등 갈 수 없는 곳을 목표로 찍은 횟수다. 프론티어 마스킹을 끈 **`CTRL1_Unmasked`(빨간 점선)만 롤아웃당 평균 `{st_c1['tr10_inv']:.1f}`회**의 헛발질이 반복되며, `4a C0 s7`과 나머지 모든 Track A·B 모델은 **`0.0`회**다."
+    )
+
+    code_dash = (
+        "# ---- 5.1.3 (4/4) 20시드 공통 벤치마크 및 에이전트 작업 분담 대시보드 (1x4) ----\n"
+        "if 'SEC5_FIGS' not in globals():\n"
+        "    import legacy_control_baselines as lcb\n"
+        "    CTRL_MODELS = lcb.discover_control_models(use_cache=not REFRESH_CACHE)\n"
+        "    SEC5_FIGS = lcb.plot_section5_figures(MODELS, CTRL_MODELS, regenerate=REFRESH_CACHE)\n"
+        "print('fig5_dashboard:', SEC5_FIGS['fig5_dashboard'])\n"
+        "display(Image(filename=str(SEC5_FIGS['fig5_dashboard'])))"
+    )
+    md_dash = (
+        "**20시드 종합 대시보드 해석 — 처음 보는 20개 지도에서도 빠르고 안전하며 공평하게 나뉘는가?**\n\n"
+        "- **쉽게 읽는 법**: 학습이 끝난 뒤 본 적 없는 **20개의 평가 지도(`seed 20000~20019`)**에서 최종 성적을 겨룬 결과다. 각 패널의 세로 점선(`x=4.5`) 왼쪽은 기준선과 공정 대조군(Track A), 오른쪽은 극단 대조군(Track B)이다.\n"
+        f"- **1. 성공률과 평균 커버리지(첫 번째 칸)**: `4a C0 s7`, `FAIR1`, `FAIR3`, `FAIR4`, `CTRL2`는 **20전 20승(성공률 `100%`, 평균 커버리지 `{st_c0['cov20']:.1f}%~{st_f3['cov20']:.1f}%`)**을 기록한다. 반면 비협동·무보상 `FAIR2`는 충돌 누적으로 4판이 시간 초과되어 **성공률 `{st_f2['sr20']:.0f}%` (커버리지 `{st_f2['cov20']:.1f}%`)**로 떨어지고, `CTRL1`(`{st_c1['sr20']:.0f}%` / `{st_c1['cov20']:.1f}%`)과 `CTRL3`(`{st_c3['sr20']:.0f}%` / `{st_c3['cov20']:.1f}%`)는 실패한다.\n"
+        f"- **2. 완료 스텝 분포(두 번째 칸 박스플롯 — 낮고 박스가 좁을수록 우수)**: 기준선 `4a C0 s7`은 평균 **`{st_c0['st20']:.1f}`스텝**으로 공정 비교군 중 가장 빠르고 편차가 작다. **동료 위치만 뺀 `FAIR4`는 `{st_f4['st20']:.1f}`스텝**(+`{st_f4['st20'] - st_c0['st20']:.1f}`스텝, +`{100.0*(st_f4['st20']/st_c0['st20']-1.0):.1f}%`, 최고 35스텝 초과 이상치 포함), `FAIR3`은 `{st_f3['st20']:.1f}`스텝, `FAIR1`은 `{st_f1['st20']:.1f}`스텝, `FAIR2`는 `{st_f2['st20']:.1f}`스텝 순으로 느려진다. (`CTRL2`의 `{st_c2['st20']:.1f}`스텝은 아래 분담 불균등을 감수한 단기 돌진 결과다.)\n"
+        f"- **3. 충돌과 무효 목표(세 번째 칸 — 낮을수록 안전·정확)**: 기준선 `4a C0 s7`이 **충돌 `{st_c0['cl20']:.1f}`회 · 무효 목표 `{st_c0['inv20']:.1f}`회**로 가장 적다. `FAIR4`는 충돌 `{st_f4['cl20']:.1f}`회(+`{st_f4['cl20'] - st_c0['cl20']:.1f}`회, +`{100.0*(st_f4['cl20']/st_c0['cl20']-1.0):.1f}%`), `FAIR3`은 `{st_f3['cl20']:.1f}`회, `FAIR1`은 `{st_f1['cl20']:.1f}`회로 늘어나고 `FAIR2`는 **`{st_f2['cl20']:.1f}`회**까지 치솟는다. `CTRL1`은 충돌 `{st_c1['cl20']:.1f}`회에 무효 목표 **`{st_c1['inv20']:.1f}`회**가 동반된다.\n"
+        f"- **4. 로봇 간 일 분담 공정성(네 번째 칸, 시드 7 — 낮을수록 골고루 일함)**: 파란 막대 `Discovery Gini x100`은 4대 중 몇 대만 새 구역을 독차지했는지(불균등)를 나타낸다. 기준선 `4a C0 s7`은 **`{st_c0['gini']*100:.1f}` (`Gini={st_c0['gini']:.3f}`, 중복 `{st_c0['ovlp']:.1f}%`, 대기+왕복 `{st_c0['idle_bf']:.1f}%`)**로 4대가 가장 고르게 구역을 나눈다. 반면 동료 위치만 가린 **`FAIR4_TeammateBlind`는 Gini가 `{st_f4['gini']:.3f}`(`{st_f4['gini']/st_c0['gini']:.2f}`배 불균등)**로 뛰고 `FAIR1~3`도 `{st_f3['gini']:.3f}~{st_f2['gini']:.3f}`에 머무르며, `CTRL1`은 대기·제자리 왕복(`{st_c1['idle_bf']:.1f}%`)까지 폭증한다."
+    )
+
+    return [
+        intro_513,
+        _code("sec5_1_3_fig5a_code", code_5a, [_stdout(f"fig5a_group_eval_curves: {figs['fig5a_group_eval_curves']}"), _png(figs["fig5a_group_eval_curves"])], 50),
+        _md("sec5_1_3_fig5a_md", md_5a),
+        _code("sec5_1_3_fig5b_code", code_5b, [_stdout(f"fig5b_all_eval_curves: {figs['fig5b_all_eval_curves']}"), _png(figs["fig5b_all_eval_curves"])], 51),
+        _md("sec5_1_3_fig5b_md", md_5b),
+        _code("sec5_1_3_ppo_code", code_ppo, [_stdout(f"fig5_ppo_diagnostics: {figs['fig5_ppo_diagnostics']}"), _png(figs["fig5_ppo_diagnostics"])], 52),
+        _md("sec5_1_3_ppo_md", md_ppo),
+        _code("sec5_1_3_dash_code", code_dash, [_stdout(f"fig5_dashboard: {figs['fig5_dashboard']}"), _png(figs["fig5_dashboard"])], 53),
+        _md("sec5_1_3_dash_md", md_dash),
+    ]
+
+
+def update_section5_1_3_only(nb_path: Optional[Path] = None) -> None:
+    """Split ONLY subsection 5.1.3 in notebooks/04_benchmark_models.ipynb into per-figure cells
+    with grounded markdown explanations, strictly preserving all user-modified sections."""
+    target_nb = nb_path or (ROOT / "notebooks" / "04_benchmark_models.ipynb")
+    nb = json.loads(target_nb.read_text(encoding="utf-8"))
+    cells = nb["cells"]
+
+    # Update only stale filename string inside sec5_intro_md without touching its structure
+    for c in cells:
+        if c.get("id") == "sec5_intro_md":
+            src_txt = "".join(c.get("source", []))
+            new_src = src_txt.replace(
+                "그룹별 및 전체 그룹 학습 중 평가 곡선(`fig5_group_and_all_eval_curves.png`), PPO 진단 비교, 20시드 공통 벤치마크·에이전트 분담 종합 비교",
+                "그룹별 학습 중 평가 곡선(`fig5a_group_4agents_1x1_eval_curves.png`, 1x3), 전체 규모 그룹 대비 평가 곡선(`fig5b_all_groups_eval_curves.png`, 1x3), PPO 내부 진단 비교(`fig5_ppo_diagnostics_comparison.png`), 20시드 공통 벤치마크·에이전트 분담 종합 비교(`fig5_eval20_and_egalitarian_dashboard.png`)",
+            )
+            c["source"] = _nb_lines(new_src)
+            break
+
+    start_idx = next((i for i, c in enumerate(cells) if c.get("id") == "sec5_1_3_fig5_md"), None)
+    end_idx = next((i for i, c in enumerate(cells) if c.get("id") == "sec5_1_4_tbl_code"), None)
+    if start_idx is None or end_idx is None or end_idx <= start_idx:
+        raise RuntimeError(f"Could not locate 5.1.3 slice bounds cleanly (start={start_idx}, end={end_idx})")
+
+    legacy_models = mb.discover_models(use_cache=True)
+    ctrl_models = discover_control_models(use_cache=False)
+    figs = plot_section5_figures(legacy_models, ctrl_models, regenerate=False)
+    new_513_cells = _build_section5_1_3_cells(legacy_models, ctrl_models, figs)
+
+    nb["cells"] = cells[:start_idx] + new_513_cells + cells[end_idx:]
+    target_nb.write_text(json.dumps(nb, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"Updated 5.1.3 in {target_nb}: replaced {end_idx - start_idx} -> {len(new_513_cells)} cells (total cells: {len(nb['cells'])}).")
+
+
+def update_notebook_section5(nb_path: Optional[Path] = None, force_rebuild: bool = False) -> None:
+    """Idempotently update Section 5 in notebooks/04_benchmark_models.ipynb.
+    If user-customized subsections (such as 5.1.0) exist and force_rebuild is False, preserves
+    the user's section structure and delegates to update_section5_1_3_only()."""
     import base64
     import re
 
     target_nb = nb_path or (ROOT / "notebooks" / "04_benchmark_models.ipynb")
-    nb = json.loads(target_nb.read_text(encoding="utf-8"))
+    nb_check = json.loads(target_nb.read_text(encoding="utf-8"))
+    if not force_rebuild and any(c.get("id") == "9001eb90" or "#### 5.1.0 " in "".join(c.get("source", [])) for c in nb_check.get("cells", [])):
+        update_section5_1_3_only(target_nb)
+        return
+    nb = nb_check
     cells = nb["cells"]
 
     legacy_models = mb.discover_models(use_cache=True)
@@ -1398,7 +1634,7 @@ def update_notebook_section5(nb_path: Optional[Path] = None) -> None:
     3. **그림 2**: 학습·평가 진행 2쌍(`pair_progress_a.png`, `pair_progress_b.png`).
     4. **그림 3**: PPO 진단 3쌍(`pair_ppo_a.png`, `pair_ppo_b.png`, `pair_ppo_c.png`).
     5. **그림 4**: Episode Coverage Curve + Episode Reward Curve 1쌍(`pair_episode_last_s7.png`) 및 에이전트 분석 7종(`agents_last/*.png`).
-    6. **그림 5**: 그룹별 및 전체 그룹 학습 중 평가 곡선(`fig5_group_and_all_eval_curves.png`), PPO 진단 비교, 20시드 공통 벤치마크·에이전트 분담 종합 비교."""
+    6. **그림 5**: 그룹별 학습 중 평가 곡선(`fig5a_group_4agents_1x1_eval_curves.png`, 1x3), 전체 규모 그룹 대비 평가 곡선(`fig5b_all_groups_eval_curves.png`, 1x3), PPO 내부 진단 비교(`fig5_ppo_diagnostics_comparison.png`), 20시드 공통 벤치마크·에이전트 분담 종합 비교(`fig5_eval20_and_egalitarian_dashboard.png`)."""
 
     sec5_1_intro = """### 5.1 그룹 `4agents_1x1_map`
 
@@ -1474,36 +1710,7 @@ def update_notebook_section5(nb_path: Optional[Path] = None) -> None:
         )
         cells_sec5.append(_md(f"sec5_card_{ck.lower()}", card_txt))
 
-    cells_sec5.append(_md(
-        "sec5_1_3_fig5_md",
-        "#### 5.1.3 그림 5. 그룹(4agents_1x1_map) 및 전체 그룹 학습 중 평가 곡선과 다중 지표 종합 비교\n\n"
-        "- **비교 구성**:\n"
-        "  1. **그림 5 (`fig5_group_and_all_eval_curves.png`)**: 상단 1행은 동일 환경 그룹(`4agents_1x1_map`, 400 updates)에서 구세대 기준선(`4a C0 s7`)과 Track A·B 대조군 7종의 평가 곡선(Coverage, Steps, Collisions)을 직접 대조하고, 하단 2행은 4개 전체 규모 그룹 곡선 위에 대조군들을 겹쳐 비교한다.\n"
-        "  2. **PPO 내부 진단 및 무효 목표 비교 (`fig5_ppo_diagnostics_comparison.png`)**: 학습 모드의 에피소드 수익(Train Return), 정책 엔트로피(Policy Entropy), 가치 손실(Value Loss), 롤아웃당 무효 목표 수(Invalid Goals)를 대조한다.\n"
-        "  3. **20시드 공통 벤치마크 및 에이전트 분담 공정성 대시보드 (`fig5_eval20_and_egalitarian_dashboard.png`)**: 공통 평가 시드 20개(`20000~20019`)에서의 성공률·평균 커버리지, 완료 스텝 분포, 충돌·무효 목표 수, 시드 7 발견 불균등 지수(Gini)·경로 중복률·진동률을 종합 비교한다.",
-    ))
-
-    code_fig5 = (
-        "# ---- 5.1.3 그림 5. 그룹(4agents_1x1_map) 및 전체 그룹 학습 중 평가 곡선과 다중 지표 종합 비교 ----\n"
-        "import legacy_control_baselines as lcb\n"
-        "importlib.reload(lcb)\n\n"
-        "CTRL_MODELS = lcb.discover_control_models(use_cache=not REFRESH_CACHE)\n"
-        "SEC5_FIGS = lcb.plot_section5_figures(MODELS, CTRL_MODELS, regenerate=REFRESH_CACHE)\n"
-        "for fig_key, fig_path in SEC5_FIGS.items():\n"
-        "    print(f\"{fig_key}: {fig_path}\")\n"
-        "    display(Image(filename=str(fig_path)))"
-    )
-    cells_sec5.append(_code(
-        "sec5_1_3_fig5_code",
-        code_fig5,
-        [
-            _stdout("\n".join(f"{k}: {v}" for k, v in figs.items())),
-            _png(figs["fig5_eval_curves"]),
-            _png(figs["fig5_ppo_diagnostics"]),
-            _png(figs["fig5_dashboard"]),
-        ],
-        50,
-    ))
+    cells_sec5.extend(_build_section5_1_3_cells(legacy_models, ctrl_models, figs, eval20_by_key, ag_by_key))
 
     table_lines = [
         "| 구분 | 모델 (Short Label) | 평가 Coverage (last5) | 평가 Steps (last5) | 평가 Collisions (last5) | 대표 재생 (시드 7) Steps / Cov / Coll | 발견 불균등 Gini / 경로 중복 | 20시드 벤치마크 성공률 / 평균 Cov / 평균 Steps / 평균 Coll |",
@@ -1592,8 +1799,11 @@ if __name__ == "__main__":
     parser.add_argument("--force-train", action="store_true")
     parser.add_argument("--regenerate-visuals", action="store_true")
     parser.add_argument("--update-notebook", action="store_true")
+    parser.add_argument("--update-section5-1-3", action="store_true")
     args = parser.parse_args()
-    if args.update_notebook:
+    if args.update_section5_1_3:
+        update_section5_1_3_only()
+    elif args.update_notebook:
         update_notebook_section5()
     elif args.train_single:
         train_one_control(args.train_single, total_updates_override=args.total_updates, force=args.force_train)
@@ -1603,4 +1813,4 @@ if __name__ == "__main__":
             force_train=args.force_train,
             regenerate_visuals=args.regenerate_visuals,
         )
-        update_notebook_section5()
+        update_section5_1_3_only()

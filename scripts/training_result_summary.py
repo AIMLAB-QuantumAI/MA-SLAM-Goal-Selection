@@ -68,9 +68,13 @@ def read_run(run):
             'eval_rows':ev,'checkpoints':checkpoints,'log_elapsed_seconds':elapsed,'error':state.get('error'),
             'config':cfg}
 
-def collect(root):
+def collect(root,include_experiments=False):
+    # Axis-E runs (experiment_run.json, pre-registration Appendix C) reproduce registered producers bit for bit
+    # and are not producers themselves; listing them would duplicate seeds and break the folder/RUN_CATALOG
+    # one-to-one checks downstream, so they are left out unless asked for.
     folder=Path(root)/'runs/active_exploration/iotj_training'
-    return [read_run(p) for p in sorted(folder.iterdir()) if p.is_dir() and (p/'external_run.json').exists()]
+    return [read_run(p) for p in sorted(folder.iterdir()) if p.is_dir() and (p/'external_run.json').exists()
+            and (include_experiments or not (p/'experiment_run.json').exists())]
 
 def table_rows(items):
     out=[]

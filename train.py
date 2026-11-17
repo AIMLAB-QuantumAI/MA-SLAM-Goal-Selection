@@ -111,6 +111,21 @@ class PPOConfig:
     allow_inferred_map_resolution: bool = False
     task_json: Optional[str] = None
     allow_oracle_baseline: bool = False
+    exploration_mechanism: str = "none"  # opt-in unvalidated UCB, Q mean-only or Q-free random tilt
+    ensemble_size: int = 5
+    ensemble_beta: float = 1.0
+    exploration_strength_start: float = 1.0
+    exploration_strength_end: float = 0.0
+    exploration_actor_only_tail_updates: int = 0  # requested last N zero-bias updates; 0 = legacy endpoint only
+    ensemble_lr: float = 3e-4
+    ensemble_bootstrap_prob: float = 0.8
+    exploration_boundary_kl: float = 0.035  # max exact reference-row KL; separate from PPO early stopping
+    exploration_reference_size: int = 64
+    exploration_diagnostics: bool = False  # record only; never feeds policy, Q loss or guard
+    exploration_diagnostics_reference: Optional[str] = None  # never-fit validation obs/mask[/aux] NPZ
+    ensemble_batch_size: int = 128  # Q fit AND no-grad inference chunks; independent of PPO minibatch
+    ensemble_memory_budget_gib: float = 2.0  # Q-only allowance; not a total-VRAM/OOM guarantee
+    ensemble_macs_budget: float = 2e12  # conservative per-update Q forward/backward MAC allowance
 
 
 class RolloutBuffer:
@@ -512,7 +527,9 @@ def build_model(env: MultiAgentExplorationEnv, cfg: PPOConfig) -> MARLActorCriti
 def estimate_rollout_memory(cfg: PPOConfig) -> Dict[str, float]:
     """Bytes (and GiB) the rollout buffer holds: float32 observations, bool masks, float32 aux, per-step scalars.
 
-    ``ppo_update`` stacks the lists into arrays, so the peak while it runs is about twice the observation figure.
+    ``ppo_update`` stacks the lists into arrays, roughly doubling observation storage.
+    This is buffer storage only, NOT total VRAM. Actor, optimizer, autograd and
+    optional Q costs are separate; Q has its own conservative startup gate.
     """
     steps, agents = int(cfg.rollout_steps), int(cfg.num_agents)
     if cfg.obs_mode == "local":
@@ -540,6 +557,9 @@ def validate_config(cfg: PPOConfig) -> Dict[str, float]:
     Refuses a rollout whose buffer estimate (observations, masks, aux, per-step scalars) exceeds ``ROLLOUT_LIMIT_GIB``,
     in map and local mode alike; a map-mode rollout whose observations alone exceed it is always over.
     """
+    if cfg.exploration_mechanism != "none":
+        from sim2d.training_exploration import validate_exploration
+        validate_exploration(cfg)
     check_run_name(cfg.run_name)
     from sim2d.research_environments import validate_environment_options
     validate_environment_options(cfg)
@@ -583,6 +603,9 @@ def validate_config(cfg: PPOConfig) -> Dict[str, float]:
             f"the {where} would need ~{memory['total_gib']:.1f} GiB of rollout buffer (observations "
             f"{memory['obs_gib']:.1f} GiB; limit {ROLLOUT_LIMIT_GIB:g} GiB) with {cfg.rollout_steps} rollout steps; {hint}"
         )
+    if cfg.exploration_mechanism != "none":
+        from sim2d.training_exploration import validate_ensemble_cost
+        validate_ensemble_cost(cfg, int(memory["aux_dim"]))
     return memory
 
 
@@ -679,7 +702,10 @@ def acting_mask(active_before: np.ndarray, next_info: Mapping[str, Any]) -> np.n
     return acted
 
 
-def select_actions(model, obs: np.ndarray, mask: np.ndarray, device: torch.device, aux: Optional[np.ndarray] = None):
+def select_actions(model, obs: np.ndarray, mask: np.ndarray, device: torch.device, aux: Optional[np.ndarray] = None,
+                   exploration=None):
+    if exploration is not None:
+        return exploration.select_actions(model, obs, mask, device, aux)
     obs_t = torch.as_tensor(obs, dtype=torch.float32, device=device)
     mask_t = torch.as_tensor(mask, dtype=torch.bool, device=device)
     aux_t = None if aux is None else torch.as_tensor(aux, dtype=torch.float32, device=device)
@@ -722,7 +748,8 @@ def compute_gae(buffer: RolloutBuffer, last_values: np.ndarray, cfg: PPOConfig, 
     return advantages, returns
 
 
-def ppo_update(model, optimizer, buffer: RolloutBuffer, advantages, returns, cfg: PPOConfig, device: torch.device, update_idx: int):
+def ppo_update(model, optimizer, buffer: RolloutBuffer, advantages, returns, cfg: PPOConfig, device: torch.device, update_idx: int,
+               exploration=None):
     T = len(buffer.rewards)
     n_agents = buffer.rewards[0].shape[0]
     batch_size = T * n_agents
@@ -773,6 +800,9 @@ def ppo_update(model, optimizer, buffer: RolloutBuffer, advantages, returns, cfg
                 logits, new_values = model(b_obs[mb_idx], b_masks[mb_idx], b_aux[mb_idx])
             else:
                 logits, new_values = model(b_obs[mb_idx], b_masks[mb_idx])
+            if exploration is not None:
+                logits = logits + exploration.bias(b_obs[mb_idx], b_masks[mb_idx],
+                                                    None if b_aux is None else b_aux[mb_idx])
             new_values = new_values.squeeze(-1)
             dist = torch.distributions.Categorical(logits=logits)
             new_log_probs = dist.log_prob(b_actions[mb_idx])
@@ -923,6 +953,15 @@ def train(cfg: PPOConfig) -> None:
         active = np.asarray(info["agent_active"], dtype=bool)
         model = build_model(env, cfg).to(device)
         optimizer = optim.Adam(model.parameters(), lr=cfg.lr, eps=1e-5)
+        exploration = None
+        if cfg.exploration_mechanism != "none":
+            from sim2d.training_exploration import build_exploration, validate_ensemble_cost
+            logger.info("%s Q-only preflight=%s", cfg.exploration_mechanism,
+                        json.dumps(validate_ensemble_cost(cfg, env.aux_dim)))
+            exploration = build_exploration(cfg, env.aux_dim, device)
+            exploration.log_schedule(logger)
+        diagnostics = None if exploration is None else exploration.diagnostics
+        diagnostic_map = None if diagnostics is None else diagnostics.map_identity(env)
 
         best_eval_coverage = -1.0
         best_eval_reward = -float("inf")
@@ -931,15 +970,26 @@ def train(cfg: PPOConfig) -> None:
 
         for update in range(1, cfg.total_updates + 1):
             buffer = RolloutBuffer()
+            if diagnostics is not None:
+                diagnostics.begin_update(update)
             rollout_invalids = rollout_collisions = rollout_new_free = 0
             rollout_faults: Dict[str, int] = {}
             rollout_comm_components: List[float] = []
             rollout_comm_largest: List[float] = []
             for _ in range(cfg.rollout_steps):
-                actions, log_probs, values = select_actions(model, obs, mask, device, aux)
+                if exploration is None:
+                    actions, log_probs, values = select_actions(model, obs, mask, device, aux)
+                else:
+                    if diagnostics is not None:
+                        diagnostics.collection_active = active
+                    actions, log_probs, values = select_actions(model, obs, mask, device, aux, exploration=exploration)
                 next_obs, rewards, terminated, truncated, next_info = env.step(flat_to_xy(actions, env.action_width))
                 done = bool(terminated or truncated)
                 buffer.append(obs, mask, actions, log_probs, values, rewards, done, aux=aux, active=acting_mask(active, next_info))
+                if diagnostics is not None:
+                    diagnostics.record_transition(len(actions), len(running_rewards),
+                                                  diagnostic_map)
+                    diagnostics.record_position_visits(diagnostic_map, env.agent_positions, next_info["agent_active"])
                 current_ep_reward += float(np.mean(rewards))
                 rollout_invalids += int(next_info["invalid_goals"])
                 rollout_collisions += int(next_info["collisions"])
@@ -951,10 +1001,16 @@ def train(cfg: PPOConfig) -> None:
                         rollout_comm_components.append(float(comm["num_components"]))
                         rollout_comm_largest.append(float(comm["largest_fraction"]))
                 if done:
+                    if diagnostics is not None:
+                        diagnostics.record_episode(success=terminated,
+                                                   timeout=truncated and not next_info.get("fleet_lost", False),
+                                                   original_return=current_ep_reward)
                     running_rewards.append(current_ep_reward)
                     running_coverages.append(float(next_info["coverage"]))
                     current_ep_reward = 0.0
                     obs, info = env.reset()
+                    if diagnostics is not None:
+                        diagnostic_map = diagnostics.map_identity(env)
                     mask = info["action_mask"]
                     aux = info.get("aux")
                     active = np.asarray(info["agent_active"], dtype=bool)
@@ -973,7 +1029,21 @@ def train(cfg: PPOConfig) -> None:
                     _, last_values_t = model(obs_t, mask_t)
                 last_values = last_values_t.squeeze(-1).cpu().numpy()
             advantages, returns = compute_gae(buffer, last_values, cfg, device, last_active=active)
-            stats = ppo_update(model, optimizer, buffer, advantages, returns, cfg, device, update)
+            if diagnostics is not None:
+                diagnostics.record_advantages(advantages, buffer.active_array())
+            if exploration is None:
+                stats = ppo_update(model, optimizer, buffer, advantages, returns, cfg, device, update)
+            else:
+                stats = ppo_update(model, optimizer, buffer, advantages, returns, cfg, device, update,
+                                   exploration=exploration)
+                # Q and strength stay frozen throughout collection and PPO.
+                # Guard the next boundary only after PPO, on fixed reference rows.
+                exploration.record_completed_update(update, logger)
+                q_stats = exploration.fit_guarded(model, buffer, returns, min(update + 1, cfg.total_updates))
+                if diagnostics is not None:
+                    diagnostics.record_update(q_stats)
+                logger.info("%s update=%d strength=%.6f q_stats=%s", cfg.exploration_mechanism, update, exploration.strength,
+                            json.dumps(q_stats, sort_keys=True))
 
             recent_reward = float(np.mean(running_rewards[-10:])) if running_rewards else current_ep_reward
             recent_coverage = float(np.mean(running_coverages[-10:])) if running_coverages else float(info.get("coverage", 0.0))
@@ -1024,6 +1094,9 @@ def train(cfg: PPOConfig) -> None:
             if update % cfg.eval_interval == 0:
                 eval_extra: Optional[Dict[str, Any]] = {} if fault_metrics is not None else None
                 eval_stats = evaluate(eval_env, model, cfg, device, extra=eval_extra)
+                if diagnostics is not None and cfg.num_eval_episodes > 0:
+                    usefulness = diagnostics.record_actor_only_evaluation(update, eval_stats["reward"])
+                    logger.info("exploration_usefulness=%s", json.dumps(usefulness, sort_keys=True))
                 logger.info(
                     "Eval  | Upd %4d | reward %.2f | coverage %.3f | steps %.1f | invalid %.1f | coll %.1f",
                     update, eval_stats["reward"], eval_stats["coverage"], eval_stats["steps"], eval_stats["invalid_goals"], eval_stats["collisions"],
@@ -1063,10 +1136,13 @@ def train(cfg: PPOConfig) -> None:
                     best_eval_coverage = eval_stats["coverage"]
                     best_eval_reward = eval_stats["reward"]
                     save_path = os.path.join("checkpoints", "best_masked_ippo_frontier.pth")
-                    torch.save({"model_state_dict": model.state_dict(), "config": asdict(cfg), "eval_stats": eval_stats}, save_path)
+                    torch.save({"model_state_dict": model.state_dict(), "config": asdict(cfg), "eval_stats": eval_stats,
+                                **({"exploration_state_dict": exploration.state_dict()} if exploration is not None else {})}, save_path)
                     logger.info("*** Best model saved: %s | coverage %.3f reward %.2f ***", save_path, best_eval_coverage, best_eval_reward)
 
-        torch.save({"model_state_dict": model.state_dict(), "config": asdict(cfg)}, os.path.join("checkpoints", "last_masked_ippo_frontier.pth"))
+        torch.save({"model_state_dict": model.state_dict(), "config": asdict(cfg),
+                    **({"exploration_state_dict": exploration.state_dict()} if exploration is not None else {})},
+                   os.path.join("checkpoints", "last_masked_ippo_frontier.pth"))
     finally:
         metrics.close()
         if fault_metrics is not None:
@@ -1123,6 +1199,26 @@ def build_parser() -> argparse.ArgumentParser:
     d = PPOConfig
     parser = argparse.ArgumentParser(description="Masked frontier IPPO training (docs/large_scale/SPEC_LARGE_SCALE_ENV.md section 9).")
     parser.add_argument("--total-updates", type=int, default=d.total_updates)
+    parser.add_argument("--exploration-mechanism", choices=["none", "ensemble_ucb", "mean_only", "random_tilt"],
+                        default=d.exploration_mechanism)
+    parser.add_argument("--ensemble-size", type=_positive_int, default=d.ensemble_size)
+    parser.add_argument("--ensemble-beta", type=float, default=d.ensemble_beta)
+    parser.add_argument("--exploration-strength-start", type=float, default=d.exploration_strength_start)
+    parser.add_argument("--exploration-strength-end", type=float, default=d.exploration_strength_end)
+    parser.add_argument("--exploration-actor-only-tail-updates", type=int,
+                        default=d.exploration_actor_only_tail_updates,
+                        help="Request last N updates at zero bias; KL guard may delay zero; 0 keeps legacy endpoint")
+    parser.add_argument("--ensemble-lr", type=float, default=d.ensemble_lr)
+    parser.add_argument("--ensemble-bootstrap-prob", type=float, default=d.ensemble_bootstrap_prob)
+    parser.add_argument("--exploration-boundary-kl", type=float, default=d.exploration_boundary_kl)
+    parser.add_argument("--exploration-reference-size", type=_positive_int, default=d.exploration_reference_size)
+    parser.add_argument("--exploration-diagnostics", action="store_true", default=d.exploration_diagnostics,
+                        help="Record diagnostics only; no effect on learning, bias or guard")
+    parser.add_argument("--exploration-diagnostics-reference", default=d.exploration_diagnostics_reference,
+                        help="Never-fit validation reference NPZ with obs/mask and optional aux; no test/OOD")
+    parser.add_argument("--ensemble-batch-size", type=_positive_int, default=d.ensemble_batch_size)
+    parser.add_argument("--ensemble-memory-budget-gib", type=float, default=d.ensemble_memory_budget_gib)
+    parser.add_argument("--ensemble-macs-budget", type=float, default=d.ensemble_macs_budget)
     parser.add_argument("--rollout-steps", type=int, default=d.rollout_steps)
     parser.add_argument("--eval-interval", type=int, default=d.eval_interval)
     parser.add_argument("--seed", type=int, default=d.seed)
@@ -1174,6 +1270,21 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> PPOConfig:
     args = build_parser().parse_args(argv)
     tiles_x, tiles_y = args.map_tiles
     return PPOConfig(
+        exploration_mechanism=args.exploration_mechanism,
+        ensemble_size=args.ensemble_size,
+        ensemble_beta=args.ensemble_beta,
+        exploration_strength_start=args.exploration_strength_start,
+        exploration_strength_end=args.exploration_strength_end,
+        exploration_actor_only_tail_updates=args.exploration_actor_only_tail_updates,
+        ensemble_lr=args.ensemble_lr,
+        ensemble_bootstrap_prob=args.ensemble_bootstrap_prob,
+        exploration_boundary_kl=args.exploration_boundary_kl,
+        exploration_reference_size=args.exploration_reference_size,
+        exploration_diagnostics=args.exploration_diagnostics,
+        exploration_diagnostics_reference=args.exploration_diagnostics_reference,
+        ensemble_batch_size=args.ensemble_batch_size,
+        ensemble_memory_budget_gib=args.ensemble_memory_budget_gib,
+        ensemble_macs_budget=args.ensemble_macs_budget,
         num_agents=args.num_agents,
         map_width=tiled_shape((tiles_x, tiles_y))[1],
         map_height=tiled_shape((tiles_x, tiles_y))[0],

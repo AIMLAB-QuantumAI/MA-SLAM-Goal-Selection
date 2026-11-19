@@ -12,7 +12,7 @@ from scripts.governance import lib_legacy_cells as llc
 ROOT = Path(__file__).resolve().parents[2]
 ROLE = "visualize"
 PINS = {
-    "02": llc.OriginalPin("02", "notebooks/02_analyze_visualize.ipynb", "69028831bc3ec3ea316ff647d9a9ef65d16e0931797d8950fa6c92a40b1ca20b"),
+    "02": llc.OriginalPin("02", "notebooks/backup/02_analyze_visualize.ipynb", "69028831bc3ec3ea316ff647d9a9ef65d16e0931797d8950fa6c92a40b1ca20b"),
 }
 PARTS = [
     llc.PartSpec(
@@ -32,7 +32,7 @@ SECTION = {
     "generation": 1,
     "title": "로그 분석과 에피소드 시각화",
     "origin": {"number": 2, "file": "02_analyze_visualize.ipynb"},
-    "inputs": ["동결 원본 `notebooks/02_analyze_visualize.ipynb`(조립 때 읽기만)",
+    "inputs": ["동결 원본 `notebooks/backup/02_analyze_visualize.ipynb`(조립 때 읽기만)",
                "원본 코드가 읽는 보관 모델(`model/<모델 이름>/`)과 학습 기록(`runs/`, `logs/`)"],
     "outputs": ["`outputs/gen1/visualize/legacy_02_analyze_visualize/`(원본 02가 저장해 둔 출력의 보관본, 그림과 움직이는 그림(GIF)을 포함한다)",
                 "원본 코드를 켜면 원본이 쓰던 위치(`outputs/<모델 이름>/`)에 쓴다"],

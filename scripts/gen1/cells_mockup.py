@@ -11,7 +11,7 @@ from scripts.governance import lib_legacy_cells as llc
 ROOT = Path(__file__).resolve().parents[2]
 ROLE = "mockup"
 PINS = {
-    "05": llc.OriginalPin("05", "notebooks/05_simul_mockup.ipynb", "42662ea32d287cd1267cd895741456c0b480c53fff0a5596293cc811efec9e41"),
+    "05": llc.OriginalPin("05", "notebooks/backup/05_simul_mockup.ipynb", "42662ea32d287cd1267cd895741456c0b480c53fff0a5596293cc811efec9e41"),
 }
 PARTS = [
     llc.PartSpec(
@@ -29,7 +29,7 @@ SECTION = {
     "generation": 1,
     "title": "시뮬레이션 목업과 분산 조율 종합 확인",
     "origin": {"number": 5, "file": "05_simul_mockup.ipynb"},
-    "inputs": ["동결 원본 `notebooks/05_simul_mockup.ipynb`(조립 때 읽기만)",
+    "inputs": ["동결 원본 `notebooks/backup/05_simul_mockup.ipynb`(조립 때 읽기만)",
                "원본 코드가 읽는 학습 모델(`model/`)과 목업 모듈(`scripts/mockup.py`, `sim2d/coordination.py`)"],
     "outputs": ["`outputs/gen1/mockup/legacy_05_simul_mockup/`(원본 05가 저장해 둔 출력의 보관본)",
                 "원본 코드를 켜면 원본이 쓰던 위치(`outputs/mockups/`, `assets/movie/05_simul_mockup/`)에 쓴다"],

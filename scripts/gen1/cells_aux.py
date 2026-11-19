@@ -12,7 +12,7 @@ from scripts.governance import lib_legacy_cells as llc
 ROOT = Path(__file__).resolve().parents[2]
 ROLE = "aux"
 PINS = {
-    "03": llc.OriginalPin("03", "notebooks/03_launch_isaac_mappo.ipynb", "d6e3ff2d75d2885504e1df75393644af0896a1d2f391de761fdbdbded55b6bb1"),
+    "03": llc.OriginalPin("03", "notebooks/backup/03_launch_isaac_mappo.ipynb", "d6e3ff2d75d2885504e1df75393644af0896a1d2f391de761fdbdbded55b6bb1"),
 }
 PARTS = [
     llc.PartSpec(
@@ -30,7 +30,7 @@ SECTION = {
     "generation": 1,
     "title": "Isaac Lab MAPPO 학습 런처(3D)",
     "origin": {"number": 3, "file": "03_launch_isaac_mappo.ipynb"},
-    "inputs": ["동결 원본 `notebooks/03_launch_isaac_mappo.ipynb`(조립 때 읽기만)",
+    "inputs": ["동결 원본 `notebooks/backup/03_launch_isaac_mappo.ipynb`(조립 때 읽기만)",
                "원본 코드가 읽는 환경변수(`ISAAC_PYTHON`, `ISAACLAB_PATH`, `LOCOBOT_USD`, `STRETCH_USD`)와 `isaac_marl/`의 학습 스크립트(Isaac Lab 설치와 로봇 USD는 이 조립이 확인하지 않는다)"],
     "outputs": ["`outputs/gen1/auxiliary/legacy_03_launch_isaac_mappo/`(원본 03에는 저장된 출력이 없어 색인만 있다. 역할 폴더 이름은 `auxiliary`다: `aux`는 Windows 예약 장치 이름이라 폴더로 만들 수 없다)",
                 "원본 코드의 `DRY_RUN`을 `False`로 바꿔 실행하면 원본 안내 기준으로 `notebook_logs/`와 `logs/skrl/active_slam_lowlevel_direct/`에 쓴다"],

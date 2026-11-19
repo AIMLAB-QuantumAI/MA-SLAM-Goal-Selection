@@ -12,7 +12,7 @@ from scripts.governance import lib_legacy_cells as llc
 ROOT = Path(__file__).resolve().parents[2]
 ROLE = "train"
 PINS = {
-    "01": llc.OriginalPin("01", "notebooks/01_train_2d_ippo.ipynb", "7a8a654a7d6a7c18d47a622e67d3b38516b9119a1af32d8a001e3584cce481d4"),
+    "01": llc.OriginalPin("01", "notebooks/backup/01_train_2d_ippo.ipynb", "7a8a654a7d6a7c18d47a622e67d3b38516b9119a1af32d8a001e3584cce481d4"),
 }
 PARTS = [
     llc.PartSpec(
@@ -32,7 +32,7 @@ SECTION = {
     "generation": 1,
     "title": "기존 2D IPPO 학습 실행",
     "origin": {"number": 1, "file": "01_train_2d_ippo.ipynb"},
-    "inputs": ["동결 원본 `notebooks/01_train_2d_ippo.ipynb`(조립 때 읽기만)", "`00_setup`의 Generation 1 절이 정한 학습 설정(전제 셀이 같은 변수를 다시 정의한다)"],
+    "inputs": ["동결 원본 `notebooks/backup/01_train_2d_ippo.ipynb`(조립 때 읽기만)", "`00_setup`의 Generation 1 절이 정한 학습 설정(전제 셀이 같은 변수를 다시 정의한다)"],
     "outputs": ["`outputs/gen1/train/legacy_01_train_2d_ippo/`(원본 01 셀 21~38이 저장해 둔 출력의 보관본)",
                 "원본 코드를 켜면 원본이 쓰던 위치(`checkpoints/`, `runs/active_exploration/`, `logs/`, `visualizations/`, `results/campaign_stage2_pilot/`)에 쓴다"],
     "prerequisites": ["`00_setup`"],

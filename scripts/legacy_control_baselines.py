@@ -1,6 +1,6 @@
 """Train, replay, evaluate, and visualize the literature-backed control baseline algorithms
 (4 Fair & Realistic Control Baselines + 3 Extreme Stress Ablation Baselines)
-for Section 5 ('## 5. 대조군 설정 및 비교 실험') of notebooks/04_benchmark_models.ipynb.
+for Section 5 ('## 5. 대조군 설정 및 비교 실험') of notebooks/backup/04_benchmark_models.ipynb.
 
 Crucial design constraints:
 1. NEVER modify any of the 59 sealed source files (train.py, env.py, model.py, visualize_episode.py,
@@ -2066,12 +2066,12 @@ def _build_section5_1_4_cells(
 
 
 def update_section5_1_4_only(nb_path: Optional[Path] = None, regenerate_figs: bool = False, overwrite_markdown: bool = False) -> None:
-    """Update subsection 5.1.4 in notebooks/04_benchmark_models.ipynb with 8 standalone English
+    """Update subsection 5.1.4 in notebooks/backup/04_benchmark_models.ipynb with 8 standalone English
     multi-format figures (ordered by descending publication year below Proposed Baseline) and
     remove CTRL2_Uncoord from the notebook and Section 5 figures."""
     import base64
 
-    target_nb = nb_path or (ROOT / "notebooks" / "04_benchmark_models.ipynb")
+    target_nb = nb_path or (ROOT / "notebooks" / "backup" / "04_benchmark_models.ipynb")
     nb = json.loads(target_nb.read_text(encoding="utf-8"))
 
     legacy_models = mb.discover_models(use_cache=True)
@@ -2146,9 +2146,9 @@ def update_section5_1_4_only(nb_path: Optional[Path] = None, regenerate_figs: bo
 
 
 def update_section5_1_3_only(nb_path: Optional[Path] = None) -> None:
-    """Split ONLY subsection 5.1.3 in notebooks/04_benchmark_models.ipynb into per-figure cells
+    """Split ONLY subsection 5.1.3 in notebooks/backup/04_benchmark_models.ipynb into per-figure cells
     with grounded markdown explanations, strictly preserving all user-modified sections."""
-    target_nb = nb_path or (ROOT / "notebooks" / "04_benchmark_models.ipynb")
+    target_nb = nb_path or (ROOT / "notebooks" / "backup" / "04_benchmark_models.ipynb")
     nb = json.loads(target_nb.read_text(encoding="utf-8"))
     cells = nb["cells"]
 
@@ -2179,13 +2179,13 @@ def update_section5_1_3_only(nb_path: Optional[Path] = None) -> None:
 
 
 def update_notebook_section5(nb_path: Optional[Path] = None, force_rebuild: bool = False) -> None:
-    """Idempotently update Section 5 in notebooks/04_benchmark_models.ipynb.
+    """Idempotently update Section 5 in notebooks/backup/04_benchmark_models.ipynb.
     If user-customized subsections (such as 5.1.0) exist and force_rebuild is False, preserves
     the user's section structure and delegates to update_section5_1_3_only()."""
     import base64
     import re
 
-    target_nb = nb_path or (ROOT / "notebooks" / "04_benchmark_models.ipynb")
+    target_nb = nb_path or (ROOT / "notebooks" / "backup" / "04_benchmark_models.ipynb")
     nb_check = json.loads(target_nb.read_text(encoding="utf-8"))
     if not force_rebuild and any(c.get("id") == "9001eb90" or "#### 5.1.0 " in "".join(c.get("source", [])) for c in nb_check.get("cells", [])):
         update_section5_1_3_only(target_nb)

@@ -12,7 +12,7 @@ from scripts.governance import lib_legacy_cells as llc
 ROOT = Path(__file__).resolve().parents[2]
 ROLE = "benchmark"
 PINS = {
-    "04": llc.OriginalPin("04", "notebooks/04_benchmark_models.ipynb", "1115755ff425977389cb2e518abb098700110e9565170501f38dbd6dfee7c231"),
+    "04": llc.OriginalPin("04", "notebooks/backup/04_benchmark_models.ipynb", "1115755ff425977389cb2e518abb098700110e9565170501f38dbd6dfee7c231"),
 }
 PARTS = [
     llc.PartSpec(
@@ -23,14 +23,15 @@ PARTS = [
                "잠금을 풀고 실행할 때의 영향: 원본 코드는 모델 대장과 카드와 합성 패널과 순위표를 읽거나 새로 만들어 `outputs/benchmark/`, `outputs/<모델 이름>/benchmark/` 등 원본이 쓰던 위치에 저장한다"
                "(이 조립의 `outputs/gen1/`가 아니다). `RUN_MISSING_BENCHMARKS = False`라 빠진 평가 실행은 명령만 출력하지만 `MAKE_MISSING_SNAPSHOTS = True`라서 "
                "재생 결과가 없는 완료 모델은 새로 재생한다(원본 셀 6의 주석 기준). 5.1절의 대조군 비교는 `scripts/legacy_control_baselines.py`를 쓴다(셀 75). "
-               "셀 15는 `notebooks/04_benchmark_models.ipynb` 파일 자체를 읽어 모델 카드가 있는지 점검한다(동결 원본이라 바뀌지 않는다)."),
+               "셀 15는 옛 위치 `notebooks/04_benchmark_models.ipynb`의 파일 자체를 읽어 모델 카드가 있는지 점검한다. 그 파일은 Gen.1.3에서 `notebooks/backup/`으로 옮겨졌고 "
+               "원본 코드는 바뀌지 않아 잠금을 풀어도 이 점검은 옛 위치에서 파일을 찾지 못한다."),
     ),
 ]
 SECTION = {
     "generation": 1,
     "title": "학습 모델 종합 비교와 대조군 비교",
     "origin": {"number": 4, "file": "04_benchmark_models.ipynb"},
-    "inputs": ["동결 원본 `notebooks/04_benchmark_models.ipynb`(조립 때 읽기만)",
+    "inputs": ["동결 원본 `notebooks/backup/04_benchmark_models.ipynb`(조립 때 읽기만)",
                "원본 코드가 읽는 보관 모델(`model/`), 학습 기록(`runs/`), 모델별 분석 산출물(`outputs/<모델 이름>/`), 공통 벤치마크 에피소드 기록(`results/compare_episodes/`)"],
     "outputs": ["`outputs/gen1/benchmark/legacy_04_benchmark_models/`(원본 04가 저장해 둔 출력의 보관본)",
                 "원본 코드를 켜면 원본이 쓰던 위치(`outputs/benchmark/`, `outputs/<모델 이름>/benchmark/`, `logs/<이름>/`)에 쓴다"],

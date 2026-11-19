@@ -13,7 +13,7 @@ from scripts.governance import lib_legacy_cells as llc
 ROOT = Path(__file__).resolve().parents[2]
 ROLE = "setup"
 PINS = {
-    "01": llc.OriginalPin("01", "notebooks/01_train_2d_ippo.ipynb", "7a8a654a7d6a7c18d47a622e67d3b38516b9119a1af32d8a001e3584cce481d4"),
+    "01": llc.OriginalPin("01", "notebooks/backup/01_train_2d_ippo.ipynb", "7a8a654a7d6a7c18d47a622e67d3b38516b9119a1af32d8a001e3584cce481d4"),
 }
 PARTS = [
     llc.PartSpec(
@@ -32,7 +32,7 @@ SECTION = {
     "generation": 1,
     "title": "기존 2D IPPO 실험 설정",
     "origin": {"number": 1, "file": "01_train_2d_ippo.ipynb"},
-    "inputs": ["동결 원본 `notebooks/01_train_2d_ippo.ipynb`(조립 때 읽기만)",
+    "inputs": ["동결 원본 `notebooks/backup/01_train_2d_ippo.ipynb`(조립 때 읽기만)",
                "원본 코드가 읽는 보조 코드(`scripts/nb_settings.py`, `scripts/viz_scene.py`, `scripts/nb_utils.py`)와 루트의 `train.py`, `env.py`"],
     "outputs": ["`outputs/gen1/setup/legacy_01_train_2d_ippo/`(원본 01 셀 0~20이 저장해 둔 출력의 보관본, 저장된 결과 보기 셀이 읽는다)",
                 "원본 코드를 켜면 `runs/active_exploration/notebook_logs/last_settings.json`을 쓴다"],

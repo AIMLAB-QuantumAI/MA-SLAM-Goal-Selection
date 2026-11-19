@@ -155,7 +155,7 @@ def test_large_presets_differ_only_in_the_agent_count():
 def test_notebook_01_default_preset_is_a_known_name():
     """The first cells of notebook 01 must run as shipped: SCALE_PRESET has to name an existing preset (or be None)."""
     import re
-    nb = json.loads((ROOT / "notebooks" / "01_train_2d_ippo.ipynb").read_text(encoding="utf-8"))
+    nb = json.loads((ROOT / "notebooks" / "backup" / "01_train_2d_ippo.ipynb").read_text(encoding="utf-8"))
     values = []
     for cell in nb["cells"]:
         if cell["cell_type"] == "code":

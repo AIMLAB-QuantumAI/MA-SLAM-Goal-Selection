@@ -28,8 +28,6 @@
   "transition_exceptions": [
     {
       "paths": [
-        "scripts/gen2/**",
-        "tests/gen2/**",
         "scripts/gen3/**",
         "tests/gen3/**",
         "sim2d_gen3/**",

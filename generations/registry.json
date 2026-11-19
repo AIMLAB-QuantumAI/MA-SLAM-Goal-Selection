@@ -356,11 +356,9 @@
       "code": [
         "sim2d_gen3/**",
         "sim2d_gen2/**",
-        "scripts/gen2/**",
         "scripts/gen3/**"
       ],
       "tests": [
-        "tests/gen2/**",
         "tests/gen3/**"
       ],
       "docs_sections": [

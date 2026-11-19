@@ -12,7 +12,7 @@
 
 ## 조사 범위와 방법
 
-노트북 01~13의 마크다운과 코드, `docs/VERSION.md`, `docs/research/**`, `scripts/**`·`sim2d/**`·`sim2d_gen2/**`의 식별자를 읽기 전용으로
+노트북 01~13의 마크다운과 코드, `docs/VERSION.md`, `docs/research/**`, `scripts/**`·`sim2d/**`·`sim2d_gen3/**`의 식별자를 읽기 전용으로
 훑어 용어별 출현 횟수를 셌다(정규식 집계, 2026-11-19 작업 트리). 출처 열의 "nbNN"은 노트북 번호, "docs"는 `docs/research/**`,
 "code"는 세 코드 묶음이다. 숫자는 문자열 출현 횟수이며 의미가 같은지는 문맥 표본으로 확인했다(전수 확인은 하지 못함).
 
@@ -22,7 +22,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Generation 1 | `gen1` | 구세대(nb04 23회, docs 70회, code 27회), 원본 2D 시뮬, 01~05 | 공식 문장은 Generation 1, 구어 Gen 1 | 노트북 04 5절, `docs/research/**` | 초안 |
 | Generation 2 | `gen2` | 신세대(docs 53회), IoTJ 흐름, 06~08(TMC 대상) | 위와 같음. 경로 토큰 `gen2`는 현재 Generation 3 코드명과 겹친다 | `docs/research/**`, 메모 | 초안 |
-| Generation 3 | `gen3` | gen2(코드명, code 143회·docs 70회 단독 출현), `sim2d_gen2`, `Gen2Env`, 노트북 10~13 | 문장에서는 "코드명 gen2(= Generation 3)" | `sim2d_gen2/**`, 노트북 10~13 | 초안 |
+| Generation 3 | `gen3` | 옛 코드명 gen2(code 143회·docs 70회 단독 출현), `sim2d_gen2`, `Gen2Env`, 노트북 10~13 | 코드는 `gen3`(Gen.3.1에서 변경). 옛 문서의 "코드명 gen2"는 이 세대를 가리킨다 | `sim2d_gen3/**`, 노트북 10~13 | 초안 |
 | 세대 개정 | `Gen.N.R` | v1~v3(문서 판번호, 노트북 04의 v2 69회는 대부분 "보상 프리셋 v2.1"·"스위트 v2") | v 표기는 판본·프리셋·스위트 이름에만 남기고 세대에는 쓰지 않는다 | nb04, docs | 초안 |
 
 ## 2. 팀과 규모

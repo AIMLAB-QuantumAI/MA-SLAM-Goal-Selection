@@ -64,8 +64,9 @@ reports/<세대>/<YYYYMMDD>_<주제>.html   고정 시점의 노트북 HTML 스�
 Generation 3(코드명 gen2)은 지금 `outputs/gen2/`에 결과를 쓴다(`sim2d_gen2/nbtools/common.py` 305행, 기본 결과 루트). 새 구조에서
 `outputs/gen2/`는 Generation 2의 자리다. 그래서 레지스트리는 Generation 3의 `results_legacy_locations`에 `outputs/gen2`를 적고,
 `results_index.py`는 다른 세대의 옛 결과 위치와 같은 폴더에 인덱스를 쓰지 않는다(Generation 2 인덱스를 `outputs/gen2/index.json`에
-쓰려 하면 거부). 해소: Gen.3.1 이름 변경에서 Generation 3의 새 실행을 `outputs/gen3/`로 보내고, 기존 `outputs/gen2/**`는 옮기지
-않고 어댑터가 읽는다. 그 뒤에 Generation 2 인덱스 위치를 정한다(결정 필요 G-4).
+쓰려 하면 거부). 해소: Gen.3.1 이름 변경(2026-11-19)에서 Generation 3의 기본 결과 루트를 `outputs/gen3/`로 바꿨다(`sim2d_gen3/nbtools/common.py`,
+환경변수 `MA_SLAM_GEN3_OUT`). 기존 `outputs/gen2/**`(특히 `outputs/gen2/real_scale_20261119/`)는 옮기지 않았고 어댑터가 읽는다. 옛 결과를 노트북에서
+보려면 `MA_SLAM_GEN3_OUT`을 그 폴더로 지정한다. 그 뒤에 Generation 2 인덱스 위치를 정한다(결정 필요 G-4).
 
 ## 6. 구세대 결과의 처리(이동하지 않음, 어댑터 계획)
 

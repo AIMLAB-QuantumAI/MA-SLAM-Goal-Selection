@@ -9,11 +9,12 @@
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | Generation 1 | Gen 1 | `gen1` | 없음 | 동결(`frozen`) | Gen.1.0 | 01~05 | 즉시 공유 통신, 타일 합성 지도, Masked IPPO 원본 학습 흐름 |
 | Generation 2 | Gen 2 | `gen2` | 없음 | 동결(`frozen`) | Gen.2.0 | 06~09 | transport 통신, 산업 지도(스위트 v1), 조율 규칙, IoTJ·TMC v0.2 실험 |
-| Generation 3 | Gen 3 | `gen3` | **코드명 gen2** | 활성(`active`) | Gen.3.0 | 10~13 | 합성 링크와 패킷 전송, 새 환경 `Gen2Env`, ExperimentSpec, 스위트 v2 |
+| Generation 3 | Gen 3 | `gen3` | 없음(옛 코드명 gen2) | 활성(`active`) | Gen.3.1 | 10~13 | 합성 링크와 패킷 전송, 새 환경 `Gen3Env`, ExperimentSpec, 스위트 v2 |
 
-**코드명 gen2(= Generation 3).** 패키지 `sim2d_gen2`, 디렉터리 `scripts/gen2`·`tests/gen2`, 클래스 `Gen2Env`, 결과 폴더
-`outputs/gen2`, 노트북 10~13 파일 이름의 `gen2`는 모두 Generation 3을 가리킨다. 공식 번호의 Generation 2(노트북 06~09)와
-다르다. 이름 변경은 Gen.3.1 개정으로 한다(`RENAME_PLAN_gen2_to_gen3.md`). 그 전까지 문장에서는 "코드명 gen2(= Generation 3)"로 쓴다.
+**옛 코드명 gen2(= Generation 3).** Gen.3.1(2026-11-19)에서 코드명을 `gen3`로 바꿨다. 패키지 `sim2d_gen3`, 디렉터리 `scripts/gen3`·`tests/gen3`,
+클래스 `Gen3Env`, 결과 폴더 `outputs/gen3`, 환경변수 `MA_SLAM_GEN3_*`가 새 이름이다. 옛 이름 `sim2d_gen2`(호환 안내 패키지), `Gen2Env`와
+`train_gen2`(별칭), `MA_SLAM_GEN2_*`(옛 환경변수 읽기)는 한 개정 동안 남긴다. 노트북 10~13 파일 이름의 `gen2`와 결과 파일에 기록된 형식
+이름(`gen2_*_v1`, 행의 `gen2` 키, `gen2:` 정책 접두사)은 그대로다. 문장에서 `gen2`는 공식 번호의 Generation 2(노트북 06~09)만 뜻한다.
 
 ## 2. 소유자 종류
 
@@ -29,7 +30,7 @@
 소유 판정: 각 소유자의 glob(`include`, `notebooks`, `flat_scripts`, `tests`, `docs_sections`, `code`)에 걸리고 `exclude`에
 걸리지 않으면 후보다. 일반 후보가 하나면 그 소유자, 없으면 대체 소유자(`shared_docs`), 일반 후보가 둘 이상이면 **모호**(A2 위반),
 아무 데도 걸리지 않고 검사 범위 안이면 **미소유**(A1 위반)다. 검사 범위는 `scripts/`, `notebooks/`, `tests/`, `docs/`,
-`sim2d/`, `sim2d_gen2/`, `generations/`, `controllers/`, `planners/`, `safety/`, 루트 `*.py`다.
+`sim2d/`, `sim2d_gen2/`, `sim2d_gen3/`, `generations/`, `controllers/`, `planners/`, `safety/`, 루트 `*.py`다.
 
 ## 3. 소유 분류 결과(2026-11-19, HEAD `177c614` + 작업 트리, 추적·미추적 비무시 파일)
 
@@ -37,7 +38,7 @@
 | :--- | ---: | :--- |
 | `gen1` | 69 | notebooks 48(노트북 5, `notebooks/backup/` 1, `notebooks/benchmark/` 42), scripts 11, tests 10 |
 | `gen2` | 66 | notebooks 4, scripts 43, tests 19 |
-| `gen3` | 171 | `sim2d_gen2/` 53, `scripts/gen2/` 10, `tests/gen2/` 47, notebooks 4, docs 57 |
+| `gen3` | 171(Gen.3.0 시점. Gen.3.1에서 폴더 이름이 `sim2d_gen3/`, `scripts/gen3/`, `tests/gen3/`로 바뀌고 호환 안내 파일 1개와 시험 1개가 늘었다) | `sim2d_gen3/` 53, `scripts/gen3/` 10, `tests/gen3/` 47, notebooks 4, docs 57 |
 | `shared_sealed` | 127 | `sim2d/` 36, 루트 7, `controllers/` 14, `planners/` 15, `safety/` 3, scripts 3, tests 49 |
 | `shared_docs` | 847 | docs 845, `notebooks/README.md`, `scripts/README.md` |
 | `governance` | 23 | 이 작업의 산출물 |
@@ -63,7 +64,7 @@
 | `build_large_team_notebooks` | gen2 | 노트북 06·07(옛 이름)을 만든다 |
 | `measure_link`, `radio_relay_contrast`, `training_campaign` | gen2 | 2026-11-05 transport 통신 커밋(`0c18bb5`)으로 추가 |
 | `axis_e_*`, `comm_stress_*`, `task174~188_*`, `tmc_*`, `run_axis_e`, `watch_*`, `cpu_yield`, `producer_admissibility`, `extend_confirmatory_producers`, `redo_none_s13`, `resume_seed_expansion_none`, `run_exploration_comparison`, `run_multiseed_exploration` | gen2 | 2026-11-17 커밋(`f32e41d`), TMC v0.2(노트북 06~08 대상) 실험 |
-| `cpu_gate` | shared_sealed | 노트북 06(gen2)과 11·12·13, `sim2d_gen2/nbtools/train.py`(gen3)가 부름 |
+| `cpu_gate` | shared_sealed | 노트북 06(gen2)과 11·12·13, `sim2d_gen3/nbtools/train.py`(gen3)가 부름 |
 | `posttraining_frontier` | shared_sealed | gen2 스크립트와 gen3 R1 기준선(`registry.py`), manifest `SOURCE_FILES`에 봉인 소스로 들어 있음 |
 | `mockup` | shared_sealed | 노트북 05(gen1)와 08(gen2)이 부름 |
 
@@ -81,7 +82,7 @@
 | `gen3` | gen3, shared_sealed, 거버넌스 실행 보조 | gen1, gen2 |
 | `assembly` | 각 세대의 `cells_*.py`, shared_sealed | 세대의 그 밖의 모듈 |
 
-모듈 이름 해석: 점 표기 전체 이름(`sim2d_gen2.learn.ppo`)과, `sys.path`에 `scripts/`를 넣고 맨 이름으로 부르는 관례(`import cpu_gate`,
+모듈 이름 해석: 점 표기 전체 이름(`sim2d_gen3.learn.ppo`)과, `sys.path`에 `scripts/`를 넣고 맨 이름으로 부르는 관례(`import cpu_gate`,
 `from scripts import cpu_gate`)를 모두 해석한다. 노트북은 코드 셀을 따로 파싱한다(`%`, `!` 매직 줄은 제외).
 동적 임포트(`importlib.import_module`, `__import__`, `exec`, `spec_from_file_location` 등)는 인자가 문자열 상수이고 다른 세대
 모듈로 풀리면 C1 위반, 풀 수 없으면 C3 경고다.

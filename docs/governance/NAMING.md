@@ -17,7 +17,7 @@
 | 커밋 범위 | `gen1`, `gen2`, `gen3`, `governance` | `feat(gen3): ...` |
 
 **금지 표기:** `g1/g2/g3`(T1), `구세대/신세대`(T2, 레지스트리 별칭표와 거버넌스 문서만 예외), 문장 속 모호한 `gen2` 단독(T3,
-코드명으로 쓸 때는 "코드명 gen2(= Generation 3)"), R이 빠진 개정 `Gen.3`(T4 오류), 붙여 쓴 `Gen3`(T4 경고, 클래스 이름 `Gen2Env`는 제외).
+코드명으로 쓸 때는 "코드명 gen2(= Generation 3)"), R이 빠진 개정 `Gen.3`(T4 오류), 붙여 쓴 `Gen3`(T4 경고, 클래스 이름 `Gen3Env`는 제외).
 한 줄만 예외로 둘 때는 그 줄에 `<!-- lint-names: allow -->`를 붙인다.
 
 ## 2. scripts 코드 이름 규칙(새 파일과 이름을 바꾸는 파일에만)
@@ -49,17 +49,17 @@
 
 | 기존 이름 | 실제 세대 | 새 규칙의 이름(계획) | 처리 시점 |
 | :--- | :--- | :--- | :--- |
-| `sim2d_gen2/`(패키지) | Generation 3 | `sim2d_gen3/`(옛 이름은 재노출 안내 모듈) | Gen.3.1 |
-| `scripts/gen2/` | Generation 3 | `scripts/gen3/` | Gen.3.1 |
-| `tests/gen2/` | Generation 3 | `tests/gen3/` | Gen.3.1 |
-| `Gen2Env`(클래스) | Generation 3 | `Gen3Env`(옛 이름은 별칭) | Gen.3.1 |
-| `outputs/gen2/`(결과 폴더) | Generation 3 | `outputs/gen3/`(새 실행부터) | Gen.3.1 |
-| `MA_SLAM_GEN2_*`(환경변수) | Generation 3 | `MA_SLAM_GEN3_*`(옛 이름도 읽음) | Gen.3.1 |
+| `sim2d_gen2/`(패키지) | Generation 3 | `sim2d_gen3/`(옛 이름은 재노출 안내 모듈) | Gen.3.1 완료 |
+| `scripts/gen2/` | Generation 3 | `scripts/gen3/` | Gen.3.1 완료 |
+| `tests/gen2/` | Generation 3 | `tests/gen3/` | Gen.3.1 완료 |
+| `Gen2Env`(클래스) | Generation 3 | `Gen3Env`(옛 이름은 별칭) | Gen.3.1 완료 |
+| `outputs/gen2/`(결과 폴더) | Generation 3 | `outputs/gen3/`(새 실행부터, 옛 결과는 `outputs/gen2/`에 그대로) | Gen.3.1 완료 |
+| `MA_SLAM_GEN2_*`(환경변수) | Generation 3 | `MA_SLAM_GEN3_*`(옛 이름도 읽음) | Gen.3.1 완료 |
 | `scripts/gen2/build_notebook_10.py` 등 | Generation 3 | `scripts/gen3/build_<역할>.py` | Gen.3.1 또는 역할 노트북 조립 때 |
 | 노트북 `10_gen2_*`~`13_gen2_*` | Generation 3 | 역할 노트북 00~05의 Generation 3 절 | 역할 노트북 조립 때 |
 | 노트북 `01_*`~`09_*` | Generation 1·2 | 역할 노트북 00~05의 Generation 1·2 절(원본 동결 보존) | 역할 노트북 조립 때 |
 | 평평한 `scripts/*.py`(57개) | Generation 1·2·공유 | 이동하지 않음 | 없음 |
-| 결과 행 manifest 형식 이름 `gen2_run_manifest_v1`, `gen2_eval_condition_v1` | Generation 3 | 바꾸지 않는다(기록된 형식 이름) | 없음 |
+| 결과 파일에 기록된 이름: `gen2_*_v1` 형식 이름, 행의 `gen2` 키와 `gen2_episode` 키, `gen2:` 정책 접두사, `gen2_checkpoint` 종류, 노트북 메타데이터 `gen2_notebook` | Generation 3 | 바꾸지 않는다(기록된 형식 이름, 옛 결과를 읽어야 한다) | 없음 |
 
 ## 5. 린터 사용
 

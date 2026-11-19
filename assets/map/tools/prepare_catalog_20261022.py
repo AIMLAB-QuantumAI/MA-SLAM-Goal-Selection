@@ -5,7 +5,20 @@ import numpy as np
 from PIL import Image,ImageDraw
 import yaml
 from scipy import ndimage as ndi
-ROOT=Path(__file__).resolve().parents[1];RAW=ROOT/'raw';OUT=ROOT/'prepared';OUT.mkdir(exist_ok=True)
+import os
+def raw_root(root):
+    """원본 외부 데이터 위치: MA_SLAM_MAP_RAW_ROOT, 없으면 이 폴더의 raw/(내용이 있을 때), 없으면 D 미러(AIMLAB_DATA_ROOT, 기본 D:/AIMLAB)."""
+    env=os.environ.get('MA_SLAM_MAP_RAW_ROOT')
+    if env:return Path(env)
+    local=root/'raw'
+    if local.is_dir() and any(local.iterdir()):return local
+    return Path(os.environ.get('AIMLAB_DATA_ROOT','D:/AIMLAB'))/root.relative_to(root.parents[3])/'raw'
+ROOT=Path(__file__).resolve().parents[1];RAW=raw_root(ROOT);OUT=ROOT/'prepared';OUT.mkdir(exist_ok=True)
+def relroot(p):
+    """assets/map 기준 상대 경로. RAW가 D 미러에 있으면 raw/<...>로 기록해 기존 기록과 같게 한다."""
+    p=Path(p)
+    if RAW!=ROOT/'raw' and RAW in p.parents:return 'raw/'+p.relative_to(RAW).as_posix()
+    return p.relative_to(ROOT).as_posix()
 RECORDS=[];ISSUES=[]
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def geometry_hash(free):
@@ -22,7 +35,7 @@ def add(sid,mid,free,source,res=None,res_status='not supplied',unknown=None,labe
     free=np.asarray(free,dtype=bool);gt=np.where(free,0,-1).astype(np.int8)
     cc,n=ndi.label(free);sizes=np.bincount(cc.ravel())[1:];largest=int(sizes.max()) if n else 0
     fingerprint=geometry_hash(free)
-    record=dict(id=sid+'__'+mid,dataset=sid,source_file=source.relative_to(ROOT).as_posix(),source_sha256=sha(source),shape_hw=list(gt.shape),resolution_m_per_cell=res,resolution_status=res_status,origin=origin,coordinate_frame='source raster: row increases downward; preserve source coordinates',free_cells=int(free.sum()),component_count_4=int(n),largest_component_cells=largest,largest_component_fraction=largest/max(1,int(free.sum())),geometry_d4_sha256=fingerprint,group=group or mid,kind=kind,notes=notes,conversion='data preparation only; runtime loader is not connected')
+    record=dict(id=sid+'__'+mid,dataset=sid,source_file=relroot(source),source_sha256=sha(source),shape_hw=list(gt.shape),resolution_m_per_cell=res,resolution_status=res_status,origin=origin,coordinate_frame='source raster: row increases downward; preserve source coordinates',free_cells=int(free.sum()),component_count_4=int(n),largest_component_cells=largest,largest_component_fraction=largest/max(1,int(free.sum())),geometry_d4_sha256=fingerprint,group=group or mid,kind=kind,notes=notes,conversion='data preparation only; runtime loader is not connected')
     evaluation_mask=free if evaluation_mask is None else (np.asarray(evaluation_mask,dtype=bool)&free)
     if n:
         target_per_component=np.bincount(cc[evaluation_mask],minlength=n+1);target_per_component[0]=0
@@ -75,7 +88,7 @@ for sid,folder in [('arena_rosnav',RAW/'arena_rosnav/worlds'),('explore_bench',R
     for path in paths:
         j=yaml.safe_load(path.read_text());image=(path.parent/j['image']).resolve()
         if not image.exists():
-            ISSUES.append({'source':path.relative_to(ROOT).as_posix(),'issue':'upstream YAML refers to unavailable image','image':j['image'],'action':'excluded from prepared set; source retained unchanged'})
+            ISSUES.append({'source':relroot(path),'issue':'upstream YAML refers to unavailable image','image':j['image'],'action':'excluded from prepared set; source retained unchanged'})
             continue
         gray=np.asarray(Image.open(image).convert('L')).astype(np.float32)/255
         occupancy=gray if int(j.get('negate',0)) else 1-gray

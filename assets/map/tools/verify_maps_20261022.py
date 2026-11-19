@@ -4,11 +4,19 @@ import json,hashlib,collections,ast
 import numpy as np
 from scipy import ndimage as ndi
 import fitz
-ROOT=Path(__file__).resolve().parents[1];P=ROOT.parents[1]
+import os
+def raw_root(root):
+    """원본 외부 데이터 위치: MA_SLAM_MAP_RAW_ROOT, 없으면 이 폴더의 raw/(내용이 있을 때), 없으면 D 미러(AIMLAB_DATA_ROOT, 기본 D:/AIMLAB)."""
+    env=os.environ.get('MA_SLAM_MAP_RAW_ROOT')
+    if env:return Path(env)
+    local=root/'raw'
+    if local.is_dir() and any(local.iterdir()):return local
+    return Path(os.environ.get('AIMLAB_DATA_ROOT','D:/AIMLAB'))/root.relative_to(root.parents[3])/'raw'
+ROOT=Path(__file__).resolve().parents[1];P=ROOT.parents[1];RAW=raw_root(ROOT)
 catalog=json.loads((ROOT/'catalog_20261022.json').read_text(encoding='utf-8'));records=catalog['records'];errors=[]
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 for r in json.loads((ROOT/'provenance/raw_file_manifest_20261022.json').read_text(encoding='utf-8')):
-    p=ROOT/r['local_path'];b=p.read_bytes()
+    p=(RAW/r['local_path'][len('raw/'):]) if r['local_path'].startswith('raw/') else ROOT/r['local_path'];b=p.read_bytes()
     if len(b)!=r['bytes'] or sha(p)!=r['sha256'] or hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()!=r['git_blob_sha1']:errors.append('raw provenance '+r['local_path'])
 for r in records:
     source=ROOT/r['source_file'];prepared=ROOT/r['prepared_file']

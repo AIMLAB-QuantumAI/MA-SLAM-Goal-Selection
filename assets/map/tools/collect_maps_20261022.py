@@ -1,7 +1,20 @@
 """Acquire pinned public map assets; never install or execute upstream code."""
 from pathlib import Path
 import requests,json,hashlib,tarfile,io,concurrent.futures
-ROOT=Path(__file__).resolve().parents[1]; DISC=ROOT/'provenance/discovery_20261022';RAW=ROOT/'raw'
+import os
+def raw_root(root):
+    """원본 외부 데이터 위치: MA_SLAM_MAP_RAW_ROOT, 없으면 이 폴더의 raw/(내용이 있을 때), 없으면 D 미러(AIMLAB_DATA_ROOT, 기본 D:/AIMLAB)."""
+    env=os.environ.get('MA_SLAM_MAP_RAW_ROOT')
+    if env:return Path(env)
+    local=root/'raw'
+    if local.is_dir() and any(local.iterdir()):return local
+    return Path(os.environ.get('AIMLAB_DATA_ROOT','D:/AIMLAB'))/root.relative_to(root.parents[3])/'raw'
+ROOT=Path(__file__).resolve().parents[1]; DISC=ROOT/'provenance/discovery_20261022';RAW=raw_root(ROOT)
+def relroot(p):
+    """assets/map 기준 상대 경로. RAW가 D 미러에 있으면 raw/<...>로 기록해 기존 기록과 같게 한다."""
+    p=Path(p)
+    if RAW!=ROOT/'raw' and RAW in p.parents:return 'raw/'+p.relative_to(RAW).as_posix()
+    return p.relative_to(ROOT).as_posix()
 def read(repo):
     pre=repo.replace('/','__');return json.loads((DISC/(pre+'__tree.json')).read_text(encoding='utf-8'))
 def sha(b):return hashlib.sha256(b).hexdigest()
@@ -25,7 +38,7 @@ def fetch(job):
         dest.write_bytes(data)
     assert len(data)==x['size'],(url,len(data),x['size'])
     assert hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()==x['sha']
-    return dict(dataset=sid,repository=repo,commit=commit,upstream_path=x['path'],url=url,local_path=dest.relative_to(ROOT).as_posix(),bytes=len(data),sha256=sha(data),git_blob_sha1=x['sha'])
+    return dict(dataset=sid,repository=repo,commit=commit,upstream_path=x['path'],url=url,local_path=relroot(dest),bytes=len(data),sha256=sha(data),git_blob_sha1=x['sha'])
 if __name__=='__main__':
     rows=[]
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:

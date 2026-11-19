@@ -726,6 +726,9 @@ def stored_file_path(root: Any, name: Any) -> Path:
     보관 폴더 아래여야 한다(링크가 밖을 가리켜도 거부). 어긋나면 LegacyCellsError(변조한 색인이 폴더 밖 파일을 읽게 하지 않는다, X10-06)."""
     if not isinstance(name, str) or not name or name in (".", "..") or "\x00" in name or re.search(r"[\\/:]", name) or name != name.strip():
         raise LegacyCellsError(f"색인의 파일 이름 {name!r}이 구분자 없는 이름 하나가 아니다(보관 폴더 밖을 가리킬 수 있어 읽지 않는다).")
+    if name != name.rstrip(" .") or name.split(".")[0].upper() in results._RESERVED_NAMES:
+        # CON, NUL, LPT1 같은 Windows 장치 이름은 확장자가 붙어도 장치로 열려 읽기가 멈춘다(X11-03). lib_results.access_result와 같은 규칙
+        raise LegacyCellsError(f"색인의 파일 이름 {name!r}이 Windows 예약 장치 이름이거나 끝에 공백이나 점이 있다. 읽지 않는다.")
     base = Path(root).resolve()
     target = (Path(root) / name).resolve()
     if target.parent != base:

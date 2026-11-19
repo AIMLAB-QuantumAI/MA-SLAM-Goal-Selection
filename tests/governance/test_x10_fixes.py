@@ -463,3 +463,48 @@ def test_viewer_part_titles_carry_no_em_dash_from_original_headings(tmp_path):
     viewer = next(c["source"] for c in out.cells if c["id"].startswith("view-0"))
     assert dash not in viewer and dash not in "".join(c["source"] for c in out.cells if c["cell_type"] == "markdown" and "legacy_original_text" not in c["tags"])
     assert any(dash in c["source"] for c in out.cells if c["cell_type"] == "markdown" and "legacy_original_text" in c["tags"])      # 원문 마크다운은 그대로 둔다
+
+
+# ================================================================================================ 독립 감사 X11의 경미 결함 3건
+def test_gate_check_also_works_when_the_cell_runs_with_store_history_false_x11_01(shell):
+    """변환기가 셀 입력을 적어 두므로 store_history=False로 실행해도 어긋난 표지 줄을 잡는다(옛 코드는 이 확인을 건너뛰어 원본 코드가 실행됐다)."""
+    assert run(shell, llc.control_cell_source(2, "Gen.2.1"), history=True) is None
+    good = legacy("body_ran = 1\n")
+    drifted = good.replace(guard.legacy_marker(2), "#  ----- 원본 코드 시작: Generation 2 -----")
+    assert run(shell, good, history=False) is None and "body_ran" not in shell.user_ns
+    err = run(shell, drifted, history=False)
+    assert isinstance(err, guard.LegacyGuardMissing) and "body_ran" not in shell.user_ns
+    shell.user_ns.update(RUN_GEN2_SECTION=True, GEN2_UNLOCKED=True, GEN2_CONFIRM="Gen.2.1 실행 확인")
+    assert run(shell, good, history=False) is None and shell.user_ns["body_ran"] == 1               # 맞는 셀은 풀리면 원본처럼 실행된다
+    shell.user_ns.pop("body_ran")
+    assert isinstance(run(shell, drifted, history=False), guard.LegacyGuardMissing) and "body_ran" not in shell.user_ns
+
+
+def test_recorded_input_wins_over_the_history_x11_01():
+    sh = FakeShell(["", "이 기록은 이 셀의 것이 아니다"])
+    sh._legacy_gate_last_input = legacy("x = 1\n")
+    assert guard.current_cell_input(sh) == sh._legacy_gate_last_input
+
+
+def test_marker_generation_must_match_the_generation_of_the_prologue_x11_02(shell):
+    """표지 줄만 다른 세대로 고치면 변환기가 다른 세대의 스위치를 본다. 앞머리와 세대가 다르면 멈춘다(옛 코드는 통과해 원본 코드가 풀렸다)."""
+    good2 = legacy("body_ran = 1\n", generation=2, revision="Gen.2.1")
+    forged = good2.replace(guard.legacy_marker(2), guard.legacy_marker(1))
+    assert forged != good2
+    with pytest.raises(guard.LegacyGuardMissing, match="세대"):
+        guard.require_legacy_gate(FakeShell(["", forged]))
+    guard.require_legacy_gate(FakeShell(["", good2]))
+    guard.require_legacy_gate(FakeShell(["", legacy("x = 1\n", generation=1, revision="Gen.1.2")]))
+    # real shell: Generation 1 switch is on, Generation 2 is off and locked; the forged cell must not run
+    assert run(shell, llc.control_cell_source(1, "Gen.1.2"), history=True) is None
+    assert run(shell, llc.control_cell_source(2, "Gen.2.1"), history=True) is None
+    shell.user_ns.update(RUN_GEN1_SECTION=True, GEN1_UNLOCKED=True, GEN1_CONFIRM="Gen.1.2 실행 확인")
+    err = run(shell, forged, history=True)
+    assert isinstance(err, guard.LegacyGuardMissing) and "body_ran" not in shell.user_ns
+
+
+@pytest.mark.parametrize("bad", ["CON", "nul", "AUX.txt", "lpt1.log", "com3.png", "cell_001_0.png.", "cell_001_0.png "])
+def test_viewer_refuses_windows_device_names_in_the_index_x11_03(tmp_path, bad):
+    with pytest.raises(llc.LegacyCellsError):
+        llc.stored_file_path(tmp_path, bad)
+    assert llc.stored_file_path(tmp_path, "cell_001_0.png").parent == tmp_path.resolve()

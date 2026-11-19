@@ -62,6 +62,9 @@ def legacy_marker(generation: int) -> str:
     return f"# ----- 원본 코드 시작: Generation {generation} -----"
 
 
+_HEAD_GEN_RE = re.compile(r"(?:\bRUN_GEN|\bGEN)([1-9][0-9]*)_(?:SECTION|UNLOCKED|CONFIRM)\b|\bGen\.([1-9][0-9]*)\.[0-9]+")
+
+
 def _current_shell():
     try:
         from IPython import get_ipython
@@ -71,7 +74,16 @@ def _current_shell():
 
 
 def legacy_gate_transformer(lines: List[str]) -> List[str]:
-    """IPython 입력 변환기: 표지 줄 아래를 스위치가 꺼진 동안 빈 줄로 바꾼다(줄 수는 그대로여서 줄 번호가 맞는다)."""
+    """IPython 입력 변환기: 표지 줄 아래를 스위치가 꺼진 동안 빈 줄로 바꾼다(줄 수는 그대로여서 줄 번호가 맞는다).
+
+    바꾸기 전에 이 셀의 원본 입력을 셸에 적어 둔다(``_legacy_gate_last_input``). 앞머리의 ``require_legacy_gate()``가 표지 줄 확인에 쓴다.
+    입력 기록 ``_ih``는 ``store_history=False``로 실행하면 이 셀의 것이 아니지만 변환기는 모든 실행에서 돌기 때문이다(X11-01)."""
+    shell = _current_shell()
+    if shell is not None:
+        try:
+            shell._legacy_gate_last_input = "".join(lines)
+        except Exception:                                  # pragma: no cover - 속성을 못 쓰는 셸이면 기록 없이 ``_ih``로 돌아간다
+            pass
     for i, line in enumerate(lines):
         m = LEGACY_MARKER_RE.match(line.rstrip("\r\n"))
         if not m:
@@ -105,10 +117,14 @@ def has_legacy_gate(shell=None) -> bool:
 
 
 def current_cell_input(shell=None) -> Optional[str]:
-    """지금 실행 중인 셀의 입력 글(IPython 입력 기록 ``_ih``의 마지막 항목). 얻지 못하면 None.
+    """지금 실행 중인 셀의 입력 글. 얻지 못하면 None.
 
-    ``store_history=False``로 실행했거나 IPython이 아닌 환경이면 ``_ih``가 이 셀의 입력이 아니다. 그 판단은 부르는 쪽(``require_legacy_gate``)이 한다."""
+    먼저 실행 게이트(입력 변환기)가 이 셀을 실행하기 직전에 적어 둔 입력(``_legacy_gate_last_input``, ``store_history=False``여도 있다)을 쓰고,
+    없으면 IPython 입력 기록 ``_ih``의 마지막 항목을 쓴다. 그 항목이 이 셀의 것인지는 부르는 쪽(``require_legacy_gate``)이 ``require_legacy_gate(``가 있는지로 판단한다."""
     shell = shell if shell is not None else _current_shell()
+    recorded = getattr(shell, "_legacy_gate_last_input", None)
+    if isinstance(recorded, str):
+        return recorded
     ns = getattr(shell, "user_ns", None)
     if not isinstance(ns, dict):
         return None
@@ -130,9 +146,20 @@ def require_legacy_gate(shell=None) -> None:
         raise LegacyGuardMissing("실행 게이트가 없다. 이 절의 첫 셀(절 제어 셀)을 먼저 실행한다. 게이트 없이는 원본 코드를 실행하지 않는다.")
     text = current_cell_input(shell)
     if text is not None and "require_legacy_gate(" in text:
-        if not any(LEGACY_MARKER_RE.match(line) for line in text.splitlines()):
+        lines = text.splitlines()
+        marked = [(i, LEGACY_MARKER_RE.match(line)) for i, line in enumerate(lines)]
+        marked = [(i, m) for i, m in marked if m]
+        if not marked:
             raise LegacyGuardMissing("이 셀에 표지 줄('# ----- 원본 코드 시작: Generation <N> -----')이 정확히 없다. 표지 줄이 어긋나면 실행 게이트가 원본 코드를 "
                                      "막지 못하므로 멈춘다. 표지 줄을 원래대로 되돌리거나 절을 다시 조립한다.")
+        # 표지 줄의 세대 번호가 앞머리가 말하는 세대와 다르면 변환기는 다른 세대의 스위치를 본다(X11-02)
+        at, marker = marked[0]
+        gen = int(marker.group(1))
+        head = "\n".join(lines[:at])
+        said = {int(m.group(1) or m.group(2)) for m in _HEAD_GEN_RE.finditer(head)}
+        if said - {gen}:
+            raise LegacyGuardMissing(f"표지 줄의 세대(Generation {gen})가 이 셀 앞머리가 말하는 세대({sorted(said)})와 다르다. 변환기가 다른 세대의 스위치를 보게 되므로 "
+                                     "멈춘다. 표지 줄을 원래대로 되돌리거나 절을 다시 조립한다.")
 
 
 def split_legacy_cell(source: str, generation: Optional[int] = None):

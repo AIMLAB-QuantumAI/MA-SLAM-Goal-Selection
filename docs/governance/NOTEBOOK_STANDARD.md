@@ -11,7 +11,7 @@
   + Generation 3 절(옛 10). 각 세대 절의 셀은 `scripts/gen<N>/cells_<역할>.py`가 내고, 조립기 `scripts/assembly/`가 합친다.
 - 역할 노트북은 조립 산출물이다. 손으로 고치지 않고 `cells_<역할>.py`를 고친 뒤 다시 조립한다.
   조립: `python scripts/assembly/build_role_notebooks.py --role all`(결정적, 같은 입력이면 바이트까지 같음), 확인: `--check`(쓰지 않고 같은지만, 다르면 종료 코드 1).
-  Generation 3 절은 Gen.3.3에서 조립했다(`00_setup`, `01_train`, `04_benchmark`, `05_mockup`). Generation 2, 1 절은 각자의 조립 개정에서 같은 조립기에 더한다.
+  Generation 3 절은 Gen.3.3에서, Generation 2 절은 Gen.2.1에서, Generation 1 절은 Gen.1.2에서 같은 조립기로 조립했다. 여섯 역할 노트북 `00_setup` ~ `05_mockup`이 모두 있고 절 순서는 Generation 3, 2, 1이다.
   결과 접근은 `scripts/governance/lib_results.py`의 `access_result`(`RESULTS_SCHEMA.md` 7절): 상대 경로, 있으면 읽고, 없으면 스위치가 켜졌을 때만 생성, 저장 후 읽기.
 
 ## 2. 헤더 셀(N2)
@@ -80,6 +80,7 @@ else:
 게이트가 없으면 앞머리의 `require_legacy_gate()`가 원본 코드보다 먼저 `LegacyGuardMissing`으로 멈춘다. 풀려면 제어 셀에서 `GEN<N>_UNLOCKED = True`, `RUN_GEN<N>_SECTION = True`로
 바꾸고 세대별 확인 문구 변수(`GEN2_CONFIRM`, `GEN1_CONFIRM`. 표준 셀은 `LEGACY_CONFIRM`)에 `"<개정> 실행 확인"`을 적는다(문구 앞뒤 공백은 무시한다). 한 노트북의 두 동결 절이 서로의 문구를 지우지 않도록 변수가 세대마다 다르다.
 원본 코드 셀 앞머리의 `require_legacy_gate()`는 현재 셀의 입력에 정확한 표지 줄이 있는지도 확인하고(P0-1), 린터 N7은 `require_legacy_gate(`가 있는 셀이 정확한 표지 줄과 그 세대의 스위치를 갖는지 본다.
+표지 줄 확인은 변환기가 셀 입력을 셸에 적어 두는 방식이라 `store_history=False`로 실행해도 동작하고(X11-01), 표지 줄의 세대 번호가 앞머리가 말하는 세대와 다르면 멈춘다(X11-02).
 게이트의 한계(독립 감사 X10): `exec`, `%run`, 스크립트로 내보낸 뒤 실행하는 의도적 우회는 막지 못하고, 표지 줄을 문자 그대로 담은 일반 셀은 그 줄 아래가 지워진다. 한 커널은 세대 절들이 이름 공간을 공유하므로 한 번에 한 세대만 실행하고
 다른 세대를 실행하려면 커널을 다시 시작한다. 구현은 `scripts/governance/lib_legacy_cells.py`와 `lib_notebook_guard.py`다. (지시서가 쓰려던
 `IPython.core.error.StopExecution`은 이 환경의 IPython 9.18.1에 없고, 사용자 정의 예외로 끝낸 셀은 실제 커널에서 오류 출력이 되어 게이트 방식으로 바꿨다.)

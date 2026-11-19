@@ -21,6 +21,12 @@
 같고(``nbcheck:light``, ``nbcheck:heavy``, ``nbcheck:skip``), 셀 id가 겹치면 실패한다. 노트북을 둘 이상 주면 한 노트북씩 차례로
 자식 프로세스를 하나만 띄워 점검하고, 보고는 ``{"ok", "reports": [...]}``로 묶는다(노트북 하나면 예전 형식 그대로다).
 
+동결 세대 절(Generation 2 등)의 원본 코드 셀은 표지 줄(``# ----- 원본 코드 시작: Generation N -----``)이 있는 셀이다. 자식 프로세스는
+이런 셀이 있으면 진짜 IPython 셸(``InteractiveShell``, 커널 아님)을 하나 만들고(``IPYTHONDIR``는 임시 폴더) 모든 셀을 그 셸의 이름 공간에서 실행한다.
+표지가 있는 셀은 ``shell.run_cell``로 실행해서 절 제어 셀이 건 실행 게이트(입력 변환기)가 실제로 원본 코드를 빈 줄로 바꾸는지 본다
+(스위치가 꺼진 잠금 상태에서 오류 없이 끝나야 한다). 또 셀마다 **잠금 확인**을 한다: 앞머리(표지 줄까지)만 따로 스위치를 켠 채 실행해
+``LegacyLocked``가 나는지 본다(원본 코드는 이 확인에서도 실행하지 않는다). 둘 중 하나라도 어긋나면 그 셀은 실패다.
+
 종료 코드: 0 = 실패 없음, 1 = 컴파일 실패, 실행 오류, 시간 초과, 셀 id 중복 중 하나라도 있음, 2 = 사용 오류.
 """
 from __future__ import annotations
@@ -41,6 +47,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 SWITCH_RE = re.compile(r"^(RUN|SAVE|START|WATCH|RERUN|SHOW_HELDOUT)_[A-Z0-9_]+$")
+#: 동결 세대 절의 원본 코드 셀 표지 줄(``lib_notebook_guard.legacy_marker``와 같은 형식)
+LEGACY_MARKER_RE = re.compile(r"^# ----- 원본 코드 시작: Generation ([1-9][0-9]*) -----[ \t]*$", re.M)
 TAG_LIGHT, TAG_HEAVY, TAG_SKIP = "nbcheck:light", "nbcheck:heavy", "nbcheck:skip"
 MARK = "@@NBCHECK@@ "
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -78,7 +86,12 @@ def code_cells(nb: Dict[str, Any]) -> List[Dict[str, Any]]:
         src = cell.get("source", "")
         src = "".join(src) if isinstance(src, list) else src
         tags = list(cell.get("metadata", {}).get("tags", []))
-        out.append({"index": i, "id": cell.get("id"), "source": src, "tags": tags})
+        row = {"index": i, "id": cell.get("id"), "source": src, "tags": tags}
+        m = LEGACY_MARKER_RE.search(src)
+        if m:                                           # 동결 세대 절의 원본 코드 셀: 앞머리(표지 줄까지)만 따로 잠금 확인에 쓴다
+            row["gated"] = int(m.group(1))
+            row["prologue"] = src[:m.end()] + "\n"
+        out.append(row)
     return out
 
 
@@ -104,14 +117,47 @@ def child_main() -> int:
     payload = json.loads(sys.stdin.read())
     proto = sys.stdout
     ns: Dict[str, Any] = {"__name__": "__main__"}
+    shell = None
+    if any(c.get("gated") for c in payload["cells"]):
+        # 동결 세대 절의 원본 코드 셀이 있다: 진짜 IPython 셸(커널 아님)의 이름 공간에서 모든 셀을 실행한다. 절 제어 셀이 거는 실행 게이트(입력 변환기)가
+        # 셸에 걸려야 표지 줄 아래 원본 코드가 스위치가 꺼진 동안 실행되지 않는다. 셸 기록은 쓰지 않는다(store_history=False, IPYTHONDIR은 임시 폴더).
+        from IPython.core.interactiveshell import InteractiveShell
+        shell = InteractiveShell.instance()
+        ns = shell.user_ns
+        ns["__name__"] = "__main__"
     for cell in payload["cells"]:
         buf = io.StringIO()
         t0 = time.perf_counter()
-        status, error, changed = "ok", None, []
+        status, error, changed, probe = "ok", None, [], None
         try:
-            tree, changed = force_switches_off(cell["source"])
-            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
-                exec(compile(tree, f"<cell {cell['index']}>", "exec"), ns)
+            if shell is not None and cell.get("gated"):
+                with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                    res = shell.run_cell(cell["source"], store_history=False)
+                err = res.error_before_exec or res.error_in_exec
+                if err is not None:
+                    status, error = "error", f"{type(err).__name__}: {err}"
+                else:
+                    # 잠금 확인: 앞머리만(원본 코드 없이) 스위치를 켠 채 실행하면 LegacyLocked가 나야 한다
+                    key = f"RUN_GEN{int(cell['gated'])}_SECTION"
+                    missing = object()
+                    before = ns.get(key, missing)
+                    ns[key] = True
+                    try:
+                        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                            pres = shell.run_cell(cell["prologue"], store_history=False)
+                    finally:
+                        if before is missing:
+                            ns.pop(key, None)
+                        else:
+                            ns[key] = before
+                    perr = pres.error_before_exec or pres.error_in_exec
+                    probe = type(perr).__name__ if perr is not None else None
+                    if probe != "LegacyLocked":
+                        status, error = "error", f"lock probe: {key}를 켠 앞머리가 LegacyLocked를 내지 않았다({probe})"
+            else:
+                tree, changed = force_switches_off(cell["source"])
+                with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                    exec(compile(tree, f"<cell {cell['index']}>", "exec"), ns)
             on = [k for k in ns if SWITCH_RE.match(k) and ns[k] is not False]
             if on:
                 status, error = "error", f"switches not False after cell: {on}"
@@ -124,7 +170,7 @@ def child_main() -> int:
                 sys.modules["matplotlib.pyplot"].close("all")
         out = buf.getvalue()
         proto.write(MARK + json.dumps({"index": cell["index"], "status": status, "seconds": time.perf_counter() - t0,
-                                       "error": error, "forced_switches": changed,
+                                       "error": error, "forced_switches": changed, "lock_probe": probe,
                                        "stdout_tail": out[-600:]}, ensure_ascii=False) + "\n")
         proto.flush()
     return 0
@@ -141,7 +187,7 @@ def _reader(stream, q: "queue.Queue") -> None:
 def run_cells(notebook: Path, cells: List[Dict[str, Any]], timeout: float, cwd: Path) -> List[Dict[str, Any]]:
     scratch = Path(tempfile.mkdtemp(prefix="nbcheck_"))
     env = dict(os.environ, MPLBACKEND="Agg", PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8",
-               NUMBA_CACHE_DIR=str(scratch / "numba_cache"), MA_SLAM_GEN3_OUT=str(scratch / "out"),
+               NUMBA_CACHE_DIR=str(scratch / "numba_cache"), MA_SLAM_GEN3_OUT=str(scratch / "out"), IPYTHONDIR=str(scratch / "ipython"),
                NUMBA_NUM_THREADS=os.environ.get("NUMBA_NUM_THREADS", "1"),
                OMP_NUM_THREADS=os.environ.get("OMP_NUM_THREADS", "1"))
     results: List[Dict[str, Any]] = []
@@ -230,6 +276,9 @@ def _print(report: Dict[str, Any]) -> None:
     p(f"static compile: {len(report['compile']) - len(bad)}/{len(report['compile'])} ok")
     for r in bad:
         p(f"  compile FAIL cell {r['index']}: {r['error']}")
+    probed = [r for r in report["executed"] if r.get("lock_probe") is not None]
+    if probed:
+        p(f"legacy cells (lock probe): {sum(r['lock_probe'] == 'LegacyLocked' for r in probed)}/{len(probed)} raised LegacyLocked with the switch on")
     for r in report["executed"]:
         extra = f" forced_off={r['forced_switches']}" if r.get("forced_switches") else ""
         p(f"  cell {r['index']:>3}  {r['status']:<8} {r['seconds']:7.2f}s{extra}")

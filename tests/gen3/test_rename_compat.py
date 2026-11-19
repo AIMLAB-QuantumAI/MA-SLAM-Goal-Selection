@@ -6,6 +6,7 @@ names that are stored in result files, manifests and checkpoints (gen2_*_v1, inf
 """
 import os
 import pickle
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -136,5 +137,10 @@ def test_source_identity_lists_only_files_that_exist_under_the_new_names():
 @pytest.mark.parametrize("rel", ["sim2d_gen3", "scripts/gen3", "tests/gen3", "sim2d_gen2/__init__.py"])
 def test_new_folders_exist_and_old_folders_hold_only_the_compat_package(rel):
     assert (ROOT / rel).exists()
-    assert not (ROOT / "scripts" / "gen2").exists() and not (ROOT / "tests" / "gen2").exists()
+    assert not (ROOT / "tests" / "gen2").exists()
+    # Gen.2.1: scripts/gen2/ is the home of the Generation 2 section modules of the role notebooks (cells_<role>.py), the real
+    # Generation 2. What must not be left there is any Generation 3 file under the old code name (the Gen.3.1 rename moved them).
+    old_scripts = ROOT / "scripts" / "gen2"
+    left = [] if not old_scripts.exists() else sorted(p.name for p in old_scripts.iterdir() if p.name != "__pycache__")
+    assert all(re.fullmatch(r"cells_(setup|train|visualize|aux|benchmark|mockup)\.py", n) for n in left), left
     assert sorted(p.name for p in (ROOT / "sim2d_gen2").iterdir() if p.suffix == ".py") == ["__init__.py"]

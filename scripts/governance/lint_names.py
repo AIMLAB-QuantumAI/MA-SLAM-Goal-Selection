@@ -33,7 +33,8 @@ T_RULES = [
     ("T1", "error", re.compile(r"(?<![\w./-])g[123](?![\w/.-])"), "g1/g2/g3 대신 Generation N(공식) 또는 Gen N(구어)."),
     ("T2", "error", re.compile(r"구세대|신세대"), "구세대/신세대 대신 Generation 1·2·3. 역사적 별칭은 레지스트리 aliases에만."),
 ]
-GEN2_BARE = re.compile(r"(?<![\w./`-])gen2(?![\w/.-])")
+# gen2: is the policy prefix that is stored in result rows (a recorded format name), not a name of a generation.
+GEN2_BARE = re.compile(r"(?<![\w./`-])gen2(?![\w/.:-])")
 GEN_DOT = re.compile(r"\bGen\.[0-9][0-9.]*")
 GEN_GLUED = re.compile(r"\bGen([0-9]+)(?![0-9A-Za-z_.])")
 REV_OK = re.compile(r"^Gen\.[1-9][0-9]*\.(?:0|[1-9][0-9]*)$")

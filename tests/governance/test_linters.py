@@ -13,12 +13,12 @@ def path_rules(synth, *paths):
 
 
 def test_P1_P5_script_names(synth):
-    assert path_rules(synth, "scripts/gen3/train_frontier.py", "scripts/gen3/cells_benchmark.py",
-                      "scripts/gen3/build_mockup.py", "scripts/gen3/lib_link.py", "scripts/gen3/__init__.py") == []
-    assert ("P1", "error") in path_rules(synth, "scripts/gen3/frontier_train.py")
-    assert ("P5", "error") in path_rules(synth, "scripts/gen3/train_frontier_v2.py")
-    assert ("P5", "error") in path_rules(synth, "scripts/gen3/train_frontier_gen3.py")
-    assert ("P1", "error") in path_rules(synth, "scripts/gen3/cells_unknown.py")
+    assert path_rules(synth, "scripts/gen4/train_frontier.py", "scripts/gen4/cells_benchmark.py",
+                      "scripts/gen4/build_mockup.py", "scripts/gen4/lib_link.py", "scripts/gen4/__init__.py") == []
+    assert ("P1", "error") in path_rules(synth, "scripts/gen4/frontier_train.py")
+    assert ("P5", "error") in path_rules(synth, "scripts/gen4/train_frontier_v2.py")
+    assert ("P5", "error") in path_rules(synth, "scripts/gen4/train_frontier_gen3.py")
+    assert ("P1", "error") in path_rules(synth, "scripts/gen4/cells_unknown.py")
 
 
 def test_P2_new_flat_script_forbidden_but_existing_exempt(synth):
@@ -36,9 +36,9 @@ def test_P3_notebook_names(synth):
 def test_P4_P6_dirs_and_tests(synth):
     assert ("P4", "warning") in path_rules(synth, "scripts/misc/train_x.py")
     assert path_rules(synth, "scripts/governance/check_x.py") == []
-    assert path_rules(synth, "tests/gen3/test_link.py", "tests/gen3/conftest.py") == []
-    assert ("P6", "error") in path_rules(synth, "tests/gen3/helper.py")
-    assert path_rules(synth, "scripts/gen2/build_notebook_10.py") == []               # 코드명 gen2 전환 예외
+    assert path_rules(synth, "tests/gen4/test_link.py", "tests/gen4/conftest.py") == []
+    assert ("P6", "error") in path_rules(synth, "tests/gen4/helper.py")
+    assert path_rules(synth, "scripts/gen3/build_notebook_10.py", "tests/gen3/helper.py") == []   # Generation 3 전환 예외(파일 이름 정리 전)
 
 
 # ---------------------------------------------------------------------------------------------- 이름(문장)
@@ -63,6 +63,7 @@ def test_T1_T2_forbidden_terms(synth):
 
 def test_T3_bare_gen2_and_T4_revision_format(synth):
     assert ("T3", "warning") in text_rules(synth, "gen2 환경에서 학습")
+    assert ("T3", "warning") not in text_rules(synth, "정책은 gen2:<체크포인트> 접두사로 적는다")
     assert ("T4", "error") in text_rules(synth, "개정 Gen.3 진행")
     assert ("T4", "error") in text_rules(synth, "개정 Gen.03.1 진행")
     assert ("T4", "warning") in text_rules(synth, "Gen3 결과")

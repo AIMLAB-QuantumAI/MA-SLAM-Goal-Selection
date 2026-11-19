@@ -30,9 +30,12 @@
       "paths": [
         "scripts/gen2/**",
         "tests/gen2/**",
+        "scripts/gen3/**",
+        "tests/gen3/**",
+        "sim2d_gen3/**",
         "sim2d_gen2/**"
       ],
-      "reason": "코드명 gen2(= Generation 3)의 기존 파일. 이름 변경은 Gen.3.1 개정(RENAME_PLAN_gen2_to_gen3.md)"
+      "reason": "Generation 3의 기존 파일. 디렉터리 이름은 Gen.3.1에서 gen3로 바꿨고 파일 이름의 역할 접두사 정리는 역할 노트북 조립 개정에서 한다. sim2d_gen2/는 호환 안내 패키지"
     },
     {
       "paths": [

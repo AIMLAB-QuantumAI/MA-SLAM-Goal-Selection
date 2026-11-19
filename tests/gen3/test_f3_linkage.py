@@ -228,7 +228,7 @@ def test_slim_row_keeps_run_manifest_and_integrity_warns_between_models(tmp_path
 
 # ---------------------------------------------------------------------------------------------- 노트북 생성기
 def _cells(n):
-    path = next((ROOT / "notebooks").glob(f"{n}_*.ipynb"))
+    path = next((ROOT / "notebooks" / "backup").glob(f"{n}_*.ipynb"))
     nb = json.loads(path.read_text(encoding="utf-8"))
     return {c["id"]: "".join(c["source"]) for c in nb["cells"]}
 

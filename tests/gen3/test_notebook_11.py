@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-NB = ROOT / "notebooks" / "11_gen2_train.ipynb"
+NB = ROOT / "notebooks" / "backup" / "11_gen2_train.ipynb"
 BUILDER = ROOT / "scripts" / "gen3" / "build_notebook_11.py"
 CHECKER = ROOT / "scripts" / "gen3" / "check_notebook_cells.py"
 SWITCH = re.compile(r"^(RUN|SAVE|START|WATCH|RERUN|SHOW_HELDOUT)_[A-Z0-9_]+$")

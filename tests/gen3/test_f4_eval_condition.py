@@ -357,12 +357,12 @@ def test_run_playback_hands_switch_to_policy_setup(monkeypatch, tmp_path):
 
 
 def test_generated_notebook12_has_switch_wired():
-    path = next((ROOT / "notebooks").glob("12_*.ipynb"))
+    path = next((ROOT / "notebooks" / "backup").glob("12_*.ipynb"))
     nb = json.loads(path.read_text(encoding="utf-8"))
     cells = {c["id"]: "".join(c["source"]) for c in nb["cells"]}
     assert "ALLOW_MANIFEST_MISMATCH = False" in cells["nb12-vars"]
     assert cells["nb12-playback-run"].count("allow_manifest_mismatch=ALLOW_MANIFEST_MISMATCH") == 2
     assert "ALLOW_MANIFEST_MISMATCH" in "\n".join(v for k, v in cells.items() if k.startswith("nb12-") and "md" not in k)
     src13 = "\n".join("".join(c["source"]) for c in json.loads(
-        next((ROOT / "notebooks").glob("13_*.ipynb")).read_text(encoding="utf-8"))["cells"])
+        next((ROOT / "notebooks" / "backup").glob("13_*.ipynb")).read_text(encoding="utf-8"))["cells"])
     assert "eval_condition_sha256" in src13

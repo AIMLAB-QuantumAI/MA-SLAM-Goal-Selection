@@ -22,7 +22,7 @@ if str(HERE) not in sys.path:
     sys.path.append(str(HERE))
 import cells_setup as section  # noqa: E402  (절 모듈 scripts/gen3/cells_setup.py: 설정(실험 설계) 절의 셀 정의)
 
-DEFAULT_OUT = ROOT / "notebooks" / "10_gen2_experiment_design.ipynb"
+DEFAULT_OUT = ROOT / "notebooks" / "backup" / "10_gen2_experiment_design.ipynb"
 
 KERNELSPEC = {"display_name": "MA-SLAM 2D (env_2dsimul)", "language": "python", "name": "env_2dsimul"}
 LANGUAGE_INFO = {"codemirror_mode": {"name": "ipython", "version": 3}, "file_extension": ".py",

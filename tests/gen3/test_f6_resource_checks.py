@@ -211,7 +211,7 @@ def test_train_commit_estimate_real_scale_and_smoke():
 
 
 def test_notebook11_defaults_and_plan_column():
-    nb = json.loads((ROOT / "notebooks" / "11_gen2_train.ipynb").read_text(encoding="utf-8"))
+    nb = json.loads((ROOT / "notebooks" / "backup" / "11_gen2_train.ipynb").read_text(encoding="utf-8"))
     cells = {c["id"]: "".join(c["source"]) for c in nb["cells"]}
     consts = {}
     for node in ast.walk(ast.parse(cells["nb11-vars"])):
@@ -230,7 +230,7 @@ def test_notebook11_defaults_and_plan_column():
 
 
 def test_notebook13_eval_check_uses_common_function_with_eval_purpose():
-    nb = json.loads((ROOT / "notebooks" / "13_gen2_benchmark.ipynb").read_text(encoding="utf-8"))
+    nb = json.loads((ROOT / "notebooks" / "backup" / "13_gen2_benchmark.ipynb").read_text(encoding="utf-8"))
     cells = {c["id"]: "".join(c["source"]) for c in nb["cells"]}
     assert "nbt.preflight(" in cells["nb13-start-check"] and 'purpose="eval"' in cells["nb13-start-check"]
     assert "reserve_gb=COMMIT_RESERVE_GB" in cells["nb13-start-check"]
@@ -342,7 +342,7 @@ def test_playback_preflight_estimate_and_gate(tmp_path, episode):
 
 
 def test_notebook12_run_cell_checks_before_both_modes():
-    nb = json.loads((ROOT / "notebooks" / "12_gen2_simulate.ipynb").read_text(encoding="utf-8"))
+    nb = json.loads((ROOT / "notebooks" / "backup" / "12_gen2_simulate.ipynb").read_text(encoding="utf-8"))
     cells = {c["id"]: "".join(c["source"]) for c in nb["cells"]}
     run = cells["nb12-playback-run"]
     assert run.index("nbs.playback_preflight(") < run.index("nbs.start_job(")

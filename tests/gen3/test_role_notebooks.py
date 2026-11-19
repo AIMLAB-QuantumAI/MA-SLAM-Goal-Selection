@@ -21,6 +21,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 NBDIR = ROOT / "notebooks"
+BACKUP = NBDIR / "backup"          # 옛 노트북 01~13(동결 원본 01~09, 생성본 10~13)은 Gen.1.3, Gen.2.2, Gen.3.5에서 여기로 옮겼다
 ASM = ROOT / "scripts" / "assembly" / "build_role_notebooks.py"
 LINT_NB = ROOT / "scripts" / "governance" / "lint_notebooks.py"
 LINT_NAMES = ROOT / "scripts" / "governance" / "lint_names.py"
@@ -389,7 +390,7 @@ def _significant(source):
 def test_every_legacy_cell_is_present_in_the_role_notebook(nb, role):
     """노트북 10~13의 셀 하나하나가 역할 노트북에 같은 코드로 있다(대응표). 제목·실행 환경 머리 셀만 공통 절과 세대 도구 셀로 나뉜다."""
     n = ROLES[role][2]
-    legacy = load(NBDIR / ROLES[role][1])
+    legacy = load(BACKUP / ROLES[role][1])
     rcells = {c["id"]: c for c in nb["cells"]}
     only_legacy = {f"nb{n}-title", f"nb{n}-sec1", f"nb{n}-env"}
     mapping = {}
@@ -423,7 +424,7 @@ def test_legacy_notebooks_changed_only_in_header_comments():
                         "nb12-playback-run"}
     changed = set()
     for _role, (_name, legacy_name, n) in ROLES.items():
-        cur = load(NBDIR / legacy_name)
+        cur = load(BACKUP / legacy_name)
         for c in cur["cells"]:
             if c["cell_type"] == "code":
                 lines = [ln for ln in src(c).splitlines() if ln.strip()]
@@ -438,7 +439,7 @@ GEN_PARAMS = [pytest.param(2, id="gen2"), pytest.param(1, id="gen1")]
 
 
 def load_originals(g):
-    return {k: load(NBDIR / v) for k, v in GENS[g]["originals"].items()}
+    return {k: load(BACKUP / v) for k, v in GENS[g]["originals"].items()}
 
 
 @pytest.fixture(scope="module")
@@ -529,7 +530,7 @@ sys.path.insert(0, sys.argv[1])
 from scripts.governance import lib_legacy_cells as llc
 out = {}
 for key, name, ranges in json.loads(sys.argv[2]):
-    nb = json.load(open(sys.argv[1] + "/notebooks/" + name, encoding="utf-8"))
+    nb = json.load(open(sys.argv[1] + "/notebooks/backup/" + name, encoding="utf-8"))
     cells = [{"index": i, "cell_type": c["cell_type"], "source": "".join(c["source"]) if isinstance(c["source"], list) else c["source"]} for i, c in enumerate(nb["cells"])]
     idx = [i for a, b in ranges for i in range(a, b + 1)]
     rep = llc.analyze_prerequisites(cells, idx)
@@ -611,7 +612,7 @@ def test_viewer_cells_one_per_origin_with_relative_paths_and_pinned_hashes(g, ro
             key = re.search(r"view-(\d\d)-", c["id"]).group(1)
             rel = re.search(r'^VIEW_SOURCE = "(.+)"$', s, re.M).group(1)
             sha = re.search(r'^VIEW_SOURCE_SHA256 = "([0-9a-f]{64})"$', s, re.M).group(1)
-            assert rel == f"notebooks/{GENS[g]['originals'][key]}" and reg[rel] == sha            # 레지스트리 동결 해시와 같다
+            assert rel == f"notebooks/backup/{GENS[g]['originals'][key]}" and reg[rel] == sha            # 레지스트리 동결 해시와 같다
             assert hashlib.sha256((ROOT / rel).read_bytes().replace(b"\r\n", b"\n")).hexdigest() == sha      # 디스크의 원본과 같다
             assert re.search(r'^VIEW_REL = "(.+)"$', s, re.M).group(1) == f"outputs/gen{g}/{RESULT_FOLDER[role]}/legacy_{Path(rel).stem}/"
             ranges = GENS[g]["parts"][role][key]
@@ -636,8 +637,8 @@ def test_viewer_cells_one_per_origin_with_relative_paths_and_pinned_hashes(g, ro
 def test_original_notebooks_are_byte_identical_to_the_frozen_hashes(g):
     reg = json.loads(REGISTRY.read_text(encoding="utf-8"))["owners"][f"gen{g}"]["frozen_manifest"]["files"]
     for name in GENS[g]["originals"].values():
-        data = (NBDIR / name).read_bytes().replace(b"\r\n", b"\n")
-        assert hashlib.sha256(data).hexdigest() == reg[f"notebooks/{name}"], name
+        data = (BACKUP / name).read_bytes().replace(b"\r\n", b"\n")
+        assert hashlib.sha256(data).hexdigest() == reg[f"notebooks/backup/{name}"], name
 
 
 @pytest.mark.parametrize("g", GEN_PARAMS)
@@ -733,9 +734,9 @@ def test_generation_modules_hold_only_section_modules_and_pin_the_registry_hashe
         for role in GENS[g]["roles"]:
             text = (ROOT / "scripts" / f"gen{g}" / f"cells_{role}.py").read_text(encoding="utf-8")
             pins = re.findall(r'llc\.OriginalPin\("(\d\d)", "(notebooks/[^"]+)", "([0-9a-f]{64})"\)', text)
-            assert pins and all(reg[rel] == sha and rel == f"notebooks/{GENS[g]['originals'][key]}" for key, rel, sha in pins), (g, role)
+            assert pins and all(reg[rel] == sha and rel == f"notebooks/backup/{GENS[g]['originals'][key]}" for key, rel, sha in pins), (g, role)
             assert "llc.registry_revision(ROOT, " + f'"gen{g}")' in text and f"generation={g}" in text      # 개정은 레지스트리에서 읽는다
-    assert revision_of("gen1") == "Gen.1.2" and revision_of("gen2") == "Gen.2.1"
+    assert revision_of("gen1") == "Gen.1.3" and revision_of("gen2") == "Gen.2.2"
 
 
 # ---------------------------------------------------------------------------------------------- 보관된 출력(있을 때만): 새로 꺼낸 것과 바이트까지 같다
@@ -956,7 +957,7 @@ def test_checker_roles_flag_checks_all_role_notebooks_statically():
 
 
 def test_checker_single_notebook_keeps_the_old_report_format():
-    r = run([CHECKER, str(NBDIR / "13_gen2_benchmark.ipynb"), "--no-exec", "--json"])
+    r = run([CHECKER, str(BACKUP / "13_gen2_benchmark.ipynb"), "--no-exec", "--json"])
     rep = json.loads(r.stdout)
     assert r.returncode == 0 and rep["ok"] and "reports" not in rep and rep["valid"] and rep["duplicate_ids"] == []
 
@@ -1046,7 +1047,8 @@ LEARN_ROOT_LINE = "LEARN_ROOT = (nbc.output_root(ROOT) / TRAIN_OUT_ROOT).resolve
 @pytest.mark.parametrize("name", TRAIN_ROOT_NOTEBOOKS)
 def test_learner_output_root_default_is_the_same_in_every_notebook(name):
     """학습한 모델을 04, 05가 기본값 그대로 찾으려면 11, 12, 13과 역할 노트북 01, 04, 05의 기본값이 같아야 한다."""
-    text = chr(10).join(src(c) for c in load(NBDIR / name)["cells"] if c["cell_type"] == "code")
+    path = BACKUP / name if name[:2] in ("10", "11", "12", "13") else NBDIR / name
+    text = chr(10).join(src(c) for c in load(path)["cells"] if c["cell_type"] == "code")
     assert re.search(r'^TRAIN_OUT_ROOT = "learn" ', text, re.M), name
     assert LEARN_ROOT_LINE in text, name
 

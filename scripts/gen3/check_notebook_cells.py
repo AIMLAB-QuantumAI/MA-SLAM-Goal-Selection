@@ -12,7 +12,7 @@
 셀 고르기: 코드 셀 메타데이터 ``tags``의 ``nbcheck:light``는 실행, ``nbcheck:heavy``(에피소드를 돌릴 수 있는 셀)는
 ``--include-heavy``일 때만 실행, ``nbcheck:skip``과 태그 없는 셀은 실행하지 않는다(정적 컴파일만).
 
-    python scripts/gen3/check_notebook_cells.py notebooks/10_gen2_experiment_design.ipynb
+    python scripts/gen3/check_notebook_cells.py notebooks/backup/10_gen2_experiment_design.ipynb
     python scripts/gen3/check_notebook_cells.py <노트북> --include-heavy --timeout 120 --json
     python scripts/gen3/check_notebook_cells.py --roles                  # 역할 노트북 notebooks/00~05_*.ipynb 중 있는 것 전부(차례로, 하나씩)
     python scripts/gen3/check_notebook_cells.py notebooks/00_setup.ipynb notebooks/01_train.ipynb   # 노트북 여러 개

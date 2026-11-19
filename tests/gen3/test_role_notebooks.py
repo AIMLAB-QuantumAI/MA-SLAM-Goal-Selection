@@ -1,10 +1,10 @@
-"""역할 노트북 00_setup, 01_train, 03_aux, 04_benchmark, 05_mockup(Generation 3 절과 Generation 2 절을 조립한 산출물)과 조립기 시험.
+"""역할 노트북 00_setup, 01_train, 02_visualize, 03_aux, 04_benchmark, 05_mockup(Generation 3, 2, 1 절을 조립한 산출물)과 조립기 시험.
 
 조립 결정성, ``--check``, 린터 오류 0, 코드 셀 컴파일·스위치 꺼짐·출력 비움·커널, 절 순서와 헤더, 절대 경로 없음, 셀 id 유일,
 노트북 10~13의 셀이 역할 노트북에 빠짐없이 있는지(대응표), 저장된 결과 보기 셀의 빈 폴더와 실제 결과 두 상태, 조립기의 일반성(합성 루트),
 점검 도구의 역할 노트북 확장. 조립기와 점검 도구는 모두 자식 프로세스로 부른다(노트북 파일은 읽기만 한다).
 
-Generation 2 절(Gen.2.1): 동결 원본 노트북 06~09의 셀이 역할 노트북에 대응표대로 들어갔는지를 원본 파일과 직접 대조한다(코드 셀은 앞머리를
+동결 세대 절(Generation 2는 Gen.2.1, Generation 1은 Gen.1.2): 동결 원본 노트북(06~09, 01~05)의 셀이 역할 노트북에 대응표대로 들어갔는지를 원본 파일과 직접 대조한다(코드 셀은 앞머리를
 뺀 나머지가 원본 소스와 바이트까지 같다, 마크다운은 제목 수준만 한 단계 내려갔다, 모든 원본 셀이 정확히 한 번 배정된다, 전제 셀, 잠금 앞머리와
 표지 줄, 스위치 기본값, 문자열로 실은 셀, 보관 폴더 경로). 이 파일은 세대 모듈을 임포트하지 않는다(조립기와 같은 이유로 자식 프로세스로만 부른다).
 """
@@ -38,18 +38,27 @@ ABS_PATH = re.compile(r"[A-Za-z]:\\|[A-Za-z]:/|/Users/")
 HEAD = ("# 이 셀이 하는 일:", "# 바꿔도 되는 값:", "# 실행 시간 대략:")
 ENV = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8", MPLBACKEND="Agg", CUDA_VISIBLE_DEVICES="")
 
-#: Generation 2 절이 있는 역할 노트북(02_visualize는 Generation 2에 해당 절이 없다)
-ALL_ROLES = {"setup": "00_setup.ipynb", "train": "01_train.ipynb", "aux": "03_aux.ipynb", "benchmark": "04_benchmark.ipynb", "mockup": "05_mockup.ipynb"}
+#: 역할 노트북 여섯 개(Gen.1.2에서 02_visualize가 처음 생겼다)
+ALL_ROLES = {"setup": "00_setup.ipynb", "train": "01_train.ipynb", "visualize": "02_visualize.ipynb", "aux": "03_aux.ipynb",
+             "benchmark": "04_benchmark.ipynb", "mockup": "05_mockup.ipynb"}
 ALL_NAMES = sorted(ALL_ROLES.values())
-#: 동결 원본 노트북 06~09(키는 원본 번호)
+#: 동결 세대별 원본 노트북(키는 원본 번호): Generation 2는 06~09, Generation 1은 01~05
 ORIGINALS = {"06": "06_train_external_maps.ipynb", "07": "07_benchmark_models.ipynb", "08": "08_simul_mockup.ipynb", "09": "09_component_task_environments.ipynb"}
-#: 역할별 Generation 2 절의 원본 구간(D4, 끝 포함). 06의 셀 95(부록 A.4 메모)는 부록 A와 함께 benchmark에 둔다.
+G1_ORIGINALS = {"01": "01_train_2d_ippo.ipynb", "02": "02_analyze_visualize.ipynb", "03": "03_launch_isaac_mappo.ipynb", "04": "04_benchmark_models.ipynb",
+                "05": "05_simul_mockup.ipynb"}
+#: 역할별 동결 세대 절의 원본 구간(D4, 끝 포함). Generation 2: 06의 셀 95(부록 A.4 메모)는 부록 A와 함께 benchmark에 둔다.
 G2_PARTS = {"setup": {"06": [(0, 53)]}, "train": {"06": [(54, 77)]}, "aux": {"06": [(84, 94)], "09": [(0, 109)]},
             "benchmark": {"06": [(78, 83), (95, 95)], "07": [(0, 51)]}, "mockup": {"08": [(0, 67)]}}
+G1_PARTS = {"setup": {"01": [(0, 20)]}, "train": {"01": [(21, 38)]}, "visualize": {"02": [(0, 56)]}, "aux": {"03": [(0, 6)]},
+            "benchmark": {"04": [(0, 140)]}, "mockup": {"05": [(0, 52)]}}
 #: 보관 폴더의 역할 폴더 이름(aux는 Windows 예약 장치 이름이라 auxiliary)
-RESULT_FOLDER = {"setup": "setup", "train": "train", "aux": "auxiliary", "benchmark": "benchmark", "mockup": "mockup"}
-#: 정적 분석이 앞쪽 셀에서 정의를 찾지 못한 이름(원본 노트북 안에 정의가 없다): 06 셀 39의 `v_cached`, 06 7~9절 셀의 `ROOT`(역할 노트북의 공통 환경 셀이 정의), `md_table`
-UNRESOLVED_IN_ORIGINALS = {("setup", "06"): ["v_cached"], ("aux", "06"): ["ROOT", "md_table"]}
+RESULT_FOLDER = {"setup": "setup", "train": "train", "visualize": "visualize", "aux": "auxiliary", "benchmark": "benchmark", "mockup": "mockup"}
+#: 정적 분석이 앞쪽 셀에서 정의를 찾지 못한 이름(원본 노트북 안에 정의가 없거나 원본 코드가 정의 여부를 먼저 확인한다):
+#: Generation 2: 06 셀 39의 `v_cached`, 06 7~9절 셀의 `ROOT`(역할 노트북의 공통 환경 셀이 정의), `md_table`. Generation 1: 01 셀 33의 `RUN_NAME`(`'RUN_NAME' in dir()`로 확인하고 쓴다)
+UNRESOLVED_IN_ORIGINALS = {(2, "setup", "06"): ["v_cached"], (2, "aux", "06"): ["ROOT", "md_table"], (1, "train", "01"): ["RUN_NAME"]}
+#: 세대별 설정: 원본 노트북, 구간, 역할 노트북
+GENS = {2: {"originals": ORIGINALS, "parts": G2_PARTS, "roles": [r for r in ALL_ROLES if r in G2_PARTS], "embedded": ["mockup-gen2-nb08-c012"]},
+        1: {"originals": G1_ORIGINALS, "parts": G1_PARTS, "roles": list(ALL_ROLES), "embedded": ["mockup-gen1-nb05-c006"]}}
 MARKER = re.compile(r"^# ----- 원본 코드 시작: Generation ([1-9][0-9]*) -----[ \t]*$", re.M)
 LEGACY_TAGS = {"legacy_original_text", "legacy_original_code", "legacy_prerequisite"}
 FENCE = re.compile(r"^\s*(```|~~~)")
@@ -105,8 +114,8 @@ def ours_only(cell):
     return s[:m.end()] if m else s
 
 
-def is_gen2_cell(cell, role):
-    return cell["id"].startswith(f"{role}-gen2-")
+def is_gen_cell(cell, role, g):
+    return cell["id"].startswith(f"{role}-gen{g}-")
 
 
 def legacy_src(cell):
@@ -149,14 +158,14 @@ def test_assembly_is_deterministic_and_matches_committed_notebooks(tmp_path):
     for name in ALL_NAMES:
         assert (a / name).read_bytes() == (b / name).read_bytes() == (NBDIR / name).read_bytes(), name
         assert b"\r\n" not in (a / name).read_bytes()          # 줄바꿈은 LF
-    assert sorted(p.name for p in a.iterdir()) == ALL_NAMES    # 02는 Generation 1에만 해당하므로 아직 만들지 않는다
+    assert sorted(p.name for p in a.iterdir()) == ALL_NAMES    # 여섯 개 모두(02_visualize는 Generation 1 절만 있다)
 
 
 def test_check_passes_for_committed_notebooks_and_writes_nothing():
     before = {p.name: p.stat().st_mtime_ns for p in NBDIR.glob("0[0-5]_*.ipynb")}
     r = run([ASM, "--check"])
     assert r.returncode == 0, r.stdout + r.stderr
-    assert r.stdout.count("OK:") == 5 and "DIFFERS" not in r.stdout
+    assert r.stdout.count("OK:") == 6 and "DIFFERS" not in r.stdout and "건너뜀" not in r.stdout
     assert {p.name: p.stat().st_mtime_ns for p in NBDIR.glob("0[0-5]_*.ipynb")} == before
 
 
@@ -166,7 +175,7 @@ def test_check_detects_changed_and_missing_files(tmp_path):
     victim.write_text(victim.read_text(encoding="utf-8").replace("학습", "훈련", 1), encoding="utf-8")
     r = run([ASM, "--check", "--out-dir", tmp_path])
     assert r.returncode == 1 and "DIFFERS" in r.stdout and "01_train.ipynb" in r.stdout
-    assert r.stdout.count("OK:") == 4
+    assert r.stdout.count("OK:") == 5
     (tmp_path / "05_mockup.ipynb").unlink()
     r = run([ASM, "--check", "--out-dir", tmp_path])
     assert r.returncode == 1 and r.stdout.count("DIFFERS") == 2 and "파일이 없다" in r.stdout
@@ -189,13 +198,15 @@ def test_check_accepts_crlf_checkouts(tmp_path):
     assert r.returncode == 0 and "OK:" in r.stdout, r.stdout
 
 
-def test_roles_without_sections_are_skipped_and_reported(tmp_path):
-    r = run([ASM, "--out-dir", tmp_path])
-    assert r.returncode == 0
-    assert "건너뜀: 02_visualize.ipynb" in r.stdout and "건너뜀: 03_aux.ipynb" not in r.stdout      # 03_aux는 Generation 2 절이 있다
-    assert not (tmp_path / "02_visualize.ipynb").exists() and (tmp_path / "03_aux.ipynb").is_file()
-    r = run([ASM, "--role", "visualize", "--out-dir", tmp_path])
-    assert r.returncode == 0 and "건너뜀" in r.stdout and list(tmp_path.glob("02_*")) == []
+def test_every_role_has_a_section_now_and_roles_without_sections_are_skipped_and_reported(tmp_path):
+    r = run([ASM, "--out-dir", tmp_path / "real"])                                              # 실제 저장소: 여섯 역할 모두 세대 절이 있다(Gen.1.2)
+    assert r.returncode == 0 and "건너뜀" not in r.stdout and r.stdout.count("wrote") == 6
+    root = _synthetic_root(tmp_path, gens=(3, 1))                                                # 합성 루트: setup 절만 있으면 나머지 역할은 건너뛴다
+    r = run([ASM, "--root", root, "--out-dir", tmp_path / "synth"])
+    assert r.returncode == 0 and "건너뜀: 02_visualize.ipynb" in r.stdout and "건너뜀: 03_aux.ipynb" in r.stdout
+    assert [p.name for p in (tmp_path / "synth").iterdir()] == ["00_setup.ipynb"]
+    r = run([ASM, "--root", root, "--role", "visualize", "--out-dir", tmp_path / "synth2"])
+    assert r.returncode == 0 and "건너뜀" in r.stdout and not (tmp_path / "synth2").exists()
 
 
 def test_unknown_role_is_a_usage_error(tmp_path):
@@ -223,23 +234,40 @@ def test_lint_notebooks_full_rules_have_zero_errors_and_only_original_code_warni
     r = run([LINT_NB, *names, "--json"])
     rep = json.loads(r.stdout)
     assert r.returncode == 0 and rep["ok"] and rep["errors"] == 0, r.stdout[-2000:]
-    assert rep["notebooks"] == 5
+    assert rep["notebooks"] == 6
     # 경고는 원본 코드가 가진 RUN_ 접두사 변수(참·거짓이 아닌 값)뿐이다. 원본 코드는 바꾸지 않으므로 그대로 보고만 한다.
     warnings = [x for x in rep["findings"] if x["severity"] == "warning"]
     assert warnings and rep["warnings"] == len(warnings)
     for f in warnings:
         cell = load(ROOT / f["notebook"])["cells"][f["cell"]]
         assert f["rule"] == "N6" and "legacy_original_code" in cell["metadata"]["tags"], f
-        assert re.search(r"RUN_(DIR|CATALOG|IDS)", f["message"]), f
-    assert {re.search(r"RUN_[A-Z]+", f["message"]).group(0) for f in warnings} == {"RUN_DIR", "RUN_CATALOG", "RUN_IDS"}
+        assert re.search(r"RUN_(DIR|CATALOG|IDS|CONFIG|NAME|SUITES|KINDS)", f["message"]), f
+    assert {re.search(r"RUN_[A-Z]+", f["message"]).group(0) for f in warnings} == {"RUN_DIR", "RUN_CATALOG", "RUN_IDS", "RUN_CONFIG", "RUN_NAME", "RUN_SUITES", "RUN_KINDS"}
 
 
-def test_lint_names_text_rules_pass_for_role_notebooks_and_generation_2_modules():
+def test_lint_names_text_rules_pass_for_role_notebooks_without_any_exemption_and_the_section_modules():
+    """역할 노트북 여섯 개는 이름 린터 면제 없이(옛 패턴 notebooks/0[1-9]_*.ipynb는 01, 03, 04, 05를 통째로 면제했다, X10-05) 오류 0이다.
+    원문 보존 셀만 소스 해시 태그가 맞을 때 제외된다."""
     names = ([str(Path("notebooks") / n) for n in ALL_NAMES] + ["scripts/assembly/lib_assembly.py", "scripts/governance/lib_legacy_cells.py"]
-             + [f"scripts/gen2/cells_{role}.py" for role in ALL_ROLES])
+             + [f"scripts/gen2/cells_{role}.py" for role in GENS[2]["roles"]] + [f"scripts/gen1/cells_{role}.py" for role in ALL_ROLES])
     r = run([LINT_NAMES, "--paths", *names, "--json"])
     rep = json.loads(r.stdout)
     assert r.returncode == 0 and rep["errors"] == 0 and rep["warnings"] == 0, r.stdout[-2000:]
+    assert rep["checked_paths"] == len(names)
+
+
+def test_lint_names_flags_a_hand_edited_original_text_cell_in_a_real_role_notebook(tmp_path):
+    """역할 노트북의 원문 보존 셀을 손으로 고치면 해시가 어긋나 문장 규칙에 걸린다(태그만으로는 제외되지 않는다, X10-04)."""
+    nbk = load(NBDIR / "04_benchmark.ipynb")
+    victim = next(c for c in nbk["cells"] if c["id"].startswith("benchmark-gen1-nb04-c0") and c["cell_type"] == "markdown")
+    victim["source"] = src(victim) + "\n우리가 끼워 넣은 문장에 구세대와 g2 표기가 있다.\n"
+    (tmp_path / "notebooks").mkdir()
+    (tmp_path / "generations").mkdir()
+    (tmp_path / "generations" / "naming.json").write_bytes(NAMING.read_bytes())
+    (tmp_path / "notebooks" / "04_benchmark.ipynb").write_text(json.dumps(nbk, ensure_ascii=False), encoding="utf-8")
+    r = run([LINT_NAMES, "--root", tmp_path, "--paths", "notebooks/04_benchmark.ipynb", "--json"])
+    rep = json.loads(r.stdout)
+    assert r.returncode == 1 and {"T1", "T2"} <= {f["rule"] for f in rep["findings"]}, r.stdout[-1500:]
 
 
 # ---------------------------------------------------------------------------------------------- 구조
@@ -286,33 +314,40 @@ def test_section_order_header_fields_and_revision(nb, role):
     for field in ("역할 슬롯", "포함 세대", "입력", "출력", "선행 노트북", "소요 시간"):
         assert f"| {field} |" in header, field
     assert f"`{num} {role}`" in header
-    rev, rev2 = revision_of("gen3"), revision_of("gen2")
-    assert f"Generation 3 ({rev}), Generation 2 ({rev2})" in header                   # 포함 세대: 활성 세대가 앞
-    assert "Generation 2: " in header and "Generation 3: " in header
+    rev, rev2, rev1 = revision_of("gen3"), revision_of("gen2"), revision_of("gen1")
+    assert f"Generation 3 ({rev}), Generation 2 ({rev2}), Generation 1 ({rev1})" in header      # 포함 세대: 활성 세대가 앞
+    assert "Generation 2: " in header and "Generation 3: " in header and "Generation 1: " in header
     heads = []
     for c in cells:
         if c["cell_type"] == "markdown":
             heads += headings2(src(c))
-    assert len(heads) == 4, heads
+    assert len(heads) == 5, heads
     assert heads[0].startswith("0. 개요와 실행 안내") and heads[1].startswith("1. 실행 환경")
     assert re.fullmatch(rf"Generation 3 \({re.escape(rev)}\): \S.*", heads[2]), heads[2]
     assert re.fullmatch(rf"Generation 2 \({re.escape(rev2)}\): \S.*", heads[3]), heads[3]
-    # 세대 절 안의 소절은 ### 이고, 공통 절 바로 뒤에 세대 절이 온다(Generation 3, 2 순서)
+    assert re.fullmatch(rf"Generation 1 \({re.escape(rev1)}\): \S.*", heads[4]), heads[4]
+    # 세대 절 안의 소절은 ### 이고, 공통 절 바로 뒤에 세대 절이 온다(Generation 3, 2, 1 순서)
     order = [c["id"] for c in cells]
     assert order[:5] == [f"{role}-common-header", f"{role}-common-sec0", f"{role}-common-sec1", f"{role}-common-env",
                          f"{role}-common-env-read"]
     assert order[5] == f"{role}-gen3-heading" and order.index(f"{role}-gen3-heading") < order.index(f"{role}-gen2-heading")
     assert order.index(f"{role}-gen3-view-read") < order.index(f"{role}-gen2-heading")
+    assert order.index(f"{role}-gen2-heading") < max(i for i, x in enumerate(order) if x.startswith(f"{role}-gen2-")) < order.index(f"{role}-gen1-heading")
+    assert order.index(f"{role}-gen3-heading") < order.index(f"{role}-gen2-heading") < order.index(f"{role}-gen1-heading")
+    assert max(i for i, x in enumerate(order) if x.startswith(f"{role}-gen1-")) == len(order) - 1             # Generation 1 절이 맨 아래
     assert not [ln for c in cells[6:] if c["cell_type"] == "markdown" and not c["id"].endswith("-heading") for ln in h12_outside_fences(src(c))]
 
 
 def test_common_sections_describe_rules_and_origin(nb, role):
     sec0 = next(src(c) for c in nb["cells"] if c["id"] == f"{role}-common-sec0")
     for needle in ("조립 산출물", "손으로 고치지 않는다", "기본값이 `False`", "프로젝트 루트 기준 상대 경로", "없으면 해당 스위치를 켰을 때만 생성",
-                   "env_2dsimul", "Generation 3, 2, 1", f"scripts/gen3/cells_{role}.py", f"scripts/gen2/cells_{role}.py", ROLES[role][1]):
+                   "env_2dsimul", "Generation 3, 2, 1", f"scripts/gen3/cells_{role}.py", f"scripts/gen2/cells_{role}.py", f"scripts/gen1/cells_{role}.py", ROLES[role][1]):
         assert needle in sec0, needle
     for key in G2_PARTS[role]:
         assert f"{int(key)} (`{ORIGINALS[key]}`)" in sec0, key                            # 옛 노트북 열에 Generation 2 원본이 적힌다
+    for key in G1_PARTS[role]:
+        assert f"{int(key)} (`{G1_ORIGINALS[key]}`)" in sec0, key                         # Generation 1 원본도 적힌다
+    assert "이름 공간을 공유" in sec0 and "커널을 다시 시작" in sec0                          # 세대 절은 한 커널의 이름 공간을 공유한다(X10-07)
     intro = next(src(c) for c in nb["cells"] if c["id"] == f"{role}-gen3-intro")
     assert "| 10 | `00_setup` |" in intro and "| 13 | `04_benchmark` |" in intro      # 옛 노트북 번호 대응표
 
@@ -320,11 +355,11 @@ def test_common_sections_describe_rules_and_origin(nb, role):
 def test_no_absolute_paths_no_em_dash_and_unique_ids(nb, role):
     ids = [c["id"] for c in nb["cells"]]
     assert len(ids) == len(set(ids)) and all(re.fullmatch(r"[A-Za-z0-9_-]{1,64}", i) for i in ids)
-    assert all(i.startswith(f"{role}-common-") or i.startswith(f"{role}-gen3-") or i.startswith(f"{role}-gen2-") for i in ids)
+    assert all(i.startswith((f"{role}-common-", f"{role}-gen3-", f"{role}-gen2-", f"{role}-gen1-")) for i in ids)
     for c in nb["cells"]:
         ours = ours_only(c)
-        if ours is None:                                      # 동결 원본에서 옮긴 원문 보존 마크다운: 원문의 줄표를 바꾸지 않는다(절대 경로는 아래에서 따로 본다)
-            assert not ABS_PATH.search(src(c)), c["id"]
+        if ours is None:                                      # 동결 원본에서 옮긴 원문 보존 마크다운: 원문의 줄표를 바꾸지 않는다(절대 경로는 목록으로 고정한다)
+            assert not ABS_PATH.search(src(c)) or c["id"] == f"{role}-gen1-nb03-c002", c["id"]       # 원본 03의 사전 점검 안내 표에 Isaac Lab 설치 경로가 있다(원문)
             continue
         assert not ABS_PATH.search(ours), c["id"]
         assert chr(0x2014) not in ours, c["id"]
@@ -376,7 +411,7 @@ def test_every_legacy_cell_is_present_in_the_role_notebook(nb, role):
             assert src(rc) == re.sub(r"^## ", "### ", src(c), flags=re.M), cid         # 절 제목만 소절로 내려간다
         mapping[cid] = [rc["id"]]
     legacy_code = [c for c in legacy["cells"] if c["cell_type"] == "code"]
-    role_code = [c for c in nb["cells"] if c["cell_type"] == "code" and not is_gen2_cell(c, role)]       # Generation 2 절은 아래 시험이 대조한다
+    role_code = [c for c in nb["cells"] if c["cell_type"] == "code" and not is_frozen_cell(c, role)]    # 동결 세대 절(Generation 2, 1)은 아래 시험이 대조한다
     # 역할 노트북 = 옛 코드 셀 - 환경 셀 1 + (공통 환경 1, 세대 도구 1, 저장된 결과 보기 1)
     assert len(role_code) == len(legacy_code) + 2, (len(role_code), len(legacy_code))
     assert len(mapping) == len(legacy["cells"]) - 2          # 제목, sec1 두 셀은 공통 절과 세대 절 머리말이 대신한다
@@ -398,10 +433,17 @@ def test_legacy_notebooks_changed_only_in_header_comments():
     assert changed == expected_changed
 
 
-# ---------------------------------------------------------------------------------------------- Generation 2 절: 동결 원본 06~09와의 대응
+# ---------------------------------------------------------------------------------------------- 동결 세대 절(Generation 2, 1): 동결 원본과의 대응
+GEN_PARAMS = [pytest.param(2, id="gen2"), pytest.param(1, id="gen1")]
+
+
+def load_originals(g):
+    return {k: load(NBDIR / v) for k, v in GENS[g]["originals"].items()}
+
+
 @pytest.fixture(scope="module")
 def originals():
-    return {k: load(NBDIR / v) for k, v in ORIGINALS.items()}
+    return {g: load_originals(g) for g in GENS}
 
 
 @pytest.fixture(scope="module")
@@ -409,32 +451,43 @@ def role_nbs():
     return {role: load(NBDIR / name) for role, name in ALL_ROLES.items()}
 
 
-def part_cells(nbk, role):
-    """역할 노트북 Generation 2 절 안의 원본 셀(대응 태그가 있는 셀)."""
-    return [c for c in nbk["cells"] if is_gen2_cell(c, role) and legacy_src(c)]
+def is_frozen_cell(cell, role):
+    return is_gen_cell(cell, role, 2) or is_gen_cell(cell, role, 1)
+
+
+def part_cells(nbk, role, g):
+    """역할 노트북 Generation g 절 안의 원본 셀(대응 태그가 있는 셀)."""
+    return [c for c in nbk["cells"] if is_gen_cell(c, role, g) and legacy_src(c)]
 
 
 def flat(ranges):
     return [i for a, b in ranges for i in range(a, b + 1)]
 
 
-def test_generation_2_cells_match_the_original_notebooks_exactly_and_cover_every_original_cell_once(originals, role_nbs):
+def sha16(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+@pytest.mark.parametrize("g", GEN_PARAMS)
+def test_frozen_cells_match_the_original_notebooks_exactly_and_cover_every_original_cell_once(g, originals, role_nbs):
     """원본 충실도(인수 조건 2): 코드 셀은 앞머리를 뺀 나머지가 원본 소스와 바이트까지 같고, 마크다운은 제목 수준만 한 단계 내려갔다.
     전제 셀을 뺀 모든 원본 셀이 역할 노트북 중 정확히 한 곳에 한 번 들어 있다."""
-    assigned = {k: [] for k in ORIGINALS}
-    for role, nbk in role_nbs.items():
-        for c in part_cells(nbk, role):
+    orig = originals[g]
+    assigned = {k: [] for k in GENS[g]["originals"]}
+    for role in GENS[g]["roles"]:
+        for c in part_cells(role_nbs[role], role, g):
             key, idx = legacy_src(c)
-            o = originals[key]["cells"][idx]
+            o = orig[key]["cells"][idx]
             assert c["cell_type"] == o["cell_type"], (role, key, idx)
             tags = c["metadata"]["tags"]
             is_pre = "legacy_prerequisite" in tags
             if c["cell_type"] == "code":
                 assert original_of(src(c)) == src(o), (role, key, idx)                         # 원본 코드는 한 글자도 다르지 않다
                 assert c["outputs"] == [] and c["execution_count"] is None
-                assert "legacy_original_code" in tags and c["id"] == f"{role}-gen2-nb{key}-c{idx:03d}" + ("-pre" if is_pre else "")
+                assert "legacy_original_code" in tags and c["id"] == f"{role}-gen{g}-nb{key}-c{idx:03d}" + ("-pre" if is_pre else "")
             else:
-                assert tags[0] == "legacy_original_text" and not is_pre and c["id"] == f"{role}-gen2-nb{key}-c{idx:03d}"
+                assert tags[0] == "legacy_original_text" and not is_pre and c["id"] == f"{role}-gen{g}-nb{key}-c{idx:03d}"
+                assert tags[1] == "legacy_sha:" + sha16(src(c)), (role, key, idx)                  # 이름 린터가 확인하는 해시 태그(현재 셀 소스와 같다)
                 old, new = src(o).split("\n"), src(c).split("\n")
                 assert len(old) == len(new)
                 fenced = False
@@ -452,21 +505,24 @@ def test_generation_2_cells_match_the_original_notebooks_exactly_and_cover_every
                         assert b == "#" * min(len(m.group(1)) + 1, 6) + " " + m.group(2), (role, key, idx, a, b)
             if not is_pre:
                 assigned[key].append(idx)
-    for key, o in originals.items():
+    for key, o in orig.items():
         assert sorted(assigned[key]) == list(range(len(o["cells"]))), key                    # 모든 원본 셀이 정확히 한 번(빠짐 0, 겹침 0)
 
 
-def test_generation_2_parts_follow_the_role_split_table(role_nbs):
-    for role, nbk in role_nbs.items():
+@pytest.mark.parametrize("g", GEN_PARAMS)
+def test_frozen_parts_follow_the_role_split_table(g, role_nbs):
+    for role in GENS[g]["roles"]:
         got = {}
-        for c in part_cells(nbk, role):
+        for c in part_cells(role_nbs[role], role, g):
             if "legacy_prerequisite" not in c["metadata"]["tags"]:
                 key, idx = legacy_src(c)
                 got.setdefault(key, []).append(idx)
-        assert {k: sorted(v) for k, v in got.items()} == {k: flat(r) for k, r in G2_PARTS[role].items()}, role
+        assert {k: sorted(v) for k, v in got.items()} == {k: flat(r) for k, r in GENS[g]["parts"][role].items()}, (g, role)
+    assert [r for r in ALL_ROLES if any(is_gen_cell(c, r, g) for c in role_nbs[r]["cells"])] == GENS[g]["roles"]      # 이 세대 절이 있는 역할 노트북
 
 
-def test_prerequisite_cells_precede_their_part_in_original_order_and_match_the_static_analysis(role_nbs):
+@pytest.mark.parametrize("g", GEN_PARAMS)
+def test_prerequisite_cells_precede_their_part_in_original_order_and_match_the_static_analysis(g, role_nbs):
     code_for_analysis = r'''
 import json, sys
 sys.path.insert(0, sys.argv[1])
@@ -480,13 +536,14 @@ for key, name, ranges in json.loads(sys.argv[2]):
     out[key + ":" + json.dumps(ranges)] = {"cells": rep.cells, "unresolved": [[n, u] for n, u in rep.unresolved], "star": rep.star_imports, "syntax": rep.syntax_errors}
 print(json.dumps(out))
 '''
-    for role, nbk in role_nbs.items():
+    for role in GENS[g]["roles"]:
+        nbk = role_nbs[role]
         ids = [c["id"] for c in nbk["cells"]]
-        for key, ranges in G2_PARTS[role].items():
-            r = run(["-c", code_for_analysis, ROOT, json.dumps([[key, ORIGINALS[key], ranges]])])
+        for key, ranges in GENS[g]["parts"][role].items():
+            r = run(["-c", code_for_analysis, ROOT, json.dumps([[key, GENS[g]["originals"][key], ranges]])])
             assert r.returncode == 0, r.stderr[-2000:]
             expected = json.loads(r.stdout)[f"{key}:{json.dumps(ranges)}"]
-            mine = [c for c in part_cells(nbk, role) if legacy_src(c)[0] == key]
+            mine = [c for c in part_cells(nbk, role, g) if legacy_src(c)[0] == key]
             pre = [legacy_src(c)[1] for c in mine if "legacy_prerequisite" in c["metadata"]["tags"]]
             body = [c for c in mine if "legacy_prerequisite" not in c["metadata"]["tags"]]
             assert pre == expected["cells"] == sorted(pre), (role, key)                      # 최소 집합, 원본 순서
@@ -495,84 +552,124 @@ print(json.dumps(out))
                 assert max(pre) < min(flat(ranges)) and all(c["cell_type"] == "code" for c in mine if c["id"].endswith("-pre"))
                 last_pre = max(ids.index(c["id"]) for c in mine if c["id"].endswith("-pre"))
                 assert last_pre < ids.index(body[0]["id"]), (role, key)                       # 전제 셀이 구간보다 먼저 실행된다
-            # 정적 분석이 풀지 못한 이름: 원본 노트북 안에 정의하는 셀이 없다(저장된 출력으로 보아 원본은 정의를 지운 셀을 실행했던 것으로 보이나 확인하지 못함)
+            # 정적 분석이 풀지 못한 이름: 원본 노트북 안에 정의하는 셀이 없다(또는 원본 코드가 정의 여부를 먼저 확인한다)
             names = sorted(n for n, _ in expected["unresolved"])
-            assert names == UNRESOLVED_IN_ORIGINALS.get((role, key), []), (role, key, names)
+            assert names == UNRESOLVED_IN_ORIGINALS.get((g, role, key), []), (g, role, key, names)
 
 
-def test_generation_2_control_cell_lock_prologue_and_switch_defaults(role_nbs):
-    rev2 = revision_of("gen2")
-    for role, nbk in role_nbs.items():
-        g2 = [c for c in nbk["cells"] if is_gen2_cell(c, role)]
-        controls = [c for c in g2 if c["id"] == f"{role}-gen2-control"]
-        assert len(controls) == 1 and g2.index(controls[0]) < min(g2.index(c) for c in g2 if legacy_src(c))      # 제어 셀이 원본 셀보다 먼저
+@pytest.mark.parametrize("g", GEN_PARAMS)
+def test_later_redefinitions_are_announced_inside_the_notebook(g, role_nbs):
+    """전제 셀 안내 마크다운이 가져오지 않은 나중 재정의(이름, 가져온 셀, 다시 정의하는 원본 셀)를 적는다(X10-08). 분석 결과가 있을 때만 적는다."""
+    expected = {2: {("train", "06"): {"Q_MAP_OPTIONS": [26], "prepare_training": [15], "PPO_OPTIONS": [53]}, ("benchmark", "06"): {"MAP_ROOT": [28]}}, 1: {}}[g]
+    seen = {}
+    for role in GENS[g]["roles"]:
+        for c in role_nbs[role]["cells"]:
+            if c["id"].startswith(f"{role}-gen{g}-pre-md-"):
+                text = src(c)
+                key = c["id"].split("pre-md-")[1][:2]
+                if "**나중 재정의.**" in text:
+                    found = re.findall(r"`(\w+)`\(셀 \d+에서 가져옴, 원본 셀 ([\d, ]+)이 다시 정의한다\)", text)
+                    seen[(role, key)] = {n: [int(x) for x in cells.split(", ")] for n, cells in found}
+    assert seen == expected
+
+
+@pytest.mark.parametrize("g", GEN_PARAMS)
+def test_control_cell_lock_prologue_and_switch_defaults(g, role_nbs):
+    rev = revision_of(f"gen{g}")
+    for role in GENS[g]["roles"]:
+        cells = [c for c in role_nbs[role]["cells"] if is_gen_cell(c, role, g)]
+        controls = [c for c in cells if c["id"] == f"{role}-gen{g}-control"]
+        assert len(controls) == 1 and cells.index(controls[0]) < min(cells.index(c) for c in cells if legacy_src(c))      # 제어 셀이 원본 셀보다 먼저
         values = {t.id: n.value.value for n in ast.parse(src(controls[0])).body if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant)
                   for t in n.targets if isinstance(t, ast.Name)}
-        assert values == {"RUN_GEN2_SECTION": False, "GEN2_UNLOCKED": False, "LEGACY_CONFIRM": "", "SAVE_GEN2_OUTPUTS": False,
-                          "GEN2_RESULTS_BASE": None, "LEGACY_LOCK": True}, role
-        assert f'"{rev2} 실행 확인"' in src(controls[0]) and f'require_legacy_unlock("{rev2}"' in src(controls[0])
+        assert values == {f"RUN_GEN{g}_SECTION": False, f"GEN{g}_UNLOCKED": False, f"GEN{g}_CONFIRM": "", f"SAVE_GEN{g}_OUTPUTS": False,
+                          f"GEN{g}_RESULTS_BASE": None, "LEGACY_LOCK": True}, role              # 세대마다 확인 문구 변수의 이름이 다르다(LEGACY_CONFIRM 아님)
+        assert f'"{rev} 실행 확인"' in src(controls[0]) and f'require_legacy_unlock("{rev}"' in src(controls[0]) and "LEGACY_CONFIRM" not in src(controls[0])
         assert "install_legacy_gate()" in src(controls[0])
-        for c in g2:
+        for c in cells:
             if c["cell_type"] != "code" or not legacy_src(c):
                 continue
             s, head = src(c), ours_only(c)
-            assert re.search(r"^LEGACY_LOCK\s*=\s*True\b", head, re.M) and f'require_legacy_unlock("{rev2}", LEGACY_LOCK' in head, c["id"]
+            assert re.search(r"^LEGACY_LOCK\s*=\s*True\b", head, re.M) and f'require_legacy_unlock("{rev}", LEGACY_LOCK' in head, c["id"]
             assert "require_legacy_gate()" in head and not re.search(r"^LEGACY_LOCK\s*=\s*False\b", s, re.M), c["id"]
-            assert MARKER.search(s).group(1) == "2" and "nbcheck:light" in c["metadata"]["tags"], c["id"]
-            assert 'globals().get("RUN_GEN2_SECTION", False)' in head and 'globals().get("GEN2_UNLOCKED", False)' in head, c["id"]
+            assert MARKER.search(s).group(1) == str(g) and "nbcheck:light" in c["metadata"]["tags"], c["id"]
+            assert f'globals().get("RUN_GEN{g}_SECTION", False)' in head and f'globals().get("GEN{g}_UNLOCKED", False)' in head, c["id"]
+            assert f'globals().get("GEN{g}_CONFIRM", "")' in head and "LEGACY_CONFIRM" not in s, c["id"]
+            assert len([ln for ln in s.splitlines() if ln == f"# ----- 원본 코드 시작: Generation {g} -----"]) >= 1      # 정확한 표지 줄(린터 N7이 확인하는 형식)
 
 
-def test_generation_2_viewer_cells_one_per_origin_with_relative_paths_and_pinned_hashes(role_nbs):
-    reg = json.loads(REGISTRY.read_text(encoding="utf-8"))["owners"]["gen2"]["frozen_manifest"]["files"]
-    for role, nbk in role_nbs.items():
+@pytest.mark.parametrize("g", GEN_PARAMS)
+def test_viewer_cells_one_per_origin_with_relative_paths_and_pinned_hashes(g, role_nbs):
+    reg = json.loads(REGISTRY.read_text(encoding="utf-8"))["owners"][f"gen{g}"]["frozen_manifest"]["files"]
+    for role in GENS[g]["roles"]:
+        nbk = role_nbs[role]
         ids = [c["id"] for c in nbk["cells"]]
-        views = [c for c in nbk["cells"] if re.fullmatch(rf"{role}-gen2-view-\d\d-\d{{3}}-\d{{3}}", c["id"]) and c["cell_type"] == "code"]
-        assert sorted(re.search(r"view-(\d\d)-", c["id"]).group(1) for c in views) == sorted(G2_PARTS[role]), role
+        views = [c for c in nbk["cells"] if re.fullmatch(rf"{role}-gen{g}-view-\d\d-\d{{3}}-\d{{3}}", c["id"]) and c["cell_type"] == "code"]
+        assert sorted(re.search(r"view-(\d\d)-", c["id"]).group(1) for c in views) == sorted(GENS[g]["parts"][role]), role
         for c in views:
             s = src(c)
             key = re.search(r"view-(\d\d)-", c["id"]).group(1)
             rel = re.search(r'^VIEW_SOURCE = "(.+)"$', s, re.M).group(1)
             sha = re.search(r'^VIEW_SOURCE_SHA256 = "([0-9a-f]{64})"$', s, re.M).group(1)
-            assert rel == f"notebooks/{ORIGINALS[key]}" and reg[rel] == sha                       # 레지스트리 동결 해시와 같다
+            assert rel == f"notebooks/{GENS[g]['originals'][key]}" and reg[rel] == sha            # 레지스트리 동결 해시와 같다
             assert hashlib.sha256((ROOT / rel).read_bytes().replace(b"\r\n", b"\n")).hexdigest() == sha      # 디스크의 원본과 같다
-            assert re.search(r'^VIEW_REL = "(.+)"$', s, re.M).group(1) == f"outputs/gen2/{RESULT_FOLDER[role]}/legacy_{Path(rel).stem}/"
-            assert ast.literal_eval(re.search(r"^VIEW_CELLS = (.+)$", s, re.M).group(1)) == [tuple(r) for r in G2_PARTS[role][key]]
+            assert re.search(r'^VIEW_REL = "(.+)"$', s, re.M).group(1) == f"outputs/gen{g}/{RESULT_FOLDER[role]}/legacy_{Path(rel).stem}/"
+            ranges = GENS[g]["parts"][role][key]
+            assert ast.literal_eval(re.search(r"^VIEW_CELLS = (.+)$", s, re.M).group(1)) == [tuple(r) for r in ranges]
             parts = ast.literal_eval("[" + re.search(r"^VIEW_PARTS = \[\n(.*?)^\]$", s, re.M | re.S).group(1) + "]")
-            first, last = flat(G2_PARTS[role][key])[0], flat(G2_PARTS[role][key])[-1]
+            first, last = flat(ranges)[0], flat(ranges)[-1]
             assert parts[0][1] == first and parts[-1][2] == last and all(b[1] > a[2] for a, b in zip(parts, parts[1:])), (role, key)
-            assert "access_result(" in s and "produce=" in s and "run=bool(" in s and "read=llc.read_stored_outputs" in s and "저장된 결과 보기" in s
+            assert "access_result(" in s and "produce=" in s and "run=bool(" in s and "read=_view_llc.read_stored_outputs" in s and "저장된 결과 보기" in s
+            assert "expected_sha256=VIEW_SOURCE_SHA256" in s                                       # 보관 폴더의 원본 해시가 고정 해시와 다르면 안내만 한다(X10-14)
             assert "RUN_" not in s and "START_" not in s and "VIEW_PART = 1" in s and "VIEW_MAX_ITEMS = 20" in s
             assert not re.search(r"^(RUN|START|WATCH|SAVE)_[A-Z0-9_]+\s*=", s, re.M)              # 보기 셀은 스위치를 정의하지 않는다(제어 셀이 정한다)
+            assigned = [t.id for n in ast.parse(s).body if isinstance(n, ast.Assign) for t0 in n.targets for t in (t0.elts if isinstance(t0, ast.Tuple) else [t0])]
+            assigned += [a.asname or a.name for n in ast.parse(s).body if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names]
+            assert all(n.startswith(("_view_", "VIEW_")) for n in assigned) and "_view_stored" in assigned, (c["id"], assigned)      # 보기 셀의 대입과 임포트 이름은 VIEW_ 설정 값과 _view_ 임시 이름뿐이다(X10-07)
             slug = c["id"].split("view-", 1)[1]
-            assert ids.index(f"{role}-gen2-view-md-{slug}") + 1 == ids.index(c["id"]) == ids.index(f"{role}-gen2-view-read-{slug}") - 1
-            assert "**결과를 읽는 법.**" in src(nbk["cells"][ids.index(f"{role}-gen2-view-read-{slug}")])
-    assert "outputs/gen2/aux/" not in json.dumps(role_nbs["aux"], ensure_ascii=False)             # `aux`는 Windows 예약 장치 이름이다
+            assert ids.index(f"{role}-gen{g}-view-md-{slug}") + 1 == ids.index(c["id"]) == ids.index(f"{role}-gen{g}-view-read-{slug}") - 1
+            assert "**결과를 읽는 법.**" in src(nbk["cells"][ids.index(f"{role}-gen{g}-view-read-{slug}")])
+    assert f"outputs/gen{g}/aux/" not in json.dumps(role_nbs["aux"], ensure_ascii=False)             # `aux`는 Windows 예약 장치 이름이다
 
 
-def test_original_notebooks_are_byte_identical_to_the_frozen_hashes():
-    reg = json.loads(REGISTRY.read_text(encoding="utf-8"))["owners"]["gen2"]["frozen_manifest"]["files"]
-    for name in ORIGINALS.values():
+@pytest.mark.parametrize("g", GEN_PARAMS)
+def test_original_notebooks_are_byte_identical_to_the_frozen_hashes(g):
+    reg = json.loads(REGISTRY.read_text(encoding="utf-8"))["owners"][f"gen{g}"]["frozen_manifest"]["files"]
+    for name in GENS[g]["originals"].values():
         data = (NBDIR / name).read_bytes().replace(b"\r\n", b"\n")
         assert hashlib.sha256(data).hexdigest() == reg[f"notebooks/{name}"], name
 
 
-def test_exactly_one_original_cell_is_embedded_as_a_string_and_no_true_switch_line_remains(role_nbs, originals):
+@pytest.mark.parametrize("g", GEN_PARAMS)
+def test_exactly_the_listed_original_cells_are_embedded_as_strings_and_no_true_switch_line_remains(g, role_nbs, originals):
     embedded = []
-    for role, nbk in role_nbs.items():
-        for c in nbk["cells"]:
+    for role in GENS[g]["roles"]:
+        for c in role_nbs[role]["cells"]:
             s = src(c)
-            if c["cell_type"] == "code" and "LEGACY_ORIGINAL_SOURCE = " in s:
+            if c["cell_type"] == "code" and "LEGACY_ORIGINAL_SOURCE = " in s and is_gen_cell(c, role, g):
                 embedded.append(c["id"])
-            if is_gen2_cell(c, role) and c["cell_type"] == "code":
+            if is_gen_cell(c, role, g) and c["cell_type"] == "code":
                 assert not re.search(r"^(RUN|START|WATCH|SAVE)_[A-Z0-9_]+\s*=\s*True\b", s, re.M), c["id"]
-    assert embedded == ["mockup-gen2-nb08-c012"]
-    assert "RUN_LEGACY_MOCKUPS = True" in src(originals["08"]["cells"][12])                  # 원본에는 그 줄이 그대로 있다
+    assert embedded == GENS[g]["embedded"]
+    key, idx, text = {2: ("08", 12, "RUN_LEGACY_MOCKUPS = True"), 1: ("05", 6, "RUN_POLICY_SCENES = True")}[g]
+    assert text in src(originals[g][key]["cells"][idx])                                     # 원본에는 그 줄이 그대로 있다
+    assert originals[g][key]["cells"][idx]["cell_type"] == "code"
 
 
-def test_original_code_keeps_its_absolute_paths_and_dashes_as_listed(role_nbs, originals):
+#: 원본 코드와 원문에 남은 것(원문이라 고치지 않고 목록으로 고정한다). 줄표는 U+2014.
+LISTED = {2: {"abs_code": {("06", 15), ("07", 6), ("08", 9)}, "abs_md": set(), "dash_code": {("07", 32), ("08", 53)},
+              "dash_md": {("06", 48), ("06", 84), ("06", 87), ("06", 95), ("07", 13), ("07", 15), ("07", 17), ("07", 19), ("07", 47), ("08", 40), ("08", 67)}},
+          1: {"abs_code": {("03", 3), ("05", 6)}, "abs_md": {("03", 2)}, "dash_code": set(),
+              "dash_md": ({("01", i) for i in (7, 27, 29, 34)} | {("02", i) for i in (0, 9, 14, 20, 24, 25, 33, 35)}
+                          | {("04", i) for i in (*range(19, 44), 51, 56, 58, 59, 60, 62, 64, 66, 68, 69, 72, 76, 78, 82, 86, 88, 90, 92, 94, 96, 98, 100, 102, 104)}
+                          | {("05", i) for i in (26, 30, 33, 36, 44, 48)})}}
+
+
+@pytest.mark.parametrize("g", GEN_PARAMS)
+def test_original_code_keeps_its_absolute_paths_and_dashes_as_listed(g, role_nbs, originals):
     """원본 코드와 원문 마크다운은 원문 그대로다. 절대 경로, 줄표(U+2014), 한자가 든 셀을 목록으로 고정해 새로 생기면 알아차린다."""
-    abs_code, dash_code, dash_md, hanja = set(), set(), set(), set()
-    for key, o in originals.items():
+    abs_code, abs_md, dash_code, dash_md, hanja = set(), set(), set(), set(), set()
+    for key, o in originals[g].items():
         for i, c in enumerate(o["cells"]):
             s = src(c)
             if c["cell_type"] == "code":
@@ -581,28 +678,121 @@ def test_original_code_keeps_its_absolute_paths_and_dashes_as_listed(role_nbs, o
                 if chr(0x2014) in s:
                     dash_code.add((key, i))
             else:
-                assert not ABS_PATH.search(s), (key, i)
+                if ABS_PATH.search(s):
+                    abs_md.add((key, i))
                 if chr(0x2014) in s:
                     dash_md.add((key, i))
             if re.search("[" + chr(0x4E00) + "-" + chr(0x9FFF) + "]", s):
                 hanja.add((key, i))
-    assert abs_code == {("06", 15), ("07", 6), ("08", 9)} and dash_code == {("07", 32), ("08", 53)} and hanja == set()
-    assert dash_md == {("06", 48), ("06", 84), ("06", 87), ("06", 95), ("07", 13), ("07", 15), ("07", 17), ("07", 19), ("07", 47), ("08", 40), ("08", 67)}
+    want = LISTED[g]
+    assert (abs_code, abs_md, dash_code, dash_md, hanja) == (want["abs_code"], want["abs_md"], want["dash_code"], want["dash_md"], set())
     # 역할 노트북의 대응 셀(전제 셀 복사본 포함)도 같은 목록이다
-    got = {legacy_src(c) for role, nbk in role_nbs.items() for c in part_cells(nbk, role)
+    got = {legacy_src(c) for role in GENS[g]["roles"] for c in part_cells(role_nbs[role], role, g)
            if c["cell_type"] == "code" and ABS_PATH.search(original_of(src(c)))}          # 문자열로 실은 셀은 리터럴을 풀어서 본다(repr의 `\n`이 `e:\`처럼 보이지 않게)
-    assert got == abs_code
+    assert got == want["abs_code"]
 
 
-def test_markdown_tags_are_kept_for_generation_2_and_absent_for_generation_3(role_nbs):
+def test_markdown_tags_are_kept_for_frozen_generations_and_absent_for_generation_3(role_nbs):
     for role, nbk in role_nbs.items():
         for c in nbk["cells"]:
             if c["cell_type"] != "markdown":
                 continue
-            if c["id"].startswith(f"{role}-gen2-nb"):
+            if c["id"].startswith((f"{role}-gen2-nb", f"{role}-gen1-nb")):
                 assert c["metadata"]["tags"][0] == "legacy_original_text", c["id"]
+                assert c["metadata"]["tags"][1] == "legacy_sha:" + sha16(src(c)), c["id"]
             else:
                 assert "tags" not in c["metadata"], c["id"]                               # 우리가 쓴 안내 문구와 Generation 3 셀은 태그가 없다(옛 형식 그대로)
+
+
+def test_generation_1_has_no_magic_lines_cell_magics_or_future_imports_and_embeds_exactly_one_cell(originals):
+    """Generation 1 원본 01~05의 전수 조사: `%`, `!` 줄 매직, `%%` 셀 매직, `from __future__`는 0개, 앞머리를 붙일 수 없는 셀은 05의 셀 6 하나(스위치 기본값이 True)."""
+    magic_cell, magic_line, bang, future, embed = [], [], [], [], []
+    for key, o in originals[1].items():
+        for i, c in enumerate(o["cells"]):
+            if c["cell_type"] != "code":
+                continue
+            s = src(c)
+            lines = [ln for ln in s.splitlines() if ln.strip()]
+            if lines and lines[0].lstrip().startswith("%%"):
+                magic_cell.append((key, i))
+            magic_line += [(key, i) for ln in s.splitlines() if ln.lstrip().startswith("%") and not ln.lstrip().startswith("%%")]
+            bang += [(key, i) for ln in s.splitlines() if ln.lstrip().startswith("!")]
+            if re.search(r"^from\s+__future__\s+import\b", s, re.M):
+                future.append((key, i))
+            if re.search(r"^(?:RUN|START|WATCH|SAVE)_[A-Z0-9_]+\s*=\s*True\s*(?:#.*)?$", s, re.M):
+                embed.append((key, i))
+    assert (magic_cell, magic_line, bang, future) == ([], [], [], []) and embed == [("05", 6)]
+
+
+def test_generation_modules_hold_only_section_modules_and_pin_the_registry_hashes():
+    """scripts/gen1/에는 개정 선언(Gen.1.2)이 허용한 cells_<역할>.py만 있다. 모듈이 고정한 원본 해시는 레지스트리 동결 해시와 같다(조립도 매번 확인한다)."""
+    for g in (2, 1):
+        names = sorted(p.name for p in (ROOT / "scripts" / f"gen{g}").iterdir() if p.name != "__pycache__")
+        assert names == sorted(f"cells_{r}.py" for r in GENS[g]["roles"]), (g, names)
+        reg = json.loads(REGISTRY.read_text(encoding="utf-8"))["owners"][f"gen{g}"]["frozen_manifest"]["files"]
+        for role in GENS[g]["roles"]:
+            text = (ROOT / "scripts" / f"gen{g}" / f"cells_{role}.py").read_text(encoding="utf-8")
+            pins = re.findall(r'llc\.OriginalPin\("(\d\d)", "(notebooks/[^"]+)", "([0-9a-f]{64})"\)', text)
+            assert pins and all(reg[rel] == sha and rel == f"notebooks/{GENS[g]['originals'][key]}" for key, rel, sha in pins), (g, role)
+            assert "llc.registry_revision(ROOT, " + f'"gen{g}")' in text and f"generation={g}" in text      # 개정은 레지스트리에서 읽는다
+    assert revision_of("gen1") == "Gen.1.2" and revision_of("gen2") == "Gen.2.1"
+
+
+# ---------------------------------------------------------------------------------------------- 보관된 출력(있을 때만): 새로 꺼낸 것과 바이트까지 같다
+STORED_OUTPUTS = ROOT / "outputs"
+
+
+@pytest.mark.parametrize("g", GEN_PARAMS)
+def test_stored_outputs_in_the_repository_equal_a_fresh_extraction_when_present(g, tmp_path):
+    """outputs/gen<N>/가 있으면 폴더마다 원본에서 새로 꺼낸 결과와 파일 이름, 바이트가 같다(없으면 건너뜀: outputs/는 git이 추적하지 않는다)."""
+    base = STORED_OUTPUTS / f"gen{g}"
+    if not base.is_dir():
+        pytest.skip(f"outputs/gen{g}/가 없다(원본에서 꺼내 보관하기 전)")
+    code_run = r'''
+import importlib.util, json, sys
+from pathlib import Path
+root = Path(sys.argv[1]); out = Path(sys.argv[2]); g = int(sys.argv[3])
+sys.path.insert(0, str(root))
+from scripts.governance import lib_legacy_cells as llc
+rows = []
+for role in ("setup", "train", "visualize", "aux", "benchmark", "mockup"):
+    p = root / "scripts" / f"gen{g}" / f"cells_{role}.py"
+    if not p.is_file():
+        continue
+    spec = importlib.util.spec_from_file_location("m_" + role, p); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    for part in mod.PARTS:
+        pin = mod.PINS[part.key]
+        rel = llc.legacy_results_rel(g, role, pin)
+        llc.extract_outputs(root / pin.rel, out / rel, expected_sha256=pin.sha256, cells=list(part.ranges))
+        rows.append(rel)
+print(json.dumps(rows))
+'''
+    r = run(["-c", code_run, ROOT, tmp_path, g])
+    assert r.returncode == 0, r.stderr[-2000:]
+    rels = json.loads(r.stdout)
+    assert rels
+    for rel in rels:
+        stored, fresh = ROOT / rel, tmp_path / rel
+        if not stored.is_dir():
+            pytest.skip(f"{rel}가 아직 보관되지 않았다")
+        a = {p.relative_to(stored).as_posix(): p.read_bytes() for p in stored.rglob("*") if p.is_file()}
+        b = {p.relative_to(fresh).as_posix(): p.read_bytes() for p in fresh.rglob("*") if p.is_file()}
+        assert a == b, rel
+
+
+def test_generation_1_gif_outputs_survive_as_gif_files_when_stored():
+    """원본 01, 02의 image/gif 출력은 .gif 파일로 보관된다(자리 표시 글자로 바뀌지 않는다, X10-10)."""
+    found = {}
+    for role, stem in (("train", "01_train_2d_ippo"), ("visualize", "02_analyze_visualize")):
+        folder = STORED_OUTPUTS / "gen1" / RESULT_FOLDER[role] / f"legacy_{stem}"
+        if not folder.is_dir():
+            pytest.skip("outputs/gen1/가 없다")
+        index = json.loads((folder / "index.json").read_text(encoding="utf-8"))
+        gifs = [e for v in index["cells"].values() for e in v if e["mime"] == "image/gif"]
+        found[role] = len(gifs)
+        for e in gifs:
+            assert e["file"].endswith(".gif") and (folder / e["file"]).read_bytes()[:6] in (b"GIF87a", b"GIF89a") and e["viewable"] is True
+    assert found == {"train": 1, "visualize": 1}
 
 
 # ---------------------------------------------------------------------------------------------- 저장된 결과 보기(빈 폴더와 실제 결과)
@@ -782,9 +972,11 @@ def test_checker_runs_light_cells_of_a_role_notebook_in_scratch():
     executed = {ids[x["index"]] for x in rep["executed"] if x["status"] == "ok"}
     assert {"setup-common-env", "setup-gen3-view"} <= executed and "setup-gen3-nb10-baseline-preview" not in executed
     assert (NBDIR / "00_setup.ipynb").read_bytes() == nb_bytes
-    # Generation 2 절: 제어 셀이 게이트를 걸고, 원본 코드 셀은 스위치가 꺼진 잠금 상태에서 오류 없이 끝나며, 잠금 확인(스위치를 켠 앞머리)이 LegacyLocked를 낸다
+    # 동결 세대 절(Generation 2, 1): 제어 셀이 게이트를 걸고, 원본 코드 셀은 스위치가 꺼진 잠금 상태에서 오류 없이 끝나며, 잠금 확인(스위치를 켠 앞머리)이 LegacyLocked를 낸다.
+    # 두 세대의 절이 한 셸(한 이름 공간)에서 차례로 실행되므로 Generation 2 게이트와 Generation 1 게이트가 서로 간섭하지 않는다는 확인이기도 하다.
     legacy = [i for i, c in enumerate(nb["cells"]) if c["cell_type"] == "code" and MARKER.search(src(c))]
-    assert len(legacy) > 3 and "setup-gen2-control" in executed
+    gens = {g: [i for i in legacy if MARKER.search(src(nb["cells"][i])).group(1) == str(g)] for g in (2, 1)}
+    assert len(gens[2]) > 3 and len(gens[1]) > 3 and {"setup-gen2-control", "setup-gen1-control"} <= executed
     probes = {x["index"]: x["lock_probe"] for x in rep["executed"] if x["index"] in legacy}
     assert sorted(probes) == legacy and set(probes.values()) == {"LegacyLocked"} and all(x["status"] == "ok" for x in rep["executed"])
 
@@ -801,22 +993,34 @@ def checker_copy(tmp_path, role_name, edit):
 
 def test_checker_fails_when_the_section_control_cell_is_missing(tmp_path):
     """게이트를 거는 제어 셀이 없으면 원본 코드 셀이 멈춰야 한다(LegacyGuardMissing). 잠금 없이 원본 코드가 도는 일이 없다."""
-    r, rep, nbk = checker_copy(tmp_path, "03_aux.ipynb", lambda cells: cells.remove(next(c for c in cells if c["id"] == "aux-gen2-control")))
+    def drop(*ids):
+        return lambda cells: [cells.remove(next(c for c in cells if c["id"] == i)) for i in ids]
+
+    # Generation 2 절의 제어 셀만 없으면: 그 절의 원본 셀(Generation 1 제어 셀보다 앞에 있다)은 모두 멈추고, Generation 1 절은 자기 제어 셀이 게이트를 걸어 영향이 없다
+    r, rep, nbk = checker_copy(tmp_path, "03_aux.ipynb", drop("aux-gen2-control"))
     assert r.returncode == 1 and not rep["ok"]
     bad = [x for x in rep["executed"] if x["status"] != "ok"]
     gated = [i for i, c in enumerate(nbk["cells"]) if c["cell_type"] == "code" and MARKER.search(src(c))]
-    assert [x["index"] for x in bad] == gated and all("LegacyGuardMissing" in x["error"] for x in bad)
+    gated2 = [i for i in gated if MARKER.search(src(nbk["cells"][i])).group(1) == "2"]
+    assert [x["index"] for x in bad] == gated2 and 0 < len(gated2) < len(gated) and all("LegacyGuardMissing" in x["error"] for x in bad)
+    # 두 절의 제어 셀이 모두 없으면 모든 원본 셀이 멈춘다
+    (tmp_path / "both").mkdir()
+    r, rep, nbk = checker_copy(tmp_path / "both", "03_aux.ipynb", drop("aux-gen2-control", "aux-gen1-control"))
+    bad = [x for x in rep["executed"] if x["status"] != "ok"]
+    gated = [i for i, c in enumerate(nbk["cells"]) if c["cell_type"] == "code" and MARKER.search(src(c))]
+    assert r.returncode == 1 and [x["index"] for x in bad] == gated and all("LegacyGuardMissing" in x["error"] for x in bad)
 
 
-def test_checker_lock_probe_catches_a_prologue_that_does_not_check_the_lock(tmp_path):
+@pytest.mark.parametrize("g,cell_id", [(2, "aux-gen2-nb09-c002"), (1, "aux-gen1-nb03-c001")])
+def test_checker_lock_probe_catches_a_prologue_that_does_not_check_the_lock(tmp_path, g, cell_id):
     def weaken(cells):
-        cell = next(c for c in cells if c["id"] == "aux-gen2-nb09-c002")
-        cell["source"] = re.sub(r"if globals\(\)\.get\(\"RUN_GEN2_SECTION\", False\):\n    require_legacy_unlock\([^\n]*\n", "pass\n", src(cell))
+        cell = next(c for c in cells if c["id"] == cell_id)
+        cell["source"] = re.sub(rf"if globals\(\)\.get\(\"RUN_GEN{g}_SECTION\", False\):\n    require_legacy_unlock\([^\n]*\n", "pass\n", src(cell))
         assert "require_legacy_unlock(" not in cell["source"]            # 앞머리가 잠금과 확인 문구를 보지 않는 셀로 바꿨다
     r, rep, nbk = checker_copy(tmp_path, "03_aux.ipynb", weaken)
     ids = {i: c["id"] for i, c in enumerate(nbk["cells"])}
     bad = [x for x in rep["executed"] if x["status"] != "ok"]
-    assert r.returncode == 1 and [ids[x["index"]] for x in bad] == ["aux-gen2-nb09-c002"] and "lock probe" in bad[0]["error"]
+    assert r.returncode == 1 and [ids[x["index"]] for x in bad] == [cell_id] and "lock probe" in bad[0]["error"]
 
 
 def test_checker_reports_duplicate_cell_ids(tmp_path):

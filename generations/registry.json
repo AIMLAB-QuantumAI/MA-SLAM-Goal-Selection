@@ -171,7 +171,7 @@
       "code_token": "gen2",
       "code_name": null,
       "status": "frozen",
-      "revision": "Gen.2.0",
+      "revision": "Gen.2.1",
       "contract": "transport 통신, 산업 지도(스위트 v1), 조율 규칙, IoTJ·TMC v0.2 실험 흐름(노트북 06~09)",
       "notebooks": [
         "notebooks/06_train_external_maps.ipynb",
@@ -224,8 +224,10 @@
         "scripts/watch_axis_e.py",
         "scripts/watch_seed_expansion.py"
       ],
-      "code": [],
-      "code_note": "Gen.3.1 이름 변경으로 scripts/gen2/는 비었고 Generation 2 몫이다. Generation 2는 동결 세대라 새 코드 디렉터리를 쓰지 않는다(RENAME_PLAN_gen2_to_gen3.md 참고). sim2d_gen2/는 Generation 3의 호환 안내 패키지다.",
+      "code": [
+        "scripts/gen2/**"
+      ],
+      "code_note": "Gen.3.1 이름 변경으로 scripts/gen2/는 비었고 Generation 2 몫이다. Gen.2.1(역할 노트북 조립)에서 이 폴더에 Generation 2 절 모듈 cells_<역할>.py만 둔다(노트북 06~09 원본을 조립 때 읽는다). sim2d_gen2/는 Generation 3의 호환 안내 패키지다.",
       "tests": [
         "tests/test_capability_transport.py",
         "tests/test_detailed_training_monitor.py",

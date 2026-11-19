@@ -32,7 +32,7 @@
       "code_token": "gen1",
       "code_name": null,
       "status": "frozen",
-      "revision": "Gen.1.1",
+      "revision": "Gen.1.2",
       "contract": "즉시 공유 통신, 타일 합성 지도, Masked IPPO 원본 학습 흐름(노트북 01~05)",
       "notebooks": [
         "notebooks/01_train_2d_ippo.ipynb",

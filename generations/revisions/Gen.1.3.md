@@ -14,6 +14,7 @@ files:
   - notebooks/backup/0[1-5]_*.ipynb
   - scripts/gen1/cells_*.py
   - scripts/legacy_control_baselines.py
+  - tests/test_notebook_train_settings.py
 ---
 
 # Gen.1.3 개정 선언
@@ -23,7 +24,7 @@ files:
 ## 변경 내용
 
 - 바꾸는 것: Generation 1 노트북 원본 5개(01~05)를 `git mv`로 `notebooks/backup/`으로 옮긴다(이력 보존, 파일 내용 불변). Generation 1 절 모듈 `scripts/gen1/cells_*.py`가 원본을 읽는 경로를
-  새 위치로 바꾼다(고정한 해시는 그대로). `scripts/legacy_control_baselines.py`가 노트북 04를 기본으로 찾는 경로 세 곳도 새 위치로 바꾼다.
+  새 위치로 바꾼다(고정한 해시는 그대로). `scripts/legacy_control_baselines.py`가 노트북 04를 기본으로 찾는 경로 세 곳과 `tests/test_notebook_train_settings.py`가 노트북 01을 읽는 경로도 새 위치로 바꾼다.
 - 바꾸지 않는 것: 원본 노트북의 내용(해시 불변), 다른 세대, 학습·평가 코드, 결과 폴더.
 - 결과 재현성에 미치는 영향: 없음(파일 위치만 바뀐다).
 

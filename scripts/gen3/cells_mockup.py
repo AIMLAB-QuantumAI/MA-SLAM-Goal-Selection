@@ -236,7 +236,7 @@ md("nb12-sec2", """
 | `PLAYBACK_EXPECTED_COMMIT_GB`, `COMMIT_RESERVE_GB` | 재생 한 프로세스의 예상 커밋(`None`이면 팀 크기·지평·지도 크기로 추정: 기본 3.0 GB + 로봇별 배열 + 기록 배열, 실측 전)과 시작 뒤에도 남아야 할 예비분(3.0 GB) | 4절 점검 표의 '재생 예상 커밋' 줄에 값과 근거가 나온다. 실측하면 그 값으로 바꾼다 |
 | `GPU_BUSY_MIB`, `GPU_FOREIGN_MB_LIMIT`, `CHECK_CPU_GATE` | GPU 목록이 비었을 때 사용량 한도, 소속 불명 GPU 프로세스가 있을 때 이 프로젝트 학습 몫을 뺀 사용량 한도(4,096 MiB), `cpu_gate` 사용 | 노트북 11·13과 같은 공용 점검 |
 | `FORCE_START_UNCHECKED` | 점검 중 "확인하지 못함"(GPU 질의 실패, 소속 미확인 GPU 점유, 커밋 확인 불가, `cpu_gate` 불러오기 실패)이 있어도 재생할지(기본 `False`) | `True`는 위험을 알고 의도적으로 넘길 때만. 작업 파일·시작 기록에 `forced_unchecked`로 남는다. 실제로 막힌 점검은 넘기지 않는다 |
-| `OUT_SUBDIR`, `TRAIN_OUT_ROOT` | 재생 기록·출력 폴더, 학습기 출력 뿌리(결과 폴더 `outputs/gen3` 아래 상대 이름, 기본 `learn`. `None`이면 옛 규칙) | 상대 이름만 |
+| `OUT_SUBDIR`, `TRAIN_OUT_ROOT` | 재생 기록·출력 폴더, 학습기 출력 뿌리(결과 폴더 `outputs/gen3` 아래 상대 이름, 기본 `learn`, 이미 있는 실제 규모 학습은 `real_scale_20261119/learn_pilot`. `None`이면 옛 규칙) | 상대 이름만 |
 | `ALLOW_MANIFEST_MISMATCH` | 학습 체크포인트의 실행 manifest(지도 내용·조건·소스)가 지금과 다르거나, 없거나, 필수 항목이 빠져도 재생할지(기본 `False`: 거부, F5) | `True`면 하네스에 `allow_manifest_mismatch`. 작업 파일과 재생 기록에 남는다. 기준선에는 영향 없음 |
 | 스위치 | `RUN_PLAYBACK`, `RERUN_PLAYBACK`, `SAVE_OUTPUTS`, `SAVE_OUTPUTS_OVERWRITE` | 기본 `False` |
 """)

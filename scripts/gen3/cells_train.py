@@ -27,7 +27,7 @@ SECTION = {
     "title": "학습",
     "origin": {"number": 11, "file": "11_gen2_train.ipynb"},
     "inputs": ["`outputs/gen3/design_*/matrix.json`(`00_setup`의 출력, 또는 프리셋 목록)", "지도 스위트 v2"],
-    "outputs": ["학습기 출력 뿌리의 `logs/`와 `model/`(환경변수 `MA_SLAM_GEN3_OUT_ROOT`, 없으면 프로젝트 루트)", "`outputs/gen3/train_*/`(시작 기록, 처리량, 모델 카드)"],
+    "outputs": ["`outputs/gen3/learn/`의 `logs/`와 `model/`(학습기 출력 뿌리의 기본값, `TRAIN_OUT_ROOT`로 바꾼다)", "`outputs/gen3/train_*/`(시작 기록, 처리량, 모델 카드)"],
     "prerequisites": ["`00_setup`의 Generation 3 절(arm 행렬 저장)"],
     "duration": "스위치를 모두 끄면 약 15~45초(점검 표본 2초 포함), 켜면 처리량 측정 1~5분이고 학습은 독립 프로세스로 수십 분에서 수 시간이다",
 }
@@ -65,8 +65,9 @@ md("intro", """
 이 절은 옛 노트북 11(`11_gen2_train.ipynb`)의 Generation 3 학습 절이다. `00_setup`의 Generation 3 절에서 저장한 arm 행렬(또는 프리셋
 목록)을 불러 arm x 시드마다 학습기(`python -m sim2d_gen3.learn.run`, 복제 학습 arm은 `python -m sim2d_gen3.learn.modules.bc_runner`)를
 **노트북 커널과 독립된 프로세스**로 시작하고, 학습기가 쓰는 로그를 읽어 진행을 보여 준다. 커널을 닫아도 학습은 계속된다.
-노트북 기록(시작 기록, 처리량, 모델 카드)은 프로젝트 루트 기준 `outputs/gen3/`에 쓰고, 학습기의 `logs/`와 `model/`은 학습기 출력 뿌리
-(환경변수 `MA_SLAM_GEN3_OUT_ROOT`, 없으면 프로젝트 루트)에 쓴다.
+노트북 기록(시작 기록, 처리량, 모델 카드)은 프로젝트 루트 기준 `outputs/gen3/`에 쓰고, 학습기의 `logs/`와 `model/`은 `outputs/gen3/learn/`
+(결과 폴더 아래 `learn`, 2소절의 `TRAIN_OUT_ROOT`로 바꾼다)에 쓴다. 학습기 출력 뿌리가 다른 곳에 있는 모델(이미 있는 실제 규모 학습은 `real_scale_20261119/learn_pilot`)을 04, 05에서 보려면
+그 노트북의 `TRAIN_OUT_ROOT`를 그 상대 이름으로 바꾼다.
 
 옛 노트북 번호와 역할 노트북의 대응은 다음과 같다. 이 절의 본문이 말하는 "노트북 11"이나 "5절" 같은 표기는
 이 표와 이 절 안의 소절 번호(`### N.`)로 읽는다. 소절 번호는 옛 노트북의 절 번호를 그대로 쓴다.
@@ -242,7 +243,7 @@ md("nb11-sec2", """
 | `GPU_BUSY_MIB`, `GPU_FOREIGN_MB_LIMIT`, `CHECK_CPU_GATE` | GPU 목록이 비었을 때의 사용량 한도, 소속 불명 프로세스가 있을 때 이 프로젝트 학습 몫을 뺀 사용량 한도(기본 4,096 MiB), `cpu_gate` 사용 | 1절 설명 참고 |
 | `FORCE_START_UNCHECKED` | 점검 중 "확인하지 못함"(GPU 질의 실패, 소속 미확인 GPU 점유, 커밋 확인 불가, `cpu_gate` 불러오기 실패)이 있어도 시작할지(기본 `False`) | `True`는 위험을 알고 의도적으로 넘길 때만. 시작 기록에 `forced_unchecked`로 남는다. 실제로 막힌 점검은 넘기지 않는다 |
 | `ALLOW_MANIFEST_MISMATCH` | 7절 재개에서 저장된 실행 manifest(지도 내용·링크 조건·소스 해시)가 지금과 달라도 재개할지(기본 `False`: 거부) | `True`면 학습기에 `--allow-manifest-mismatch`. 시작 기록에 남는다 |
-| `OUT_SUBDIR`, `TRAIN_OUT_ROOT` | 노트북 기록 폴더, 학습기 출력 뿌리(결과 폴더 `outputs/gen3` 아래 상대 이름, 기본 `learn`. `None`이면 옛 규칙인 `MA_SLAM_GEN3_OUT_ROOT` 또는 프로젝트 루트) | 상대 이름만 |
+| `OUT_SUBDIR`, `TRAIN_OUT_ROOT` | 노트북 기록 폴더, 학습기 출력 뿌리(결과 폴더 `outputs/gen3` 아래 상대 이름, 기본 `learn`, 이미 있는 실제 규모 학습은 `real_scale_20261119/learn_pilot`. `None`이면 옛 규칙인 `MA_SLAM_GEN3_OUT_ROOT` 또는 프로젝트 루트) | 상대 이름만 |
 | `BENCH`, `WATCH`, `STOP_TARGET`, `STOP_CONFIRM`, `RESUME_TARGET` | 4·6·7절 설정 | 각 절 설명 참고 |
 | 스위치 | `RUN_BENCH`, `START_TRAIN`, `WATCH_TRAIN`, `RUN_STOP`, `RUN_RESUME`, `SAVE_CARDS`, `SAVE_CARDS_OVERWRITE` | 기본 `False` |
 """)
@@ -683,7 +684,7 @@ VIEW_MAX_RUNS = 40                # 표에 보일 학습 실행 수 상한
 VIEW_MAX_FOLDERS = 5              # 한 번에 보일 시작 기록 폴더 수 상한
 
 VIEW_ROOT = nbc.output_root(ROOT)                      # MA_SLAM_GEN3_OUT, 없으면 프로젝트 루트 기준 outputs/gen3
-VIEW_LEARN_ROOT = nbc.output_root(ROOT) / "learn"      # 학습기 출력 뿌리(2소절의 TRAIN_OUT_ROOT를 바꿨다면 같은 값으로)
+VIEW_LEARN_ROOT = globals().get("LEARN_ROOT") or (nbc.output_root(ROOT) / "learn")   # 2소절을 실행했다면 그 LEARN_ROOT, 아니면 기본값
 VIEW_LAUNCH_DIRS = sorted({p.relative_to(VIEW_ROOT).as_posix() + "/" for pat in ("train_*/launches", "*/train_*/launches")
                            for p in (VIEW_ROOT.glob(pat) if VIEW_ROOT.is_dir() else []) if p.is_dir()})
 if VIEW_SUBDIR:

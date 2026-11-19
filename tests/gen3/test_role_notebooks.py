@@ -469,3 +469,44 @@ def test_checker_reports_duplicate_cell_ids(tmp_path):
 def test_checker_without_arguments_is_a_usage_error():
     r = run([CHECKER])
     assert r.returncode == 2 and "no notebook given" in r.stdout
+
+
+# ---------------------------------------------------------------------------------------------- 학습기 출력 뿌리 기본값(X9-12)
+TRAIN_ROOT_NOTEBOOKS = ["01_train.ipynb", "04_benchmark.ipynb", "05_mockup.ipynb",
+                        "11_gen2_train.ipynb", "12_gen2_simulate.ipynb", "13_gen2_benchmark.ipynb"]
+LEARN_ROOT_LINE = "LEARN_ROOT = (nbc.output_root(ROOT) / TRAIN_OUT_ROOT).resolve() if TRAIN_OUT_ROOT else nbt.learn_out_root(ROOT)"
+
+
+@pytest.mark.parametrize("name", TRAIN_ROOT_NOTEBOOKS)
+def test_learner_output_root_default_is_the_same_in_every_notebook(name):
+    """학습한 모델을 04, 05가 기본값 그대로 찾으려면 11, 12, 13과 역할 노트북 01, 04, 05의 기본값이 같아야 한다."""
+    text = chr(10).join(src(c) for c in load(NBDIR / name)["cells"] if c["cell_type"] == "code")
+    assert re.search(r'^TRAIN_OUT_ROOT = "learn" ', text, re.M), name
+    assert LEARN_ROOT_LINE in text, name
+
+
+def test_learner_output_root_default_resolves_under_the_generation_results_folder(tmp_path, monkeypatch):
+    """바뀐 줄의 상대 이름 갈래(기본값)를 실제로 실행한다: 결과 폴더 아래 learn, 환경변수로 옮기면 따라가고, 절대 경로는 그대로."""
+    from sim2d_gen3.nbtools import common as nbc
+    from sim2d_gen3.nbtools import train as nbt
+    monkeypatch.delenv(nbc.OUTPUT_ENV, raising=False)
+    ns = {"nbc": nbc, "nbt": nbt, "ROOT": tmp_path, "TRAIN_OUT_ROOT": "learn"}
+    exec(LEARN_ROOT_LINE, ns)
+    assert ns["LEARN_ROOT"] == (tmp_path / "outputs" / "gen3" / "learn").resolve()
+    monkeypatch.setenv(nbc.OUTPUT_ENV, str(tmp_path / "elsewhere"))
+    exec(LEARN_ROOT_LINE, ns)
+    assert ns["LEARN_ROOT"] == (tmp_path / "elsewhere" / "learn").resolve()
+    ns["TRAIN_OUT_ROOT"] = str(tmp_path / "abs")
+    exec(LEARN_ROOT_LINE, ns)
+    assert ns["LEARN_ROOT"] == (tmp_path / "abs").resolve()
+
+
+def test_train_viewer_follows_the_learner_root_of_the_section():
+    text = chr(10).join(src(c) for c in load(NBDIR / "01_train.ipynb")["cells"] if c["cell_type"] == "code")
+    assert 'VIEW_LEARN_ROOT = globals().get("LEARN_ROOT")' in text
+
+
+def test_headers_describe_the_learner_output_root_default():
+    nb01 = load(NBDIR / "01_train.ipynb")
+    whole = chr(10).join(src(c) for c in nb01["cells"])
+    assert "outputs/gen3/learn" in whole and "없으면 프로젝트 루트)에 쓴다" not in whole

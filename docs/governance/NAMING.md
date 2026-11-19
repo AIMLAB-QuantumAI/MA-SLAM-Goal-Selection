@@ -53,7 +53,7 @@
 | `scripts/gen2/` | Generation 3 | `scripts/gen3/` | Gen.3.1 완료 |
 | `tests/gen2/` | Generation 3 | `tests/gen3/` | Gen.3.1 완료 |
 | `Gen2Env`(클래스) | Generation 3 | `Gen3Env`(옛 이름은 별칭) | Gen.3.1 완료 |
-| `outputs/gen2/`(결과 폴더) | Generation 3 | `outputs/gen3/`(새 실행부터, 옛 결과는 `outputs/gen2/`에 그대로) | Gen.3.1 완료 |
+| `outputs/gen2/`(결과 폴더) | Generation 3 | `outputs/gen3/`(Gen.3.1에서 기본 결과 루트 변경, Gen.3.2에서 옛 결과 `real_scale_20261119`도 이동) | Gen.3.2 완료 |
 | `MA_SLAM_GEN2_*`(환경변수) | Generation 3 | `MA_SLAM_GEN3_*`(옛 이름도 읽음) | Gen.3.1 완료 |
 | `scripts/gen2/build_notebook_10.py` 등 | Generation 3 | `scripts/gen3/build_<역할>.py` | Gen.3.1 또는 역할 노트북 조립 때 |
 | 노트북 `10_gen2_*`~`13_gen2_*` | Generation 3 | 역할 노트북 00~05의 Generation 3 절 | 역할 노트북 조립 때 |

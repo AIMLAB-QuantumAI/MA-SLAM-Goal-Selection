@@ -59,21 +59,35 @@ reports/<세대>/<YYYYMMDD>_<주제>.html   고정 시점의 노트북 HTML 스�
 "scale"}]}`. `results_index.py build --gen gen3`는 미리보기, `--write`일 때만 쓴다. 형식이 틀린 요약은 인덱스에 넣지 않고 보고한다
 (종료 코드 1). "저장된 결과 보기" 셀은 `lib_results.load_index`와 `index_rows`를 쓴다(`NOTEBOOK_STANDARD.md` 8절).
 
-## 5. 전환기 충돌: `outputs/gen2/`
+## 5. 전환기 충돌: `outputs/gen2/`(Gen.3.2에서 해소)
 
 Generation 3(코드명 gen2)은 지금 `outputs/gen2/`에 결과를 쓴다(`sim2d_gen2/nbtools/common.py` 305행, 기본 결과 루트). 새 구조에서
 `outputs/gen2/`는 Generation 2의 자리다. 그래서 레지스트리는 Generation 3의 `results_legacy_locations`에 `outputs/gen2`를 적고,
 `results_index.py`는 다른 세대의 옛 결과 위치와 같은 폴더에 인덱스를 쓰지 않는다(Generation 2 인덱스를 `outputs/gen2/index.json`에
 쓰려 하면 거부). 해소: Gen.3.1 이름 변경(2026-11-19)에서 Generation 3의 기본 결과 루트를 `outputs/gen3/`로 바꿨다(`sim2d_gen3/nbtools/common.py`,
-환경변수 `MA_SLAM_GEN3_OUT`). 기존 `outputs/gen2/**`(특히 `outputs/gen2/real_scale_20261119/`)는 옮기지 않았고 어댑터가 읽는다. 옛 결과를 노트북에서
-보려면 `MA_SLAM_GEN3_OUT`을 그 폴더로 지정한다. 그 뒤에 Generation 2 인덱스 위치를 정한다(결정 필요 G-4).
+환경변수 `MA_SLAM_GEN3_OUT`). 기존 `outputs/gen2/real_scale_20261119/`는 Generation 3 결과이므로 Gen.3.2(2026-11-19, 연구 책임자 지시 "outputs은 각 세대별로 분리")에서
+`outputs/gen3/real_scale_20261119/`로 옮겼다(334개 파일, 30,774,179바이트, 이동 전후 목록 해시 일치, 기록 `outputs/gen3/move_record_20261119.json`). 파일 안에 적힌 옛 절대 경로는
+고쳐 쓰지 않았다(계획·결과 파일의 해시가 달라지기 때문). 레지스트리의 Generation 3 `results_legacy_locations`는 없앴고 `outputs/gen2/`는 Generation 2의 자리다.
 
-## 6. 구세대 결과의 처리(이동하지 않음, 어댑터 계획)
+## 6. 구세대 결과의 처리(아직 이동하지 않음, 조립 개정에서 이동 기록과 함께)
 
-Generation 1·2(그리고 Generation 3의 지금까지) 결과는 옮기지 않는다. 세대별 **읽기 전용 어댑터**가 기존 위치의 파일을 읽어 2절의
+Generation 1·2 결과(`outputs/<run>` 46개 270 MB, `results/`, `runs/`, `logs/`)는 지금 옮기지 않는다. 어느 세대의 것인지 날짜만으로 가를 수 없고(예: 2026-11-17의 `CTRL1`
+계열은 Generation 1 노트북 04의 것) 동결 원본 노트북이 옛 경로를 읽기 때문이다. 세대 판별 근거와 이동 기록, 필요하면 옛 경로 연결을 갖춰 조립 개정(Gen.1.x, Gen.2.x)에서
+`outputs/gen1/`, `outputs/gen2/`로 옮긴다. 그 전에는 세대별 **읽기 전용 어댑터**가 기존 위치의 파일을 읽어 2절의
 공통 요약으로 바꾼 뒤 `outputs/<세대>/<역할>/<run>/summary.json`만 새로 쓴다(원시 파일은 `sources`로 가리킨다). 어댑터 구현은 이
 작업 범위 밖이다. 구현할 때는 해당 세대의 코드가 아니라 거버넌스 도구(`scripts/governance/`)로 두어 동결 세대를 건드리지 않는다
 (결정 필요 G-7: 어댑터의 위치).
+
+## 7. 노트북의 결과 접근 규칙(2026-11-19 연구 책임자 지시)
+
+1. 결과는 세대별 폴더에 둔다: `outputs/gen1/`, `outputs/gen2/`, `outputs/gen3/`. 한 세대의 실행이 다른 세대 폴더에 쓰지 않는다.
+2. 노트북은 프로젝트 루트(실행 환경 셀이 찾는 `ROOT`)에서 **상대 경로**로 접근한다: `outputs/gen<N>/<역할>/<run>/`. 절대 경로를 적지 않고 환경변수
+(`MA_SLAM_GEN3_OUT` 등)는 폴더를 다른 곳으로 돌릴 때만 쓴다.
+3. 접근 순서는 **있으면 읽고, 없으면 생성, 저장, 읽기**다. 결과가 이미 있으면 계산하지 않고 그것을 보인다(저장된 결과 보기). 없으면 실행 스위치가 켜져 있을 때만
+생성해 폴더에 저장하고 저장된 파일을 다시 읽어 보인다. 스위치가 꺼져 있으면 무엇을 켜면 되는지 안내만 한다. 동결 세대(Generation 1·2)의 생성은
+`LEGACY_LOCK`과 확인 문구가 있어야 한다(`NOTEBOOK_STANDARD.md` 6절).
+4. 보여주는 값은 항상 저장된 파일에서 읽는다(방금 생성한 값도 저장 뒤 파일에서 읽는다). 그래서 다음 실행과 다른 노트북이 같은 값을 본다.
+5. 이 순서를 한 줄로 부르는 공통 도우미(`lib_results`)는 역할 노트북 조립 개정(Gen.3.3)에서 거버넌스 라이브러리에 둔다.
 
 ## 부록 A. 세대별 기존 결과 파일 형식(2026-11-19 조사, 읽기 전용)
 

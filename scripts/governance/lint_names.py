@@ -151,7 +151,7 @@ class NameLinter:
                 for m in GEN2_BARE.finditer(line):
                     before = line[max(0, m.start() - 6):m.start()]
                     if "코드명" not in before:
-                        self.add("T3", "warning", path, ln, f"{where}'gen2' 단독 표기. 코드명이면 '코드명 gen2(= Generation 3)'.")
+                        self.add("T3", "warning", path, ln, f"{where}'gen2' 단독 표기. 공식 번호는 'Generation 2', 옛 코드명 gen2(= Generation 3)는 이제 gen3로 쓴다.")
                         break
                 for m in GEN_DOT.finditer(line):
                     tok = m.group(0).rstrip(".")

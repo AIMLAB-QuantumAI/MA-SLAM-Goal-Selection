@@ -32,15 +32,20 @@
       "code_token": "gen1",
       "code_name": null,
       "status": "frozen",
-      "revision": "Gen.1.2",
+      "revision": "Gen.1.3",
       "contract": "즉시 공유 통신, 타일 합성 지도, Masked IPPO 원본 학습 흐름(노트북 01~05)",
       "notebooks": [
         "notebooks/01_train_2d_ippo.ipynb",
+        "notebooks/backup/01_train_2d_ippo.ipynb",
         "notebooks/02_analyze_visualize.ipynb",
+        "notebooks/backup/02_analyze_visualize.ipynb",
         "notebooks/03_launch_isaac_mappo.ipynb",
+        "notebooks/backup/03_launch_isaac_mappo.ipynb",
         "notebooks/04_benchmark_models.ipynb",
+        "notebooks/backup/04_benchmark_models.ipynb",
         "notebooks/05_simul_mockup.ipynb",
-        "notebooks/backup/**",
+        "notebooks/backup/05_simul_mockup.ipynb",
+        "notebooks/backup/02_analyze_visualize_4ma_large.ipynb",
         "notebooks/benchmark/**"
       ],
       "flat_scripts": [
@@ -177,13 +182,17 @@
       "code_token": "gen2",
       "code_name": null,
       "status": "frozen",
-      "revision": "Gen.2.1",
+      "revision": "Gen.2.2",
       "contract": "transport 통신, 산업 지도(스위트 v1), 조율 규칙, IoTJ·TMC v0.2 실험 흐름(노트북 06~09)",
       "notebooks": [
         "notebooks/06_train_external_maps.ipynb",
+        "notebooks/backup/06_train_external_maps.ipynb",
         "notebooks/07_benchmark_models.ipynb",
+        "notebooks/backup/07_benchmark_models.ipynb",
         "notebooks/08_simul_mockup.ipynb",
-        "notebooks/09_component_task_environments.ipynb"
+        "notebooks/backup/08_simul_mockup.ipynb",
+        "notebooks/09_component_task_environments.ipynb",
+        "notebooks/backup/09_component_task_environments.ipynb"
       ],
       "flat_scripts": [
         "scripts/axis_e_measure_ahead.py",
@@ -357,13 +366,17 @@
       "code_name": null,
       "code_name_note": "Gen.3.1에서 코드명 gen2(= Generation 3)를 gen3로 바꿨다. 패키지 sim2d_gen3, 디렉터리 scripts/gen3와 tests/gen3, 클래스 Gen3Env, 결과 폴더 outputs/gen3, 환경변수 MA_SLAM_GEN3_*이다. 옛 이름은 호환 안내 패키지 sim2d_gen2, 별칭 Gen2Env와 train_gen2, 환경변수 MA_SLAM_GEN2_*로만 남는다. 결과 파일에 기록된 형식 이름(gen2_*_v1, 행의 gen2 키, gen2: 정책 접두사)은 바꾸지 않았다(docs/governance/RENAME_PLAN_gen2_to_gen3.md).",
       "status": "active",
-      "revision": "Gen.3.4",
+      "revision": "Gen.3.5",
       "contract": "합성 링크와 패킷 전송, 새 환경 Gen3Env, ExperimentSpec, 스위트 v2, 노트북 10~13",
       "notebooks": [
         "notebooks/10_gen2_experiment_design.ipynb",
+        "notebooks/backup/10_gen2_experiment_design.ipynb",
         "notebooks/11_gen2_train.ipynb",
+        "notebooks/backup/11_gen2_train.ipynb",
         "notebooks/12_gen2_simulate.ipynb",
-        "notebooks/13_gen2_benchmark.ipynb"
+        "notebooks/backup/12_gen2_simulate.ipynb",
+        "notebooks/13_gen2_benchmark.ipynb",
+        "notebooks/backup/13_gen2_benchmark.ipynb"
       ],
       "flat_scripts": [],
       "code": [

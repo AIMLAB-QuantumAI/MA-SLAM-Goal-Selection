@@ -10,6 +10,9 @@
 - 한 역할 노트북 안에 세대별 절이 모듈로 조립된다. 예: `00_setup` = Generation 1 절(옛 01 앞부분) + Generation 2 절(옛 06 앞부분)
   + Generation 3 절(옛 10). 각 세대 절의 셀은 `scripts/gen<N>/cells_<역할>.py`가 내고, 조립기 `scripts/assembly/`가 합친다.
 - 역할 노트북은 조립 산출물이다. 손으로 고치지 않고 `cells_<역할>.py`를 고친 뒤 다시 조립한다.
+  조립: `python scripts/assembly/build_role_notebooks.py --role all`(결정적, 같은 입력이면 바이트까지 같음), 확인: `--check`(쓰지 않고 같은지만, 다르면 종료 코드 1).
+  Generation 3 절은 Gen.3.3에서 조립했다(`00_setup`, `01_train`, `04_benchmark`, `05_mockup`). Generation 2, 1 절은 각자의 조립 개정에서 같은 조립기에 더한다.
+  결과 접근은 `scripts/governance/lib_results.py`의 `access_result`(`RESULTS_SCHEMA.md` 7절): 상대 경로, 있으면 읽고, 없으면 스위치가 켜졌을 때만 생성, 저장 후 읽기.
 
 ## 2. 헤더 셀(N2)
 

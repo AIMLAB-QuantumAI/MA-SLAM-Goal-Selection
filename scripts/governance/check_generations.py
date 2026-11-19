@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass
@@ -53,6 +54,25 @@ class Violation:
     file: str
     message: str
     fix: str
+
+
+def section_owners(text):
+    """조립 노트북의 코드 셀 번호 -> 그 셀이 속한 세대 소유자('## Generation N (Gen.N.R): ...' 절). 공통 절의 셀은 넣지 않는다."""
+    d = json.loads(text)
+    cur, out = None, {}
+    for i, c in enumerate(d.get("cells", [])):
+        s = c.get("source", "")
+        s = "".join(s) if isinstance(s, list) else s
+        if c.get("cell_type") == "markdown":
+            for line in s.splitlines():
+                m = re.match(r"^## Generation ([1-9][0-9]*) \(Gen\.", line)
+                if m:
+                    cur = f"gen{m.group(1)}"
+                elif re.match(r"^##\s", line):
+                    cur = None
+        elif cur is not None:
+            out[i] = cur
+    return out
 
 
 class Checker:
@@ -172,9 +192,12 @@ class Checker:
             importer = owned[p]
             text = data.decode("utf-8-sig", "replace")
             units = []
+            cell_owner = {}
             if p.endswith(".ipynb"):
                 try:
                     units = [(f"셀 {i}", src) for i, src in lg.notebook_code(text)]
+                    if self.reg.owners[importer].kind == "assembly":
+                        cell_owner = section_owners(text)
                 except ValueError as e:
                     self.add("C4", p, f"노트북 JSON을 읽지 못함: {e}")
                     continue
@@ -182,6 +205,7 @@ class Checker:
                 units = [("", text)]
             checked += 1
             for where, src in units:
+                importer = cell_owner.get(int(where.split()[1]), owned[p]) if where.startswith("셀 ") else owned[p]
                 try:
                     refs = lg.parse_imports(src, p)
                 except SyntaxError as e:

@@ -1,15 +1,19 @@
 """실행 결과 공통 요약(`summary.json`)과 세대별 결과 인덱스(`index.json`) 형식(표준 라이브러리만).
 
 형식 문서: docs/governance/RESULTS_SCHEMA.md. 세대 코드가 임포트해도 되는 거버넌스 모듈이다
-("저장된 결과 보기" 셀이 `load_index`, `index_rows`를 쓴다).
+("저장된 결과 보기" 셀이 `load_index`, `index_rows`, `access_result`를 쓴다).
+`access_result`는 결과 접근 규칙(RESULTS_SCHEMA.md 7절: 상대 경로로 접근, 있으면 읽고, 없으면 생성, 저장, 읽기)을
+한 함수로 부른다.
 """
 from __future__ import annotations
 
 import datetime as _dt
 import json
+import os
 import re
+import shutil
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 SUMMARY_SCHEMA = "ma_slam_run_summary_v1"
 INDEX_SCHEMA = "ma_slam_results_index_v1"
@@ -156,3 +160,127 @@ def index_rows(index: dict, role: Optional[str] = None, metrics: Optional[List[s
             row[m] = r.get("metrics", {}).get(m)
         rows.append(row)
     return rows
+
+
+# ------------------------------------------------------------------------------------------------ 결과 접근(7절)
+ACCESS_READ, ACCESS_GENERATED, ACCESS_MISSING = "read", "generated", "missing"
+
+
+class AccessStatus(str):
+    """`access_result`가 돌려주는 상태. 값은 ``"read"``, ``"generated"``, ``"missing"`` 중 하나이고(문자열과 같다),
+    ``missing``일 때 ``message``에 무엇을 켜면 되는지 안내문이 들어 있다(다른 상태에서는 빈 문자열)."""
+
+    message: str = ""
+
+    def __new__(cls, value: str, message: str = "") -> "AccessStatus":
+        obj = super().__new__(cls, value)
+        obj.message = message
+        return obj
+
+
+def _checked_relative(rel: Any) -> Tuple[str, bool]:
+    """상대 경로 검사. (``/``로 정규화한 경로, 끝이 구분자였는지)를 돌려주고, 위반이면 ValueError."""
+    try:
+        text = os.fspath(rel)
+    except TypeError as e:
+        raise ValueError(f"rel은 경로 문자열이어야 한다: {rel!r}") from e
+    if not isinstance(text, str):
+        raise ValueError(f"rel은 문자열 경로여야 한다(바이트 불가): {rel!r}")
+    if not text.strip():
+        raise ValueError("rel이 비어 있다. root 아래의 상대 경로를 준다.")
+    if "\x00" in text:
+        raise ValueError("rel에 널 문자가 있다.")
+    if ":" in text:
+        raise ValueError(f"rel에 드라이브 문자나 ':'가 있다({text!r}). root 아래의 상대 경로만 쓴다.")
+    if text.startswith(("/", "\\")):
+        raise ValueError(f"rel이 절대 경로다({text!r}). root 아래의 상대 경로만 쓴다.")
+    parts = [p for p in re.split(r"[\\/]+", text) if p not in ("", ".")]
+    if ".." in parts:
+        raise ValueError(f"rel에 '..'가 있다({text!r}). root 밖으로 나가는 경로는 쓰지 않는다.")
+    if not parts:
+        raise ValueError(f"rel({text!r})이 root 자신을 가리킨다. root 아래의 이름을 준다.")
+    return "/".join(parts), text.endswith(("/", "\\"))
+
+
+def _nonempty(path: Path) -> bool:
+    """파일이면 크기가 0보다 크고, 폴더면 항목이 하나 이상 있다."""
+    try:
+        if path.is_dir():
+            return next(path.iterdir(), None) is not None
+        return path.is_file() and path.stat().st_size > 0
+    except OSError:
+        return False
+
+
+def _remove_partial(target: Path, keep_dir: bool, made: List[Path]) -> None:
+    """생성 실패 뒤 정리. 이 호출이 만든 폴더는 통째로 지우고, 이미 있던 폴더는 지우지 않는다."""
+    if made:
+        shutil.rmtree(made[0], ignore_errors=True)       # made[0] 아래는 이 호출이 새로 만든 것뿐이다
+        return
+    try:
+        if target.is_dir() and not target.is_symlink():
+            if keep_dir:                                 # 이미 있던 빈 폴더: 폴더는 두고 안에 쓴 것만 지운다
+                for child in list(target.iterdir()):
+                    if child.is_dir() and not child.is_symlink():
+                        shutil.rmtree(child, ignore_errors=True)
+                    else:
+                        child.unlink()
+            else:
+                shutil.rmtree(target, ignore_errors=True)
+        elif target.exists() or target.is_symlink():
+            target.unlink()
+    except OSError:
+        pass
+
+
+def access_result(root: Any, rel: Any, *, produce: Optional[Callable[[Path], Any]] = None, run: bool = False,
+                  read: Optional[Callable[[Path], Any]] = None, label: str = "") -> Tuple[Any, AccessStatus]:
+    """root 아래 상대 경로 rel의 결과에 접근한다(있으면 읽고, 없으면 생성, 저장, 읽기).
+
+    1. rel이 절대 경로이거나 ``..``를 포함하거나 드라이브 문자(``:``)가 있으면 ValueError(root 밖은 만지지 않는다).
+    2. ``root/rel``이 이미 있고 비어 있지 않으면(파일은 0바이트가 아니고, 폴더는 항목이 있다) ``read(경로)``로 읽어 돌려준다
+       (계산하지 않고 ``produce``도 부르지 않는다). ``read``가 없으면 경로(``Path``)를 그대로 돌려준다.
+    3. 없거나 비어 있으면: ``run``이 참이고 ``produce``가 있으면 폴더를 만들고(``rel``이 ``/``로 끝나면 그 폴더 자체, 아니면
+       부모 폴더) ``produce(root/rel)``로 만들어 저장하게 한 뒤 저장된 결과를 ``read(경로)``로 다시 읽어 돌려준다.
+       ``produce``가 예외를 내거나 아무것도 만들지 않으면 이 호출이 만든 폴더와 파일을 지우고(이미 있던 폴더는 지우지
+       않는다) 예외를 다시 던진다.
+    4. 없고 ``run``이 거짓이면(또는 ``produce``가 없으면) 아무것도 만들지 않고 ``(None, "missing")``을 돌려준다.
+       상태 객체의 ``message``에 무엇을 켜면 되는지 안내문이 들어 있다(예외 없음).
+
+    돌려주는 값: ``(값 또는 None, 상태)``. 상태는 ``"read"``, ``"generated"``, ``"missing"``이다.
+    ``label``은 안내문에 쓰는 사람이 읽는 이름이다(예: ``"설계 행렬(SAVE_MATRIX=True로 저장)"``).
+    """
+    norm, dir_hint = _checked_relative(rel)
+    base = Path(root)
+    target = base.joinpath(*norm.split("/"))
+    base_r = base.resolve()
+    target_r = target.resolve()
+    if target_r != base_r and base_r not in target_r.parents:
+        raise ValueError(f"rel({norm!r})이 root 밖을 가리킨다(링크를 따라가면 {target_r}). root 아래만 허용한다.")
+    reader = read if read is not None else (lambda p: p)
+    if _nonempty(target):
+        return reader(target), AccessStatus(ACCESS_READ)
+    name = f"{label} " if label else ""
+    if not run or produce is None:
+        why = ("실행 스위치(run)가 꺼져 있다. 켜면 만들어 저장한 뒤 저장된 파일에서 읽는다" if produce is not None
+               else "만드는 함수(produce)가 없어 읽기만 하고 만들지 않는다")
+        msg = (f"{label}: " if label else "") + f"저장된 결과가 없다({norm}). {why}."
+        return None, AccessStatus(ACCESS_MISSING, msg)
+    keep_dir = target.is_dir()                           # 이미 있는 빈 폴더
+    made: List[Path] = []
+    chain: List[Path] = []
+    d = target if dir_hint else target.parent
+    while not d.exists():
+        chain.append(d)
+        d = d.parent
+    try:
+        for d in reversed(chain):
+            d.mkdir()
+            made.append(d)
+        produce(target)
+        if not _nonempty(target):
+            raise RuntimeError(f"{name}만드는 함수가 {norm}에 아무것도 저장하지 않았다.")
+    except BaseException:
+        _remove_partial(target, keep_dir, made)
+        raise
+    return reader(target), AccessStatus(ACCESS_GENERATED)

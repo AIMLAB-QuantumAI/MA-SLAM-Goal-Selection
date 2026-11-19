@@ -135,7 +135,7 @@ def test_real_registry_loads_and_is_consistent():
     gens = {o.oid: o for o in reg.generations()}
     assert set(gens) == {"gen1", "gen2", "gen3"}
     assert gens["gen1"].status == gens["gen2"].status == "frozen" and gens["gen3"].status == "active"
-    assert gens["gen3"].data["code_name"] is None and gens["gen3"].data["revision"] == "Gen.3.2"
+    assert gens["gen3"].data["code_name"] is None and gens["gen3"].data["revision"] == "Gen.3.3"
     assert reg.owner_of("sim2d_gen3/env.py") == "gen3"
     assert reg.owner_of("sim2d_gen2/__init__.py") == "gen3"          # 호환 안내 패키지
     assert reg.owner_of("scripts/gen3/eval_suite.py") == "gen3"

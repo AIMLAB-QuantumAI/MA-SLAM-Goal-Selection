@@ -80,7 +80,13 @@
 | `gen1` | gen1, shared_sealed, 거버넌스 실행 보조(`lib_notebook_guard`, `lib_results`) | gen2, gen3 |
 | `gen2` | gen2, shared_sealed, 거버넌스 실행 보조 | gen1, gen3 |
 | `gen3` | gen3, shared_sealed, 거버넌스 실행 보조 | gen1, gen2 |
-| `assembly` | 각 세대의 `cells_*.py`, shared_sealed | 세대의 그 밖의 모듈 |
+| `assembly`(조립기 `scripts/assembly/`) | 각 세대의 `cells_*.py`, shared_sealed | 세대의 그 밖의 모듈 |
+| `assembly`(역할 노트북의 공통 절 셀) | shared_sealed, 거버넌스 실행 보조 | 세대의 모듈 전부 |
+| `assembly`(역할 노트북의 `## Generation N (Gen.N.R)` 절 셀) | 그 절의 세대 N 규칙을 따른다(gen N, shared_sealed, 거버넌스 실행 보조) | 다른 세대 |
+
+역할 노트북의 세대 절 셀은 그 세대의 코드를 부르는 것이 정의이므로, 검사기(Gen.3.3)는 `## Generation N (Gen.N.R)` 제목 아래 코드 셀을 세대 N 소유로 본다
+(다음 `##` 제목에서 끝). 공통 절(`## 0.`, `## 1.` 등)의 셀은 조립 소유로 남아 세대 모듈을 임포트하지 못한다. 시험은
+`tests/governance/test_assembled_notebook_sections.py`다.
 
 모듈 이름 해석: 점 표기 전체 이름(`sim2d_gen3.learn.ppo`)과, `sys.path`에 `scripts/`를 넣고 맨 이름으로 부르는 관례(`import cpu_gate`,
 `from scripts import cpu_gate`)를 모두 해석한다. 노트북은 코드 셀을 따로 파싱한다(`%`, `!` 매직 줄은 제외).

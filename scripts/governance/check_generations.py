@@ -56,23 +56,41 @@ class Violation:
     fix: str
 
 
-def section_owners(text):
-    """조립 노트북의 코드 셀 번호 -> 그 셀이 속한 세대 소유자('## Generation N (Gen.N.R): ...' 절). 공통 절의 셀은 넣지 않는다."""
+_FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
+
+
+def section_owners(text, known=None):
+    """조립 노트북의 코드 셀 번호 -> 그 셀이 속한 세대 소유자('## Generation N (Gen.N.R): ...' 절). 공통 절의 셀은 넣지 않는다.
+
+    돌려주는 값은 (셀 번호 -> 세대 소유자, 레지스트리에 없는 세대 제목 [(셀 번호, 제목)]). 코드 울타리(``` 또는 ~~~) 안의 줄은
+    제목으로 보지 않는다(조립기와 같은 규칙, 울타리 상태는 셀마다 처음부터). `known`이 주어지면 그 안에 없는 세대 제목은
+    세대 절로 치지 않고(그 아래 셀은 공통 절 취급으로 더 엄격하게 검사) 목록에 담는다."""
     d = json.loads(text)
-    cur, out = None, {}
+    cur, out, unknown = None, {}, []
     for i, c in enumerate(d.get("cells", [])):
         s = c.get("source", "")
         s = "".join(s) if isinstance(s, list) else s
         if c.get("cell_type") == "markdown":
+            in_fence = False
             for line in s.splitlines():
+                if _FENCE.match(line):
+                    in_fence = not in_fence
+                    continue
+                if in_fence:
+                    continue
                 m = re.match(r"^## Generation ([1-9][0-9]*) \(Gen\.", line)
                 if m:
-                    cur = f"gen{m.group(1)}"
+                    gen = f"gen{m.group(1)}"
+                    if known is not None and gen not in known:
+                        unknown.append((i, line.strip()))
+                        cur = None
+                    else:
+                        cur = gen
                 elif re.match(r"^##\s", line):
                     cur = None
         elif cur is not None:
             out[i] = cur
-    return out
+    return out, unknown
 
 
 class Checker:
@@ -197,7 +215,9 @@ class Checker:
                 try:
                     units = [(f"셀 {i}", src) for i, src in lg.notebook_code(text)]
                     if self.reg.owners[importer].kind == "assembly":
-                        cell_owner = section_owners(text)
+                        cell_owner, unknown = section_owners(text, set(self.reg.owners))
+                        for ci, title in unknown:
+                            self.add("C4", p, f"셀 {ci} 레지스트리에 없는 세대 제목 '{title[:60]}'. 그 아래 셀은 공통 절로 검사한다.")
                 except ValueError as e:
                     self.add("C4", p, f"노트북 JSON을 읽지 못함: {e}")
                     continue
@@ -235,11 +255,11 @@ class Checker:
                     hits = lg.resolve_module(ref.module, idx)
                     if not hits and ref.kind == "from" and ref.detail:
                         hits = lg.resolve_module(ref.detail, idx)
-                    self._judge_import(p, importer, loc, ref.module, hits, owned, gov_ok)
+                    self._judge_import(p, importer, loc, ref.module, hits, owned, gov_ok, notebook=p.endswith(".ipynb"))
         self.info["import_files_checked"] = checked
         self.info["dynamic_imports_resolved_ok"] = dyn_ok
 
-    def _judge_import(self, p, importer, loc, module, hits, owned, gov_ok) -> None:
+    def _judge_import(self, p, importer, loc, module, hits, owned, gov_ok, notebook=False) -> None:
         if not hits:
             return
         imp_owner = self.reg.owners[importer]
@@ -252,8 +272,11 @@ class Checker:
                 continue
             to = self.reg.owners[tgt]
             if imp_owner.kind == "assembly":
-                if to.kind == "generation" and not Path(h).name.startswith("cells_"):
-                    self.add("C1", p, f"{loc} 조립 모듈이 cells_*가 아닌 세대 모듈 {module}({h}, {tgt})을 임포트한다.")
+                # 조립기(.py)는 세대의 cells_*.py만 임포트할 수 있다. 조립 노트북의 공통 절 셀은 cells_*도 임포트하지 못한다.
+                if to.kind == "generation" and (notebook or not Path(h).name.startswith("cells_")):
+                    what = "세대 모듈" if notebook else "cells_*가 아닌 세대 모듈"
+                    who = "조립 노트북의 공통 절 셀이" if notebook else "조립 모듈이"
+                    self.add("C1", p, f"{loc} {who} {what} {module}({h}, {tgt})을 임포트한다.")
                 continue
             if to.kind == "generation" and tgt != importer:
                 self.add("C1", p, f"{loc} {importer} 소유 파일이 {tgt} 소유 모듈 {module}({h})을 임포트한다.")

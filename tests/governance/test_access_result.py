@@ -262,3 +262,63 @@ def test_status_behaves_like_a_plain_string(tmp_path):
     _, status = lr.access_result(tmp_path, "x.json")
     assert status in ("read", "generated", "missing") and f"{status}" == "missing" and status.upper() == "MISSING"
     assert lr.ACCESS_MISSING == "missing"
+
+
+# ---------------------------------------------------------------------------------------------- 독립 감사 X9의 경미 결함
+def test_missing_root_drive_raises_instead_of_looping(tmp_path):
+    # X9-01: a root on a drive that does not exist used to loop forever when run=True
+    if os.name != "nt":
+        pytest.skip("드라이브 문자는 Windows에서만 의미가 있다")
+    free = next((c for c in "QRSTUVWXYZ" if not Path(c + ":" + os.sep).exists()), None)
+    if free is None:
+        pytest.skip("비어 있는 드라이브 문자가 없다")
+    spy = Spy()
+    root = free + ":" + os.sep + "nodrive" + os.sep + "root"
+    with pytest.raises(OSError):
+        lr.access_result(root, "a/b.json", produce=spy.produce, run=True, read=spy.read)
+    assert spy.produced == []
+
+
+@pytest.mark.parametrize("rel", ["con", "NUL", "aux.txt", "a/COM1", "a/lpt9.log", "prn.tar.gz"])
+def test_windows_reserved_device_names_are_rejected(tmp_path, rel):
+    # X9-02: such names open a device on Windows, even with an extension
+    spy = Spy()
+    with pytest.raises(ValueError):
+        lr.access_result(tmp_path, rel, produce=spy.produce, run=True, read=spy.read)
+    assert spy.produced == [] and tree(tmp_path) == set()
+
+
+@pytest.mark.parametrize("rel", ["a/b.", "a/b ", "a/.../x", "...", "a/b./c"])
+def test_parts_ending_with_space_or_dot_are_rejected(tmp_path, rel):
+    # X9-06: Windows strips trailing spaces and dots, so these resolved to other places or failed with PermissionError
+    with pytest.raises(ValueError):
+        lr.access_result(tmp_path, rel, produce=Spy().produce, run=True)
+    assert tree(tmp_path) == set()
+
+
+def test_failed_produce_keeps_an_existing_empty_file(tmp_path):
+    # X9-03: a zero-byte file counts as "missing", but this call did not create it, so a failure must not delete it
+    target = tmp_path / "z.json"
+    target.write_bytes(b"")
+    spy = Spy(fail=RuntimeError("boom"), partial=False)
+    with pytest.raises(RuntimeError):
+        lr.access_result(tmp_path, "z.json", produce=spy.produce, run=True, read=spy.read)
+    assert target.is_file() and target.read_bytes() == b""
+
+
+def test_failed_produce_restores_an_existing_empty_file_after_it_was_written(tmp_path):
+    target = tmp_path / "z.json"
+    target.write_bytes(b"")
+
+    def produce(path):
+        Path(path).write_text("halb", encoding="utf-8")
+        raise RuntimeError("boom")
+
+    with pytest.raises(RuntimeError):
+        lr.access_result(tmp_path, "z.json", produce=produce, run=True)
+    assert target.is_file() and target.read_bytes() == b""
+
+
+def test_missing_message_for_read_only_access_tells_what_to_do(tmp_path):
+    value, status = lr.access_result(tmp_path, "a/b.json", label="설계 행렬")
+    assert value is None and status == "missing" and "읽기 전용" in status.message and "스위치" in status.message

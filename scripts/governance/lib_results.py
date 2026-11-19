@@ -178,6 +178,9 @@ class AccessStatus(str):
         return obj
 
 
+_RESERVED_NAMES = frozenset(["CON", "PRN", "AUX", "NUL"] + [f"COM{i}" for i in range(1, 10)] + [f"LPT{i}" for i in range(1, 10)])
+
+
 def _checked_relative(rel: Any) -> Tuple[str, bool]:
     """상대 경로 검사. (``/``로 정규화한 경로, 끝이 구분자였는지)를 돌려주고, 위반이면 ValueError."""
     try:
@@ -199,6 +202,13 @@ def _checked_relative(rel: Any) -> Tuple[str, bool]:
         raise ValueError(f"rel에 '..'가 있다({text!r}). root 밖으로 나가는 경로는 쓰지 않는다.")
     if not parts:
         raise ValueError(f"rel({text!r})이 root 자신을 가리킨다. root 아래의 이름을 준다.")
+    for part in parts:
+        if part != part.rstrip(" ."):
+            # Windows는 조각 끝의 공백과 점을 떼어 버려 '...'나 'a.'가 다른 폴더로 풀리거나 PermissionError가 난다(X9-06)
+            raise ValueError(f"rel의 조각 {part!r} 끝에 공백이나 점이 있다({text!r}). 이름을 바꾼다.")
+        if part.split(".")[0].upper() in _RESERVED_NAMES:
+            # CON, NUL, LPT1 같은 Windows 장치 이름은 확장자가 붙어도 장치로 열린다. 이식성을 위해 어디서나 거부한다(X9-02)
+            raise ValueError(f"rel의 조각 {part!r}은 Windows 예약 장치 이름이다({text!r}). 이름을 바꾼다.")
     return "/".join(parts), text.endswith(("/", "\\"))
 
 
@@ -212,12 +222,17 @@ def _nonempty(path: Path) -> bool:
         return False
 
 
-def _remove_partial(target: Path, keep_dir: bool, made: List[Path]) -> None:
-    """생성 실패 뒤 정리. 이 호출이 만든 폴더는 통째로 지우고, 이미 있던 폴더는 지우지 않는다."""
+def _remove_partial(target: Path, keep_dir: bool, made: List[Path], keep_file: bool = False) -> None:
+    """생성 실패 뒤 정리. 이 호출이 만든 폴더는 통째로 지우고, 이미 있던 폴더와 파일은 지우지 않는다.
+
+    호출 전에 이미 있던 0바이트 파일(`keep_file`)은 지우지 않고 빈 내용으로 되돌린다(X9-03)."""
     if made:
         shutil.rmtree(made[0], ignore_errors=True)       # made[0] 아래는 이 호출이 새로 만든 것뿐이다
         return
     try:
+        if keep_file and target.is_file() and not target.is_symlink():
+            target.write_bytes(b"")
+            return
         if target.is_dir() and not target.is_symlink():
             if keep_dir:                                 # 이미 있던 빈 폴더: 폴더는 두고 안에 쓴 것만 지운다
                 for child in list(target.iterdir()):
@@ -247,6 +262,10 @@ def access_result(root: Any, rel: Any, *, produce: Optional[Callable[[Path], Any
     4. 없고 ``run``이 거짓이면(또는 ``produce``가 없으면) 아무것도 만들지 않고 ``(None, "missing")``을 돌려준다.
        상태 객체의 ``message``에 무엇을 켜면 되는지 안내문이 들어 있다(예외 없음).
 
+    정리의 범위: 실패하면 **대상**(이 호출이 만든 폴더와 파일)만 지운다. ``produce``가 대상 밖(같은 폴더의 형제 파일 등)에 쓴 것은 지우지 않는다.
+    ``rel``의 각 조각은 끝에 공백이나 점이 없어야 하고 Windows 예약 장치 이름(CON, NUL, COM1, LPT1 등)이 아니어야 한다. 같은 ``rel``을 둘 이상의
+    스레드나 프로세스가 동시에 부르는 경우는 보장하지 않는다(노트북 한 커널에서 차례로 부른다고 가정한다).
+
     돌려주는 값: ``(값 또는 None, 상태)``. 상태는 ``"read"``, ``"generated"``, ``"missing"``이다.
     ``label``은 안내문에 쓰는 사람이 읽는 이름이다(예: ``"설계 행렬(SAVE_MATRIX=True로 저장)"``).
     """
@@ -263,15 +282,18 @@ def access_result(root: Any, rel: Any, *, produce: Optional[Callable[[Path], Any
     name = f"{label} " if label else ""
     if not run or produce is None:
         why = ("실행 스위치(run)가 꺼져 있다. 켜면 만들어 저장한 뒤 저장된 파일에서 읽는다" if produce is not None
-               else "만드는 함수(produce)가 없어 읽기만 하고 만들지 않는다")
+               else "이 접근은 읽기 전용이다(만드는 함수 produce가 없다). 만드는 셀의 실행 스위치를 켜서 먼저 만든다")
         msg = (f"{label}: " if label else "") + f"저장된 결과가 없다({norm}). {why}."
         return None, AccessStatus(ACCESS_MISSING, msg)
     keep_dir = target.is_dir()                           # 이미 있는 빈 폴더
+    keep_file = target.is_file()                         # 이미 있는 0바이트 파일(비어 있어 '없음'으로 본 것)
     made: List[Path] = []
     chain: List[Path] = []
     d = target if dir_hint else target.parent
     while not d.exists():
         chain.append(d)
+        if d.parent == d:                                # 없는 드라이브 문자 등: 올라갈 곳이 없다(X9-01)
+            raise OSError(f"root({base})의 어떤 상위 폴더도 존재하지 않는다. 드라이브나 경로를 확인한다.")
         d = d.parent
     try:
         for d in reversed(chain):
@@ -281,6 +303,6 @@ def access_result(root: Any, rel: Any, *, produce: Optional[Callable[[Path], Any
         if not _nonempty(target):
             raise RuntimeError(f"{name}만드는 함수가 {norm}에 아무것도 저장하지 않았다.")
     except BaseException:
-        _remove_partial(target, keep_dir, made)
+        _remove_partial(target, keep_dir, made, keep_file)
         raise
     return reader(target), AccessStatus(ACCESS_GENERATED)

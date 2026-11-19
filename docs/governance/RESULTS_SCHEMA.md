@@ -108,9 +108,9 @@ Generation 1·2 결과(`outputs/<run>` 46개 270 MB, `results/`, `runs/`, `logs/
 | Generation 2 | `results/active_exploration/progress_reports/` | `TASK159_<시각>.json` | 학습 진행 보고 | role=train |
 | Generation 2 | `results/active_exploration/notebook08_scenes/` | 장면별 폴더 | 노트북 08 목업 | role=mockup |
 | Generation 2 | `results/coordination/`, `results/network_emulation/` | 날짜 폴더 | 조율·네트워크 에뮬레이션 측정 | role=aux |
-| Generation 3 | `outputs/gen2/<묶음>/learn_*/logs/<run>/` | `run_manifest.json`, `metrics.jsonl`, `status.json`, `capacity.json`, `train.log`, `select/` | manifest(`manifest_sha256`, `hashed{format,suite,link,source}`, `record{source_files,...}`), 학습 지표 행 | `code.manifest_sha256`, role=train |
-| Generation 3 | `outputs/gen2/<묶음>/benchmark_*/results/units/*.jsonl`, `plans/`, `cache/` | 단위 결과 JSONL | 에피소드 행: `d95`, `censored`, `horizon`, `coverage`, `coverage_trace`, `condition`, `method_name`, `map_id`, `seed`, `num_agents`, `eval_condition_sha256`, `run_manifest_sha256`, `information_structure` | `d95_mean`, `d95_rmst`, `censor_rate`, `success_rate`, `code.eval_condition_sha256` |
-| Generation 3 | `outputs/gen2/<묶음>/design_*/` | `matrix.json`, `arms/*.json`, `fairness_report.json`, `PREREG_DRAFT.md`, `previews/` | 실험 설계 | role=setup |
-| Generation 3 | `outputs/gen2/<묶음>/g0_analysis/`, `nb_exec/`, `bench_*.json` | 분석 JSON, 실행 노트북 사본과 `*.summary.json` | 탐색 분석, 노트북 검증 기록 | role=aux |
+| Generation 3 | `outputs/gen3/<묶음>/learn_*/logs/<run>/` | `run_manifest.json`, `metrics.jsonl`, `status.json`, `capacity.json`, `train.log`, `select/` | manifest(`manifest_sha256`, `hashed{format,suite,link,source}`, `record{source_files,...}`), 학습 지표 행 | `code.manifest_sha256`, role=train |
+| Generation 3 | `outputs/gen3/<묶음>/benchmark_*/results/units/*.jsonl`, `plans/`, `cache/` | 단위 결과 JSONL | 에피소드 행: `d95`, `censored`, `horizon`, `coverage`, `coverage_trace`, `condition`, `method_name`, `map_id`, `seed`, `num_agents`, `eval_condition_sha256`, `run_manifest_sha256`, `information_structure` | `d95_mean`, `d95_rmst`, `censor_rate`, `success_rate`, `code.eval_condition_sha256` |
+| Generation 3 | `outputs/gen3/<묶음>/design_*/` | `matrix.json`, `arms/*.json`, `fairness_report.json`, `PREREG_DRAFT.md`, `previews/` | 실험 설계 | role=setup |
+| Generation 3 | `outputs/gen3/<묶음>/g0_analysis/`, `nb_exec/`, `bench_*.json` | 분석 JSON, 실행 노트북 사본과 `*.summary.json` | 탐색 분석, 노트북 검증 기록 | role=aux |
 
 조사 한계: 각 위치에서 표본 1~3개만 열어 키를 확인했다. 모든 실행이 같은 키를 갖는지는 확인하지 못함.

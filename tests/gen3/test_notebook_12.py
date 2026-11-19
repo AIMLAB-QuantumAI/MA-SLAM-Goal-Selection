@@ -135,7 +135,7 @@ def test_cells_end_to_end_small_kernel_playback(nb, monkeypatch, tmp_path):
     for old, new in (('MODELS = ["R0", "R0b", "R1", "R2", "R3", "R1+AB"]', 'MODELS = ["R0", "R1+AB"]'),
                      ("N_ROBOTS = 16", "N_ROBOTS = 3"), ("MAX_DECISIONS = 1200", "MAX_DECISIONS = 6"),
                      ("MAX_FRAMES = 60", "MAX_FRAMES = 3"), ('PLAYBACK_MODE = "detached"', 'PLAYBACK_MODE = "kernel"'),
-                     ("TRAIN_OUT_ROOT = None", f"TRAIN_OUT_ROOT = {str(tmp_path / 'learn')!r}"),
+                     ('TRAIN_OUT_ROOT = "learn"', f"TRAIN_OUT_ROOT = {str(tmp_path / 'learn')!r}"),
                      ("RUN_PLAYBACK = False", "RUN_PLAYBACK = True"), ("SAVE_OUTPUTS = False", "SAVE_OUTPUTS = True")):
         assert old in src, old
         src = src.replace(old, new)

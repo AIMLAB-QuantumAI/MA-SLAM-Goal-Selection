@@ -144,7 +144,7 @@ def test_cells_end_to_end_with_fake_trainer(nb, tmp_path, monkeypatch):
     for old, new in (('ARM_SOURCE = "design_10"', "ARM_SOURCE = None"),
                      ('ARM_PRESETS = ["b0_nominal", "m2c_bc_only", "m2a_guidance_channels", "m3_privileged_critic",\n'
                       '               "m7a_degradation_training", "b0_degradation_matched"]', 'ARM_PRESETS = ["smoke"]'),
-                     ("TRAIN_OUT_ROOT = None", f"TRAIN_OUT_ROOT = {str(tmp_path / 'learn')!r}"),
+                     ('TRAIN_OUT_ROOT = "learn"', f"TRAIN_OUT_ROOT = {str(tmp_path / 'learn')!r}"),
                      ("START_TRAIN = False", "START_TRAIN = True"), ("SAVE_CARDS = False", "SAVE_CARDS = True")):
         assert old in vars_src, old
         vars_src = vars_src.replace(old, new)

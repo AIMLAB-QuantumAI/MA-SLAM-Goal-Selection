@@ -14,8 +14,14 @@
 
     python scripts/gen3/check_notebook_cells.py notebooks/10_gen2_experiment_design.ipynb
     python scripts/gen3/check_notebook_cells.py <노트북> --include-heavy --timeout 120 --json
+    python scripts/gen3/check_notebook_cells.py --roles                  # 역할 노트북 notebooks/00~05_*.ipynb 중 있는 것 전부(차례로, 하나씩)
+    python scripts/gen3/check_notebook_cells.py notebooks/00_setup.ipynb notebooks/01_train.ipynb   # 노트북 여러 개
 
-종료 코드: 0 = 실패 없음, 1 = 컴파일 실패, 실행 오류, 시간 초과 중 하나라도 있음, 2 = 사용 오류.
+역할 노트북(``00_setup`` 등, 조립기 ``scripts/assembly/build_role_notebooks.py``의 산출물)도 같은 방식으로 점검한다: 셀 태그 규칙은
+같고(``nbcheck:light``, ``nbcheck:heavy``, ``nbcheck:skip``), 셀 id가 겹치면 실패한다. 노트북을 둘 이상 주면 한 노트북씩 차례로
+자식 프로세스를 하나만 띄워 점검하고, 보고는 ``{"ok", "reports": [...]}``로 묶는다(노트북 하나면 예전 형식 그대로다).
+
+종료 코드: 0 = 실패 없음, 1 = 컴파일 실패, 실행 오류, 시간 초과, 셀 id 중복 중 하나라도 있음, 2 = 사용 오류.
 """
 from __future__ import annotations
 
@@ -37,6 +43,14 @@ from typing import Any, Dict, List, Optional
 SWITCH_RE = re.compile(r"^(RUN|SAVE|START|WATCH|RERUN|SHOW_HELDOUT)_[A-Z0-9_]+$")
 TAG_LIGHT, TAG_HEAVY, TAG_SKIP = "nbcheck:light", "nbcheck:heavy", "nbcheck:skip"
 MARK = "@@NBCHECK@@ "
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+ROLE_NOTEBOOK_RE = re.compile(r"^0[0-5]_(setup|train|visualize|aux|benchmark|mockup)\.ipynb$")
+
+
+def role_notebooks(root: Path = PROJECT_ROOT) -> List[Path]:
+    """``notebooks/`` 아래의 역할 노트북(``00_setup`` ~ ``05_mockup``) 중 있는 것(번호 순)."""
+    nb_dir = Path(root) / "notebooks"
+    return sorted(p for p in nb_dir.glob("*.ipynb") if ROLE_NOTEBOOK_RE.match(p.name)) if nb_dir.is_dir() else []
 
 
 # ============================================================================================ 공통
@@ -180,6 +194,8 @@ def check(notebook: Path, include_heavy: bool = False, timeout: float = 60.0, cw
     outputs = [c["index"] for c in nb_json["cells"] if c.get("cell_type") == "code"
                and (c.get("outputs") or c.get("execution_count") is not None)]
     report["cells_with_outputs"] = outputs
+    ids = [c.get("id") for c in nb_json["cells"]]
+    report["duplicate_ids"] = sorted({i for i in ids if i is not None and ids.count(i) > 1})
     compile_rows = []
     for c in cells:
         try:
@@ -198,8 +214,8 @@ def check(notebook: Path, include_heavy: bool = False, timeout: float = 60.0, cw
                           if execute and chosen and all(r["ok"] for r in compile_rows) else [])
     report["execute_seconds"] = time.perf_counter() - t0
     failures = [r for r in report["executed"] if r["status"] != "ok"]
-    report["ok"] = (report["valid"] and not outputs and all(r["ok"] for r in compile_rows) and not failures
-                    and (not execute or not chosen or bool(report["executed"])))
+    report["ok"] = (report["valid"] and not outputs and not report["duplicate_ids"] and all(r["ok"] for r in compile_rows)
+                    and not failures and (not execute or not chosen or bool(report["executed"])))
     return report
 
 
@@ -208,6 +224,8 @@ def _print(report: Dict[str, Any]) -> None:
     p(f"notebook: {report['notebook']}")
     p(f"json valid: {report['valid']}" + (f" ({report['validation_error']})" if report["validation_error"] else ""))
     p(f"cells with saved outputs: {report['cells_with_outputs'] or 'none'}")
+    if report.get("duplicate_ids"):
+        p(f"duplicate cell ids: {report['duplicate_ids']}")
     bad = [r for r in report["compile"] if not r["ok"]]
     p(f"static compile: {len(report['compile']) - len(bad)}/{len(report['compile'])} ok")
     for r in bad:
@@ -231,23 +249,40 @@ def main(argv=None) -> int:
         sys.stdout.reconfigure(errors="backslashreplace")
     except Exception:  # pragma: no cover
         pass
-    ap = argparse.ArgumentParser(description="check a notebook without executing it in Jupyter")
-    ap.add_argument("notebook")
+    ap = argparse.ArgumentParser(description="check notebooks without executing them in Jupyter")
+    ap.add_argument("notebooks", nargs="*", help="notebook paths (one or more)")
+    ap.add_argument("--roles", action="store_true", help="also check every role notebook notebooks/00..05_*.ipynb that exists")
     ap.add_argument("--include-heavy", action="store_true", help="also run cells tagged nbcheck:heavy")
     ap.add_argument("--timeout", type=float, default=60.0, help="seconds per cell (default 60)")
     ap.add_argument("--no-exec", action="store_true", help="only validate JSON and compile cells")
     ap.add_argument("--json", action="store_true", help="print the report as JSON")
     args = ap.parse_args(argv)
-    nb = Path(args.notebook).resolve()
-    if not nb.is_file():
-        print(f"no such notebook: {nb}")
+    paths = [Path(n).resolve() for n in args.notebooks]
+    if args.roles:
+        paths += [p for p in role_notebooks() if p not in paths]
+    if not paths:
+        print("no notebook given (pass a path or --roles)")
         return 2
-    report = check(nb, include_heavy=args.include_heavy, timeout=args.timeout, execute=not args.no_exec)
+    missing = [p for p in paths if not p.is_file()]
+    if missing:
+        print(f"no such notebook: {missing[0]}")
+        return 2
+    reports = [check(nb, include_heavy=args.include_heavy, timeout=args.timeout, execute=not args.no_exec) for nb in paths]
+    if len(reports) == 1:                    # 노트북 하나: 예전 형식 그대로
+        if args.json:
+            print(json.dumps(reports[0], ensure_ascii=True, indent=1))
+        else:
+            _print(reports[0])
+        return 0 if reports[0]["ok"] else 1
+    ok = all(r["ok"] for r in reports)
     if args.json:
-        print(json.dumps(report, ensure_ascii=True, indent=1))
+        print(json.dumps({"ok": ok, "reports": reports}, ensure_ascii=True, indent=1))
     else:
-        _print(report)
-    return 0 if report["ok"] else 1
+        for r in reports:
+            _print(r)
+            print(flush=True)
+        print(f"{len(reports)} notebooks: {sum(r['ok'] for r in reports)} PASS, {sum(not r['ok'] for r in reports)} FAIL", flush=True)
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

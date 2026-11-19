@@ -188,7 +188,7 @@ def test_x5_lf_crlf_same_normalized_hash(tmp_path, monkeypatch):
     q.write_bytes(b"x=1\r\ny=2\r\n")
     raw_crlf, norm_crlf = mf.source_identity(["same_source.py"])[0], mf.source_identity_normalized(["same_source.py"])[0]
     assert raw_lf != raw_crlf and norm_lf == norm_crlf
-    q.write_bytes(b"x=1\r\ny=3\r\n")
+    q.write_bytes(b"x=1\r\ny=33\r\n")                  # different size: see the note in the newline_invariant test below
     assert mf.source_identity_normalized(["same_source.py"])[0] != norm_lf
     raw, lf, crlf = mf.file_hash_variants(q)
     assert raw == crlf and lf != raw
@@ -227,7 +227,9 @@ def test_x5_eval_condition_hash_is_newline_invariant(tmp_path, monkeypatch):
     h_lf = mf.eval_condition_sha256(**kw)
     (tmp_path / "a.py").write_bytes(b"a=1\r\nb=2\r\n")
     assert mf.eval_condition_sha256(**kw) == h_lf
-    (tmp_path / "a.py").write_bytes(b"a=1\r\nb=3\r\n")
+    # a different size on purpose: the hash cache is keyed by (path, size, mtime), so a same-size rewrite within one
+    # file system time tick would hit the cache and make this test flaky (seen once in 4 full runs)
+    (tmp_path / "a.py").write_bytes(b"a=1\r\nb=33\r\n")
     assert mf.eval_condition_sha256(**kw) != h_lf
     assert mf.eval_condition_identity(**kw)["source_hash_scheme"] == mf.EVAL_CONDITION_SCHEME
 

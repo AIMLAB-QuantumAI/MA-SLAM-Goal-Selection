@@ -103,7 +103,7 @@ playback)을 시작 직전에 다시 하고, 다른 프로젝트 GPU 프로세�
 셀은 위에서부터 차례로 실행한다.
 
 **실행 증거의 범위.** 저장소의 이 파일은 생성기(`scripts/gen3/build_notebook_12.py`)가 출력 없이 만든 것이다. 2026-11-19
-J1a에서 F5 이전 판의 복사본(`outputs/gen2/real_scale_20261119/nb_exec/nb12_a_switches_off.ipynb`)을 실제 커널에서 스위치를 끈 채
+J1a에서 F5 이전 판의 복사본(`outputs/gen3/real_scale_20261119/nb_exec/nb12_a_switches_off.ipynb`)을 실제 커널에서 스위치를 끈 채
 실행해 "저장된 기록 없음" 경로만 확인했다. 실제 재생(16대, 지평 1,200, Arena 지도)의 시간과 메모리, F6의 자원 점검 셀은
 실행으로 확인하지 못했다(합성 입력 시험만).
 """)

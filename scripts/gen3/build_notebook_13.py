@@ -119,7 +119,7 @@ md("nb13-sec0", """
 셀은 위에서부터 차례로 실행한다. 아래 셀은 2절에서 만든 변수만 참조한다.
 
 **실행 증거의 범위.** 저장소의 이 파일은 생성기(`scripts/gen3/build_notebook_13.py`)가 출력 없이 만든 것이다. 2026-11-19
-J1a에서 F5 이전 판의 복사본(`outputs/gen2/real_scale_20261119/nb_exec/nb13_*.ipynb`)을 실제 커널에서 실행해 결과 없음 경로,
+J1a에서 F5 이전 판의 복사본(`outputs/gen3/real_scale_20261119/nb_exec/nb13_*.ipynb`)을 실제 커널에서 실행해 결과 없음 경로,
 기준선 G0 평가 시작(커널 종료 뒤 생존), 멈춤 요청을 확인했다(`docs/research/proposal/20261119_real_scale_notes.md`).
 F5의 적재 분기(`nb13-load`)와 F6의 자원 점검 변경은 복사본 실행으로 다시 확인하지 않았다(합성 입력 시험만).
 """)

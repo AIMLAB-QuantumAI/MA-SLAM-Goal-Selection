@@ -53,6 +53,35 @@ def test_old_package_name_raises_for_unknown_modules():
     assert r.returncode != 0 and "ModuleNotFoundError" in r.stderr
 
 
+def test_python_dash_m_works_with_the_old_package_name():
+    # X8-02: runpy asks the loader of the found spec for the code of the module
+    for mod in ("sim2d_gen2.learn.run", "sim2d_gen2.experiment.cli"):
+        r = run_py(f"import runpy, sys; sys.argv = ['m', '--help']; runpy.run_module('{mod}', run_name='__main__')")
+        assert r.returncode == 0 and "usage" in r.stdout.lower(), (mod, r.stderr[-500:])
+
+
+def test_alias_import_keeps_the_real_spec_and_reload_still_works():
+    # X8-03: importing through the old name must not stamp the alias spec on the real module, and reload must re-execute it
+    code = chr(10).join([
+        'import importlib, warnings',
+        "warnings.simplefilter('ignore')",
+        'import sim2d_gen3.env as real',
+        'name, loader = real.__spec__.name, real.__spec__.loader',
+        'import sim2d_gen2.env as alias',
+        'assert alias is real',
+        "assert real.__spec__.name == 'sim2d_gen3.env' == name and real.__spec__.loader is loader, real.__spec__",
+        'cls_before = real.Gen3Env',
+        'importlib.reload(real)',
+        'assert real.Gen3Env is not cls_before and real.Gen2Env is real.Gen3Env',
+        'import sys, sim2d_gen2',
+        'importlib.reload(sim2d_gen2)',
+        "assert sum(1 for f in sys.meta_path if getattr(f, '_sim2d_alias_finder', False)) == 1",
+        "print('OK')",
+    ])
+    r = run_py(code)
+    assert r.returncode == 0 and "OK" in r.stdout, r.stderr[-600:]
+
+
 def test_new_package_does_not_warn():
     r = run_py("import sim2d_gen3, sim2d_gen3.env, sim2d_gen3.nbtools.common\nprint('OK')", warn_error=True)
     assert r.returncode == 0 and "OK" in r.stdout, r.stderr[-600:]

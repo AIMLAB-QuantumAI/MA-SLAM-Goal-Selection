@@ -91,7 +91,7 @@ SNR 기반 속도 선택)으로 만든 "실제와 비슷하게 설계한 합성 
 셀은 위에서부터 차례로 실행한다. 아래 셀은 2절에서 만든 변수만 참조한다.
 
 **실행 증거의 범위.** 저장소의 이 파일은 생성기(`scripts/gen3/build_notebook_11.py`)가 출력 없이 만든 것이다. 2026-11-19
-J1a에서 F5 이전 판의 복사본(`outputs/gen2/real_scale_20261119/nb_exec/nb11_*.ipynb`)을 실제 커널에서 실행해 계획표,
+J1a에서 F5 이전 판의 복사본(`outputs/gen3/real_scale_20261119/nb_exec/nb11_*.ipynb`)을 실제 커널에서 실행해 계획표,
 GPU 처리량 측정, 실제 규모 B0 학습 시작(커널 종료 뒤에도 생존)까지 확인했다(`docs/research/proposal/20261119_real_scale_notes.md`).
 F6에서 바꾼 자원 점검 셀은 복사본 실행으로 다시 확인하지 않았다(합성 입력 시험만, `tests/gen3/test_f6_resource_checks.py`).
 """)

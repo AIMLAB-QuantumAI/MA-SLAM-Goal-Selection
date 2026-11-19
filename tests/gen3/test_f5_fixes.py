@@ -40,7 +40,7 @@ from .test_nbtools_benchmark import make_row, scenario  # noqa: E402
 torch.set_num_threads(1)
 BUNDLE = ROOT / "assets" / "map" / "scale_suite_v2_20261118"
 V1 = ROOT / "assets" / "map" / "scale_suite_v1_20261023"
-G0_UNITS = ROOT / "outputs" / "gen2" / "real_scale_20261119" / "benchmark_g0" / "results" / "units"
+G0_UNITS = ROOT / "outputs" / "gen3" / "real_scale_20261119" / "benchmark_g0" / "results" / "units"
 
 
 def _children():
@@ -288,7 +288,7 @@ def test_x5_mixed_hash_schemes_are_blocked_but_legacy_only_is_allowed(tmp_path):
     assert ("eval_condition_scheme", "legacy-raw", mf.EVAL_CONDITION_SCHEME) in diffs
 
 
-@pytest.mark.skipif(not G0_UNITS.is_dir(), reason="G0 기준선 결과(outputs/gen2/real_scale_20261119/benchmark_g0)가 없다")
+@pytest.mark.skipif(not G0_UNITS.is_dir(), reason="G0 기준선 결과(outputs/gen3/real_scale_20261119/benchmark_g0)가 없다")
 def test_x5_g0_legacy_rows_still_load_and_pair():
     """회귀: F5 전에 만든 G0 기준선 실제 결과(옛 방식, eval_condition_scheme 없음)를 읽기만 해서 적재·무결성·짝 비교."""
     files = [p for p in sorted(G0_UNITS.glob("R*__nominal__*.jsonl")) if p.name.split("__")[0] in ("R0", "R1")]

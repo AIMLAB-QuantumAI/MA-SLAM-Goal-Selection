@@ -152,3 +152,20 @@ def test_real_registry_loads_and_is_consistent():
         assert man and all(len(h) == 64 for h in man.values())
     names = json.loads((root / "generations" / "naming.json").read_text(encoding="utf-8"))
     assert names["roles"]["04"] == "benchmark"
+
+
+def test_aux_role_lives_in_the_auxiliary_folder(tmp_path):
+    """Windows cannot create a folder called aux, so the role aux is stored in outputs/<gen>/auxiliary/ (Gen.2.1)."""
+    assert lr.role_dir_name("aux") == "auxiliary" and lr.role_dir_name("train") == "train"
+    run_name = summary()["run_name"]
+    good = tmp_path / "auxiliary" / run_name
+    good.mkdir(parents=True)
+    (good / "summary.json").write_text(json.dumps(summary(role="aux")), encoding="utf-8")
+    runs, bad = lr.scan_runs(tmp_path)                        # (a folder named aux cannot even be created on Windows)
+    assert [r["_path"] for r in runs] == [f"auxiliary/{run_name}"] and bad == []
+    # a summary whose role does not match its folder is reported
+    wrong = tmp_path / "train" / run_name
+    wrong.mkdir(parents=True)
+    (wrong / "summary.json").write_text(json.dumps(summary(role="aux")), encoding="utf-8")
+    runs, bad = lr.scan_runs(tmp_path)
+    assert len(runs) == 1 and len(bad) == 1 and "폴더 역할" in bad[0][1][0]

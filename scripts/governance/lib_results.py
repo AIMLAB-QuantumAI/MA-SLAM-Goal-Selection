@@ -18,6 +18,13 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 SUMMARY_SCHEMA = "ma_slam_run_summary_v1"
 INDEX_SCHEMA = "ma_slam_results_index_v1"
 ROLES = ("setup", "train", "visualize", "aux", "benchmark", "mockup")
+#: 역할 이름과 결과 폴더 이름이 다른 것. Windows는 `aux`(CON, NUL 같은 장치 이름)라는 이름의 폴더를 만들 수 없다(Gen.2.1).
+ROLE_DIR = {"aux": "auxiliary"}
+
+
+def role_dir_name(role: str) -> str:
+    """역할 이름 -> 결과 폴더 이름(`outputs/<세대>/<역할 폴더>/`)."""
+    return ROLE_DIR.get(role, role)
 GEN_TOKENS = ("gen1", "gen2", "gen3")
 REVISION_RE = re.compile(r"^Gen\.([1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 RUN_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.+-]*$")
@@ -101,7 +108,8 @@ def scan_runs(results_root: Path) -> Tuple[List[dict], List[Tuple[str, List[str]
     root = Path(results_root)
     if not root.is_dir():
         return good, bad
-    for role_dir in sorted(x for x in root.iterdir() if x.is_dir() and x.name in ROLES):
+    dir_to_role = {role_dir_name(r): r for r in ROLES}
+    for role_dir in sorted(x for x in root.iterdir() if x.is_dir() and x.name in dir_to_role):
         for run_dir in sorted(x for x in role_dir.iterdir() if x.is_dir()):
             fp = run_dir / "summary.json"
             if not fp.is_file():
@@ -112,7 +120,7 @@ def scan_runs(results_root: Path) -> Tuple[List[dict], List[Tuple[str, List[str]
                 bad.append((str(fp), [f"JSON 오류 {e}"]))
                 continue
             probs = validate_summary(d)
-            if not probs and d["role"] != role_dir.name:
+            if not probs and d["role"] != dir_to_role[role_dir.name]:
                 probs.append(f"폴더 역할({role_dir.name})과 role({d['role']})이 다름")
             if not probs and d["run_name"] != run_dir.name:
                 probs.append(f"폴더 이름({run_dir.name})과 run_name({d['run_name']})이 다름")

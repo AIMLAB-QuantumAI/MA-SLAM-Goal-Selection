@@ -12,6 +12,8 @@
   T2 구세대/신세대 금지(레지스트리 별칭표와 거버넌스 문서만 예외)
   T3 모호한 gen2 단독 표기(경고, '코드명 gen2(= Generation 3)'로 쓴다)
   T4 개정 표기 형식: Gen.N.R만 허용(Gen.3처럼 R이 빠지면 오류), GenN 붙여쓰기(경고, Gen2Env 제외)
+  예외: 셀 메타데이터 태그 legacy_original_text가 달린 노트북 마크다운 셀(동결 원본에서 옮긴 원문 보존 셀)은 문장 규칙(T1~T4)에서 뺀다.
+        역할 노트북의 나머지 마크다운(우리가 쓴 안내 문구)은 규칙을 그대로 받는다.
 
 사용: python scripts/governance/lint_names.py [--staged] [--paths a b ...] [--all] [--json]
 """
@@ -35,6 +37,7 @@ T_RULES = [
 ]
 # gen2: is the policy prefix that is stored in result rows (a recorded format name), not a name of a generation.
 GEN2_BARE = re.compile(r"(?<![\w./`-])gen2(?![\w/.:-])")
+LEGACY_TEXT_TAG = "legacy_original_text"          # 원문 보존 마크다운 셀의 셀 메타데이터 태그(scripts/governance/lib_legacy_cells.py가 단다)
 GEN_DOT = re.compile(r"\bGen\.[0-9][0-9.]*")
 GEN_GLUED = re.compile(r"\bGen([0-9]+)(?![0-9A-Za-z_.])")
 REV_OK = re.compile(r"^Gen\.[1-9][0-9]*\.(?:0|[1-9][0-9]*)$")
@@ -134,6 +137,8 @@ class NameLinter:
             out = []
             for i, c in enumerate(d.get("cells", [])):
                 if c.get("cell_type") == "markdown":
+                    if LEGACY_TEXT_TAG in ((c.get("metadata") or {}).get("tags") or []):
+                        continue     # 동결 원본에서 옮긴 원문 보존 셀: 옛 세대 별칭이 많고 원문을 바꾸지 않으므로 문장 규칙에서 뺀다(Gen.2.1)
                     src = c.get("source", "")
                     out.append((f"셀 {i} ", "".join(src) if isinstance(src, list) else src))
             return out

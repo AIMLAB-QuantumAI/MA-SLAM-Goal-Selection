@@ -654,7 +654,8 @@
       ],
       "importable_by_generations": [
         "scripts/governance/lib_notebook_guard.py",
-        "scripts/governance/lib_results.py"
+        "scripts/governance/lib_results.py",
+        "scripts/governance/lib_legacy_cells.py"
       ]
     }
   },

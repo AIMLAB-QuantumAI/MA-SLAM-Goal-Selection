@@ -63,6 +63,8 @@
 
 ## 5. 린터 사용
 
+문장 규칙(T1~T4)은 셀 메타데이터 태그 `legacy_original_text`가 달린 노트북 마크다운 셀(동결 원본에서 옮긴 원문 보존 셀)에는 적용하지 않는다. 역할 노트북의 나머지 마크다운(우리가 쓴 안내 문구)은 규칙을 그대로 받는다.
+
 ```
 python scripts/governance/lint_names.py              # 작업 트리의 바뀐 파일
 python scripts/governance/lint_names.py --staged     # 스테이징된 파일(pre-commit 훅)

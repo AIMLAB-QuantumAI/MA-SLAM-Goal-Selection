@@ -77,7 +77,7 @@
 
 | 소유자 | 허용 | 금지 |
 | :--- | :--- | :--- |
-| `gen1` | gen1, shared_sealed, 거버넌스 실행 보조(`lib_notebook_guard`, `lib_results`) | gen2, gen3 |
+| `gen1` | gen1, shared_sealed, 거버넌스 실행 보조(`lib_notebook_guard`, `lib_results`, `lib_legacy_cells`) | gen2, gen3 |
 | `gen2` | gen2, shared_sealed, 거버넌스 실행 보조 | gen1, gen3 |
 | `gen3` | gen3, shared_sealed, 거버넌스 실행 보조 | gen1, gen2 |
 | `assembly`(조립기 `scripts/assembly/`) | 각 세대의 `cells_*.py`, shared_sealed | 세대의 그 밖의 모듈 |

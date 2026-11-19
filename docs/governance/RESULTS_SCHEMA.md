@@ -8,11 +8,16 @@
 ```
 outputs/<세대>/                     세대 토큰 gen1, gen2, gen3
 outputs/<세대>/index.json            세대별 실행 목록(results_index.py build --write가 만든다)
-outputs/<세대>/<역할>/<run>/         역할 setup, train, visualize, aux, benchmark, mockup
+outputs/<세대>/<역할>/<run>/         역할 setup, train, visualize, aux, benchmark, mockup (aux의 폴더 이름은 auxiliary)
 outputs/<세대>/<역할>/<run>/summary.json   공통 요약(이 문서 2절)
 outputs/<세대>/<역할>/<run>/...      그 밖의 원시 파일(형식 자유, summary.json의 sources에서 가리킨다)
 reports/<세대>/<YYYYMMDD>_<주제>.html   고정 시점의 노트북 HTML 스냅샷(사용자 결정 2(b))
 ```
+
+역할 이름 `aux`는 폴더 이름으로 쓰지 않는다. Windows는 `aux`(CON, NUL 같은 장치 이름)라는 이름의 폴더를 만들 수 없고 `access_result`도 거부한다. 폴더는 `auxiliary`이고
+`summary.json`의 `role` 값은 그대로 `aux`다(`lib_results.ROLE_DIR`, `role_dir_name`, Gen.2.1).
+
+동결 세대의 노트북에 저장돼 있던 출력은 `outputs/<세대>/<역할 폴더>/legacy_<원본 파일 이름>/`에 `index.json`과 함께 꺼내 보관한다(원본에서 결정적으로 다시 만들 수 있는 파생 자료).
 
 `outputs/`는 `.gitignore` 대상이다(결과는 git에 넣지 않는다). 대용량 결과는 연구실 규칙대로 `D:\AIMLAB\` 같은 상대 경로로
 미러링하고, 코드는 경로를 하드코딩하지 않는다(레지스트리 `results_root` 또는 환경변수).

@@ -74,6 +74,22 @@ def test_text_rules_in_notebook_markdown_only(synth):
     assert text_rules(synth, t, "notebooks/x.ipynb") == [("T2", "error")]
 
 
+def tagged_md(text, tags):
+    return {"cell_type": "markdown", "metadata": {"tags": tags}, "source": text}
+
+
+def test_original_text_cells_are_exempt_from_the_sentence_rules_but_the_rest_is_not(synth):
+    # Gen.2.1(D8): 동결 원본에서 옮긴 원문 보존 셀(legacy_original_text)은 옛 별칭을 담아도 T1~T4에서 뺀다. 우리가 쓴 안내 문구는 그대로 받는다.
+    original = "구세대 01~05와 신세대 06~08, g2 비교, 개정 Gen.3, gen2 환경\n"
+    assert text_rules(synth, nb([tagged_md(original, ["legacy_original_text", "legacy_src:06:3"])]), "notebooks/x.ipynb") == []
+    # 같은 글이 태그 없이 있으면(옛 코드의 동작) 그대로 걸린다: 예외가 태그 하나에만 걸려 있다는 증명
+    assert {("T1", "error"), ("T2", "error"), ("T3", "warning"), ("T4", "error")} <= set(text_rules(synth, nb([md(original)]), "notebooks/x.ipynb"))
+    assert ("T2", "error") in text_rules(synth, nb([tagged_md(original, ["nbcheck:light"])]), "notebooks/x.ipynb")        # 다른 태그는 면제가 아니다
+    mixed = nb([tagged_md(original, ["legacy_original_text"]), md("우리가 쓴 문장에 구세대가 들어 있다.")])
+    assert text_rules(synth, mixed, "notebooks/x.ipynb") == [("T2", "error")]                                             # 안내 문구는 계속 검사한다
+    assert text_rules(synth, nb([{"cell_type": "markdown", "source": original}]), "notebooks/x.ipynb")                    # metadata 없는 셀도 안전하게 처리
+
+
 def test_text_exempt_governance_docs(synth):
     synth.write("docs/governance/GLOSSARY.md", "구세대, 신세대, g1\n")
     lin = ln.NameLinter(synth.root)

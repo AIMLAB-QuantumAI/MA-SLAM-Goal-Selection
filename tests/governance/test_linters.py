@@ -157,6 +157,26 @@ def test_N9_outputs_and_N10_saved_view(synth):
     assert "N9" in errs and "N10" in errs
 
 
+def test_sealed_original_notebook_reports_but_does_not_block(synth):
+    # 동결 세대의 원본 노트북(출력이 저장되어 있고 스위치가 켜져 있어도)은 경고로만 보고하고 훅을 막지 않는다.
+    cells = good_cells()
+    cells[9] = code(HEAD3 + "START_TRAIN = True\n", outputs=[{"output_type": "stream", "text": "x"}], count=3)
+    errs, found = lint(synth, cells, name="notebooks/04_benchmark_models.ipynb")
+    assert errs == [], [(x.rule, x.message) for x in found]
+    assert any(x.rule == "N9" and x.severity == "warning" for x in found)
+    assert any(x.rule == "N6" and x.severity == "warning" for x in found)
+    # 같은 내용이 활성 세대 노트북이나 역할 노트북이면 막는다.
+    for name in ("notebooks/11_gen2_train.ipynb", "notebooks/01_train.ipynb"):
+        errs, _ = lint(synth, cells, name=name, only=lnb.FAST_RULES)
+        assert {"N6", "N9"} <= set(errs), name
+
+
+def test_sealed_original_json_error_still_blocks(synth):
+    lin = lnb.NotebookLinter(synth.root, frozen_gens={1, 2})
+    lin.lint("notebooks/04_benchmark_models.ipynb", "{ not json")
+    assert any(f.rule == "N0" and f.severity == "error" for f in lin.findings)
+
+
 def test_fast_mode_only_checks_hook_rules(synth):
     cells = good_cells()
     cells[0] = md("# 제목만")

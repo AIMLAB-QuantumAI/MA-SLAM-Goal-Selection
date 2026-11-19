@@ -14,6 +14,7 @@
 
 사용: python scripts/governance/lint_notebooks.py [노트북 ...] [--staged --fast] [--json]
   인자가 없으면 notebooks/*.ipynb 전체를 본다. --staged --fast는 스테이징된 노트북만 N6, N7, N9를 본다(훅용).
+  naming.json의 sealed_original_notebooks(동결 세대 원본)는 N0을 뺀 오류를 경고로 낮춰 보고만 한다.
 """
 from __future__ import annotations
 
@@ -69,14 +70,20 @@ class NotebookLinter:
             self.nb_rx = re.compile(cfg["notebook_file_regex"])
             self.roles = cfg["roles"]
             self.transitions = cfg.get("transition_exceptions", [])
+            self.sealed = cfg.get("sealed_original_notebooks", [])
         except (OSError, ValueError, KeyError):
             self.nb_rx = re.compile(r"^(0[0-5])_(setup|train|visualize|aux|benchmark|mockup)\.ipynb$")
             self.roles = {"00": "setup", "01": "train", "02": "visualize", "03": "aux", "04": "benchmark", "05": "mockup"}
             self.transitions = []
+            self.sealed = []
+        self._sealed_now = False
 
     def add(self, rule, sev, nb, cell, msg, only=None):
         if only is not None and rule not in only:
             return
+        if self._sealed_now and sev == "error" and rule != "N0":
+            # 동결 세대의 원본 노트북은 역할 노트북으로 조립할 때 표준 형태로 다시 쓴다. 그 전에는 보고만 하고 막지 않는다.
+            sev, msg = "warning", msg + " (동결 원본: 역할 노트북 조립 때 다시 쓴다)"
         self.findings.append(Finding(rule, sev, nb, cell, msg))
 
     def lint(self, name: str, text: str, only: Optional[set] = None) -> None:
@@ -87,6 +94,7 @@ class NotebookLinter:
             return
         cells = d.get("cells", [])
         base = Path(name).name
+        self._sealed_now = lg.any_match(name, self.sealed)
         # N1
         m = self.nb_rx.match(base)
         transitional = any(lg.any_match(name, t["paths"]) for t in self.transitions)

@@ -13,6 +13,18 @@
   "forbidden_stem_suffix_regex": "(?:_v[0-9]+|_gen[0-9]+|_g[0-9]+|_[0-9]+)$",
   "notebook_file_regex": "^(0[0-5])_(setup|train|visualize|aux|benchmark|mockup)\\.ipynb$",
   "generation_dir_regex": "^gen[1-9][0-9]*$",
+  "sealed_original_notebooks": [
+    "notebooks/01_train_2d_ippo.ipynb",
+    "notebooks/02_analyze_visualize.ipynb",
+    "notebooks/03_launch_isaac_mappo.ipynb",
+    "notebooks/04_benchmark_models.ipynb",
+    "notebooks/05_simul_mockup.ipynb",
+    "notebooks/06_train_external_maps.ipynb",
+    "notebooks/07_benchmark_models.ipynb",
+    "notebooks/08_simul_mockup.ipynb",
+    "notebooks/09_component_task_environments.ipynb",
+    "notebooks/backup/**"
+  ],
   "transition_exceptions": [
     {
       "paths": [

@@ -121,18 +121,29 @@ def generation_owners(registry: Dict[str, Any]) -> List[Dict[str, Any]]:
     return sorted(out, key=lambda d: -d["generation"])
 
 
-def load_section_module(path: Path, name: str):
-    """절 모듈 ``cells_<역할>.py``를 경로로 불러온다(바이트코드를 쓰지 않고 sys.modules에도 넣지 않는다)."""
+def load_section_module(path: Path, name: str, root: Optional[Path] = None):
+    """절 모듈 ``cells_<역할>.py``를 경로로 불러온다(바이트코드를 쓰지 않고 sys.modules에도 넣지 않는다).
+
+    ``root``(프로젝트 루트)를 주면 모듈을 불러오는 동안만 ``sys.path`` 맨 앞에 둔다. Generation 2 절 모듈은 거버넌스 도우미
+    ``scripts.governance.lib_legacy_cells``를 임포트하는데, 그 임포트가 조립 대상 루트(``--root``로 바꾼 루트 포함)에서 풀리게 한다."""
     spec = importlib.util.spec_from_file_location(name, str(path))
     if spec is None or spec.loader is None:
         raise AssemblyError(f"절 모듈을 불러오지 못했다: {path}")
     module = importlib.util.module_from_spec(spec)
     previous = sys.dont_write_bytecode
     sys.dont_write_bytecode = True
+    added = root is not None and str(root) not in sys.path
+    if added:
+        sys.path.insert(0, str(root))
     try:
         spec.loader.exec_module(module)
     finally:
         sys.dont_write_bytecode = previous
+        if added:
+            try:
+                sys.path.remove(str(root))
+            except ValueError:               # pragma: no cover
+                pass
     return module
 
 
@@ -194,7 +205,7 @@ def discover_sections(root: Path, role: Role, registry: Optional[Dict[str, Any]]
         path = root / rel
         if not path.is_file():
             continue
-        module = load_section_module(path, f"cells_{role.slug}_gen{g['generation']}")
+        module = load_section_module(path, f"cells_{role.slug}_gen{g['generation']}", root)
         if not hasattr(module, "SECTION") or not callable(getattr(module, "cells", None)):
             raise AssemblyError(f"{rel}에 SECTION 또는 cells()가 없다.")
         sec = Section(generation=g["generation"], revision=g["revision"], status=g["status"], official=g["official"],
@@ -246,8 +257,10 @@ def overview_cell(role: Role, sections: Sequence[Section]) -> Dict[str, Any]:
     mods = ", ".join(f"`scripts/gen{s.generation}/cells_{role.slug}.py`" for s in sections)
     rows = []
     for s in sections:
-        o = s.meta.get("origin") or {}
-        origin = f"{o['number']} (`{o['file']}`)" if o.get("number") and o.get("file") else "-"
+        raw = s.meta.get("origin") or {}
+        origins = raw if isinstance(raw, list) else [raw]          # 한 절이 원본 노트북 둘 이상에서 오면 목록(Generation 2의 03_aux, 04_benchmark)
+        found = [f"{o['number']} (`{o['file']}`)" for o in origins if o.get("number") and o.get("file")]
+        origin = ", ".join(found) if found else "-"
         rows.append(f"| {s.official} | {s.meta['title']} | {s.revision} | {STATUS_KO.get(s.status, s.status)} | "
                     f"`{s.module_path}` | {origin} |")
     table = "\n".join(["| 절 | 내용 | 개정 | 상태 | 절 모듈 | 옛 노트북 |", "| :--- | :--- | :--- | :--- | :--- | :--- |"] + rows)
@@ -271,7 +284,7 @@ def overview_cell(role: Role, sections: Sequence[Section]) -> Dict[str, Any]:
 | 커널 | `MA-SLAM 2D (env_2dsimul)`을 고른다. |
 | 실행 스위치 | `RUN_`, `START_`, `WATCH_`, `SAVE_`로 시작하는 변수는 모두 기본값이 `False`다. 켜기 전에는 새 계산이나 학습·평가를 시작하지 않는다. 다만 결과가 이미 있으면 분석 표와 그림의 캐시(결과 폴더 안의 `cache/`, 04 벤치마크의 짝 비교, 열화 사다리, 목표 판정)는 스위치 없이 저장될 수 있다. |
 | 결과 접근 | 결과는 세대별 폴더(`outputs/gen<N>/`)에 두고 프로젝트 루트 기준 상대 경로로 접근한다. 이미 있으면 읽고, 없으면 해당 스위치를 켰을 때만 생성, 저장한 뒤 저장된 파일에서 읽는다. 스위치가 꺼져 있으면 안내만 한다. |
-| 동결 세대 | Generation 1, 2 절의 실행 셀은 스위치 외에 `LEGACY_LOCK`과 확인 문구가 있어야 실행된다. |
+| 동결 세대 | Generation 1, 2 절의 실행 셀은 스위치 외에 `LEGACY_LOCK`과 확인 문구가 있어야 실행된다. 절 제어 셀의 스위치가 꺼져 있는 동안 원본 코드는 실행되지 않으며, 원본 코드 안의 변수 값(예: 원본이 켜 둔 `RUN_LEGACY_MOCKUPS = True`)은 원본 그대로여서 잠금을 풀어 실행할 때만 효력이 있다. |
 | 출력 | 저장된 노트북에는 셀 출력을 넣지 않는다. 고정 시점의 화면은 `reports/<세대>/`의 HTML 스냅샷으로 남긴다. |
 | 셀 순서 | 위에서 아래로 차례로 실행한다. 모든 세대 절은 다음 `## 1. 실행 환경` 셀이 정한 `ROOT`를 쓴다. |
 """
@@ -324,6 +337,8 @@ def build_notebook(role: Role, sections: Sequence[Section]):
     for c in assemble_cells(role, sections):
         if c["cell_type"] == "markdown":
             cell = new_markdown_cell(c["source"])
+            if c["tags"]:                        # 원문 보존 셀(legacy_original_text)처럼 태그가 있는 마크다운만 메타데이터에 남긴다
+                cell.metadata["tags"] = list(c["tags"])
         else:
             cell = new_code_cell(c["source"])
             cell.metadata["tags"] = list(c["tags"])

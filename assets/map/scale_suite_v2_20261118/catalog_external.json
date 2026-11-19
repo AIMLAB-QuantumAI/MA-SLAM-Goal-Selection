@@ -1,0 +1,2263 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-18",
+  "bundle": "large_team_suite_v2",
+  "team_sizes": [
+    16
+  ],
+  "profiles": {
+    "16": {
+      "width_m": 96,
+      "height_m": 64,
+      "resolution_m_per_cell": 0.4
+    }
+  },
+  "generator_sha256": {
+    "sim2d/industrial_maps.py": "e59d25de4b9f3651f089c46654b474200f1602a689ce5465c09c6ab96da335f6",
+    "sim2d_gen2/map_families.py": "8ae73a52ca98d54a70216e69c354c6a27a506ab4d33b5e8f0abf9788f81e6eb1",
+    "scripts/gen2/make_map_suite.py": "68b63495cac6cf4483cb05aa3e8993d204196584a89ba77b57c43b6c728585b6"
+  },
+  "status": "data prepared; no environment rollout or training on any map of this bundle",
+  "counts_requested": {
+    "train_v2": {
+      "office": 100,
+      "factory": 100,
+      "logistics": 100
+    },
+    "val_v2": {
+      "office": 10,
+      "factory": 10,
+      "logistics": 10
+    },
+    "test_id": {
+      "office": 34,
+      "factory": 33,
+      "logistics": 33
+    },
+    "test_family": {
+      "corridor_office": 30,
+      "rack_warehouse": 30
+    },
+    "test_external": 30
+  },
+  "records": [
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 945,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__0f50c825eedb30539e93f34cbc26c35b",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:0f50c825eedb30539e93f34cbc26c35b",
+      "prepared_file": "prepared/external_houseexpo__0f50c825eedb30539e93f34cbc26c35b.npz",
+      "prepared_sha256": "f9a366b589dac68e0b0eb0eadbb952920dbdb4c18f155eab0ad44b4991d16062",
+      "content_sha256": "c3d75849c376952ec7f99962b42087d1a047cb9322b9b526b6fac8ea127942e8",
+      "geometry_hash": "36a8c7460472a5b4c37f8e0dae8b9369199f680526c865bb633c8d98021e53de",
+      "spawn_feasible_cells": 945,
+      "evaluation_target_cells": 945,
+      "source_id": "houseexpo__0f50c825eedb30539e93f34cbc26c35b",
+      "source_prepared_file": "prepared/houseexpo/0f50c825eedb30539e93f34cbc26c35b.npz",
+      "source_prepared_sha256": "e76e2f6564bf215bb2a80b155a3d571201435d4f80dd95a118166bbd8f7d0104",
+      "source_catalog_split": "test_id",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          243,
+          353
+        ],
+        "pooled_shape_hw": [
+          31,
+          45
+        ],
+        "padding_top_left": [
+          64,
+          97
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.6774193548387096,
+        "free_ratio_padded": 0.024609375
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 1510,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__e6d8ef5dbef3bdc6b41bdf095bfa75d4",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:e6d8ef5dbef3bdc6b41bdf095bfa75d4",
+      "prepared_file": "prepared/external_houseexpo__e6d8ef5dbef3bdc6b41bdf095bfa75d4.npz",
+      "prepared_sha256": "0533306770e08b948dfb817cecc19b4ef6e03a5ab538af36ec94af20aab0b5db",
+      "content_sha256": "e59d084a62b3b64ad91f2c44f10c73f9c7efd91738d6a1ff229610419404a1d7",
+      "geometry_hash": "30f2194580f95608749b945c11e8ab9c630d9d9f2f810a1be66b2b1ef480c7ff",
+      "spawn_feasible_cells": 1510,
+      "evaluation_target_cells": 1510,
+      "source_id": "houseexpo__e6d8ef5dbef3bdc6b41bdf095bfa75d4",
+      "source_prepared_file": "prepared/houseexpo/e6d8ef5dbef3bdc6b41bdf095bfa75d4.npz",
+      "source_prepared_sha256": "94e4be0d8f16b8b8f6ae39d98bfc6a0ec3135d28b5adf92ab98f9198539cdbac",
+      "source_catalog_split": "test_id",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          393,
+          300
+        ],
+        "pooled_shape_hw": [
+          50,
+          38
+        ],
+        "padding_top_left": [
+          55,
+          101
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.7947368421052632,
+        "free_ratio_padded": 0.039322916666666666
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 1100,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__5b036fdf8e538120b025081f113592d3",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:5b036fdf8e538120b025081f113592d3",
+      "prepared_file": "prepared/external_houseexpo__5b036fdf8e538120b025081f113592d3.npz",
+      "prepared_sha256": "9ebf881f466c8df505276e7c90bdbfdc413fc3a821cc446e5e973a81a2c2f694",
+      "content_sha256": "57bd98ae7ad040cab404c5db88794171ccb889db03aa5186f829a7730728ae2c",
+      "geometry_hash": "1c986d94f43e19ebfff6e03fe2b8ac8adaead91fe4496e907dc3aebd2f3136f7",
+      "spawn_feasible_cells": 1100,
+      "evaluation_target_cells": 1100,
+      "source_id": "houseexpo__5b036fdf8e538120b025081f113592d3",
+      "source_prepared_file": "prepared/houseexpo/5b036fdf8e538120b025081f113592d3.npz",
+      "source_prepared_sha256": "8881e5d745308b6ec03a332df241003924d13d84bca3793b24b5fc5ddcefed9f",
+      "source_catalog_split": "test_id",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          237,
+          395
+        ],
+        "pooled_shape_hw": [
+          30,
+          50
+        ],
+        "padding_top_left": [
+          65,
+          95
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.7333333333333333,
+        "free_ratio_padded": 0.028645833333333332
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 810,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__829e65cc60ba7fd023e04e1cb5633118",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:829e65cc60ba7fd023e04e1cb5633118",
+      "prepared_file": "prepared/external_houseexpo__829e65cc60ba7fd023e04e1cb5633118.npz",
+      "prepared_sha256": "94e6dad04b3f8fac681b1b2e3bf297e067952a94e418b16d6b31b2b6be54c0ba",
+      "content_sha256": "1ae572d61e1e7636b813634c08a284cfccbfece829ae011c6e93e6e7432afde3",
+      "geometry_hash": "234d089fcf77d27e0508c30727b6a97f4971cefe72151a4fd7e47b2003c81346",
+      "spawn_feasible_cells": 810,
+      "evaluation_target_cells": 810,
+      "source_id": "houseexpo__829e65cc60ba7fd023e04e1cb5633118",
+      "source_prepared_file": "prepared/houseexpo/829e65cc60ba7fd023e04e1cb5633118.npz",
+      "source_prepared_sha256": "f8d0ed89ba9286d4fd2aa81c00a5dc3e94d83221a1aedb274aaf9d1fb9801259",
+      "source_catalog_split": "test_id",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          204,
+          332
+        ],
+        "pooled_shape_hw": [
+          26,
+          42
+        ],
+        "padding_top_left": [
+          67,
+          99
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.7417582417582418,
+        "free_ratio_padded": 0.02109375
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 761,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__f89299cc27cf7e5293262cccdd4afea5",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:f89299cc27cf7e5293262cccdd4afea5",
+      "prepared_file": "prepared/external_houseexpo__f89299cc27cf7e5293262cccdd4afea5.npz",
+      "prepared_sha256": "0d2fc292f84774fd01a474ffaf90b2226af174cbc96f3bff4fd74b58ef8b317d",
+      "content_sha256": "19ffb8417fe31db12e3746e06c993b3a8fd3f9c2979e1e574e2b4952a8b074ea",
+      "geometry_hash": "0d86437cee25356aec96a2b43a16632189be231f4a2115274e5c5b5284740630",
+      "spawn_feasible_cells": 761,
+      "evaluation_target_cells": 761,
+      "source_id": "houseexpo__f89299cc27cf7e5293262cccdd4afea5",
+      "source_prepared_file": "prepared/houseexpo/f89299cc27cf7e5293262cccdd4afea5.npz",
+      "source_prepared_sha256": "660533b915d68cec50c89681bd6ac5897caa14ee633c615b564266b6e0d4e2b6",
+      "source_catalog_split": "test_id",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          202,
+          304
+        ],
+        "pooled_shape_hw": [
+          26,
+          38
+        ],
+        "padding_top_left": [
+          67,
+          101
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.770242914979757,
+        "free_ratio_padded": 0.019817708333333333
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 1210,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__745af176b28e688f657b1e7340b5c2b1",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:745af176b28e688f657b1e7340b5c2b1",
+      "prepared_file": "prepared/external_houseexpo__745af176b28e688f657b1e7340b5c2b1.npz",
+      "prepared_sha256": "91b6e23d71595b7535a27f77593c4a172dae959bdccac9cd5c621a4d6831712b",
+      "content_sha256": "78c34b43af8c9f2231a7d3eebab32d292a7a507039bb786c899ef14178e33732",
+      "geometry_hash": "0a86fec8e5d3446919862163afb14d7466834f94714fb2f0495b309034c54f63",
+      "spawn_feasible_cells": 1210,
+      "evaluation_target_cells": 1210,
+      "source_id": "houseexpo__745af176b28e688f657b1e7340b5c2b1",
+      "source_prepared_file": "prepared/houseexpo/745af176b28e688f657b1e7340b5c2b1.npz",
+      "source_prepared_sha256": "32ae65a01c949b12e5a48e359f016c41d54c07e4c211f85384fa8b92c800b191",
+      "source_catalog_split": "test_id",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          289,
+          350
+        ],
+        "pooled_shape_hw": [
+          37,
+          44
+        ],
+        "padding_top_left": [
+          61,
+          98
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.7432432432432432,
+        "free_ratio_padded": 0.031510416666666666
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 621,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__91d5d543f103891615ba2fbfe2bd7b14",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:91d5d543f103891615ba2fbfe2bd7b14",
+      "prepared_file": "prepared/external_houseexpo__91d5d543f103891615ba2fbfe2bd7b14.npz",
+      "prepared_sha256": "8088eb774cf3f0909e29b35810efeb9d12b56cea52326c5ee92c97a31724e0a7",
+      "content_sha256": "84bb5cb065ccbdd408ea2d66d9a17f5159d77b189f1c4e57c441afaf593d764f",
+      "geometry_hash": "047592e4eab3dc575b8b533d265de6333332d1b6dd098175bbcafbb5b67b2797",
+      "spawn_feasible_cells": 621,
+      "evaluation_target_cells": 621,
+      "source_id": "houseexpo__91d5d543f103891615ba2fbfe2bd7b14",
+      "source_prepared_file": "prepared/houseexpo/91d5d543f103891615ba2fbfe2bd7b14.npz",
+      "source_prepared_sha256": "16ecf6ed370809991c88cdbb72777e91aa089612762ec1e18ba1dc3ce59e8c27",
+      "source_catalog_split": "test_id",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          191,
+          271
+        ],
+        "pooled_shape_hw": [
+          24,
+          34
+        ],
+        "padding_top_left": [
+          68,
+          103
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.7610294117647058,
+        "free_ratio_padded": 0.016171875
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 686,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__c5736dd09d4ae872cc96d81d1a2b9a6a",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:c5736dd09d4ae872cc96d81d1a2b9a6a",
+      "prepared_file": "prepared/external_houseexpo__c5736dd09d4ae872cc96d81d1a2b9a6a.npz",
+      "prepared_sha256": "6693b8f750021d18a983b23ead3031cb08335c3649390701a52bdaab934e51ef",
+      "content_sha256": "d137d9b352a89a06111521533a2fe6c9dda9c2749acb22cc01fc231f262d736c",
+      "geometry_hash": "33b1eff62ffbafea22726f2d69b74c66de833eb7fd08085161852d4b79b11c07",
+      "spawn_feasible_cells": 686,
+      "evaluation_target_cells": 686,
+      "source_id": "houseexpo__c5736dd09d4ae872cc96d81d1a2b9a6a",
+      "source_prepared_file": "prepared/houseexpo/c5736dd09d4ae872cc96d81d1a2b9a6a.npz",
+      "source_prepared_sha256": "15ba6adf71e4a97c2fb937f180b4bee2990e2227576b786d4b6059018420c457",
+      "source_catalog_split": "test_id",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          208,
+          280
+        ],
+        "pooled_shape_hw": [
+          26,
+          35
+        ],
+        "padding_top_left": [
+          67,
+          102
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.7538461538461538,
+        "free_ratio_padded": 0.017864583333333333
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 1806,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__1385df5ce206c4b64f3cbd3cfda2f542",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:1385df5ce206c4b64f3cbd3cfda2f542",
+      "prepared_file": "prepared/external_houseexpo__1385df5ce206c4b64f3cbd3cfda2f542.npz",
+      "prepared_sha256": "b45c04f24bd3aea5b8d3b6a3abbde392676fb43b259849501ec0d35f2f67883c",
+      "content_sha256": "c7b3dce5ce50934aa9848cc52fa39a0432e3faacca908b155bd70eb87758cbb6",
+      "geometry_hash": "170a37f2679eafd7843e0ad2984882f6d4c351d6ba9d859cb9a7206393c9d83d",
+      "spawn_feasible_cells": 1806,
+      "evaluation_target_cells": 1806,
+      "source_id": "houseexpo__1385df5ce206c4b64f3cbd3cfda2f542",
+      "source_prepared_file": "prepared/houseexpo/1385df5ce206c4b64f3cbd3cfda2f542.npz",
+      "source_prepared_sha256": "09d66947e956b4ef76f9908adcb3bba46cb046cfabaaf82a2804ef9643e2f20c",
+      "source_catalog_split": "test_id",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          324,
+          404
+        ],
+        "pooled_shape_hw": [
+          41,
+          51
+        ],
+        "padding_top_left": [
+          59,
+          94
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.8637015781922525,
+        "free_ratio_padded": 0.04703125
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 4845,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__b7054a679f28bc26ce22a1e94f211c2e",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:b7054a679f28bc26ce22a1e94f211c2e",
+      "prepared_file": "prepared/external_houseexpo__b7054a679f28bc26ce22a1e94f211c2e.npz",
+      "prepared_sha256": "9683af837e53600638b8203c7b99e0e99706c8771689db3c9dc93249328da858",
+      "content_sha256": "e4d7122269c44b68003d88a2a3ea3e7a60b505fadfc2c308acdb1e42be223173",
+      "geometry_hash": "2980bc910277e8a611edf609ddf43ae972e9fcdc10542123924a17091980e614",
+      "spawn_feasible_cells": 4845,
+      "evaluation_target_cells": 4845,
+      "source_id": "houseexpo__b7054a679f28bc26ce22a1e94f211c2e",
+      "source_prepared_file": "prepared/houseexpo/b7054a679f28bc26ce22a1e94f211c2e.npz",
+      "source_prepared_sha256": "698955faf0a22e77661225c317e8ae51fb3026777bad1c56386b1dc6c1e64da6",
+      "source_catalog_split": "test_id",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          651,
+          903
+        ],
+        "pooled_shape_hw": [
+          82,
+          113
+        ],
+        "padding_top_left": [
+          39,
+          63
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.5228793438376862,
+        "free_ratio_padded": 0.126171875
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 1335,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__07418d90d6fc03b91c8f91f9aee8efdc",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:07418d90d6fc03b91c8f91f9aee8efdc",
+      "prepared_file": "prepared/external_houseexpo__07418d90d6fc03b91c8f91f9aee8efdc.npz",
+      "prepared_sha256": "9a768c7c1623e306ddb21ec895addf12f66b4e67757e1538c00334c7e581a439",
+      "content_sha256": "c297772c8ac0b850ecb17f12a2979c7f6036e683c5a8072d89937cd0355aedb3",
+      "geometry_hash": "1ee1cd31c6cf3c9a5cac2f1543cc71076d8e58489de716ac3deba6d2ba81ecd0",
+      "spawn_feasible_cells": 1335,
+      "evaluation_target_cells": 1335,
+      "source_id": "houseexpo__07418d90d6fc03b91c8f91f9aee8efdc",
+      "source_prepared_file": "prepared/houseexpo/07418d90d6fc03b91c8f91f9aee8efdc.npz",
+      "source_prepared_sha256": "d7cf9372ea505c3727d9beb68789e345757c40bae15e9faa5ce9d286a8b61378",
+      "source_catalog_split": "test_id",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          310,
+          358
+        ],
+        "pooled_shape_hw": [
+          39,
+          45
+        ],
+        "padding_top_left": [
+          60,
+          97
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.7606837606837606,
+        "free_ratio_padded": 0.034765625
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 1711,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__9f8cc5933bd0b578839a4ea8e52ed07a",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:9f8cc5933bd0b578839a4ea8e52ed07a",
+      "prepared_file": "prepared/external_houseexpo__9f8cc5933bd0b578839a4ea8e52ed07a.npz",
+      "prepared_sha256": "3c9af0c0418dc05e420681bafee9910c2393e5629799978c3e60678a5b01bfec",
+      "content_sha256": "1a79a3033eb4d51e6276bd2e41fc844e0c52ca34b3ba2b4ebf639df4880a5971",
+      "geometry_hash": "01c97ccd801daae28d820b1d89f1a19826f1ad18b487c0ffe818ccd623439bc4",
+      "spawn_feasible_cells": 1711,
+      "evaluation_target_cells": 1711,
+      "source_id": "houseexpo__9f8cc5933bd0b578839a4ea8e52ed07a",
+      "source_prepared_file": "prepared/houseexpo/9f8cc5933bd0b578839a4ea8e52ed07a.npz",
+      "source_prepared_sha256": "d8496c83d4a57bd24d2cf8444583a6e19c9c937f53961bfaf53b6c9ca17f2dba",
+      "source_catalog_split": "test_id",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          412,
+          563
+        ],
+        "pooled_shape_hw": [
+          52,
+          71
+        ],
+        "padding_top_left": [
+          54,
+          84
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.4634344528710726,
+        "free_ratio_padded": 0.044557291666666665
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 663,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__807ab7ee4651abc51ab210e6cd39c253",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:807ab7ee4651abc51ab210e6cd39c253",
+      "prepared_file": "prepared/external_houseexpo__807ab7ee4651abc51ab210e6cd39c253.npz",
+      "prepared_sha256": "249d8c2d859cb88c90ca6500d26e306a457f5fa8a2335f9af823388cd5ad5f43",
+      "content_sha256": "1a2e47286a8bacfed8afb09a1ef3344eb16852a22f8d27b47936446d37b5e4ac",
+      "geometry_hash": "27c2a64c6594077a7a063ab4941e9b9fa10339964a5044c59671a0d982b84f10",
+      "spawn_feasible_cells": 663,
+      "evaluation_target_cells": 663,
+      "source_id": "houseexpo__807ab7ee4651abc51ab210e6cd39c253",
+      "source_prepared_file": "prepared/houseexpo/807ab7ee4651abc51ab210e6cd39c253.npz",
+      "source_prepared_sha256": "210bcd0c415ef0e70444c6d9b39be0791a415c53d75b129dc3eef120056547c4",
+      "source_catalog_split": "test_id",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          177,
+          289
+        ],
+        "pooled_shape_hw": [
+          23,
+          37
+        ],
+        "padding_top_left": [
+          68,
+          101
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.7790834312573442,
+        "free_ratio_padded": 0.017265625
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 1308,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__42779c42a1fd94a09edcb139349bf3a5",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:42779c42a1fd94a09edcb139349bf3a5",
+      "prepared_file": "prepared/external_houseexpo__42779c42a1fd94a09edcb139349bf3a5.npz",
+      "prepared_sha256": "006ca93c835dc43dfbead59bb58837caa00c7e7ee758ac67246e6e9c852cc2e7",
+      "content_sha256": "9bc22a8414099e97abe621306c5dddd50da92b91cb1add8f5e66690bc61c5d47",
+      "geometry_hash": "3d2c4c1968007515095f511ec149a835d5b180d2014dc68094ddc140bbfc66d8",
+      "spawn_feasible_cells": 1308,
+      "evaluation_target_cells": 1308,
+      "source_id": "houseexpo__42779c42a1fd94a09edcb139349bf3a5",
+      "source_prepared_file": "prepared/houseexpo/42779c42a1fd94a09edcb139349bf3a5.npz",
+      "source_prepared_sha256": "3005470e10218452cf1b8f2b41402fee31232c31dda15fbcd33d51edab8dacc1",
+      "source_catalog_split": "test_id",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          289,
+          325
+        ],
+        "pooled_shape_hw": [
+          37,
+          41
+        ],
+        "padding_top_left": [
+          61,
+          99
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.8622280817402769,
+        "free_ratio_padded": 0.0340625
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 720,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__a90e4e39ba0eae40e2f3d614f7ec1195",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:a90e4e39ba0eae40e2f3d614f7ec1195",
+      "prepared_file": "prepared/external_houseexpo__a90e4e39ba0eae40e2f3d614f7ec1195.npz",
+      "prepared_sha256": "3a816c26c080d82fe3a2079dadb3f86ef22dbe803f92341fecfdf97243282c5e",
+      "content_sha256": "e677f706be5c0708e5e2c688a495f40da5e4dabc4661736738d9833bb6f5d848",
+      "geometry_hash": "0368c390a2c1e32ec1a6d58a1751eb1991e6cc1f4ed528f07e712d1402a16093",
+      "spawn_feasible_cells": 720,
+      "evaluation_target_cells": 720,
+      "source_id": "houseexpo__a90e4e39ba0eae40e2f3d614f7ec1195",
+      "source_prepared_file": "prepared/houseexpo/a90e4e39ba0eae40e2f3d614f7ec1195.npz",
+      "source_prepared_sha256": "f79e3ee07dfe1bcd6989e757895d5f91cf2502aa14157008daced7f54bfb696c",
+      "source_catalog_split": "test_id",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          156,
+          348
+        ],
+        "pooled_shape_hw": [
+          20,
+          44
+        ],
+        "padding_top_left": [
+          70,
+          98
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.8181818181818182,
+        "free_ratio_padded": 0.01875
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 1146,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__7cedf431080ab95c15dae21b535eb8f5",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:7cedf431080ab95c15dae21b535eb8f5",
+      "prepared_file": "prepared/external_houseexpo__7cedf431080ab95c15dae21b535eb8f5.npz",
+      "prepared_sha256": "eee27fc8211886e263b21999dcdede8f4aa59bd101018ca515a7c8244862d2b2",
+      "content_sha256": "7b8907b8c90be29bec57696b88659313787e98eee614d8dc68288cf70d1e7e67",
+      "geometry_hash": "141cfd8f73303edf93b0de9d687b10008a0fc6b3a4c326feec45f447df385ce8",
+      "spawn_feasible_cells": 1146,
+      "evaluation_target_cells": 1146,
+      "source_id": "houseexpo__7cedf431080ab95c15dae21b535eb8f5",
+      "source_prepared_file": "prepared/houseexpo/7cedf431080ab95c15dae21b535eb8f5.npz",
+      "source_prepared_sha256": "728227538dbf8b8fdb5dcba6b734bcef164cec3c5bcb71738a70a9d4edeeede4",
+      "source_catalog_split": "test_id",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          473,
+          204
+        ],
+        "pooled_shape_hw": [
+          60,
+          26
+        ],
+        "padding_top_left": [
+          50,
+          107
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.7346153846153847,
+        "free_ratio_padded": 0.02984375
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 1273,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__aab8c1697df21f4aa90945a94ce3c90d",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:aab8c1697df21f4aa90945a94ce3c90d",
+      "prepared_file": "prepared/external_houseexpo__aab8c1697df21f4aa90945a94ce3c90d.npz",
+      "prepared_sha256": "6dbf9f3aee305fc088595ba0102abb0c9c04851750bed5e92e17fc55696d998e",
+      "content_sha256": "55f36de26b907eda541e29e070f1e6b7f35cd27aed9ded1f1bac0d31a3d22fee",
+      "geometry_hash": "2a4911349a7dffc233537b3c6ff8e441b27b200c1aac2fa3abe3c03db8d53ae9",
+      "spawn_feasible_cells": 1273,
+      "evaluation_target_cells": 1273,
+      "source_id": "houseexpo__aab8c1697df21f4aa90945a94ce3c90d",
+      "source_prepared_file": "prepared/houseexpo/aab8c1697df21f4aa90945a94ce3c90d.npz",
+      "source_prepared_sha256": "94b2c1838d70d8a3b35c3eea495731b9232a939f64e49e809a0ac55f6450c3ef",
+      "source_catalog_split": "test_id",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          309,
+          398
+        ],
+        "pooled_shape_hw": [
+          39,
+          50
+        ],
+        "padding_top_left": [
+          60,
+          95
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.6528205128205128,
+        "free_ratio_padded": 0.033151041666666665
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source movingai",
+      "family": "external_movingai",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "source declares no resolution; 0.4 m/cell is ASSUMED, not supported by the source",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 9776,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_movingai__warehouse-10-20-10-2-2",
+      "dataset": "movingai",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "movingai:warehouse-10-20-10-2-2",
+      "prepared_file": "prepared/external_movingai__warehouse-10-20-10-2-2.npz",
+      "prepared_sha256": "f5be0e0ca0d6647d0b14b8783fc0e9bb597a8e6d1ef62464f04c3da301687b19",
+      "content_sha256": "5bdaaf8053bc737a2f24179099cbb78960f9bc494b82f23960783ab67923bc7c",
+      "geometry_hash": "ad1543553a6efb080e4c350f4796ecd3fd4d4475c0721ccd0b59944cd39df2d5",
+      "spawn_feasible_cells": 9776,
+      "evaluation_target_cells": 9776,
+      "source_id": "movingai__warehouse-10-20-10-2-2",
+      "source_prepared_file": "prepared/movingai/warehouse-10-20-10-2-2.npz",
+      "source_prepared_sha256": "dfdd1f25614904ba620882dba3bd4f894f819c011b1a9053a8a53ffd56ffcf5a",
+      "source_catalog_split": "stress_mapf_only",
+      "source_resolution_m_per_cell": null,
+      "source_repository": "https://movingai.com/benchmarks/mapf/index.html",
+      "source_commit": null,
+      "license_status": "ODC Attribution according to publisher-operated index",
+      "conversion": {
+        "pooling_factor": 1,
+        "rotated_90": false,
+        "source_shape_hw": [
+          84,
+          170
+        ],
+        "pooled_shape_hw": [
+          84,
+          170
+        ],
+        "padding_top_left": [
+          38,
+          35
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": false,
+        "free_ratio_in_footprint": 0.684593837535014,
+        "free_ratio_padded": 0.25458333333333333
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source movingai",
+      "family": "external_movingai",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "source declares no resolution; 0.4 m/cell is ASSUMED, not supported by the source",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 5699,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_movingai__warehouse-10-20-10-2-1",
+      "dataset": "movingai",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "movingai:warehouse-10-20-10-2-1",
+      "prepared_file": "prepared/external_movingai__warehouse-10-20-10-2-1.npz",
+      "prepared_sha256": "122ffb356aba7405c1ba97a3d45058341b03a4b28fca26bfef855a84be7ac784",
+      "content_sha256": "493ae095e8b9648a1c11d66fea8794a91609a4d00657480fc1d19b435257899f",
+      "geometry_hash": "0d91da36764102b36fd5991b4dd060f157982b0590fd9047be8473360093876b",
+      "spawn_feasible_cells": 5699,
+      "evaluation_target_cells": 5699,
+      "source_id": "movingai__warehouse-10-20-10-2-1",
+      "source_prepared_file": "prepared/movingai/warehouse-10-20-10-2-1.npz",
+      "source_prepared_sha256": "7d35c21c0d0e04bacff80f1ca2105aaffd988334db2647673589accf8e23a94e",
+      "source_catalog_split": "stress_mapf_only",
+      "source_resolution_m_per_cell": null,
+      "source_repository": "https://movingai.com/benchmarks/mapf/index.html",
+      "source_commit": null,
+      "license_status": "ODC Attribution according to publisher-operated index",
+      "conversion": {
+        "pooling_factor": 1,
+        "rotated_90": false,
+        "source_shape_hw": [
+          63,
+          161
+        ],
+        "pooled_shape_hw": [
+          63,
+          161
+        ],
+        "padding_top_left": [
+          48,
+          39
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": false,
+        "free_ratio_in_footprint": 0.5618653258404811,
+        "free_ratio_padded": 0.14841145833333333
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 2488,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__ec1cfcf204b29f0bf8bd907cc84beb7a",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:ec1cfcf204b29f0bf8bd907cc84beb7a",
+      "prepared_file": "prepared/external_houseexpo__ec1cfcf204b29f0bf8bd907cc84beb7a.npz",
+      "prepared_sha256": "faedcd8ed0a429fb16616c55f3d005d8e8fc4eca78ae2c92f1f545be502b9fb9",
+      "content_sha256": "7c911d4d45315d8ff6f60d965ee15f6beae52aefbddcbdbac14f42705c2bf776",
+      "geometry_hash": "045e4371dc38f2d4155bd31ac5c8eb1611c9d6aae5f334a2f53c2516856d5782",
+      "spawn_feasible_cells": 2488,
+      "evaluation_target_cells": 2488,
+      "source_id": "houseexpo__ec1cfcf204b29f0bf8bd907cc84beb7a",
+      "source_prepared_file": "prepared/houseexpo/ec1cfcf204b29f0bf8bd907cc84beb7a.npz",
+      "source_prepared_sha256": "de1ae0ef58a82a8967e6677c70ad9473381b10edbe4533912bd437a989b35676",
+      "source_catalog_split": "validation",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          417,
+          626
+        ],
+        "pooled_shape_hw": [
+          53,
+          79
+        ],
+        "padding_top_left": [
+          53,
+          80
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.5942202053976594,
+        "free_ratio_padded": 0.06479166666666666
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 814,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__7170e651379ecc3ecc2aaac3b60a551c",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:7170e651379ecc3ecc2aaac3b60a551c",
+      "prepared_file": "prepared/external_houseexpo__7170e651379ecc3ecc2aaac3b60a551c.npz",
+      "prepared_sha256": "4c68f878ba24682c70ef4cd1b27834ca39a997fbe7da670a074e686222acd3dc",
+      "content_sha256": "b84f85cfba0caa0d494ec1ab05efa6b2dd1cab5fac3aad4a383793c024128890",
+      "geometry_hash": "061c6af9f0c922adf5c9fa2435b677b10314d063894fb9bbf5058dbb9049b1d6",
+      "spawn_feasible_cells": 814,
+      "evaluation_target_cells": 814,
+      "source_id": "houseexpo__7170e651379ecc3ecc2aaac3b60a551c",
+      "source_prepared_file": "prepared/houseexpo/7170e651379ecc3ecc2aaac3b60a551c.npz",
+      "source_prepared_sha256": "3b44893827e427e68246ca1f6d8de0c1c41c002490862a79df7fe9c99f7fa4cf",
+      "source_catalog_split": "validation",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          289,
+          241
+        ],
+        "pooled_shape_hw": [
+          37,
+          31
+        ],
+        "padding_top_left": [
+          61,
+          104
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.7096774193548387,
+        "free_ratio_padded": 0.021197916666666667
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 986,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__eff574144256f41cd54f874b758ea6a3",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:eff574144256f41cd54f874b758ea6a3",
+      "prepared_file": "prepared/external_houseexpo__eff574144256f41cd54f874b758ea6a3.npz",
+      "prepared_sha256": "1c4b5f7ad835f8fde7632816ab62c17cdb4b4f50dc9eb6fd99ef43b012eec9e2",
+      "content_sha256": "dd2ad805097e9cee6c4c29363e6b849bf25b718fac845ad9731d4d072daab073",
+      "geometry_hash": "25487db5555913a7848be8acedbd9f204b9228e07a877db093969c916d83c350",
+      "spawn_feasible_cells": 986,
+      "evaluation_target_cells": 986,
+      "source_id": "houseexpo__eff574144256f41cd54f874b758ea6a3",
+      "source_prepared_file": "prepared/houseexpo/eff574144256f41cd54f874b758ea6a3.npz",
+      "source_prepared_sha256": "304581dd94f04918b5b9af98845596a77f1b43a47ce34377c763cbca819bf936",
+      "source_catalog_split": "validation",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          240,
+          449
+        ],
+        "pooled_shape_hw": [
+          30,
+          57
+        ],
+        "padding_top_left": [
+          65,
+          91
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.5766081871345029,
+        "free_ratio_padded": 0.025677083333333333
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 1693,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__c027b29b56faa587ec920d792c7ce15a",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:c027b29b56faa587ec920d792c7ce15a",
+      "prepared_file": "prepared/external_houseexpo__c027b29b56faa587ec920d792c7ce15a.npz",
+      "prepared_sha256": "e5a430b74ebae96f870f41e434a184d847479c025b456bb06c7706bd7a62ca6a",
+      "content_sha256": "3439001dad26b176d5f80dcfa330af3108015077b12adc36221f1785b69aa74f",
+      "geometry_hash": "02bc8b78adf24a698a9616e0e9cfd60a1d1d26f6d34380cc140f66c416d59358",
+      "spawn_feasible_cells": 1693,
+      "evaluation_target_cells": 1693,
+      "source_id": "houseexpo__c027b29b56faa587ec920d792c7ce15a",
+      "source_prepared_file": "prepared/houseexpo/c027b29b56faa587ec920d792c7ce15a.npz",
+      "source_prepared_sha256": "b53a36d566674f191649a759efb8148a3524a579b05f2a41c19cf3480f74e54d",
+      "source_catalog_split": "validation",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          462,
+          378
+        ],
+        "pooled_shape_hw": [
+          58,
+          48
+        ],
+        "padding_top_left": [
+          51,
+          96
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.608117816091954,
+        "free_ratio_padded": 0.04408854166666667
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 1482,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__9d18ca6d8f4170306425c24726c7940f",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:9d18ca6d8f4170306425c24726c7940f",
+      "prepared_file": "prepared/external_houseexpo__9d18ca6d8f4170306425c24726c7940f.npz",
+      "prepared_sha256": "aecbf2735298d9095a406cf3be783b6fd5ea9c63c84c730db67ecc1b2d4dabbd",
+      "content_sha256": "4488700e9a98079d1d9d294bb74e5ebb07e32da1f733855b0bd4ff2673ac7db0",
+      "geometry_hash": "0af0841b9fe5fef30098e690dc8c3086eef851589348b2b88538577d2d758344",
+      "spawn_feasible_cells": 1482,
+      "evaluation_target_cells": 1482,
+      "source_id": "houseexpo__9d18ca6d8f4170306425c24726c7940f",
+      "source_prepared_file": "prepared/houseexpo/9d18ca6d8f4170306425c24726c7940f.npz",
+      "source_prepared_sha256": "fda33abcd362765a85b4e7dde6bd83d783f6fc5099d782450502aa2417f4a6eb",
+      "source_catalog_split": "validation",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          506,
+          223
+        ],
+        "pooled_shape_hw": [
+          64,
+          28
+        ],
+        "padding_top_left": [
+          48,
+          106
+        ],
+        "free_cells_dropped_to_wall": 24,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.8270089285714286,
+        "free_ratio_padded": 0.03859375
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 961,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__1d3274769aee197fa825cb38ca09f750",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:1d3274769aee197fa825cb38ca09f750",
+      "prepared_file": "prepared/external_houseexpo__1d3274769aee197fa825cb38ca09f750.npz",
+      "prepared_sha256": "6e662a31f9613a71f733d2a87ccd49f926ab872720962e5a9eba8495f57c0f6c",
+      "content_sha256": "943490bfb99289d0c5a394f4329a9a5813f347d41fb8b861a3739b25a6d20655",
+      "geometry_hash": "01e3c5055b1cb1ad9da28841f25515f23fc81549aeb24bb82745320031abceeb",
+      "spawn_feasible_cells": 961,
+      "evaluation_target_cells": 961,
+      "source_id": "houseexpo__1d3274769aee197fa825cb38ca09f750",
+      "source_prepared_file": "prepared/houseexpo/1d3274769aee197fa825cb38ca09f750.npz",
+      "source_prepared_sha256": "0db43ebc969f87cff7d46826c05edab08f82325a7695f2f0a7448dd2da301c6f",
+      "source_catalog_split": "validation",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          289,
+          236
+        ],
+        "pooled_shape_hw": [
+          37,
+          30
+        ],
+        "padding_top_left": [
+          61,
+          105
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.8657657657657658,
+        "free_ratio_padded": 0.025026041666666665
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 623,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__6126b64610354eeeb44e8c1db9604355",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:6126b64610354eeeb44e8c1db9604355",
+      "prepared_file": "prepared/external_houseexpo__6126b64610354eeeb44e8c1db9604355.npz",
+      "prepared_sha256": "3b7acdd0a6c26502df27d7e8a3768ec2253cec84f5b93e0b74a745173e06397f",
+      "content_sha256": "d02276c218171ed11bcb8009f680a84437ee9b590399a6dec3588f63fc44cf11",
+      "geometry_hash": "42d9982883cb523ff9e502c831a5fdec596b3f2303ee8943aae0f9d1e770954a",
+      "spawn_feasible_cells": 623,
+      "evaluation_target_cells": 623,
+      "source_id": "houseexpo__6126b64610354eeeb44e8c1db9604355",
+      "source_prepared_file": "prepared/houseexpo/6126b64610354eeeb44e8c1db9604355.npz",
+      "source_prepared_sha256": "9337d1007efa98d3958b18cb695b776b479d443aae7eded6285c85c08b8216b8",
+      "source_catalog_split": "validation",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          319,
+          215
+        ],
+        "pooled_shape_hw": [
+          40,
+          27
+        ],
+        "padding_top_left": [
+          60,
+          106
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.5768518518518518,
+        "free_ratio_padded": 0.016223958333333333
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 763,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__f2de442d8681ab074af315d9c82f0d65",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:f2de442d8681ab074af315d9c82f0d65",
+      "prepared_file": "prepared/external_houseexpo__f2de442d8681ab074af315d9c82f0d65.npz",
+      "prepared_sha256": "8cfd392b1cb983069a97960af4510a50cc14c56f02c275636bb82eb287f5b8c1",
+      "content_sha256": "24b4546146647c978b2ee1e277294ff7ce66ae18dc6aad48692d9641556eade0",
+      "geometry_hash": "13d27d8baa417b9c556ed3af49b5583bbbff9e21726a32b3b5e7c5a9e9de65a6",
+      "spawn_feasible_cells": 763,
+      "evaluation_target_cells": 763,
+      "source_id": "houseexpo__f2de442d8681ab074af315d9c82f0d65",
+      "source_prepared_file": "prepared/houseexpo/f2de442d8681ab074af315d9c82f0d65.npz",
+      "source_prepared_sha256": "e1a6da7117e4a8c94a5b34e853c50d6f2486d5494916ed8a4188c2bda44952b6",
+      "source_catalog_split": "validation",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          221,
+          370
+        ],
+        "pooled_shape_hw": [
+          28,
+          47
+        ],
+        "padding_top_left": [
+          66,
+          96
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.5797872340425532,
+        "free_ratio_padded": 0.019869791666666668
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 837,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__719d80e4b4719ae5054886e538d5b191",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:719d80e4b4719ae5054886e538d5b191",
+      "prepared_file": "prepared/external_houseexpo__719d80e4b4719ae5054886e538d5b191.npz",
+      "prepared_sha256": "8b50244075a6fc8188231954471c74e1f1cecbe0e5279d212858c142a8185caa",
+      "content_sha256": "f0a4335c1b9c3d13ef2853dd3e0c0556c6d1fce335aa795b749198e2b2752130",
+      "geometry_hash": "2b2b0fdc102e95adc09f4ed81ce32b16ebb2cbb4d8b75dafcf7cd0d7fb761127",
+      "spawn_feasible_cells": 837,
+      "evaluation_target_cells": 837,
+      "source_id": "houseexpo__719d80e4b4719ae5054886e538d5b191",
+      "source_prepared_file": "prepared/houseexpo/719d80e4b4719ae5054886e538d5b191.npz",
+      "source_prepared_sha256": "1ed4d9b735cbbd51c6c7d024a0cb3049836fdb97c41fba7455b8d7366f0aa5b8",
+      "source_catalog_split": "validation",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          232,
+          310
+        ],
+        "pooled_shape_hw": [
+          29,
+          39
+        ],
+        "padding_top_left": [
+          65,
+          100
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.7400530503978779,
+        "free_ratio_padded": 0.021796875
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 656,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__253b9aa0619d53957f908abfacad6b2b",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:253b9aa0619d53957f908abfacad6b2b",
+      "prepared_file": "prepared/external_houseexpo__253b9aa0619d53957f908abfacad6b2b.npz",
+      "prepared_sha256": "0592f47065f3f295850e8c2843945fdd1c3dab02a267673a35cd680178d52c01",
+      "content_sha256": "ebddfead912c0a16db01dddf8b2904379181a0f8e75a14fc662af7731949b604",
+      "geometry_hash": "1ebebbd4f5e575a36fccb3ea18d190a98b9ab7ce34ea55c3261d4a3f7221b52e",
+      "spawn_feasible_cells": 656,
+      "evaluation_target_cells": 656,
+      "source_id": "houseexpo__253b9aa0619d53957f908abfacad6b2b",
+      "source_prepared_file": "prepared/houseexpo/253b9aa0619d53957f908abfacad6b2b.npz",
+      "source_prepared_sha256": "f8d834e1dc5f0321ba183a5cfe58b9663aa9bb9a82602d051bd84bb127194158",
+      "source_catalog_split": "validation",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          202,
+          273
+        ],
+        "pooled_shape_hw": [
+          26,
+          35
+        ],
+        "padding_top_left": [
+          67,
+          102
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.7208791208791209,
+        "free_ratio_padded": 0.017083333333333332
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 2287,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__566df04c49436ff41fcda1dd7e005672",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:566df04c49436ff41fcda1dd7e005672",
+      "prepared_file": "prepared/external_houseexpo__566df04c49436ff41fcda1dd7e005672.npz",
+      "prepared_sha256": "e7d50c2f01a903ef869acad07d555a88a2b63f5140ada7034b7539bb0b038481",
+      "content_sha256": "b13e3e5f274e89e6841814de8bbe93937334bf5c2982c709f79a1417f4edab44",
+      "geometry_hash": "34c6dd07d5617e964d9593d669515e6a5290539d2d174046791291014b3819bf",
+      "spawn_feasible_cells": 2287,
+      "evaluation_target_cells": 2287,
+      "source_id": "houseexpo__566df04c49436ff41fcda1dd7e005672",
+      "source_prepared_file": "prepared/houseexpo/566df04c49436ff41fcda1dd7e005672.npz",
+      "source_prepared_sha256": "ae8a6acd13361bf34e13f37e379a1fb4b3e5b86b3d7802cdb195523226cadd3e",
+      "source_catalog_split": "validation",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          332,
+          483
+        ],
+        "pooled_shape_hw": [
+          42,
+          61
+        ],
+        "padding_top_left": [
+          59,
+          89
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.8926619828259172,
+        "free_ratio_padded": 0.059557291666666665
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 1151,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__2704edc35a1ec1be5ddb48eae0efd3d9",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:2704edc35a1ec1be5ddb48eae0efd3d9",
+      "prepared_file": "prepared/external_houseexpo__2704edc35a1ec1be5ddb48eae0efd3d9.npz",
+      "prepared_sha256": "318fcaeef0c8170674452a3145cef30bada36b14f7158c8f4dba5b1972001eca",
+      "content_sha256": "9e70963b8862d2397daad27b954cc3c0988c6e8b82ce5f237930a7066dd900ac",
+      "geometry_hash": "1eb65a24bce32eecc562740fac1c001405b734ed3c9f4dd8a7f6557a8c7eadbe",
+      "spawn_feasible_cells": 1151,
+      "evaluation_target_cells": 1151,
+      "source_id": "houseexpo__2704edc35a1ec1be5ddb48eae0efd3d9",
+      "source_prepared_file": "prepared/houseexpo/2704edc35a1ec1be5ddb48eae0efd3d9.npz",
+      "source_prepared_sha256": "26b8d432869f873e69316b3ce6cecaf81d726b013899b16a1471d97c373a1a92",
+      "source_catalog_split": "validation",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          320,
+          452
+        ],
+        "pooled_shape_hw": [
+          40,
+          57
+        ],
+        "padding_top_left": [
+          60,
+          91
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.5048245614035087,
+        "free_ratio_padded": 0.02997395833333333
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    },
+    {
+      "kind": "external map converted by the suite rule; source houseexpo",
+      "family": "external_houseexpo",
+      "agents_profile": 16,
+      "resolution_m_per_cell": 0.4,
+      "resolution_status": "pooled to 0.4 m/cell from the source resolution",
+      "coordinate_frame": "raster x right, y down",
+      "shape_hw": [
+        160,
+        240
+      ],
+      "free_cells": 2140,
+      "component_count_4": 1,
+      "target_reachable_fraction": 1.0,
+      "id": "external_houseexpo__b66397f6f2c89265ac5ab21eb297eec9",
+      "dataset": "houseexpo",
+      "split": "test_external",
+      "suite_set": "test_external",
+      "group": "houseexpo:b66397f6f2c89265ac5ab21eb297eec9",
+      "prepared_file": "prepared/external_houseexpo__b66397f6f2c89265ac5ab21eb297eec9.npz",
+      "prepared_sha256": "cb15aeaf0ab101b813dd0ed3020c3791aa3ead663f3b8efb0d6c8120d0d4d04a",
+      "content_sha256": "47ee926095ee0b8bffed4e712771af65b151ee48f861025b0a986db5d35b6329",
+      "geometry_hash": "176c880e1157231b38cec2890152d96fca4124377aae1642863b1814b7876aba",
+      "spawn_feasible_cells": 2140,
+      "evaluation_target_cells": 2140,
+      "source_id": "houseexpo__b66397f6f2c89265ac5ab21eb297eec9",
+      "source_prepared_file": "prepared/houseexpo/b66397f6f2c89265ac5ab21eb297eec9.npz",
+      "source_prepared_sha256": "3a940b8e94d74bb86ac39eccfce3539098227da2b2ab4709eeda3abdf1f554f2",
+      "source_catalog_split": "validation",
+      "source_resolution_m_per_cell": 0.05,
+      "source_repository": "https://github.com/TeaganLi/HouseExpo",
+      "source_commit": "45e2b2505f6ea1fe49c0203f14efb7ce20b94e7c",
+      "license_status": "MIT repository; SUNCG-derived data terms not independently established",
+      "conversion": {
+        "pooling_factor": 8,
+        "rotated_90": false,
+        "source_shape_hw": [
+          463,
+          572
+        ],
+        "pooled_shape_hw": [
+          58,
+          72
+        ],
+        "padding_top_left": [
+          51,
+          84
+        ],
+        "free_cells_dropped_to_wall": 0,
+        "resolution_declaration_holds": true,
+        "free_ratio_in_footprint": 0.5124521072796935,
+        "free_ratio_padded": 0.05572916666666667
+      },
+      "conversion_rule": "conservative integer pooling to 0.4 m/cell, fit into 160x240 (90 degree rotation allowed, no resizing), largest component only, centered wall padding"
+    }
+  ],
+  "selection": "32 external maps (minimum 30 reached)",
+  "rejected_candidates": [
+    {
+      "id": "houseexpo__5a2552cd950c01ce1c21f3b32c8a1dad",
+      "reason": "pooling splits the free space (2 components, 28.6% outside the largest)"
+    },
+    {
+      "id": "houseexpo__cb26a66d562cb0e15e24e856c26ae484",
+      "reason": "pooling splits the free space (2 components, 42.6% outside the largest)"
+    },
+    {
+      "id": "houseexpo__3cea27d7d81686c10ec577ca202383cc",
+      "reason": "only 442 free cells"
+    },
+    {
+      "id": "houseexpo__30d599d60a364c1ea66e552ce2fb1b5f",
+      "reason": "only 334 free cells"
+    },
+    {
+      "id": "houseexpo__00fc2d5a0935b3c51a55189e695e8169",
+      "reason": "pooling splits the free space (3 components, 15.1% outside the largest)"
+    },
+    {
+      "id": "houseexpo__2a77cc21c69749bcd73285c8464ab6e8",
+      "reason": "only 467 free cells"
+    },
+    {
+      "id": "houseexpo__d5c9b3efa8bcfc48145515a25d04452c",
+      "reason": "only 200 free cells"
+    },
+    {
+      "id": "houseexpo__87edf25d22a059eb6f39192e6bc6e69a",
+      "reason": "only 252 free cells"
+    },
+    {
+      "id": "houseexpo__5981215c9271e3de16c80a4f537c04ea",
+      "reason": "only 532 free cells"
+    },
+    {
+      "id": "houseexpo__fd939ab8072e81d181d6107ad7951fea",
+      "reason": "only 290 free cells"
+    },
+    {
+      "id": "houseexpo__45c25778f512842591a9ea68ef81986e",
+      "reason": "only 157 free cells"
+    },
+    {
+      "id": "houseexpo__836146745376468f73a8a9f6e30e1ee2",
+      "reason": "only 520 free cells"
+    },
+    {
+      "id": "houseexpo__9c1e9ea48f2c1f8b5f38fa9044d0199a",
+      "reason": "only 571 free cells"
+    },
+    {
+      "id": "houseexpo__49c48d5334f1fe016c624d3f909f278e",
+      "reason": "only 555 free cells"
+    },
+    {
+      "id": "houseexpo__c5859ee5c9792825d98b10224463c47e",
+      "reason": "only 548 free cells"
+    },
+    {
+      "id": "houseexpo__b1f1fb1964add191c11552670306c820",
+      "reason": "only 145 free cells"
+    },
+    {
+      "id": "houseexpo__502377f82bcfba0f4324923e5b71f2e2",
+      "reason": "only 265 free cells"
+    },
+    {
+      "id": "houseexpo__d13a703fcd2c4cc67522fdd88acbb2b6",
+      "reason": "only 345 free cells"
+    },
+    {
+      "id": "houseexpo__f44da3da454285aa4245820cc1090ce5",
+      "reason": "only 196 free cells"
+    },
+    {
+      "id": "houseexpo__dac6dee60120d21cb121f586cb274dc3",
+      "reason": "only 500 free cells"
+    },
+    {
+      "id": "ipa_floorplans__lab_d_scan",
+      "reason": "too large after pooling (581 x 840 cells)"
+    },
+    {
+      "id": "ipa_floorplans__NLB",
+      "reason": "too large after pooling (850 x 999 cells)"
+    },
+    {
+      "id": "ipa_floorplans__office_f_furnitures",
+      "reason": "too large after pooling (689 x 1234 cells)"
+    },
+    {
+      "id": "kth_mapex__50010535_PLAN1",
+      "reason": "too large after pooling (75 x 258 cells)"
+    },
+    {
+      "id": "kth_mapex__50037765_PLAN3",
+      "reason": "too large after pooling (54 x 339 cells)"
+    },
+    {
+      "id": "kth_mapex__50015848",
+      "reason": "too large after pooling (110 x 331 cells)"
+    },
+    {
+      "id": "ipa_floorplans__lab_intel_furnitures",
+      "reason": "too large after pooling (708 x 763 cells)"
+    },
+    {
+      "id": "kth_mapex__50052748",
+      "reason": "pooling splits the free space (11 components, 27.7% outside the largest)"
+    },
+    {
+      "id": "ipa_floorplans__freiburg_building79",
+      "reason": "too large after pooling (289 x 700 cells)"
+    },
+    {
+      "id": "kth_mapex__50015847",
+      "reason": "too large after pooling (111 x 332 cells)"
+    },
+    {
+      "id": "ipa_floorplans__lab_a_scan",
+      "reason": "too large after pooling (708 x 824 cells)"
+    },
+    {
+      "id": "ipa_floorplans__lab_a",
+      "reason": "too large after pooling (573 x 645 cells)"
+    },
+    {
+      "id": "ipa_floorplans__office_c",
+      "reason": "too large after pooling (965 x 1683 cells)"
+    },
+    {
+      "id": "ipa_floorplans__lab_a_scan_furnitures",
+      "reason": "too large after pooling (708 x 824 cells)"
+    },
+    {
+      "id": "movingai__warehouse-20-40-10-2-2",
+      "reason": "too large after pooling (164 x 340 cells)"
+    },
+    {
+      "id": "ipa_floorplans__office_e",
+      "reason": "too large after pooling (727 x 1234 cells)"
+    },
+    {
+      "id": "ipa_floorplans__lab_c_scan_furnitures",
+      "reason": "too large after pooling (544 x 800 cells)"
+    },
+    {
+      "id": "kth_mapex__50010535_PLAN2",
+      "reason": "too large after pooling (76 x 258 cells)"
+    },
+    {
+      "id": "ipa_floorplans__intel_map",
+      "reason": "too large after pooling (587 x 586 cells)"
+    },
+    {
+      "id": "kth_mapex__50052749",
+      "reason": "pooling splits the free space (16 components, 30.3% outside the largest)"
+    },
+    {
+      "id": "ipa_floorplans__lab_b",
+      "reason": "too large after pooling (672 x 1237 cells)"
+    },
+    {
+      "id": "ipa_floorplans__office_g_furnitures",
+      "reason": "too large after pooling (2314 x 2050 cells)"
+    },
+    {
+      "id": "kth_mapex__50052750",
+      "reason": "pooling splits the free space (18 components, 42.4% outside the largest)"
+    },
+    {
+      "id": "ipa_floorplans__lab_c_scan",
+      "reason": "too large after pooling (544 x 800 cells)"
+    },
+    {
+      "id": "ipa_floorplans__office_d",
+      "reason": "too large after pooling (661 x 1122 cells)"
+    },
+    {
+      "id": "ipa_floorplans__freiburg_building101",
+      "reason": "too large after pooling (542 x 281 cells)"
+    },
+    {
+      "id": "ipa_floorplans__office_a_furnitures",
+      "reason": "too large after pooling (685 x 1194 cells)"
+    },
+    {
+      "id": "ipa_floorplans__lab_e",
+      "reason": "too large after pooling (685 x 875 cells)"
+    },
+    {
+      "id": "ipa_floorplans__office_b",
+      "reason": "too large after pooling (685 x 1194 cells)"
+    },
+    {
+      "id": "ipa_floorplans__office_h_furnitures",
+      "reason": "too large after pooling (1028 x 1030 cells)"
+    },
+    {
+      "id": "ipa_floorplans__lab_intel",
+      "reason": "too large after pooling (708 x 763 cells)"
+    },
+    {
+      "id": "ipa_floorplans__Freiburg79_scan",
+      "reason": "too large after pooling (544 x 800 cells)"
+    },
+    {
+      "id": "ipa_floorplans__lab_f_scan_furnitures",
+      "reason": "too large after pooling (759 x 940 cells)"
+    },
+    {
+      "id": "ipa_floorplans__lab_d",
+      "reason": "too large after pooling (581 x 920 cells)"
+    },
+    {
+      "id": "ipa_floorplans__lab_ipa_furnitures",
+      "reason": "too large after pooling (768 x 864 cells)"
+    },
+    {
+      "id": "ipa_floorplans__Freiburg101_scan_furnitures",
+      "reason": "too large after pooling (800 x 1344 cells)"
+    },
+    {
+      "id": "ipa_floorplans__lab_f_scan",
+      "reason": "too large after pooling (759 x 940 cells)"
+    },
+    {
+      "id": "ipa_floorplans__freiburg_building52",
+      "reason": "too large after pooling (292 x 543 cells)"
+    },
+    {
+      "id": "kth_mapex__50052753",
+      "reason": "pooling splits the free space (4 components, 11.3% outside the largest)"
+    },
+    {
+      "id": "ipa_floorplans__Freiburg52_scan",
+      "reason": "too large after pooling (354 x 643 cells)"
+    },
+    {
+      "id": "ipa_floorplans__office_f",
+      "reason": "too large after pooling (689 x 1234 cells)"
+    },
+    {
+      "id": "kth_mapex__50037764_PLAN1",
+      "reason": "too large after pooling (53 x 339 cells)"
+    },
+    {
+      "id": "ipa_floorplans__office_d_furnitures",
+      "reason": "too large after pooling (661 x 1122 cells)"
+    },
+    {
+      "id": "ipa_floorplans__lab_d_scan_furnitures",
+      "reason": "too large after pooling (581 x 840 cells)"
+    },
+    {
+      "id": "kth_mapex__50052752",
+      "reason": "pooling splits the free space (5 components, 11.1% outside the largest)"
+    },
+    {
+      "id": "kth_mapex__50052754",
+      "reason": "pooling splits the free space (6 components, 16.8% outside the largest)"
+    },
+    {
+      "id": "ipa_floorplans__office_h",
+      "reason": "too large after pooling (1028 x 1030 cells)"
+    },
+    {
+      "id": "ipa_floorplans__lab_b_scan_furnitures",
+      "reason": "too large after pooling (365 x 974 cells)"
+    },
+    {
+      "id": "ipa_floorplans__office_a",
+      "reason": "too large after pooling (685 x 1194 cells)"
+    },
+    {
+      "id": "ipa_floorplans__lab_b_scan",
+      "reason": "too large after pooling (365 x 974 cells)"
+    },
+    {
+      "id": "ipa_floorplans__Freiburg79_scan_furnitures",
+      "reason": "too large after pooling (544 x 800 cells)"
+    },
+    {
+      "id": "movingai__warehouse-20-40-10-2-1",
+      "reason": "too large after pooling (123 x 321 cells)"
+    },
+    {
+      "id": "ipa_floorplans__lab_c",
+      "reason": "too large after pooling (433 x 541 cells)"
+    },
+    {
+      "id": "ipa_floorplans__NLB_furnitures",
+      "reason": "too large after pooling (850 x 999 cells)"
+    },
+    {
+      "id": "ipa_floorplans__office_e_furnitures",
+      "reason": "too large after pooling (727 x 1234 cells)"
+    },
+    {
+      "id": "ipa_floorplans__office_b_furnitures",
+      "reason": "too large after pooling (685 x 1194 cells)"
+    },
+    {
+      "id": "kth_mapex__50010536_PLAN3",
+      "reason": "too large after pooling (75 x 257 cells)"
+    },
+    {
+      "id": "ipa_floorplans__office_g",
+      "reason": "too large after pooling (2314 x 2050 cells)"
+    },
+    {
+      "id": "ipa_floorplans__Freiburg101_scan",
+      "reason": "too large after pooling (800 x 1344 cells)"
+    },
+    {
+      "id": "ipa_floorplans__Freiburg52_scan_furnitures",
+      "reason": "too large after pooling (354 x 643 cells)"
+    },
+    {
+      "id": "ipa_floorplans__lab_ipa",
+      "reason": "too large after pooling (768 x 864 cells)"
+    },
+    {
+      "id": "ipa_floorplans__office_i_furnitures",
+      "reason": "too large after pooling (2057 x 1650 cells)"
+    },
+    {
+      "id": "ipa_floorplans__office_c_furnitures",
+      "reason": "too large after pooling (965 x 1683 cells)"
+    },
+    {
+      "id": "ipa_floorplans__office_i",
+      "reason": "too large after pooling (2057 x 1650 cells)"
+    },
+    {
+      "id": "kth_mapex__50052751",
+      "reason": "pooling splits the free space (4 components, 11.2% outside the largest)"
+    },
+    {
+      "id": "houseexpo__0020d9dab70c6c8cfc0564c139c82dce",
+      "reason": "only 249 free cells"
+    },
+    {
+      "id": "houseexpo__09fafdb6f8db13a8ac742bff8651485a",
+      "reason": "only 399 free cells"
+    },
+    {
+      "id": "houseexpo__db4b4239aac105af842787229e5e0d97",
+      "reason": "only 195 free cells"
+    },
+    {
+      "id": "houseexpo__0de41a6035a06ab564bcb8abad63e039",
+      "reason": "only 382 free cells"
+    },
+    {
+      "id": "houseexpo__83bda8928c99d385580a986e01e58c72",
+      "reason": "pooling splits the free space (5 components, 49.8% outside the largest)"
+    },
+    {
+      "id": "houseexpo__7e50dfd999af93deb47a8824386d6484",
+      "reason": "only 369 free cells"
+    },
+    {
+      "id": "houseexpo__f86b1b1b1c0a808cd96a083b92c9e9c6",
+      "reason": "only 212 free cells"
+    },
+    {
+      "id": "houseexpo__138af7a75f920427e54868275a3aa524",
+      "reason": "only 338 free cells"
+    },
+    {
+      "id": "houseexpo__a7a41f28af96a85bce8e1d9e4cff5cb5",
+      "reason": "pooling splits the free space (2 components, 10.5% outside the largest)"
+    },
+    {
+      "id": "houseexpo__0354bc63d63c6b7c3419f73c01808ead",
+      "reason": "only 169 free cells"
+    },
+    {
+      "id": "houseexpo__dd65a4d26ee12c7f4db32b2c1ebc0fcc",
+      "reason": "pooling splits the free space (2 components, 5.4% outside the largest)"
+    },
+    {
+      "id": "houseexpo__699d75cee3e2b11dec57110a893143c8",
+      "reason": "only 384 free cells"
+    },
+    {
+      "id": "houseexpo__a3ad8f9fc87d06fbc3d0b501dcde41a5",
+      "reason": "only 74 free cells"
+    },
+    {
+      "id": "houseexpo__73943a4f5784c37199d500ee52106f1d",
+      "reason": "only 507 free cells"
+    },
+    {
+      "id": "houseexpo__0ac433fee4f0adec6f4415c75feb04f0",
+      "reason": "pooling splits the free space (2 components, 45.2% outside the largest)"
+    },
+    {
+      "id": "houseexpo__e4bac8c266d6789ab5266772de4afbf4",
+      "reason": "only 112 free cells"
+    },
+    {
+      "id": "houseexpo__053c3627bd152845e29f39e08c750966",
+      "reason": "only 358 free cells"
+    },
+    {
+      "id": "houseexpo__a5483f896e84f7cecb410ef50a44c726",
+      "reason": "pooling splits the free space (2 components, 18.9% outside the largest)"
+    },
+    {
+      "id": "houseexpo__0f5c228d978c27280c0c61ed186cfb0f",
+      "reason": "only 561 free cells"
+    },
+    {
+      "id": "houseexpo__d53bc6f5a282431beb49147057f93a2f",
+      "reason": "pooling splits the free space (3 components, 21.9% outside the largest)"
+    },
+    {
+      "id": "houseexpo__a98b2f94ee3e32ad30713bee260d7bba",
+      "reason": "pooling splits the free space (2 components, 23.8% outside the largest)"
+    },
+    {
+      "id": "houseexpo__ca845571047e1b193c140a561c834b04",
+      "reason": "pooling splits the free space (2 components, 32.4% outside the largest)"
+    },
+    {
+      "id": "houseexpo__fcb3ccd5888f0fafd1f8421be6589b7b",
+      "reason": "only 396 free cells"
+    },
+    {
+      "id": "houseexpo__b678328f9baae2c389bf52286a2df5e6",
+      "reason": "only 197 free cells"
+    },
+    {
+      "id": "houseexpo__e4f49a1802d14b0e80942d880341b176",
+      "reason": "only 476 free cells"
+    },
+    {
+      "id": "houseexpo__a2ef805057e85cd6fabd8c17fee44e23",
+      "reason": "only 460 free cells"
+    }
+  ],
+  "excluded_sources": {
+    "arena_rosnav": "package.xml license TODO; dataset license unresolved",
+    "explore_bench": "package.xml license TODO; dataset license unresolved",
+    "open_rmf": "Apache-2.0 repository/package; source notices retained"
+  },
+  "permitted_sources": [
+    "houseexpo",
+    "kth_mapex",
+    "movingai",
+    "ipa_floorplans"
+  ]
+}

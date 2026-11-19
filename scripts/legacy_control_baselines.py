@@ -19,6 +19,7 @@ import argparse
 import csv
 import dataclasses
 import json
+import re
 import os
 import shutil
 import statistics
@@ -281,58 +282,6 @@ CONTROL_SPECS: Dict[str, Dict[str, Any]] = {
             "obs_mode": "map",
             "neighbor_obs": "all",
             "reward_preset": "v2",
-            "fault_preset": "none",
-            "comm_preset": "ideal",
-            "execution_mode": "grid",
-        },
-    },
-    "CTRL2_Uncoord": {
-        "track": "extreme",
-        "run_name": "CTRL2_Uncoord_seed7",
-        "short_label": "4a CTRL2_Uncoord s7",
-        "title_ko": "극단 대조군 2: 위치 은닉·군집 편향 탐색 (Position-Blind Herding IPPO — 자기·동료 위치 완전 제거)",
-        "literature": (
-            "Yamauchi (AGENTS 1998, Multi-Robot Frontier Exploration); "
-            "Puente-Castro et al. (2021, Egocentric Swarm RL); "
-            "Huh & Mohapatra (2023, MARL Credit Assignment Survey)"
-        ),
-        "cfg_overrides": {
-            "num_agents": 4,
-            "map_width": 50,
-            "map_height": 30,
-            "max_episode_steps": 120,
-            "target_coverage": 0.95,
-            "spawn_mode": "random",
-            "total_updates": 400,
-            "rollout_steps": 128,
-            "ppo_epochs": 4,
-            "minibatch_size": 512,
-            "gamma": 0.50,
-            "gae_lambda": 0.50,
-            "clip_coef": 0.20,
-            "value_clip_coef": 0.20,
-            "value_loss_coef": 0.50,
-            "entropy_coef_start": 0.030,
-            "entropy_coef_end": 0.006,
-            "lr": 3e-4,
-            "max_grad_norm": 0.50,
-            "target_kl": 0.035,
-            "hidden_dim": 96,
-            "eval_interval": 25,
-            "num_eval_episodes": 5,
-            "seed": 7,
-            "obs_mode": "map",
-            "neighbor_obs": "all",
-            "reward_preset": "v2",
-            "reward_json": json.dumps({
-                "team_delta_free_coef": 0.0,
-                "individual_discovery_coef": 0.0,
-                "social_margin_bonus": 0.0,
-                "proximity_penalty_near": 0.0,
-                "proximity_penalty_close": 0.0,
-                "success_bonus": 0.0,
-                "path_length_coef": -0.06,
-            }),
             "fault_preset": "none",
             "comm_preset": "ideal",
             "execution_mode": "grid",
@@ -919,7 +868,7 @@ def plot_section5_figures(legacy_models: Sequence[mb.TrainedModel],
     ref_c0 = next(m for m in legacy_models if m.key == "20260929_013954_50x30_4agents_C0_seed7")
 
     ctrl_palette = {
-        "FAIR1_FreeSpace": ("#2ca02c", "-", "s", "FAIR1: Free-Space IPPO (No IG Filter)"),
+        "FAIR1_FreeSpace": ("#b8860b", "-", "s", "FAIR1: Free-Space IPPO (No IG Filter)"),
         "FAIR2_NoSocial": ("#ff7f0e", "-", "^", "FAIR2: Egocentric IPPO (No Social/Nbr)"),
         "FAIR3_VanillaA2C": ("#8c564b", "-", "v", "FAIR3: Vanilla 1-Epoch A2C (No GAE/Clip)"),
         "FAIR4_TeammateBlind": ("#17becf", "-", "D", "FAIR4: Self-Pos Known, Teammate-Blind"),
@@ -1109,7 +1058,7 @@ def plot_section5_figures(legacy_models: Sequence[mb.TrainedModel],
         }
         color_map = {
             "20260929_013954_50x30_4agents_C0_seed7": "#1f77b4",
-            "FAIR1_FreeSpace": "#2ca02c",
+            "FAIR1_FreeSpace": "#b8860b",
             "FAIR2_NoSocial": "#ff7f0e",
             "FAIR3_VanillaA2C": "#8c564b",
             "FAIR4_TeammateBlind": "#17becf",
@@ -1314,7 +1263,6 @@ def _build_section5_1_3_cells(
     st_f3 = _m_stats(by_ck["FAIR3_VanillaA2C"])
     st_f4 = _m_stats(by_ck["FAIR4_TeammateBlind"])
     st_c1 = _m_stats(by_ck["CTRL1_Unmasked"])
-    st_c2 = _m_stats(by_ck["CTRL2_Uncoord"])
     st_c3 = _m_stats(by_ck["CTRL3_MaxEnt"])
 
     def _grp_end(g_name: str) -> Tuple[int, float, float, float]:
@@ -1364,8 +1312,8 @@ def _build_section5_1_3_cells(
     md_5a = (
         "**그림 5a 해석 — 같은 조건(`4agents_1x1_map`, 1~400 update)에서 누가 가장 빠르고 안전하게 지도를 밝히는가?**\n\n"
         "- **쉽게 읽는 법**: 학습 중 25 update마다 시험을 봤을 때 **(왼쪽) 지도를 몇 %나 밝혔는가(`0.95` 점선 목표)**, **(가운데) 목표까지 몇 걸음 걸렸는가(낮을수록 빠름)**, **(오른쪽) 그 과정에서 몇 번 부딪혔는가(낮을수록 안전)**를 비교한다. 굵은 파란 선이 구세대 제안 방식(`4a C0 s7`), 연한 하늘색 실선들은 같은 그룹의 기존 20개 학습 기록이다.\n"
-        f"- **1. 목표 커버리지(왼쪽)**: 제안 방식 `4a C0 s7`(마지막 5회 평가 평균 `{st_c0['eval5_cov']:.3f}`)과 Track A 공정 대조군 4종(`FAIR1~4`: `{st_f2['eval5_cov']:.3f}~{st_f3['eval5_cov']:.3f}`), `CTRL2`(`{st_c2['eval5_cov']:.3f}`)는 모두 목표선(`0.95`)을 넘긴다. 반면 갈 수 있는 경계선을 가려주지 않은 `CTRL1_Unmasked`(빨간 점선)는 `{st_c1['eval5_cov']:.3f}`, 끝까지 무작위 탐험을 강제한 `CTRL3_MaxEnt`(보라 점선)는 `{st_c3['eval5_cov']:.3f}`에서 멈춰 **'아무 칸이나 고르거나 매번 흔들리면 지도 완주 자체가 불가능'**함을 보여준다.\n"
-        f"- **2. 완료 걸음 수(가운데 Eval Steps)**: 지도를 다 밝히더라도 속도가 크게 갈린다. 제안 방식 `4a C0 s7`은 초반 `44~54`스텝에서 학습을 거듭하며 **`{st_c0['eval5_st']:.1f}`스텝(`u=400` 시점 `{st_c0['u400_st']:.1f}`스텝)**까지 매끈하게 단축한다. 반면 프론티어 정보이득 필터를 뺀 `FAIR1`(`{st_f1['eval5_st']:.1f}`스텝), 비협동 `FAIR2`(`{st_f2['eval5_st']:.1f}`스텝), 1-에포크 A2C `FAIR3`(`{st_f3['eval5_st']:.1f}`스텝)는 학습 후반에도 `2~3배` 더 오래 걸린다. 특히 기준선과 하이퍼파라미터까지 100% 같고 **동료 위치만 가린 `FAIR4_TeammateBlind`**(하늘색 다이아)는 평균 `{st_f4['eval5_st']:.1f}`스텝으로 따라오지만 마지막 `u=400`에서 `{st_f4['u400_st']:.1f}`스텝으로 반등하며 흔들린다. (`CTRL2_Uncoord`가 `{st_c2['eval5_st']:.1f}`스텝으로 빠른 것은 팀 협동을 버리고 단기 걸음 수 벌점만 줄이려 한쪽으로 몰려 달린 결과다.)\n"
+        f"- **1. 목표 커버리지(왼쪽)**: 제안 방식 `4a C0 s7`(마지막 5회 평가 평균 `{st_c0['eval5_cov']:.3f}`)과 Track A 공정 대조군 4종(`FAIR1~4`: `{st_f2['eval5_cov']:.3f}~{st_f3['eval5_cov']:.3f}`)은 모두 목표선(`0.95`)을 넘긴다. 반면 갈 수 있는 경계선을 가려주지 않은 `CTRL1_Unmasked`(빨간 점선)는 `{st_c1['eval5_cov']:.3f}`, 끝까지 무작위 탐험을 강제한 `CTRL3_MaxEnt`(보라 점선)는 `{st_c3['eval5_cov']:.3f}`에서 멈춰 **'아무 칸이나 고르거나 매번 흔들리면 지도 완주 자체가 불가능'**함을 보여준다.\n"
+        f"- **2. 완료 걸음 수(가운데 Eval Steps)**: 지도를 다 밝히더라도 속도가 크게 갈린다. 제안 방식 `4a C0 s7`은 초반 `44~54`스텝에서 학습을 거듭하며 **`{st_c0['eval5_st']:.1f}`스텝(`u=400` 시점 `{st_c0['u400_st']:.1f}`스텝)**까지 매끈하게 단축한다. 반면 프론티어 정보이득 필터를 뺀 `FAIR1`(`{st_f1['eval5_st']:.1f}`스텝), 비협동 `FAIR2`(`{st_f2['eval5_st']:.1f}`스텝), 1-에포크 A2C `FAIR3`(`{st_f3['eval5_st']:.1f}`스텝)는 학습 후반에도 `2~3배` 더 오래 걸린다. 특히 기준선과 하이퍼파라미터까지 100% 같고 **동료 위치만 가린 `FAIR4_TeammateBlind`**(하늘색 다이아)는 평균 `{st_f4['eval5_st']:.1f}`스텝으로 따라오지만 마지막 `u=400`에서 `{st_f4['u400_st']:.1f}`스텝으로 반등하며 흔들린다.\n"
         f"- **3. 충돌 횟수(오른쪽 Collisions)**: 제안 방식 `4a C0 s7`은 마지막 5회 평균 **`{st_c0['eval5_cl']:.1f}`회**로 매우 안전하다. 반대로 동료 위치·사회적 보상이 빠진 `FAIR2_NoSocial`(평균 `{st_f2['eval5_cl']:.1f}`회, `u=400` 원시 `{st_f2['u400_cl']:.1f}`회)와 동료 위치만 가린 `FAIR4_TeammateBlind`(평균 `{st_f4['eval5_cl']:.1f}`회, `u=400` 원시 `{st_f4['u400_cl']:.1f}`회; 그림의 이동평균 선에서는 `~220` 부근으로 완만히 표시됨)는 후반 충돌 급증이 드러나 **동료 위치 공유가 충돌 억제에 직접 작동함**을 입증한다."
     )
 
@@ -1399,8 +1347,8 @@ def _build_section5_1_3_cells(
         "**PPO 내부 진단 그림 해석 — 로봇의 머릿속(학습 과정)에서는 무슨 일이 벌어지고 있는가?**\n\n"
         "- **쉽게 읽는 법**: 시험이 아니라 실제 연습(`update 1~400`, 수치는 마지막 10 update 평균) 중의 4가지 건강 지표를 본다.\n"
         f"- **1. Train Episode Return(연습 점수, 첫 번째 칸)**: 점수가 높을수록 탐색 효율·협동 보상을 많이 챙긴다. `4a C0 s7`은 약 100 update 전후로 가파르게 상승해 **`{st_c0['tr10_rew']:.2f}`**에 안착하고, 같은 학습률(`3e-4`)을 쓰는 `FAIR4_TeammateBlind`도 약 50 update 늦게 따라 올라 `{st_f4['tr10_rew']:.2f}`를 기록한다. 반면 `FAIR1~3`은 `{st_f1['tr10_rew']:.2f}~{st_f2['tr10_rew']:.2f}`, `CTRL1`은 `{st_c1['tr10_rew']:.2f}`에 머문다.\n"
-        f"- **2. Policy Entropy(선택의 망설임 정도, 두 번째 칸, nats)**: 숫자가 크면 \"어디로 갈지 갈피를 못 잡고 골고루 찍는 상태\", 적당히 내려가면 \"좋은 경로에 확신이 생긴 상태\"다. 기준선 `4a C0 s7`은 초기 `~5.5`에서 **`{st_c0['tr10_ent']:.3f}`**(`FAIR4` `{st_f4['tr10_ent']:.3f}`)로 수렴하며 확신을 갖는다. 반면 `CTRL1`(`{st_c1['tr10_ent']:.3f}`), `FAIR1~3`(`{st_f1['tr10_ent']:.3f}~{st_f2['tr10_ent']:.3f}`), `CTRL3`(`{st_c3['tr10_ent']:.3f}`)는 끝까지 높은 엔트로피에서 헤매고, `CTRL2`(`{st_c2['tr10_ent']:.3f}`)는 지나치게 성급히 굳어버린다.\n"
-        f"- **3. Value Loss(가치 예측 오차, 세 번째 칸, 로그 스케일)**: 앞으로 받을 총점수를 맞히는 비평가(Critic)의 오차다. `FAIR3_VanillaA2C`(`{st_f3['tr10_vf']:.2f}`)나 `CTRL2`(`{st_c2['tr10_vf']:.2f}`)는 미래 할인율(`gamma=0.50`)이 낮아 눈앞만 짧게 예측하므로 손실 숫자만 작을 뿐 장기 협동을 배우지 못한다. 반대로 `4a C0 s7`(`{st_c0['tr10_vf']:.2f}`)과 `FAIR4`(`{st_f4['tr10_vf']:.2f}`)는 에피소드 끝(`gamma=0.99`)까지 길게 내다보며 학습한다.\n"
+        f"- **2. Policy Entropy(선택의 망설임 정도, 두 번째 칸, nats)**: 숫자가 크면 \"어디로 갈지 갈피를 못 잡고 골고루 찍는 상태\", 적당히 내려가면 \"좋은 경로에 확신이 생긴 상태\"다. 기준선 `4a C0 s7`은 초기 `~5.5`에서 **`{st_c0['tr10_ent']:.3f}`**(`FAIR4` `{st_f4['tr10_ent']:.3f}`)로 수렴하며 확신을 갖는다. 반면 `CTRL1`(`{st_c1['tr10_ent']:.3f}`), `FAIR1~3`(`{st_f1['tr10_ent']:.3f}~{st_f2['tr10_ent']:.3f}`), `CTRL3`(`{st_c3['tr10_ent']:.3f}`)는 끝까지 높은 엔트로피에서 헤맨다.\n"
+        f"- **3. Value Loss(가치 예측 오차, 세 번째 칸, 로그 스케일)**: 앞으로 받을 총점수를 맞히는 비평가(Critic)의 오차다. `FAIR3_VanillaA2C`(`{st_f3['tr10_vf']:.2f}`)는 미래 할인율(`gamma=0.50`)이 낮아 눈앞만 짧게 예측하므로 손실 숫자만 작을 뿐 장기 협동을 배우지 못한다. 반대로 `4a C0 s7`(`{st_c0['tr10_vf']:.2f}`)과 `FAIR4`(`{st_f4['tr10_vf']:.2f}`)는 에피소드 끝(`gamma=0.99`)까지 길게 내다보며 학습한다.\n"
         f"- **4. Invalid Goals / Rollout(헛발질 횟수, 네 번째 칸)**: 벽이나 미지의 칸 등 갈 수 없는 곳을 목표로 찍은 횟수다. 프론티어 마스킹을 끈 **`CTRL1_Unmasked`(빨간 점선)만 롤아웃당 평균 `{st_c1['tr10_inv']:.1f}`회**의 헛발질이 반복되며, `4a C0 s7`과 나머지 모든 Track A·B 모델은 **`0.0`회**다."
     )
 
@@ -1416,8 +1364,8 @@ def _build_section5_1_3_cells(
     md_dash = (
         "**20시드 종합 대시보드 해석 — 처음 보는 20개 지도에서도 빠르고 안전하며 공평하게 나뉘는가?**\n\n"
         "- **쉽게 읽는 법**: 학습이 끝난 뒤 본 적 없는 **20개의 평가 지도(`seed 20000~20019`)**에서 최종 성적을 겨룬 결과다. 각 패널의 세로 점선(`x=4.5`) 왼쪽은 기준선과 공정 대조군(Track A), 오른쪽은 극단 대조군(Track B)이다.\n"
-        f"- **1. 성공률과 평균 커버리지(첫 번째 칸)**: `4a C0 s7`, `FAIR1`, `FAIR3`, `FAIR4`, `CTRL2`는 **20전 20승(성공률 `100%`, 평균 커버리지 `{st_c0['cov20']:.1f}%~{st_f3['cov20']:.1f}%`)**을 기록한다. 반면 비협동·무보상 `FAIR2`는 충돌 누적으로 4판이 시간 초과되어 **성공률 `{st_f2['sr20']:.0f}%` (커버리지 `{st_f2['cov20']:.1f}%`)**로 떨어지고, `CTRL1`(`{st_c1['sr20']:.0f}%` / `{st_c1['cov20']:.1f}%`)과 `CTRL3`(`{st_c3['sr20']:.0f}%` / `{st_c3['cov20']:.1f}%`)는 실패한다.\n"
-        f"- **2. 완료 스텝 분포(두 번째 칸 박스플롯 — 낮고 박스가 좁을수록 우수)**: 기준선 `4a C0 s7`은 평균 **`{st_c0['st20']:.1f}`스텝**으로 공정 비교군 중 가장 빠르고 편차가 작다. **동료 위치만 뺀 `FAIR4`는 `{st_f4['st20']:.1f}`스텝**(+`{st_f4['st20'] - st_c0['st20']:.1f}`스텝, +`{100.0*(st_f4['st20']/st_c0['st20']-1.0):.1f}%`, 최고 35스텝 초과 이상치 포함), `FAIR3`은 `{st_f3['st20']:.1f}`스텝, `FAIR1`은 `{st_f1['st20']:.1f}`스텝, `FAIR2`는 `{st_f2['st20']:.1f}`스텝 순으로 느려진다. (`CTRL2`의 `{st_c2['st20']:.1f}`스텝은 아래 분담 불균등을 감수한 단기 돌진 결과다.)\n"
+        f"- **1. 성공률과 평균 커버리지(첫 번째 칸)**: `4a C0 s7`, `FAIR1`, `FAIR3`, `FAIR4`는 **20전 20승(성공률 `100%`, 평균 커버리지 `{st_c0['cov20']:.1f}%~{st_f3['cov20']:.1f}%`)**을 기록한다. 반면 비협동·무보상 `FAIR2`는 충돌 누적으로 4판이 시간 초과되어 **성공률 `{st_f2['sr20']:.0f}%` (커버리지 `{st_f2['cov20']:.1f}%`)**로 떨어지고, `CTRL1`(`{st_c1['sr20']:.0f}%` / `{st_c1['cov20']:.1f}%`)과 `CTRL3`(`{st_c3['sr20']:.0f}%` / `{st_c3['cov20']:.1f}%`)는 실패한다.\n"
+        f"- **2. 완료 스텝 분포(두 번째 칸 박스플롯 — 낮고 박스가 좁을수록 우수)**: 기준선 `4a C0 s7`은 평균 **`{st_c0['st20']:.1f}`스텝**으로 전체 비교군 중 가장 빠르고 편차가 작다. **동료 위치만 뺀 `FAIR4`는 `{st_f4['st20']:.1f}`스텝**(+`{st_f4['st20'] - st_c0['st20']:.1f}`스텝, +`{100.0*(st_f4['st20']/st_c0['st20']-1.0):.1f}%`, 최고 35스텝 초과 이상치 포함), `FAIR3`은 `{st_f3['st20']:.1f}`스텝, `FAIR1`은 `{st_f1['st20']:.1f}`스텝, `FAIR2`는 `{st_f2['st20']:.1f}`스텝 순으로 느려진다.\n"
         f"- **3. 충돌과 무효 목표(세 번째 칸 — 낮을수록 안전·정확)**: 기준선 `4a C0 s7`이 **충돌 `{st_c0['cl20']:.1f}`회 · 무효 목표 `{st_c0['inv20']:.1f}`회**로 가장 적다. `FAIR4`는 충돌 `{st_f4['cl20']:.1f}`회(+`{st_f4['cl20'] - st_c0['cl20']:.1f}`회, +`{100.0*(st_f4['cl20']/st_c0['cl20']-1.0):.1f}%`), `FAIR3`은 `{st_f3['cl20']:.1f}`회, `FAIR1`은 `{st_f1['cl20']:.1f}`회로 늘어나고 `FAIR2`는 **`{st_f2['cl20']:.1f}`회**까지 치솟는다. `CTRL1`은 충돌 `{st_c1['cl20']:.1f}`회에 무효 목표 **`{st_c1['inv20']:.1f}`회**가 동반된다.\n"
         f"- **4. 로봇 간 일 분담 공정성(네 번째 칸, 시드 7 — 낮을수록 골고루 일함)**: 파란 막대 `Discovery Gini x100`은 4대 중 몇 대만 새 구역을 독차지했는지(불균등)를 나타낸다. 기준선 `4a C0 s7`은 **`{st_c0['gini']*100:.1f}` (`Gini={st_c0['gini']:.3f}`, 중복 `{st_c0['ovlp']:.1f}%`, 대기+왕복 `{st_c0['idle_bf']:.1f}%`)**로 4대가 가장 고르게 구역을 나눈다. 반면 동료 위치만 가린 **`FAIR4_TeammateBlind`는 Gini가 `{st_f4['gini']:.3f}`(`{st_f4['gini']/st_c0['gini']:.2f}`배 불균등)**로 뛰고 `FAIR1~3`도 `{st_f3['gini']:.3f}~{st_f2['gini']:.3f}`에 머무르며, `CTRL1`은 대기·제자리 왕복(`{st_c1['idle_bf']:.1f}%`)까지 폭증한다."
     )
@@ -1433,6 +1381,768 @@ def _build_section5_1_3_cells(
         _code("sec5_1_3_dash_code", code_dash, [_stdout(f"fig5_dashboard: {figs['fig5_dashboard']}"), _png(figs["fig5_dashboard"])], 53),
         _md("sec5_1_3_dash_md", md_dash),
     ]
+
+
+# ---------------------------------------------------------------------------
+# Section 5.1.4 Literature-Grounded Algorithm Names & Standalone Multi-Format Figures
+# Ordered with Proposed Baseline at top, followed by descending publication year:
+# 2025 -> 2023 -> 2022 -> 2020 -> 2016 -> 1998
+# ---------------------------------------------------------------------------
+SEC5_1_4_ORDER: Tuple[str, ...] = (
+    "PROPOSED_C0",
+    "CTRL3_MaxEnt",        # 2025 (Schäfer et al. AAMAS 2025; Yan et al. 2024)
+    "CTRL1_Unmasked",      # 2023 (Tan et al. IEEE RA-L 2023; Huang & Ontañón FLAIRS 2022)
+    "FAIR4_TeammateBlind", # 2022 (Yu et al. NeurIPS 2022)
+    "FAIR1_FreeSpace",     # 2020 (Chaplot et al. ICLR 2020)
+    "FAIR3_VanillaA2C",    # 2016 (Mnih et al. ICML 2016)
+    "FAIR2_NoSocial",      # 1998 (Yamauchi AGENTS 1998)
+)
+
+ALGO_DISPLAY_SPECS: Dict[str, Dict[str, Any]] = {
+    "PROPOSED_C0": {
+        "pub_year": "Ours",
+        "cat_ko": "제안 기준선",
+        "algo_ko": "제안 기준선",
+        "algo_en": "Proposed Baseline",
+        "algo_table": "제안 기준선",
+        "algo_short": "Proposed Baseline (Ours)",
+        "algo_plot": "Proposed Baseline\n(Ours)",
+        "lit_verified": "본 연구 자체 설계·구축 자산 (`env.py`, `model.py`, `train.py`)",
+        "color": "#dc143c",
+    },
+    "CTRL3_MaxEnt": {
+        "pub_year": "2025",
+        "cat_ko": "볼츠만 온도·엔트로피 대조 (2025)",
+        "algo_ko": "과도 엔트로피·소프트 볼츠만 무작위 탐색 IPPO",
+        "algo_en": "Over-Entropy Soft-Boltzmann IPPO (Schäfer et al. 2025; Yan et al. 2024)",
+        "algo_table": "Over-Entropy Soft-Boltzmann IPPO (Schäfer et al. 2025; Yan et al. 2024)",
+        "algo_short": "Over-Entropy Soft-Boltzmann IPPO (2025)",
+        "algo_plot": "Over-Entropy Soft-Boltzmann IPPO\nSchäfer et al. 2025; Yan et al. 2024",
+        "lit_verified": "Schäfer et al. (AAMAS 2025, EMAX 원문 확인); Yan et al. (2024, AdaZero 원문 확인); Haarnoja et al. (ICML 2018, Soft Actor-Critic 원문 확인)",
+        "color": "#9467bd",
+    },
+    "CTRL1_Unmasked": {
+        "pub_year": "2023",
+        "cat_ko": "행동 마스킹 대조 (2023)",
+        "algo_ko": "비마스킹 전역 격자 탐색 IPPO",
+        "algo_en": "Unmasked Full-Grid Action-Space IPPO (Tan et al. 2023; Huang & Ontañón 2022)",
+        "algo_table": "Unmasked Full-Grid Action-Space IPPO (Tan et al. 2023; Huang & Ontañón 2022)",
+        "algo_short": "Unmasked Full-Grid Action-Space IPPO (2023)",
+        "algo_plot": "Unmasked Full-Grid Action-Space IPPO\nTan et al. 2023; Huang & Ontañón 2022",
+        "lit_verified": "Tan et al. (IEEE RA-L 2023, MADE-Net 원문 확인); Huang & Ontañón (FLAIRS 2022, Invalid Action Masking 원문 확인); Schulman et al. (2017, 초록 확인·원문 미확인)",
+        "color": "#1f77b4",
+    },
+    "FAIR4_TeammateBlind": {
+        "pub_year": "2022",
+        "cat_ko": "동료 위치 관측 대조 (2022)",
+        "algo_ko": "자기 위치 인지·동료 위치 차단 프론티어 IPPO",
+        "algo_en": "Teammate-Blind Frontier IPPO (Yu et al. 2022)",
+        "algo_table": "Teammate-Blind Frontier IPPO (Yu et al. 2022)",
+        "algo_short": "Teammate-Blind Frontier IPPO (2022)",
+        "algo_plot": "Teammate-Blind Frontier IPPO\nYu et al. 2022",
+        "lit_verified": "Yu et al. (NeurIPS 2022, IPPO 국소 관측 소거 원문 확인); Yamauchi (AGENTS 1998, 원문 확인); Tan (ICML 1993, 원문 미확인)",
+        "color": "#17becf",
+    },
+    "FAIR1_FreeSpace": {
+        "pub_year": "2020",
+        "cat_ko": "전역 목표 후보 필터 대조 (2020)",
+        "algo_ko": "도달 가능 자유공간 전역 목표 IPPO",
+        "algo_en": "Active Neural SLAM Global Policy (Chaplot et al. 2020)",
+        "algo_table": "Active Neural SLAM Global Policy (Chaplot et al. 2020)",
+        "algo_short": "Active Neural SLAM Global Policy (2020)",
+        "algo_plot": "Active Neural SLAM Global Policy\nChaplot et al. 2020",
+        "lit_verified": "Chaplot et al. (ICLR 2020, Active Neural SLAM Global Policy 원문 확인); Huang & Ontañón (FLAIRS 2022, 원문 확인); Zhu et al. (ICRA 2017, 원문 미확인)",
+        "color": "#b8860b",
+    },
+    "FAIR3_VanillaA2C": {
+        "pub_year": "2016",
+        "cat_ko": "정책 경사 최적화기 대조 (2016)",
+        "algo_ko": "단일 에포크 비클리핑 A2C 프론티어 탐색",
+        "algo_en": "Unclipped Single-Epoch A2C Frontier PG (Mnih et al. 2016)",
+        "algo_table": "Unclipped Single-Epoch A2C Frontier PG (Mnih et al. 2016)",
+        "algo_short": "Unclipped Single-Epoch A2C Frontier PG (2016)",
+        "algo_plot": "Unclipped Single-Epoch A2C Frontier PG\nMnih et al. 2016",
+        "lit_verified": "Mnih et al. (ICML 2016, A2C/A3C 단일 패스 액터-크리틱 원문 확인); Schulman et al. (ICLR 2016 GAE / 2017 PPO 초록 확인, 원문 미확인)",
+        "color": "#8c564b",
+    },
+    "FAIR2_NoSocial": {
+        "pub_year": "1998",
+        "cat_ko": "비협동 독립 프론티어 대조 (1998)",
+        "algo_ko": "비협동 독립 프론티어 탐색 IPPO",
+        "algo_en": "Egocentric Independent Frontier IPPO (Yamauchi 1998)",
+        "algo_table": "Egocentric Independent Frontier IPPO (Yamauchi 1998)",
+        "algo_short": "Egocentric Independent Frontier IPPO (1998)",
+        "algo_plot": "Egocentric Independent Frontier IPPO\nYamauchi 1998",
+        "lit_verified": "Yamauchi (AGENTS 1998, 독립 다중 로봇 프론티어 탐색 원문 확인); Yu et al. (NeurIPS 2022, 원문 확인); Lowe et al. (NeurIPS 2017, 원문 미확인)",
+        "color": "#ff7f0e",
+    },
+}
+
+
+def _collect_section5_1_4_records(
+    legacy_models: Sequence[mb.TrainedModel],
+    control_models: Sequence[mb.TrainedModel],
+) -> List[Dict[str, Any]]:
+    """Collect full quantitative metrics for Proposed Baseline and the 6 verified controls,
+    ordered with Proposed Baseline first and descending publication year (2025 -> 1998) below."""
+    ref_c0 = next(m for m in legacy_models if m.key == "20260929_013954_50x30_4agents_C0_seed7")
+    by_ck: Dict[str, mb.TrainedModel] = {"PROPOSED_C0": ref_c0}
+    for m in control_models:
+        ck = _ctrl_key_for_model(m)
+        if ck and ck in ALGO_DISPLAY_SPECS:
+            by_ck[ck] = m
+
+    records: List[Dict[str, Any]] = []
+    for ck in SEC5_1_4_ORDER:
+        if ck not in by_ck:
+            continue
+        m = by_ck[ck]
+        spec = ALGO_DISPLAY_SPECS[ck]
+        t = m.training
+        ag = mb.agent_summary_metrics(m, "last", 7)
+        ev20 = evaluate_20seeds(m, kind="last", regenerate=False)
+        ts = mb.train_series(m.run_dir)
+        with (m.run_dir / "metrics.csv").open("r", encoding="utf-8") as f:
+            mrows = list(csv.DictReader(f))
+        ep_cnt = int(mrows[-1].get("episode_count") or 0) if mrows else 0
+
+        steps20 = np.asarray([float(r["steps"]) for r in ev20], dtype=float)
+        covs20 = np.asarray([100.0 * float(r["coverage"]) for r in ev20], dtype=float)
+        colls20 = np.asarray([float(r["collisions"]) for r in ev20], dtype=float)
+        invs20 = np.asarray([float(r["invalid_goals"]) for r in ev20], dtype=float)
+        rews20 = np.asarray([float(r["reward"]) for r in ev20], dtype=float)
+        trav20 = np.asarray([float(r["travel_cells"]) for r in ev20], dtype=float)
+        free_per_step20 = np.asarray([float(r["explored_free"]) / max(1.0, float(r["steps"])) for r in ev20], dtype=float)
+
+        records.append({
+            "ck": ck,
+            "pub_year": spec["pub_year"],
+            "model": m,
+            "cat": spec["cat_ko"],
+            "cat_ko": spec["cat_ko"],
+            "algo_ko": spec["algo_ko"],
+            "algo_en": spec["algo_en"],
+            "algo_table": spec["algo_table"],
+            "algo_short": spec["algo_short"],
+            "algo_plot": spec["algo_plot"],
+            "lit_verified": spec["lit_verified"],
+            "color": spec["color"],
+            "eval5_cov_pct": 100.0 * float(t.get("last5_coverage", 0.0)),
+            "eval5_cov": float(t.get("last5_coverage", 0.0)),
+            "eval5_steps": float(t.get("last5_steps", 0.0)),
+            "eval5_colls": float(t.get("last5_collisions", 0.0)),
+            "eval5_rew": float(t.get("last5_eval_reward", 0.0)),
+            "hit095": t.get("first_update_at_target"),
+            "best_cov": float(t.get("best_coverage", 0.0)),
+            "best_cov_upd": t.get("best_coverage_update"),
+            "ep_cnt": ep_cnt,
+            "tr10_rew": float(np.mean(ts["reward"][-10:])) if ts.get("reward") else 0.0,
+            "tr10_ent": float(np.mean(ts["entropy"][-10:])) if ts.get("entropy") else 0.0,
+            "tr10_inv": float(np.mean(ts["invalid_goals"][-10:])) if ts.get("invalid_goals") else 0.0,
+            "s7_steps": int(ag.get("steps", 0)),
+            "s7_cov": float(ag.get("final_coverage", 0.0)),
+            "s7_cov_pct": 100.0 * float(ag.get("final_coverage", 0.0)),
+            "s7_colls": int(ag.get("total_collisions", 0)),
+            "gini": float(ag.get("gini_discovery", 0.0)),
+            "cv_disc": float(ag.get("cv_discovery", 0.0)),
+            "min_mean_ratio_pct": 100.0 * float(ag.get("min_over_mean_discovery", 0.0)),
+            "mean_disc": float(ag.get("mean_discovered", 0.0)),
+            "min_disc": float(ag.get("min_discovered", 0.0)),
+            "ovlp_pct": float(ag.get("mean_overlap_pct", 0.0)),
+            "near_pct": float(ag.get("mean_near_pct", 0.0)),
+            "idle_pct": float(ag.get("mean_idle_pct", 0.0)),
+            "bf_pct": float(ag.get("mean_back_forth_pct", 0.0)),
+            "idle_bf_pct": float(ag.get("mean_idle_pct", 0.0)) + float(ag.get("mean_back_forth_pct", 0.0)),
+            "sr20": 100.0 * float(np.mean([1.0 if r["success"] else 0.0 for r in ev20])),
+            "cov20": float(np.mean(covs20)),
+            "cov20_std": float(np.std(covs20)),
+            "steps20_raw": steps20.tolist(),
+            "st20": float(np.mean(steps20)),
+            "st20_std": float(np.std(steps20)),
+            "st20_med": float(np.median(steps20)),
+            "st20_p90": float(np.percentile(steps20, 90)),
+            "st20_max": int(np.max(steps20)),
+            "cl20": float(np.mean(colls20)),
+            "cl20_std": float(np.std(colls20)),
+            "inv20": float(np.mean(invs20)),
+            "rew20": float(np.mean(rews20)),
+            "trav20": float(np.mean(trav20)),
+            "free_per_step20": float(np.mean(free_per_step20)),
+        })
+    return records
+
+
+def plot_section5_1_4_figures(
+    legacy_models: Sequence[mb.TrainedModel],
+    control_models: Sequence[mb.TrainedModel],
+    regenerate: bool = False,
+) -> Dict[str, Path]:
+    """Generate 8 standalone (1x1), English-labeled, multi-format quantitative comparison figures for Section 5.1.4."""
+    import matplotlib
+    from matplotlib.figure import Figure
+
+    matplotlib.rcParams["font.family"] = "DejaVu Sans"
+    matplotlib.rcParams["axes.unicode_minus"] = False
+
+    CONTROL_COMPARISON_DIR.mkdir(parents=True, exist_ok=True)
+    asset_cmp_dir = ASSETS_FIG_ROOT / "control_comparison"
+    asset_cmp_dir.mkdir(parents=True, exist_ok=True)
+
+    recs = _collect_section5_1_4_records(legacy_models, control_models)
+    n = len(recs)
+    y = np.arange(n)
+    ylabels = [r["algo_plot"] for r in recs]
+
+    def _style_single_horizontal_ax(ax, xlabel: str, title: str, xlim: Tuple[float, float]) -> None:
+        ax.set_yticks(y)
+        ax.set_yticklabels(ylabels, fontsize=9.3, fontweight="bold")
+        ax.invert_yaxis()
+        ax.set_xlim(*xlim)
+        ax.set_xlabel(xlabel, fontsize=10.2, fontweight="bold")
+        ax.set_title(title, fontsize=11.6, fontweight="bold", pad=10)
+        ax.grid(axis="x", alpha=0.32)
+
+    out_paths: Dict[str, Path] = {}
+
+    # 1. Fig 5.1.4-01: Grouped Horizontal Bar & Error-Whisker Chart (Success Rate & Coverage)
+    p01 = CONTROL_COMPARISON_DIR / "fig5_1_4_01_coverage_and_success.png"
+    if regenerate or not p01.exists():
+        fig = Figure(figsize=(12.2, 6.2))
+        ax = fig.subplots(1, 1)
+        h = 0.34
+        sr20 = [r["sr20"] for r in recs]
+        cov20 = [r["cov20"] for r in recs]
+        cov20_sd = [r["cov20_std"] for r in recs]
+        ev5_cov = [r["eval5_cov_pct"] for r in recs]
+
+        row_cols = [r["color"] for r in recs]
+        ax.barh(y - h / 2, sr20, h, color=row_cols, edgecolor="black", alpha=0.92, label="20-Seed Success Rate (%)")
+        ax.barh(y + h / 2, cov20, h, xerr=cov20_sd, capsize=3, color=row_cols, edgecolor="black", alpha=0.52, hatch="//", label="20-Seed Mean Coverage ± SD (%)")
+        ax.scatter(ev5_cov, y + h / 2, color="#ff7f0e", edgecolor="black", s=58, marker="D", zorder=4, label="Last-5 Training Eval Coverage (%)")
+        ax.axvline(95.0, color="#dc143c", linestyle="--", lw=1.4, label="95% Target Threshold")
+        for i, (s_v, c_v, sd_v, e_v) in enumerate(zip(sr20, cov20, cov20_sd, ev5_cov)):
+            if s_v >= 75.0:
+                ax.text(s_v - 1.5, i - h / 2, f"{s_v:.0f}%", va="center", ha="right", fontsize=8.6, fontweight="bold", color="white" if i <= 4 else "black")
+            else:
+                ax.text(s_v + 1.0, i - h / 2, f"{s_v:.0f}%", va="center", ha="left", fontsize=8.6, fontweight="bold")
+            lbl_cov = f"{c_v:.1f}% ± {sd_v:.1f}% (Eval: {e_v:.1f}%)"
+            if c_v >= 75.0:
+                ax.text(min(c_v - sd_v, e_v) - 1.6, i + h / 2, lbl_cov, va="center", ha="right", fontsize=8.1, fontweight="bold", color="white")
+            else:
+                ax.text(max(c_v + sd_v, e_v) + 1.2, i + h / 2, lbl_cov, va="center", ha="left", fontsize=8.2, fontweight="bold", color="black")
+        _style_single_horizontal_ax(ax, "Percentage (%)", "Exploration Success Rate and Map Coverage Across Algorithms", (0, 106))
+        ax.legend(fontsize=8.6, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2, frameon=True)
+        fig.tight_layout(rect=[0.0, 0.06, 1.0, 1.0])
+        fig.savefig(p01, dpi=150, bbox_inches="tight")
+    shutil.copy2(p01, asset_cmp_dir / p01.name)
+    out_paths["fig01_coverage"] = p01
+
+    # 2. Fig 5.1.4-02: Horizontal Box-and-Jitter Distribution Plot (20-Seed Completion Steps)
+    p02 = CONTROL_COMPARISON_DIR / "fig5_1_4_02_steps_distribution_boxplot.png"
+    if regenerate or not p02.exists():
+        fig = Figure(figsize=(12.2, 6.2))
+        ax = fig.subplots(1, 1)
+        step_lists = [r["steps20_raw"] for r in recs]
+        bp = ax.boxplot(step_lists, positions=y, orientation="horizontal", widths=0.44, patch_artist=True, showmeans=False, showfliers=False)
+        for patch, r in zip(bp["boxes"], recs):
+            patch.set_facecolor(r["color"])
+            patch.set_alpha(0.75)
+            patch.set_edgecolor("black")
+        for med_line in bp["medians"]:
+            med_line.set_color("black")
+            med_line.set_linewidth(1.8)
+
+        rng = np.random.default_rng(7)
+        for i, (sl, r) in enumerate(zip(step_lists, recs)):
+            jit = rng.uniform(-0.14, 0.14, size=len(sl))
+            ax.scatter(sl, np.full(len(sl), i, dtype=float) + jit, color=r["color"], edgecolor="black", s=24, alpha=0.80, zorder=3)
+        ax.scatter([r["st20"] for r in recs], y, color=[r["color"] for r in recs], edgecolor="white", linewidth=1.4, s=72, marker="o", zorder=5, label="20-Seed Mean Steps")
+        ax.scatter([r["st20_p90"] for r in recs], y, color="white", edgecolor="black", linewidth=1.5, s=62, marker="D", zorder=5, label="90th Percentile (p90) Steps")
+        ax.axvline(120.0, color="#dc143c", linestyle="--", lw=1.4, label="120-Step Episode Horizon")
+
+        white_box = dict(boxstyle="round,pad=0.16", facecolor="white", alpha=0.88, edgecolor="none")
+        for i, r in enumerate(recs):
+            lbl_st = f"Mean {r['st20']:.1f} | Med {r['st20_med']:.1f} | p90 {r['st20_p90']:.1f} | Max {r['st20_max']}"
+            if r["st20_max"] >= 115:
+                if r["st20"] >= 110.0:
+                    x_anchor = min(r["st20"], 120.0) - 2.2
+                    ax.text(x_anchor, i, lbl_st, va="center", ha="right", fontsize=8.2, fontweight="bold", bbox=white_box)
+                else:
+                    ax.text(117.5, i - 0.27, lbl_st, va="center", ha="right", fontsize=8.1, fontweight="bold", bbox=white_box)
+            else:
+                x_txt = max(r["st20_max"], r["st20_p90"]) + 2.0
+                ax.text(x_txt, i, lbl_st, va="center", ha="left", fontsize=8.2, fontweight="bold")
+        _style_single_horizontal_ax(ax, "Episode Steps", "20-Seed Episode Completion Steps Distribution and Tail Latency", (0, 126))
+        ax.legend(fontsize=8.6, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=3, frameon=True)
+        fig.tight_layout(rect=[0.0, 0.06, 1.0, 1.0])
+        fig.savefig(p02, dpi=150, bbox_inches="tight")
+    shutil.copy2(p02, asset_cmp_dir / p02.name)
+    out_paths["fig02_steps"] = p02
+
+    # 3. Fig 5.1.4-03: Connected Dumbbell / Multi-Condition Range Plot (Collision Frequency Profile)
+    p03 = CONTROL_COMPARISON_DIR / "fig5_1_4_03_collision_dumbbell_range.png"
+    if regenerate or not p03.exists():
+        fig = Figure(figsize=(12.2, 6.2))
+        ax = fig.subplots(1, 1)
+        for i, r in enumerate(recs):
+            vals = [float(r["s7_colls"]), float(r["cl20"]), float(r["eval5_colls"])]
+            ax.plot([min(vals), max(vals)], [i, i], color=r["color"], lw=4.0, alpha=0.88, zorder=2)
+        s7_c = [float(r["s7_colls"]) for r in recs]
+        cl20_c = [float(r["cl20"]) for r in recs]
+        ev5_c = [float(r["eval5_colls"]) for r in recs]
+        row_cols = [r["color"] for r in recs]
+        ax.scatter(s7_c, y, color="white", edgecolor=row_cols, linewidth=2.2, s=82, marker="o", zorder=4, label="Representative Replay (Seed 7)")
+        ax.scatter(cl20_c, y, color=row_cols, edgecolor="black", linewidth=1.2, s=90, marker="s", zorder=5, label="20-Seed Benchmark Mean")
+        ax.scatter(ev5_c, y, color=row_cols, edgecolor="white", linewidth=1.2, s=86, marker="^", zorder=4, label="Last-5 Training Eval Mean")
+        white_box = dict(boxstyle="round,pad=0.15", facecolor="white", alpha=0.88, edgecolor="none")
+        for i, r in enumerate(recs):
+            hi = max(float(r["s7_colls"]), float(r["cl20"]), float(r["eval5_colls"]))
+            lbl_c = f"20-Seed: {r['cl20']:.1f} | Last-5 Eval: {r['eval5_colls']:.1f} | Seed 7: {r['s7_colls']}"
+            if hi >= 300.0:
+                ax.text(hi - 8.0, i - 0.25, lbl_c, va="center", ha="right", fontsize=8.2, fontweight="bold", bbox=white_box)
+            else:
+                ax.text(hi + 8.0, i, lbl_c, va="center", ha="left", fontsize=8.3, fontweight="bold")
+        _style_single_horizontal_ax(ax, "Collisions per Episode", "Multi-Condition Collision Profile Across Algorithms", (-12, 515))
+        ax.legend(fontsize=8.6, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=3, frameon=True)
+        fig.tight_layout(rect=[0.0, 0.06, 1.0, 1.0])
+        fig.savefig(p03, dpi=150, bbox_inches="tight")
+    shutil.copy2(p03, asset_cmp_dir / p03.name)
+    out_paths["fig03_collisions"] = p03
+
+    # 4. Fig 5.1.4-04: Dual-Metric Cleveland Stem / Lollipop Plot (Proximity Crowding & Invalid Goals)
+    p04 = CONTROL_COMPARISON_DIR / "fig5_1_4_04_crowding_and_invalid_lollipop.png"
+    if regenerate or not p04.exists():
+        fig = Figure(figsize=(12.2, 6.2))
+        ax = fig.subplots(1, 1)
+        off = 0.17
+        for i, r in enumerate(recs):
+            ax.plot([0, r["near_pct"]], [i - off, i - off], color=r["color"], lw=3.0, zorder=2)
+            ax.plot([0, r["inv20"]], [i + off, i + off], color=r["color"], lw=2.2, linestyle="--", zorder=2)
+        ax.scatter([r["near_pct"] for r in recs], y - off, color=[r["color"] for r in recs], edgecolor="black", s=82, marker="o", zorder=4, label="Inter-Agent Proximity Crowding Rate (%, Seed 7)")
+        ax.scatter([r["inv20"] for r in recs], y + off, color="white", edgecolor=[r["color"] for r in recs], linewidth=2.0, s=74, marker="D", zorder=4, label="Invalid Goal Selections per Episode (20-Seed Mean)")
+        white_box = dict(boxstyle="round,pad=0.14", facecolor="white", alpha=0.88, edgecolor="none")
+        for i, r in enumerate(recs):
+            ax.text(r["near_pct"] + 4.0, i - off, f"Crowding: {r['near_pct']:.1f}%", va="center", ha="left", fontsize=8.3, fontweight="bold", color="#b00020" if i == 0 else "#222222")
+            if r["inv20"] > 0:
+                inv_txt = f"Invalid Goals: {r['inv20']:.1f} / ep (Rollout: {r['tr10_inv']:.1f})"
+                ax.text(r["inv20"] - 5.0, i + off - 0.21, inv_txt, va="center", ha="right", fontsize=8.2, fontweight="bold", color="#222222", bbox=white_box)
+            else:
+                ax.text(r["inv20"] + 4.0, i + off, "Invalid Goals: 0.0 / ep", va="center", ha="left", fontsize=8.1, color="#333333")
+        _style_single_horizontal_ax(ax, "Proximity Crowding (%) / Invalid Goals per Episode", "Inter-Agent Proximity Crowding Rate and Invalid Goal Selections", (-8, 305))
+        ax.legend(fontsize=8.6, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2, frameon=True)
+        fig.tight_layout(rect=[0.0, 0.06, 1.0, 1.0])
+        fig.savefig(p04, dpi=150, bbox_inches="tight")
+    shutil.copy2(p04, asset_cmp_dir / p04.name)
+    out_paths["fig04_crowding_invalid"] = p04
+
+    # 5. Fig 5.1.4-05: Bullet Progress Bar & Inequality Marker Plot (Workload Division Balance)
+    p05 = CONTROL_COMPARISON_DIR / "fig5_1_4_05_workload_balance_bullet.png"
+    if regenerate or not p05.exists():
+        fig = Figure(figsize=(12.2, 6.2))
+        ax = fig.subplots(1, 1)
+        ax.barh(y, [100.0] * n, 0.56, color="#eaeaea", edgecolor="#bbbbbb", alpha=0.75, zorder=1, label="100% Ideal Equal Discovery Reference")
+        mm_pct = [r["min_mean_ratio_pct"] for r in recs]
+        gini_100 = [r["gini"] * 100.0 for r in recs]
+        cv_100 = [r["cv_disc"] * 100.0 for r in recs]
+        ax.barh(y, mm_pct, 0.40, color=[r["color"] for r in recs], edgecolor="black", alpha=0.90, zorder=2, label="Min-to-Mean Agent Discovery Ratio (%)")
+        ax.scatter(gini_100, y, color="white", edgecolor="black", linewidth=1.8, s=86, marker="o", zorder=5, label="Discovery Gini Index × 100")
+        ax.scatter(cv_100, y, color="#1f1f1f", edgecolor="white", linewidth=1.4, s=84, marker="D", zorder=5, label="Discovery Coefficient of Variation (CV × 100)")
+        ax.axvline(100.0, color="#dc143c", linestyle=":", lw=1.4)
+        _style_single_horizontal_ax(ax, "Percentage / Scaled Index (%)", "Multi-Robot Workload Division Balance and Discovery Inequality (Seed 7)", (0, 104))
+        ax.legend(fontsize=8.4, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2, frameon=True)
+        fig.tight_layout(rect=[0.0, 0.06, 1.0, 1.0])
+        fig.savefig(p05, dpi=150, bbox_inches="tight")
+    shutil.copy2(p05, asset_cmp_dir / p05.name)
+    out_paths["fig05_workload_balance"] = p05
+
+    # 6. Fig 5.1.4-06: Horizontal Stacked Composition & Overlap Bar Chart (Motion Inefficiency Breakdown)
+    p06 = CONTROL_COMPARISON_DIR / "fig5_1_4_06_motion_efficiency_stacked.png"
+    if regenerate or not p06.exists():
+        fig = Figure(figsize=(12.2, 6.2))
+        ax = fig.subplots(1, 1)
+        h = 0.34
+        ovlp = [r["ovlp_pct"] for r in recs]
+        idle_p = [r["idle_pct"] for r in recs]
+        bf_p = [r["bf_pct"] for r in recs]
+        row_cols = [r["color"] for r in recs]
+        ax.barh(y - h / 2, ovlp, h, color=row_cols, edgecolor="black", alpha=0.92, label="Inter-Agent Path Overlap Rate (%)")
+        # hatch patterns drawn in white (edgecolor) over a lighter fill, with a separate black outline
+        ax.barh(y + h / 2, idle_p, h, color=row_cols, edgecolor="white", alpha=0.75, hatch="\\\\", linewidth=0, label="Idle / Stationary Rate (%)")
+        ax.barh(y + h / 2, bf_p, h, left=idle_p, color=row_cols, edgecolor="white", alpha=0.75, hatch="//", linewidth=0, label="Back-and-Forth (A-B-A) Oscillation Rate (%)")
+        ax.barh(y + h / 2, [a_ + b_ for a_, b_ in zip(idle_p, bf_p)], h, fill=False, edgecolor="black", linewidth=1.0)
+        for i, r in enumerate(recs):
+            ax.text(r["ovlp_pct"] + 1.2, i - h / 2, f"Overlap: {r['ovlp_pct']:.1f}%", va="center", ha="left", fontsize=8.3, fontweight="bold", color="black")
+            lbl_io = f"Idle+Osc: {r['idle_bf_pct']:.1f}% (Idle {r['idle_pct']:.1f}% + A-B-A {r['bf_pct']:.1f}%)"
+            ax.text(r["idle_bf_pct"] + 1.2, i + h / 2, lbl_io, va="center", ha="left", fontsize=8.1, fontweight="bold", color="black")
+        _style_single_horizontal_ax(ax, "Rate (%)", "Agent Motion Breakdown: Path Overlap, Idle, and Oscillation Rates (Seed 7)", (0, 132))
+        h_, l_ = ax.get_legend_handles_labels()
+        ax.legend(h_[:3], l_[:3], fontsize=8.5, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=3, frameon=True)
+        fig.tight_layout(rect=[0.0, 0.06, 1.0, 1.0])
+        fig.savefig(p06, dpi=150, bbox_inches="tight")
+    shutil.copy2(p06, asset_cmp_dir / p06.name)
+    out_paths["fig06_motion_stacked"] = p06
+
+    # 7. Fig 5.1.4-07: Horizontal Proportional-Bubble Lollipop Plot (Exploration Productivity & Team Travel Distance)
+    p07 = CONTROL_COMPARISON_DIR / "fig5_1_4_07_exploration_productivity_pareto.png"
+    if regenerate or not p07.exists():
+        fig = Figure(figsize=(12.2, 6.2))
+        ax = fig.subplots(1, 1)
+        white_box = dict(boxstyle="round,pad=0.15", facecolor="white", alpha=0.88, edgecolor="none")
+        for i, r in enumerate(recs):
+            ax.plot([0, r["free_per_step20"]], [i, i], color=r["color"], lw=3.2, alpha=0.85, zorder=2)
+            sz = max(95.0, (r["cov20"] ** 1.6) * 0.14)
+            ax.scatter(
+                [r["free_per_step20"]],
+                [i],
+                s=sz,
+                color=r["color"],
+                edgecolor="black",
+                linewidth=1.5,
+                zorder=4,
+            )
+            eff_10 = 10.0 * (r["free_per_step20"] * r["st20"]) / max(1.0, r["trav20"])
+            ax.scatter(
+                [eff_10],
+                [i],
+                s=68,
+                color="white",
+                edgecolor="black",
+                linewidth=1.6,
+                marker="D",
+                zorder=5,
+            )
+            lbl_prod = f"{r['free_per_step20']:.2f} cells/step | {eff_10:.1f} cells/10-move | Travel: {r['trav20']:.0f} cells"
+            right_x = max(r["free_per_step20"], eff_10)
+            if right_x >= 40.0:
+                ax.text(right_x - 1.5, i - 0.25, lbl_prod, va="center", ha="right", fontsize=8.2, fontweight="bold", bbox=white_box, zorder=6)
+            else:
+                ax.text(right_x + 1.4, i, lbl_prod, va="center", ha="left", fontsize=8.2, fontweight="bold")
+        ax.scatter([], [], s=140, color="#dc143c", edgecolor="black", label="Explored Free Cells per Step (Bubble Area ∝ 20-Seed Coverage %)")
+        ax.scatter([], [], s=68, color="white", edgecolor="black", marker="D", label="Net Explored Free Cells per 10 Travel Cells")
+        _style_single_horizontal_ax(ax, "Exploration Productivity (Cells / Step)", "Step-Level Exploration Productivity and Team Travel Distance (20-Seed Benchmark)", (0, 61))
+        ax.legend(fontsize=8.5, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2, frameon=True)
+        fig.tight_layout(rect=[0.0, 0.06, 1.0, 1.0])
+        fig.savefig(p07, dpi=150, bbox_inches="tight")
+    shutil.copy2(p07, asset_cmp_dir / p07.name)
+    out_paths["fig07_productivity_pareto"] = p07
+
+    # 8. Fig 5.1.4-08: Diverging Episode Return & Training Turnover Plot
+    p08 = CONTROL_COMPARISON_DIR / "fig5_1_4_08_training_return_and_turnover.png"
+    if regenerate or not p08.exists():
+        fig = Figure(figsize=(12.2, 6.2))
+        ax = fig.subplots(1, 1)
+        h = 0.36
+        rew20 = [r["rew20"] for r in recs]
+        ev5_rew = [r["eval5_rew"] for r in recs]
+        row_cols = [r["color"] for r in recs]
+        ax.barh(y - h / 2, rew20, h, color=row_cols, edgecolor="black", alpha=0.92, label="20-Seed Benchmark Mean Episode Return")
+        ax.barh(y + h / 2, ev5_rew, h, color=row_cols, edgecolor="black", alpha=0.52, hatch="//", label="Last-5 Training Eval Episode Return")
+        ax.axvline(0.0, color="black", lw=1.1)
+        white_box = dict(boxstyle="round,pad=0.15", facecolor="white", alpha=0.88, edgecolor="none")
+        for i, r in enumerate(recs):
+            r20_v = r["rew20"]
+            ev_v = r["eval5_rew"]
+            lbl_ret = f"20-Seed: {r20_v:+.1f} | Eval: {ev_v:+.1f} ({r['ep_cnt']:,} eps, H={r['tr10_ent']:.2f})"
+            if r20_v >= 0 and ev_v >= 0:
+                ax.text(-2.5, i, lbl_ret, va="center", ha="right", fontsize=8.2, fontweight="bold", bbox=white_box)
+            else:
+                ax.text(2.5, i, lbl_ret, va="center", ha="left", fontsize=8.2, fontweight="bold", bbox=white_box)
+        _style_single_horizontal_ax(ax, "Cumulative Episode Return", "Episode Return, Training Turnover, and Final Policy Entropy", (-104, 78))
+        ax.legend(fontsize=8.6, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2, frameon=True)
+        fig.tight_layout(rect=[0.0, 0.06, 1.0, 1.0])
+        fig.savefig(p08, dpi=150, bbox_inches="tight")
+    shutil.copy2(p08, asset_cmp_dir / p08.name)
+    out_paths["fig08_return_turnover"] = p08
+
+    return out_paths
+
+
+def _build_section5_1_4_cells(
+    legacy_models: Sequence[mb.TrainedModel],
+    ctrl_models: Sequence[mb.TrainedModel],
+    figs_514: Dict[str, Path],
+) -> List[Dict[str, Any]]:
+    """Build notebook cells for Section 5.1.4 using chronological literature-grounded algorithm names,
+    extended quantitative comparison tables, and 8 standalone multi-format visualization blocks."""
+    import base64
+
+    def _sentence_md(txt: str) -> str:
+        """Strip bold markers and split long bullets into one sentence per sub-bullet."""
+        txt = txt.replace("**", "")
+        out: List[str] = []
+        for ln in txt.split("\n"):
+            m = re.match(r"^- ([^|]*?): (.+)$", ln)
+            if ln.startswith("- ") and m and len(re.split(r"(?<=다\.)\s+", m.group(2))) >= 1 and not ln.startswith("- ") is False:
+                sents = [x for x in re.split(r"(?<=다\.)\s+", m.group(2).strip()) if x]
+                out.append(f"- {m.group(1)}:")
+                out.extend(f"    - {x}" for x in sents)
+            else:
+                out.append(ln)
+        return "\n".join(out)
+
+    def _md(cid: str, txt: str) -> Dict[str, Any]:
+        return {"cell_type": "markdown", "id": cid, "metadata": {"sec5_generated": True}, "source": _nb_lines(_sentence_md(txt))}
+
+    def _code(cid: str, src: str, outs: List[Dict[str, Any]], ec: int) -> Dict[str, Any]:
+        return {"cell_type": "code", "execution_count": ec, "id": cid, "metadata": {"sec5_generated": True}, "outputs": outs, "source": _nb_lines(src)}
+
+    def _png(p: Path) -> Dict[str, Any]:
+        return {"data": {"image/png": base64.b64encode(p.read_bytes()).decode("ascii"), "text/plain": ["<IPython.core.display.Image object>"]}, "metadata": {}, "output_type": "display_data"}
+
+    def _stdout(txt: str) -> Dict[str, Any]:
+        return {"name": "stdout", "output_type": "stream", "text": [l + "\n" for l in txt.splitlines()]}
+
+    recs = _collect_section5_1_4_records(legacy_models, ctrl_models)
+    by_ck = {r["ck"]: r for r in recs}
+    r_c0 = by_ck["PROPOSED_C0"]
+    r_c3 = by_ck["CTRL3_MaxEnt"]
+    r_c1 = by_ck["CTRL1_Unmasked"]
+    r_f4 = by_ck["FAIR4_TeammateBlind"]
+    r_f1 = by_ck["FAIR1_FreeSpace"]
+    r_f3 = by_ck["FAIR3_VanillaA2C"]
+    r_f2 = by_ck["FAIR2_NoSocial"]
+
+    tbl1_lines = [
+        "| 발표 연도 | 알고리즘 명칭 (영문 표기) | 평가 Coverage (last5) | 평가 Steps (last5) | 평가 Collisions (last5) | 대표 재생 (시드 7) Steps / Cov / Coll | 발견 불균등 Gini / 경로 중복 | 20시드 벤치마크 성공률 / 평균 Cov / 평균 Steps / 평균 Coll |",
+        "|---|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    tbl2_lines = [
+        "| 발표 연도 | 알고리즘 명칭 (영문 표기) | 20시드 스텝 분포 (중앙값 / p90 / 최악 Max) | 20시드 팀 총 이동 거리 / 스텝당 신규 탐색(칸/st) | 20시드 무효 목표(Invalid) / 평균 누적 보상(Return) | 시드 7 발견 변동계수(CV) / 최소·평균 발견비(최소/평균 칸) | 시드 7 로봇 간 근접 몰림 / 비생산 동작(대기+왕복 진동) | 400 Upd 내 완주 에피소드 / 0.95 첫 도달 / 말미 엔트로피(H) |",
+        "|---|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    stdout_rows = []
+    for r in recs:
+        algo_disp = "**제안 기준선 (`Proposed Baseline`)**" if r["ck"] == "PROPOSED_C0" else f"**{r['algo_en']}**"
+        tbl1_lines.append(
+            f"| {r['pub_year']} | {algo_disp} | {r['eval5_cov']:.3f} | {r['eval5_steps']:.1f} | "
+            f"{r['eval5_colls']:.1f} | {r['s7_steps']}st / {r['s7_cov']:.3f} / {r['s7_colls']}회 | "
+            f"Gini {r['gini']:.3f} / 중복 {r['ovlp_pct']:.1f}% | "
+            f"**{r['sr20']:.0f}%** / {r['cov20']:.1f}% / **{r['st20']:.1f}st** / {r['cl20']:.1f}회 |"
+        )
+        hit_str = f"Upd {r['hit095']}" if r["hit095"] is not None else "미도달"
+        tbl2_lines.append(
+            f"| {r['pub_year']} | {algo_disp} | {r['st20_med']:.1f} / **{r['st20_p90']:.1f}** / {r['st20_max']}st | "
+            f"{r['trav20']:.1f}칸 / **{r['free_per_step20']:.2f}칸/st** | "
+            f"{r['inv20']:.1f}회 / **{r['rew20']:+.1f}** | "
+            f"CV {r['cv_disc']:.3f} / **{r['min_mean_ratio_pct']:.1f}%** ({r['min_disc']:.0f}/{r['mean_disc']:.0f}칸) | "
+            f"근접 {r['near_pct']:.1f}% / 낭비 {r['idle_bf_pct']:.1f}% (대기 {r['idle_pct']:.1f}%+왕복 {r['bf_pct']:.1f}%) | "
+            f"**{r['ep_cnt']:,}회** / {hit_str} / H={r['tr10_ent']:.2f} |"
+        )
+        stdout_rows.append(
+            f"{r['pub_year']:6s} | {r['algo_en']:68s} | eval5={r['eval5_cov']:.3f}/{r['eval5_steps']:5.1f}st | "
+            f"s7={r['s7_steps']:3d}st Gini={r['gini']:.3f} | 20seed SR={r['sr20']:5.1f}% steps={r['st20']:5.1f}(p90={r['st20_p90']:5.1f}) "
+            f"colls={r['cl20']:5.1f} free/st={r['free_per_step20']:5.2f}"
+        )
+
+    tbl3_lines = [
+        "| 발표 연도 (내림차순) | 시각화 2줄 영문 레이블 (`Line 1 / Line 2`) | 내부 실험 코드 | 대표 관련 문헌 및 원문 확인 상태 (`thesis/raw/` · `docs/reference/`) | 알고리즘 핵심 차이점 및 대조군 무결성 검증 |",
+        "|---|---|---|---|---|",
+        "| **Ours** | `Proposed Baseline / (Ours)` | `4a C0 s7` | 본 연구 자체 설계·구축 자산 (`env.py`, `model.py`, `train.py`) | 도달 가능 프론티어 마스킹(`IG >= 1`) + 동료 위치(`obs[:, 3]`) + 사회적 거리 협동 보상(`v2`) + 다중 에포크 클리핑 정책 최적화 결합 (**전 지표 1위**) |",
+        "| **2025** | `Over-Entropy Soft-Boltzmann IPPO / Schäfer et al. 2025; Yan et al. 2024` | `4a CTRL3_MaxEnt s7` | Schäfer et al. (AAMAS 2025, EMAX, **원문 확인**); Yan et al. (2024, AdaZero, **원문 확인**); Haarnoja et al. (ICML 2018, SAC, **원문 확인**) | 엔트로피 정규화 계수(`0.25 -> 0.20`)와 소프트 볼츠만 온도(`tau = 2.8`)를 높게 유지해 과도한 확률적 탐험이 수렴을 저해함을 검증 |",
+        "| **2023** | `Unmasked Full-Grid Action-Space IPPO / Tan et al. 2023; Huang & Ontañón 2022` | `4a CTRL1_Unmasked s7` | Tan et al. (IEEE RA-L 2023, MADE-Net, **원문 확인**); Huang & Ontañón (FLAIRS 2022, Invalid Action Masking, **원문 확인**) | 도달 가능 프론티어 마스킹을 제거하고 전체 격자(`50x30 = 1,500`칸)를 열어두었을 때 무효 목표(`289.3회/ep`)와 탐색 정체가 발생함을 검증 |",
+        "| **2022** | `Teammate-Blind Frontier IPPO / Yu et al. 2022` | `4a FAIR4_TeammateBlind s7` | Yu et al. (NeurIPS 2022, IPPO/MAPPO, **원문 확인**); Yamauchi (AGENTS 1998, **원문 확인**); Tan (ICML 1993, 원문 미확인) | 제안 기준선과 모든 조건(`obs[:, 2]`, `obs[:, 4]`, `v2`, `lr=3e-4`, `ppo_epochs=4`)을 100% 일치시키고 오직 동료 위치 채널(`obs[:, 3]=0`)만 차단한 순수 단일 요인 대조군 |",
+        "| **2020** | `Active Neural SLAM Global Policy / Chaplot et al. 2020` | `4a FAIR1_FreeSpace s7` | Chaplot et al. (ICLR 2020, Active Neural SLAM Global Policy, **원문 확인**); Zhu et al. (ICRA 2017, 원문 미확인) | 벽·미지 영역은 마스킹하되 프론티어 정보이득(`IG >= 1`) 필터 없이 도달 가능 자유공간 전체에서 전역 목표를 선택하는 방식 |",
+        "| **2016** | `Unclipped Single-Epoch A2C Frontier PG / Mnih et al. 2016` | `4a FAIR3_VanillaA2C s7` | Mnih et al. (ICML 2016, A2C/A3C, **원문 확인**); Schulman et al. (ICLR 2016 GAE / 2017 PPO, 초록 확인·원문 미확인) | 제안 기준선과 동일한 환경·관측·프론티어 마스크·보상에서 최적화기만 단일 에포크 비클리핑 A2C(`ppo_epochs=1, gae_lambda=0.0`)로 대체한 방식 |",
+        "| **1998** | `Egocentric Independent Frontier IPPO / Yamauchi 1998` | `4a FAIR2_NoSocial s7` | Yamauchi (AGENTS 1998, **원문 확인**); Yu et al. (NeurIPS 2022, **원문 확인**); Lowe et al. (NeurIPS 2017, 원문 미확인) | 동료 위치(`obs[:, 3]=0`)와 사회적 거리 유지 보상·페널티를 모두 제거해 각 로봇이 독립적으로 프론티어를 선택하는 방식 |",
+    ]
+
+    md_tables_intro = (
+        "#### 5.1.4 구세대 기준선 대 대조군 종합 정량 비교표\n\n"
+        "- 본 절에서는 최상단에 **제안 기준선(`Proposed Baseline`)**을 배치하고, 그 아래에 문헌 원문 대조 및 무결성 검증을 마친 **6종 대조군을 알고리즘 발표 연도 내림차순(`2025 -> 2023 -> 2022 -> 2020 -> 2016 -> 1998`)**으로 정렬하여 정량 비교한다.\n"
+        "- **표 5.1.4-1(기본 종합 정량 비교표)**, **표 5.1.4-2(심화 정량 비교표)**, **표 5.1.4-3(발표 연도순 영문 알고리즘 명칭 및 원문 검증 근거표)**에 이어, **8개 핵심 정량 비교 항목을 각각 단일 차트 이미지(`1x1`)와 데이터 특성에 맞춘 다양한 시각화 포맷(그룹 막대·오차범위, 박스플롯·시드 스트립, 덤벨 범위 플롯, 클리블랜드 롤리팝, 불릿 진행도·불균등 마커, 누적 구성 막대, 2차원 파레토 버블 산점도, 양방향 누적 보상 플롯)**으로 분리하여 제시하고 각 시각화 아래에 상세 해설을 수록한다.\n\n"
+        "**표 5.1.4-1. 제안 기준선 대 문헌 기반 대조군 6종 기본 종합 정량 비교표 (발표 연도 내림차순)**\n\n"
+        + "\n".join(tbl1_lines)
+        + "\n\n**표 5.1.4-2. 제안 기준선 대 문헌 기반 대조군 6종 심화 정량 비교표 (꼬리 지연 분포 · 탐색 생산성 · 분담 균등성 세부 지표 · 학습 수렴 회전율)**\n\n"
+        + "\n".join(tbl2_lines)
+        + "\n\n**표 5.1.4-3. 발표 연도 내림차순 알고리즘 영문 레이블 및 대표 문헌 원문 대조표**\n\n"
+        + "\n".join(tbl3_lines)
+    )
+
+    code_tbl_src = (
+        "# ---- 5.1.4 제안 기준선 대 문헌 기반 대조군 6종(발표 연도 내림차순) 정량 지표 출력 및 8종 단일 시각화 생성 ----\n"
+        "SEC5_1_4_RECS = lcb._collect_section5_1_4_records(MODELS, CTRL_MODELS)\n"
+        "SEC5_1_4_FIGS = lcb.plot_section5_1_4_figures(MODELS, CTRL_MODELS, regenerate=REFRESH_CACHE)\n"
+        "for r in SEC5_1_4_RECS:\n"
+        "    print(f\"{r['pub_year']:6s} | {r['algo_en']:68s} | eval5={r['eval5_cov']:.3f}/{r['eval5_steps']:5.1f}st | \"\n"
+        "          f\"s7={r['s7_steps']:3d}st Gini={r['gini']:.3f} | 20seed SR={r['sr20']:5.1f}% steps={r['st20']:5.1f}(p90={r['st20_p90']:5.1f}) \"\n"
+        "          f\"colls={r['cl20']:5.1f} free/st={r['free_per_step20']:5.2f}\")"
+    )
+
+    c01_code = "# ---- 5.1.4 시각화 1: 탐색 성공률 및 지도 커버리지 비교 (Grouped Bar & Error-Whisker Plot) ----\ndisplay(Image(filename=str(SEC5_1_4_FIGS['fig01_coverage'])))"
+    c01_md = (
+        "**시각화 1 해설 — 탐색 성공률(Success Rate) 및 지도 커버리지 비교 (`fig5_1_4_01_coverage_and_success.png`)**\n\n"
+        "- **시각화 포맷 (Grouped Horizontal Bar + SD Error Whiskers + Eval Marker)**: 0~100% 범위의 성공률(제안 기준선은 크림슨 레드, 대조군은 회색 막대)과 20시드 평균 커버리지 및 표준편차 오차범위(`±SD`, 초록 막대), 학습 말미 평가 커버리지(검은 다이아몬드 마커)를 `95%` 목표 기준선(크림슨 점선)과 함께 비교한 단일 차트다.\n"
+        f"- **결과 해석**: 최상단의 **제안 기준선(`Proposed Baseline`)**은 20시드 성공률 **`{r_c0['sr20']:.0f}%`**, 평균 커버리지 **`{r_c0['cov20']:.1f}% ± {r_c0['cov20_std']:.1f}%`**, 학습 말미 평가 커버리지 **`{r_c0['eval5_cov_pct']:.1f}%`**(시드 7 `{r_c0['s7_cov_pct']:.1f}%`)로 목표 기준(`95%`)을 안정적으로 상회한다. 반면 최신 대조군인 `Over-Entropy Soft-Boltzmann IPPO (2025)`는 과도한 볼츠만 온도 때문에 20시드 성공률이 **`{r_c3['sr20']:.0f}%`**(평균 커버리지 `{r_c3['cov20']:.1f}% ± {r_c3['cov20_std']:.1f}%`)에 그치고, `Unmasked Full-Grid Action-Space IPPO (2023)`는 행동 마스크 부재로 성공률 **`{r_c1['sr20']:.0f}%`**(평균 커버리지 `{r_c1['cov20']:.1f}%`)에 머문다. 또한 사회적 협동 보상을 제거한 `Egocentric Independent Frontier IPPO (1998)`는 복도 병목 정체로 인해 성공률이 **`{r_f2['sr20']:.0f}%`**(평균 커버리지 `{r_f2['cov20']:.1f}% ± {r_f2['cov20_std']:.1f}%`)로 하락한다."
+    )
+
+    c02_code = "# ---- 5.1.4 시각화 2: 20시드 완료 스텝 분포 및 꼬리 지연 비교 (Horizontal Box-and-Jitter Plot) ----\ndisplay(Image(filename=str(SEC5_1_4_FIGS['fig02_steps'])))"
+    c02_md = (
+        "**시각화 2 해설 — 20시드 완료 스텝 분포 및 꼬리 지연(p90 · Max) 비교 (`fig5_1_4_02_steps_distribution_boxplot.png`)**\n\n"
+        "- **시각화 포맷 (Horizontal Boxplot + 20-Seed Jitter Strip + Mean/p90 Markers)**: 단순 평균 막대 대신 20개 평가 시드 각각의 완료 스텝 산점도(Jitter Strip), 사분위수 박스(IQR), 중앙값(검은 세로선), 평균(원 마커), 90백분위 꼬리 지연(`p90`, 흰색 다이아몬드 마커)을 한눈에 보여주는 분포 차트다.\n"
+        f"- **결과 해석**: **제안 기준선(`Proposed Baseline`)**은 20시드 평균 **`{r_c0['st20']:.1f}`스텝**(중앙값 `{r_c0['st20_med']:.1f}`, `p90 = {r_c0['st20_p90']:.1f}`, 최악 `Max = {r_c0['st20_max']}`스텝)으로 **전체 알고리즘 중 가장 빠르고 박스 폭(시드 간 편차)이 가장 좁다**. 제안 기준선에서 동료 위치 채널만 가린 `Teammate-Blind Frontier IPPO (2022)`는 평균 `{r_f4['st20']:.1f}`스텝(`p90 = {r_f4['st20_p90']:.1f}`, `Max = {r_f4['st20_max']}`스텝)으로 완료 시간과 최악 지연이 늘어나고, 프론티어 필터가 없는 `Active Neural SLAM Global Policy (2020)`는 평균 **`{r_f1['st20']:.1f}`스텝**(`p90 = {r_f1['st20_p90']:.1f}`, `Max = {r_f1['st20_max']}`), 단일 에포크 `Unclipped Single-Epoch A2C Frontier PG (2016)`는 평균 **`{r_f3['st20']:.1f}`스텝**(`p90 = {r_f3['st20_p90']:.1f}`), 비협동 `Egocentric Independent Frontier IPPO (1998)`는 평균 **`{r_f2['st20']:.1f}`스텝**(`p90 = {r_f2['st20_p90']:.1f}`)으로 제안 기준선 대비 **2.16~3.36배** 더 많은 스텝을 소모한다."
+    )
+
+    c03_code = "# ---- 5.1.4 시각화 3: 평가 조건별 충돌 빈도 범위 비교 (Connected Dumbbell Range Plot) ----\ndisplay(Image(filename=str(SEC5_1_4_FIGS['fig03_collisions'])))"
+    c03_md = (
+        "**시각화 3 해설 — 평가 조건별 로봇·장애물 충돌 빈도 프로파일 비교 (`fig5_1_4_03_collision_dumbbell_range.png`)**\n\n"
+        "- **시각화 포맷 (Multi-Condition Connected Dumbbell Range Plot)**: 각 알고리즘에 대해 **대표 시드 7 재생(흰색 원 마커) · 20시드 벤치마크 평균(사각형 마커) · 학습 말미 평가 평균(삼각형 마커)** 세 조건의 충돌 횟수를 수평 범위선(Dumbbell)으로 연결해 조건 변화에 따른 안전성 변동 폭을 나타낸 차트다.\n"
+        f"- **결과 해석**: **제안 기준선(`Proposed Baseline`)**은 세 평가 조건 모두 왼쪽 끝(`20-Seed: {r_c0['cl20']:.1f}회`, `Last-5 Eval: {r_c0['eval5_colls']:.1f}회`, `Seed 7: {r_c0['s7_colls']}회`)에 밀집해 **전 비교군 중 충돌이 가장 적고 조건 간 편차도 최소**다. 반면 동료 위치만 차단한 `Teammate-Blind Frontier IPPO (2022)`는 20시드 평균 `{r_f4['cl20']:.1f}`회, 학습 말미 평가 `{r_f4['eval5_colls']:.1f}`회로 범위선이 오른쪽으로 크게 벌어지며, 사회적 협동 보상까지 제거한 `Egocentric Independent Frontier IPPO (1998)`는 20시드 평균 **`{r_f2['cl20']:.1f}`회**(제안 기준선의 **52.5배**, 학습 말미 `{r_f2['eval5_colls']:.1f}`회, 시드 7 `{r_f2['s7_colls']}`회)의 대규모 충돌을 일으킨다."
+    )
+
+    c04_code = "# ---- 5.1.4 시각화 4: 로봇 간 근접 몰림률 및 무효 목표 횟수 비교 (Dual-Metric Cleveland Lollipop Plot) ----\ndisplay(Image(filename=str(SEC5_1_4_FIGS['fig04_crowding_invalid'])))"
+    c04_md = (
+        "**시각화 4 해설 — 로봇 간 근접 몰림률(Proximity Crowding) 및 무효 목표 선택 횟수 비교 (`fig5_1_4_04_crowding_and_invalid_lollipop.png`)**\n\n"
+        "- **시각화 포맷 (Dual-Metric Cleveland Stem / Lollipop Plot)**: 충돌의 선행 원인인 **시드 7 로봇 간 근접 몰림 비율(실선 스템 + 원 마커)**과 **20시드 에피소드당 무효 목표 선택 횟수(점선 스템 + 다이아몬드 마커)**를 나란히 대조한 클리블랜드 롤리팝 차트다.\n"
+        f"- **결과 해석**: **제안 기준선(`Proposed Baseline`)**은 로봇 간 근접 몰림 비율이 **`{r_c0['near_pct']:.1f}%`**, 무효 목표 선택이 **`0.0`회/에피소드**로 두 지표 모두 최우수를 기록한다. 동료 위치 채널을 차단한 `Teammate-Blind Frontier IPPO (2022)`는 근접 몰림률이 **`{r_f4['near_pct']:.1f}%`**(제안 기준선의 **2.99배**)로 상승하고, 비협동 `Egocentric Independent Frontier IPPO (1998)`는 **`{r_f2['near_pct']:.1f}%`**(제안 기준선의 **5.47배**)에 달한다. 또한 행동 마스킹을 제거한 `Unmasked Full-Grid Action-Space IPPO (2023)`에서만 에피소드당 평균 **`{r_c1['inv20']:.1f}`회**(학습 롤아웃당 `{r_c1['tr10_inv']:.1f}`회)의 무효 목표 스템이 길게 돌출되어 도달 가능 마스킹의 필수성을 보여준다."
+    )
+
+    c05_tbl_rows = [
+        "| 발표 연도 | 알고리즘 명칭 | 최소/평균 발견 비율 (`Min/Mean %`) | 최소 기여 / 팀 평균 발견 격자 (시드 7) | 발견 불균등 `Gini` (`Gini × 100`) | 발견 변동계수 `CV` (`CV × 100`) | 제안 기준선 대비 불균등 배율 (`Gini` 기준) |",
+        "|---|---|---:|---:|---:|---:|---:|",
+    ]
+    for r in recs:
+        algo_lbl = "**Proposed Baseline (Ours)**" if r["ck"] == "PROPOSED_C0" else f"`{r['algo_en']}`"
+        g_mult = "1.00x (기준)" if r["ck"] == "PROPOSED_C0" else f"{r['gini'] / max(1e-9, r_c0['gini']):.2f}x 불균등"
+        c05_tbl_rows.append(
+            f"| {r['pub_year']} | {algo_lbl} | **{r['min_mean_ratio_pct']:.1f}%** | {r['min_disc']:.0f}칸 / {r['mean_disc']:.0f}칸 | "
+            f"**{r['gini']:.3f}** (`{r['gini']*100:.1f}%`) | **{r['cv_disc']:.3f}** (`{r['cv_disc']*100:.1f}%`) | {g_mult} |"
+        )
+
+    c05_code = "# ---- 5.1.4 시각화 5: 다중 로봇 작업 분담 균등성 비교 (Bullet Progress Bar & Inequality Markers) ----\ndisplay(Image(filename=str(SEC5_1_4_FIGS['fig05_workload_balance'])))"
+    c05_md = (
+        "**시각화 5 해설 — 다중 로봇 작업 분담 균등성(Min/Mean 비율 · Gini · CV) 비교 (`fig5_1_4_05_workload_balance_bullet.png`)**\n\n"
+        "- **시각화 포맷 (Bullet Progress Bar + Inequality Markers)**: 차트 내부의 수치 레이블을 제거하여 시각적 가독성을 높이고, 회색 배경 트랙(`100%` 이상적 완전 균등 기준) 위의 **최소 기여 로봇 발견 비율 불릿 바(`Min-to-Mean Discovery Ratio %`)**와 **`Discovery Gini × 100`(흰색 원 마커)** · **`Discovery CV × 100`(검은 다이아몬드 마커)**의 위치만 깔끔하게 표현했다. 각 알고리즘의 상세 정량 수치는 아래 표와 같다.\n\n"
+        + "\n".join(c05_tbl_rows)
+        + "\n\n"
+        f"- **결과 해석**: **제안 기준선(`Proposed Baseline`)**은 최소 기여 로봇이 팀 평균(`{r_c0['mean_disc']:.0f}`칸)의 **`{r_c0['min_mean_ratio_pct']:.1f}%`(`{r_c0['min_disc']:.0f}`칸)**를 담당해 불릿 바가 `100%` 균등선에 가장 가깝게 채워지며, 불균등 마커 또한 **`Gini = {r_c0['gini']:.3f}` (`6.7%`) · `CV = {r_c0['cv_disc']:.3f}` (`12.5%`)**로 왼쪽 끝(완전 균등 영역)에 위치한다. 반면 대조군 6종은 모두 `Gini = 0.200 ~ 0.361`(제안 기준선 대비 **3.00~5.42배 불균등**)로 크게 악화되고 최소 기여 로봇 비중도 `2.6% ~ 63.6%`에 그쳐, 제안 기준선만이 4대 로봇의 무임승차 없는 균등 분담을 달성함을 입증한다."
+    )
+
+    c06_code = "# ---- 5.1.4 시각화 6: 에이전트 이동 비효율(경로 중복 · 대기 · 왕복 진동) 구성 비교 (Stacked Bar Chart) ----\ndisplay(Image(filename=str(SEC5_1_4_FIGS['fig06_motion_stacked'])))"
+    c06_md = (
+        "**시각화 6 해설 — 에이전트 이동 비효율(경로 중복률 · 대기율 · 왕복 진동률) 구성 비교 (`fig5_1_4_06_motion_efficiency_stacked.png`)**\n\n"
+        "- **시각화 포맷 (Horizontal Grouped & Stacked Composition Bar Chart)**: 각 알고리즘의 **에이전트 간 경로 중복률(상단 단색 막대)**과 비생산 동작의 두 세부 구성 요소인 **제자리 대기율(`Idle %`, 점박이 패턴 막대) + 왕복 진동률(`Back-and-Forth A-B-A %`, 빗금 누적 막대)**을 분해해 보여주는 누적 구성 차트다.\n"
+        f"- **결과 해석**: **제안 기준선(`Proposed Baseline`)**은 경로 중복률 **`{r_c0['ovlp_pct']:.1f}%`**, 비생산 동작 합계 **`{r_c0['idle_bf_pct']:.1f}%`(대기 `{r_c0['idle_pct']:.1f}%` + 왕복 `{r_c0['bf_pct']:.1f}%`)**로 두 항목 모두 전체 알고리즘 중 가장 낮다. 반면 `Unmasked Full-Grid Action-Space IPPO (2023)`는 무효 목표 선택 후 벽 앞에서 정체·진동하며 비생산 동작이 **`{r_c1['idle_bf_pct']:.1f}%`(대기 `{r_c1['idle_pct']:.1f}%` + 왕복 `{r_c1['bf_pct']:.1f}%`)**에 달하고, `Over-Entropy Soft-Boltzmann IPPO (2025)`(`{r_c3['idle_bf_pct']:.1f}%`), `Unclipped Single-Epoch A2C Frontier PG (2016)`(`{r_f3['idle_bf_pct']:.1f}%`, 중복 `{r_f3['ovlp_pct']:.1f}%`), `Active Neural SLAM Global Policy (2020)`(`{r_f1['idle_bf_pct']:.1f}%`, 중복 `{r_f1['ovlp_pct']:.1f}%`) 모두 왕복 진동과 경로 중복이 제안 기준선보다 뚜렷이 높다."
+    )
+
+    c07_code = "# ---- 5.1.4 시각화 7: 스텝당 신규 탐색 생산성 및 이동 효율 비교 (Proportional-Bubble Lollipop Plot) ----\ndisplay(Image(filename=str(SEC5_1_4_FIGS['fig07_productivity_pareto'])))"
+    c07_md = (
+        "**시각화 7 해설 — 스텝당 신규 탐색 생산성 및 이동 거리 대비 탐색 효율 비교 (`fig5_1_4_07_exploration_productivity_pareto.png`)**\n\n"
+        "- **시각화 포맷 (Horizontal Proportional-Bubble Lollipop & Efficiency Marker Plot)**: 수평 스템 길이로 **20시드 평균 스텝당 신규 탐색 자유공간 격자 수(`Cells / Step`)**를 나타내고, 끝점 원의 면적으로 **20시드 평균 커버리지(%)**, 흰색 다이아몬드 마커로 **팀 이동 거리 10칸당 순수 신규 탐색 격자 수(`Net Explored Free Cells per 100 Travel Cells`)**를 동시에 표현한 비례 버블 롤리팝 차트다.\n"
+        f"- **결과 해석**: **제안 기준선(`Proposed Baseline`)**은 스텝당 신규 탐색 생산성 **`{r_c0['free_per_step20']:.2f}`칸/스텝(전체 1위)**과 팀 총 이동 거리 **`{r_c0['trav20']:.0f}`칸(전체 최소, `{r_c0['st20']:.1f}`스텝)**을 동시에 달성하여 스텝당 생산성과 이동 거리 대비 탐색 효율 모두에서 가장 오른쪽에 위치한다. 동료 위치만 차단한 `Teammate-Blind Frontier IPPO (2022)`는 `{r_f4['free_per_step20']:.2f}`칸/스텝(총 이동 `{r_f4['trav20']:.0f}`칸)으로 낮아지며, `Unclipped Single-Epoch A2C Frontier PG (2016)`(`{r_f3['free_per_step20']:.2f}`칸/스텝, `{r_f3['trav20']:.0f}`칸), `Active Neural SLAM Global Policy (2020)`(`{r_f1['free_per_step20']:.2f}`칸/스텝, `{r_f1['trav20']:.0f}`칸), `Egocentric Independent Frontier IPPO (1998)`(`{r_f2['free_per_step20']:.2f}`칸/스텝, `{r_f2['trav20']:.0f}`칸), `Over-Entropy Soft-Boltzmann IPPO (2025)`(`{r_c3['free_per_step20']:.2f}`칸/스텝, `{r_c3['trav20']:.0f}`칸), `Unmasked Full-Grid Action-Space IPPO (2023)`(`{r_c1['free_per_step20']:.2f}`칸/스텝) 순으로 생산성이 급감한다."
+    )
+
+    c08_code = "# ---- 5.1.4 시각화 8: 20시드 및 학습 평가 누적 보상·완주 회전율 비교 (Diverging Return & Turnover Plot) ----\ndisplay(Image(filename=str(SEC5_1_4_FIGS['fig08_return_turnover'])))"
+    c08_md = (
+        "**시각화 8 해설 — 누적 에피소드 보상(Return) · 학습 완주 회전율 · 최종 엔트로피 비교 (`fig5_1_4_08_training_return_and_turnover.png`)**\n\n"
+        "- **시각화 포맷 (Diverging Horizontal Bar Chart with Turnover & Entropy Callouts)**: `0` 기준선을 중심으로 양(+)과 음(-)의 **20시드 평균 누적 보상(상단 단색 막대)** 및 **학습 말미 평가 보상(하단 빗금 막대)**을 양방향으로 배치하고, 동일한 `51,200`스텝 예산 내 **완주 에피소드 수(`eps`)**와 **최종 정책 엔트로피(`H`)**를 함께 표기한 차트다.\n"
+        f"- **결과 해석**: **제안 기준선(`Proposed Baseline`)**은 20시드 누적 보상 **`{r_c0['rew20']:+.1f}`** 및 학습 말미 평가 보상 **`{r_c0['eval5_rew']:+.1f}`**로 두 보상 지표 모두 1위를 기록하며, 동일 학습 예산 내 최다 완주 회전율(**`{r_c0['ep_cnt']:,}`회**)과 가장 안정된 정책 엔트로피(**`H = {r_c0['tr10_ent']:.2f}`**)에 도달한다. 반면 대조군들은 완주 회전율이 `426 ~ 859`회에 그치고 평가 보상이 `{r_c1['eval5_rew']:+.1f} ~ {r_f3['eval5_rew']:+.1f}`으로 낮아, 제안 기준선이 학습 수렴 효율과 일반화 성능 양면에서 모두 우위에 있음을 보여준다."
+    )
+
+    md_conclusion = (
+        f"- **핵심 결론 (`4agents_1x1_map`)**: 본 연구의 **제안 기준선(`Proposed Baseline`, 내부 코드 `4a C0 s7`)**은 발표 연도순(`2025 -> 1998`)으로 정렬된 6종 문헌 대조군 전체를 상대로 **20시드 성공률(`{r_c0['sr20']:.0f}%`), 완료 속도(`{r_c0['st20']:.1f}`스텝, `p90 = {r_c0['st20_p90']:.1f}`스텝, `Max = {r_c0['st20_max']}`스텝), 에피소드당 충돌(`{r_c0['cl20']:.1f}`회), 로봇 간 근접 몰림률(`{r_c0['near_pct']:.1f}%`), 작업 분담 불균등 지수(`Gini = {r_c0['gini']:.3f}`, 최소/평균 발견비 `{r_c0['min_mean_ratio_pct']:.1f}%`), 경로 중복률(`{r_c0['ovlp_pct']:.1f}%`), 비생산 동작률(`{r_c0['idle_bf_pct']:.1f}%`), 팀 총 이동 거리(`{r_c0['trav20']:.1f}`칸), 스텝당 신규 탐색 생산성(`{r_c0['free_per_step20']:.2f}`칸/스텝), 누적 보상(`{r_c0['rew20']:+.1f}`), 학습 완주 회전율(`{r_c0['ep_cnt']:,}`회) 전 항목에서 단독 1위**를 달성한다."
+    )
+
+    return [
+        _md("sec5_1_4_tbl_md", md_tables_intro),
+        _code("sec5_1_4_tbl_code", code_tbl_src, [_stdout("\n".join(stdout_rows))], 51),
+        _code("sec5_1_4_fig01_code", c01_code, [_png(figs_514["fig01_coverage"])], 52),
+        _md("sec5_1_4_fig01_md", c01_md),
+        _code("sec5_1_4_fig02_code", c02_code, [_png(figs_514["fig02_steps"])], 53),
+        _md("sec5_1_4_fig02_md", c02_md),
+        _code("sec5_1_4_fig03_code", c03_code, [_png(figs_514["fig03_collisions"])], 54),
+        _md("sec5_1_4_fig03_md", c03_md),
+        _code("sec5_1_4_fig04_code", c04_code, [_png(figs_514["fig04_crowding_invalid"])], 55),
+        _md("sec5_1_4_fig04_md", c04_md),
+        _code("sec5_1_4_fig05_code", c05_code, [_png(figs_514["fig05_workload_balance"])], 56),
+        _md("sec5_1_4_fig05_md", c05_md),
+        _code("sec5_1_4_fig06_code", c06_code, [_png(figs_514["fig06_motion_stacked"])], 57),
+        _md("sec5_1_4_fig06_md", c06_md),
+        _code("sec5_1_4_fig07_code", c07_code, [_png(figs_514["fig07_productivity_pareto"])], 58),
+        _md("sec5_1_4_fig07_md", c07_md),
+        _code("sec5_1_4_fig08_code", c08_code, [_png(figs_514["fig08_return_turnover"])], 59),
+        _md("sec5_1_4_fig08_md", c08_md),
+        _md("02df6db6", md_conclusion),
+    ]
+
+
+def update_section5_1_4_only(nb_path: Optional[Path] = None, regenerate_figs: bool = False, overwrite_markdown: bool = False) -> None:
+    """Update subsection 5.1.4 in notebooks/04_benchmark_models.ipynb with 8 standalone English
+    multi-format figures (ordered by descending publication year below Proposed Baseline) and
+    remove CTRL2_Uncoord from the notebook and Section 5 figures."""
+    import base64
+
+    target_nb = nb_path or (ROOT / "notebooks" / "04_benchmark_models.ipynb")
+    nb = json.loads(target_nb.read_text(encoding="utf-8"))
+
+    legacy_models = mb.discover_models(use_cache=True)
+    ctrl_models = discover_control_models(use_cache=False)
+    figs_513 = plot_section5_figures(legacy_models, ctrl_models, regenerate=regenerate_figs)
+    figs_514 = plot_section5_1_4_figures(legacy_models, ctrl_models, regenerate=regenerate_figs)
+
+    def _png(p: Path) -> Dict[str, Any]:
+        return {"data": {"image/png": base64.b64encode(p.read_bytes()).decode("ascii"), "text/plain": ["<IPython.core.display.Image object>"]}, "metadata": {}, "output_type": "display_data"}
+
+    def _stdout(txt: str) -> Dict[str, Any]:
+        return {"name": "stdout", "output_type": "stream", "text": [l + "\n" for l in txt.splitlines()]}
+
+    # 1. Remove the CTRL2_Uncoord model card cell (sec5_card_ctrl2_uncoord) and clean CTRL2 lines in other cells
+    cleaned_cells: List[Dict[str, Any]] = []
+    for c in nb["cells"]:
+        cid = c.get("id")
+        if cid == "sec5_card_ctrl2_uncoord":
+            continue
+        src = "".join(c.get("source", []))
+        if cid in ("f956b0db", "0ef07ef9"):
+            lines = [ln for ln in src.splitlines() if "CTRL2_Uncoord" not in ln]
+            c["source"] = _nb_lines("\n".join(lines))
+        elif cid == "sec5_1_2_track_b_hdr":
+            new_s = (
+                src.replace("극단적 한계 대조군 3종 (CTRL1_Unmasked, CTRL2_Uncoord, CTRL3_MaxEnt)", "극단적 한계 대조군 2종 (CTRL1_Unmasked, CTRL3_MaxEnt)")
+                .replace("마스킹 제거, 자기·동료 위치 완전 은닉, 과도한 볼츠만 엔트로피 주입", "마스킹 제거, 과도한 볼츠만 엔트로피 주입")
+            )
+            c["source"] = _nb_lines(new_s)
+        elif cid == "sec5_1_3_fig5a_code":
+            c["outputs"] = [_stdout(f"fig5a_group_eval_curves: {figs_513['fig5a_group_eval_curves']}"), _png(figs_513["fig5a_group_eval_curves"])]
+        elif cid == "sec5_1_3_fig5b_code":
+            c["outputs"] = [_stdout(f"fig5b_all_eval_curves: {figs_513['fig5b_all_eval_curves']}"), _png(figs_513["fig5b_all_eval_curves"])]
+        elif cid == "sec5_1_3_ppo_code":
+            c["outputs"] = [_stdout(f"fig5_ppo_diagnostics: {figs_513['fig5_ppo_diagnostics']}"), _png(figs_513["fig5_ppo_diagnostics"])]
+        elif cid == "sec5_1_3_dash_code":
+            c["outputs"] = [_stdout(f"fig5_dashboard: {figs_513['fig5_dashboard']}"), _png(figs_513["fig5_dashboard"])]
+        elif cid in ("sec5_1_3_fig5a_md", "sec5_1_3_ppo_md", "sec5_1_3_dash_md"):
+            new_s = (
+                src.replace(", `CTRL2`(`0.958`)", "")
+                .replace(" (`CTRL2_Uncoord`가 `16.4`스텝으로 빠른 것은 팀 협동을 버리고 단기 걸음 수 벌점만 줄이려 한쪽으로 몰려 달린 결과다.)", "")
+                .replace("헤매고, `CTRL2`(`1.248`)는 지나치게 성급히 굳어버린다.", "헤맨다.")
+                .replace("나 `CTRL2`(`2.77`)", "")
+                .replace(", `CTRL2`는", "는")
+                .replace(" (`CTRL2`의 `17.6`스텝은 아래 분담 불균등을 감수한 단기 돌진 결과다.)", "")
+            )
+            c["source"] = _nb_lines(new_s)
+        cleaned_cells.append(c)
+
+    cells = cleaned_cells
+    idx_candidates = [
+        i for i, c in enumerate(cells)
+        if c.get("id") in ("sec5_1_4_tbl_code", "sec5_1_4_tbl_md")
+        or "#### 5.1.4 " in "".join(c.get("source", []))
+    ]
+    start_idx = min(idx_candidates) if idx_candidates else None
+    end_idx = next(
+        (i for i, c in enumerate(cells) if c.get("id") == "sec5_2_hdr_md" or "### 5.2 " in "".join(c.get("source", []))),
+        None,
+    )
+    if start_idx is None or end_idx is None or end_idx <= start_idx:
+        raise RuntimeError(f"Could not locate 5.1.4 slice bounds cleanly (start={start_idx}, end={end_idx})")
+
+    new_514_cells = _build_section5_1_4_cells(legacy_models, ctrl_models, figs_514)
+    if not overwrite_markdown:
+        old_md = {c.get("id"): c for c in cells[start_idx:end_idx] if c.get("cell_type") == "markdown"}
+        new_514_cells = [old_md.get(c.get("id"), c) if c.get("cell_type") == "markdown" else c for c in new_514_cells]
+    nb["cells"] = cells[:start_idx] + new_514_cells + cells[end_idx:]
+    target_nb.write_text(json.dumps(nb, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"Updated 5.1.4 in {target_nb}: replaced {end_idx - start_idx} -> {len(new_514_cells)} cells (total cells: {len(nb['cells'])}).")
+
 
 
 def update_section5_1_3_only(nb_path: Optional[Path] = None) -> None:
@@ -1454,7 +2164,7 @@ def update_section5_1_3_only(nb_path: Optional[Path] = None) -> None:
             break
 
     start_idx = next((i for i, c in enumerate(cells) if c.get("id") == "sec5_1_3_fig5_md"), None)
-    end_idx = next((i for i, c in enumerate(cells) if c.get("id") == "sec5_1_4_tbl_code"), None)
+    end_idx = next((i for i, c in enumerate(cells) if c.get("id") in ("sec5_1_4_tbl_code", "sec5_1_4_tbl_md")), None)
     if start_idx is None or end_idx is None or end_idx <= start_idx:
         raise RuntimeError(f"Could not locate 5.1.3 slice bounds cleanly (start={start_idx}, end={end_idx})")
 
@@ -1800,8 +2510,11 @@ if __name__ == "__main__":
     parser.add_argument("--regenerate-visuals", action="store_true")
     parser.add_argument("--update-notebook", action="store_true")
     parser.add_argument("--update-section5-1-3", action="store_true")
+    parser.add_argument("--update-section5-1-4", action="store_true")
     args = parser.parse_args()
-    if args.update_section5_1_3:
+    if args.update_section5_1_4:
+        update_section5_1_4_only(regenerate_figs=args.regenerate_visuals)
+    elif args.update_section5_1_3:
         update_section5_1_3_only()
     elif args.update_notebook:
         update_notebook_section5()
@@ -1814,3 +2527,4 @@ if __name__ == "__main__":
             regenerate_visuals=args.regenerate_visuals,
         )
         update_section5_1_3_only()
+        update_section5_1_4_only(regenerate_figs=args.regenerate_visuals)

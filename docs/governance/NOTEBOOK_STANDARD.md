@@ -74,11 +74,14 @@ else:
 확인 문구에 개정 표기가 들어가므로 다른 세대·개정의 문구를 복사하면 거부된다. 린터는 동결 세대 절에서 `RUN_`/`START_` 스위치가 있는
 셀에 `LEGACY_LOCK = True`와 `require_legacy_unlock(` 호출이 있는지, `LEGACY_LOCK = False`가 저장되지 않았는지 본다.
 
-**조립 노트북의 동결 세대 절(Gen.2.1부터).** 원본 노트북 셀을 옮긴 절은 원본 코드를 한 글자도 바꾸지 않는다. 셀마다 `# ----- 원본 코드 시작: Generation N -----` 표지 줄 위에
+**조립 노트북의 동결 세대 절(Gen.2.1부터, Generation 2와 1).** 원본 노트북 셀을 옮긴 절은 원본 코드를 한 글자도 바꾸지 않는다. 셀마다 `# ----- 원본 코드 시작: Generation N -----` 표지 줄 위에
 앞머리(머리 주석 3줄, `LEGACY_LOCK = True`, `require_legacy_gate()`, 스위치가 켜졌을 때 `require_legacy_unlock(...)`)를 두고 아래에 원본 코드를 그대로 둔다.
 절 첫 셀(제어 셀)이 실행 게이트(`install_legacy_gate`, IPython 입력 변환기)를 걸어 두고, 스위치 `RUN_GEN<N>_SECTION`이 꺼진 동안 표지 줄 아래를 빈 줄로 바꿔 아무 일 없이(오류 없이) 끝나게 한다.
 게이트가 없으면 앞머리의 `require_legacy_gate()`가 원본 코드보다 먼저 `LegacyGuardMissing`으로 멈춘다. 풀려면 제어 셀에서 `GEN<N>_UNLOCKED = True`, `RUN_GEN<N>_SECTION = True`로
-바꾸고 `LEGACY_CONFIRM`에 `"<개정> 실행 확인"`을 그대로 적는다. 구현은 `scripts/governance/lib_legacy_cells.py`와 `lib_notebook_guard.py`다. (지시서가 쓰려던
+바꾸고 세대별 확인 문구 변수(`GEN2_CONFIRM`, `GEN1_CONFIRM`. 표준 셀은 `LEGACY_CONFIRM`)에 `"<개정> 실행 확인"`을 적는다(문구 앞뒤 공백은 무시한다). 한 노트북의 두 동결 절이 서로의 문구를 지우지 않도록 변수가 세대마다 다르다.
+원본 코드 셀 앞머리의 `require_legacy_gate()`는 현재 셀의 입력에 정확한 표지 줄이 있는지도 확인하고(P0-1), 린터 N7은 `require_legacy_gate(`가 있는 셀이 정확한 표지 줄과 그 세대의 스위치를 갖는지 본다.
+게이트의 한계(독립 감사 X10): `exec`, `%run`, 스크립트로 내보낸 뒤 실행하는 의도적 우회는 막지 못하고, 표지 줄을 문자 그대로 담은 일반 셀은 그 줄 아래가 지워진다. 한 커널은 세대 절들이 이름 공간을 공유하므로 한 번에 한 세대만 실행하고
+다른 세대를 실행하려면 커널을 다시 시작한다. 구현은 `scripts/governance/lib_legacy_cells.py`와 `lib_notebook_guard.py`다. (지시서가 쓰려던
 `IPython.core.error.StopExecution`은 이 환경의 IPython 9.18.1에 없고, 사용자 정의 예외로 끝낸 셀은 실제 커널에서 오류 출력이 되어 게이트 방식으로 바꿨다.)
 
 ## 7. 커널(N8)과 출력 비움(N9)
@@ -92,9 +95,12 @@ else:
 각 세대 절에 하나 이상 둔다(세대 절이 없는 노트북은 하나 이상). 결과 인덱스(`outputs/<세대>/index.json`, `RESULTS_SCHEMA.md`)를 읽어
 표·그림을 보이고, 없으면 안내만 한다. 계산하지 않으므로 스위치가 필요 없다.
 
-동결 세대(Generation 1·2) 절의 보기는 원본 노트북에 저장돼 있던 출력(그림·표·텍스트)을 `outputs/gen<N>/<역할 폴더>/legacy_<원본 파일 이름>/`에 `index.json`과 함께 꺼내 보관한 것을
+동결 세대(Generation 1·2) 절의 보기는 원본 노트북에 저장돼 있던 출력(그림·GIF·표·텍스트)을 `outputs/gen<N>/<역할 폴더>/legacy_<원본 파일 이름>/`에 `index.json`과 함께 꺼내 보관한 것을
 `access_result`로 읽는다(없으면 `SAVE_GEN<N>_OUTPUTS`가 켜졌을 때만 원본에서 꺼내 저장한다). 역할 폴더 이름은 역할과 같지만 `aux`만 `auxiliary`다
 (Windows는 `aux`라는 폴더를 만들 수 없다. `lib_results.role_dir_name`).
+
+보기 셀의 임시 이름은 `_view_`로 시작한다(원본 코드의 이름을 덮어쓰지 않는다). 보관 색인의 `source_sha256`이 고정 해시와 다르거나 색인의 파일 이름이 폴더 밖을 가리키면 보기 셀은 안내만 한다.
+`image/png`, `image/gif`, `image/jpeg`, `image/svg+xml`은 파일로 보관해 그림으로 보이고, 처리하지 못하는 MIME는 원본 데이터를 json으로 보관해 "표시 형식 없음"으로 알린다.
 
 ```python
 # 이 셀이 하는 일: 저장된 결과 보기. Generation 3 결과 인덱스를 읽어 표로 보인다(계산하지 않음).

@@ -34,14 +34,17 @@ def confirm_phrase(revision: str) -> str:
     return f"{revision} 실행 확인"
 
 
-def require_legacy_unlock(revision: str, lock: bool, confirm: str) -> None:
-    """`lock`이 거짓이고 `confirm`이 정확히 `"<revision> 실행 확인"`일 때만 통과한다. 아니면 LegacyLocked."""
+def require_legacy_unlock(revision: str, lock: bool, confirm: str, confirm_var: str = "LEGACY_CONFIRM") -> None:
+    """`lock`이 거짓이고 `confirm`이 정확히 `"<revision> 실행 확인"`일 때만 통과한다. 아니면 LegacyLocked.
+
+    ``confirm_var``는 오류 메시지에 적는 확인 문구 변수의 이름이다. 표준 셀은 ``LEGACY_CONFIRM``, 조립 노트북의 세대 절은 절마다 이름이 다르다
+    (``GEN2_CONFIRM``, ``GEN1_CONFIRM``: 한 노트북의 두 동결 절이 서로의 문구를 지우지 않게 한다)."""
     expected = confirm_phrase(revision)
     if lock is not False:
         raise LegacyLocked(f"{revision}는 동결 세대다. 잠금을 풀고(표준 셀은 LEGACY_LOCK = False, 조립 노트북의 절은 절 제어 셀의 GEN<N>_UNLOCKED = True) "
-                           f"LEGACY_CONFIRM = {expected!r}를 적은 뒤에만 실행한다. 저장된 결과는 '저장된 결과 보기' 셀로 본다.")
+                           f"{confirm_var} = {expected!r}를 적은 뒤에만 실행한다. 저장된 결과는 '저장된 결과 보기' 셀로 본다.")
     if not isinstance(confirm, str) or confirm.strip() != expected:
-        raise LegacyLocked(f"확인 문구가 맞지 않는다. LEGACY_CONFIRM = {expected!r}를 그대로 적는다.")
+        raise LegacyLocked(f"확인 문구가 맞지 않는다. {confirm_var} = {expected!r}를 그대로 적는다.")
 
 
 # ---------------------------------------------------------------------------------------------- 실행 게이트(Gen.2.1)
@@ -101,10 +104,35 @@ def has_legacy_gate(shell=None) -> bool:
                                           for f in getattr(shell, "input_transformers_post", [])))
 
 
+def current_cell_input(shell=None) -> Optional[str]:
+    """지금 실행 중인 셀의 입력 글(IPython 입력 기록 ``_ih``의 마지막 항목). 얻지 못하면 None.
+
+    ``store_history=False``로 실행했거나 IPython이 아닌 환경이면 ``_ih``가 이 셀의 입력이 아니다. 그 판단은 부르는 쪽(``require_legacy_gate``)이 한다."""
+    shell = shell if shell is not None else _current_shell()
+    ns = getattr(shell, "user_ns", None)
+    if not isinstance(ns, dict):
+        return None
+    hist = ns.get("_ih")
+    try:
+        last = hist[-1]
+    except (TypeError, IndexError, KeyError):
+        return None
+    return last if isinstance(last, str) else None
+
+
 def require_legacy_gate(shell=None) -> None:
-    """원본 코드 셀 앞머리가 부른다: 게이트가 없으면 원본 코드가 잠금 없이 실행될 수 있으므로 LegacyGuardMissing으로 멈춘다."""
+    """원본 코드 셀 앞머리가 부른다: 게이트가 없거나 셀에 표지 줄이 정확히 없으면 원본 코드가 잠금 없이 실행될 수 있으므로 LegacyGuardMissing으로 멈춘다.
+
+    표지 줄이 어긋난 셀(손으로 고친 사본, 서식 도구가 바꾼 셀)은 입력 변환기가 표지 줄을 찾지 못해 원본 코드를 빈 줄로 바꾸지 않는다(열린 쪽 실패, X10-01).
+    그래서 현재 셀의 입력(``_ih[-1]``)에 변환기가 인식하는 표지 줄이 있는지 확인한다. 입력 기록이 이 셀의 것이 아니면(``require_legacy_gate(``가 없는 글,
+    기록이 없는 환경: ``store_history=False``, IPython이 아닌 환경) 원본 입력을 얻지 못한 것이라 이 확인만 건너뛴다."""
     if not has_legacy_gate(shell):
         raise LegacyGuardMissing("실행 게이트가 없다. 이 절의 첫 셀(절 제어 셀)을 먼저 실행한다. 게이트 없이는 원본 코드를 실행하지 않는다.")
+    text = current_cell_input(shell)
+    if text is not None and "require_legacy_gate(" in text:
+        if not any(LEGACY_MARKER_RE.match(line) for line in text.splitlines()):
+            raise LegacyGuardMissing("이 셀에 표지 줄('# ----- 원본 코드 시작: Generation <N> -----')이 정확히 없다. 표지 줄이 어긋나면 실행 게이트가 원본 코드를 "
+                                     "막지 못하므로 멈춘다. 표지 줄을 원래대로 되돌리거나 절을 다시 조립한다.")
 
 
 def split_legacy_cell(source: str, generation: Optional[int] = None):

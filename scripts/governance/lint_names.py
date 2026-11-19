@@ -12,14 +12,16 @@
   T2 구세대/신세대 금지(레지스트리 별칭표와 거버넌스 문서만 예외)
   T3 모호한 gen2 단독 표기(경고, '코드명 gen2(= Generation 3)'로 쓴다)
   T4 개정 표기 형식: Gen.N.R만 허용(Gen.3처럼 R이 빠지면 오류), GenN 붙여쓰기(경고, Gen2Env 제외)
-  예외: 셀 메타데이터 태그 legacy_original_text가 달린 노트북 마크다운 셀(동결 원본에서 옮긴 원문 보존 셀)은 문장 규칙(T1~T4)에서 뺀다.
-        역할 노트북의 나머지 마크다운(우리가 쓴 안내 문구)은 규칙을 그대로 받는다.
+  예외: 셀 메타데이터 태그 legacy_original_text와 legacy_sha:<해시>가 모두 달렸고 해시가 현재 셀 소스(sha256 앞 16자리)와 같은 노트북 마크다운 셀
+        (동결 원본에서 옮긴 원문 보존 셀)은 문장 규칙(T1~T4)에서 뺀다. 손으로 고친 셀과 태그만 붙인 셀은 제외되지 않는다.
+        역할 노트북의 나머지 마크다운(우리가 쓴 안내 문구)은 규칙을 그대로 받는다. 설정 text_rule_exempt는 옛 원본 노트북 9개의 정확한 파일 이름만 면제한다.
 
 사용: python scripts/governance/lint_names.py [--staged] [--paths a b ...] [--all] [--json]
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -38,6 +40,19 @@ T_RULES = [
 # gen2: is the policy prefix that is stored in result rows (a recorded format name), not a name of a generation.
 GEN2_BARE = re.compile(r"(?<![\w./`-])gen2(?![\w/.:-])")
 LEGACY_TEXT_TAG = "legacy_original_text"          # 원문 보존 마크다운 셀의 셀 메타데이터 태그(scripts/governance/lib_legacy_cells.py가 단다)
+LEGACY_SHA_TAG = "legacy_sha:"                    # ``legacy_sha:<셀 소스 sha256의 앞 16자리>``(lib_legacy_cells.TAG_SHA, source_digest와 같은 식)
+
+
+def preserved_original_text(cell: dict, source: str) -> bool:
+    """원문 보존 마크다운 셀인가: 태그 ``legacy_original_text``와 ``legacy_sha:<해시>``가 모두 있고 해시가 **현재** 셀 소스의 sha256 앞 16자리와 같을 때만 참.
+    손으로 고친 셀(해시가 어긋남)과 태그만 붙인 셀(해시 태그 없음)은 문장 규칙에서 제외되지 않는다(X10-04)."""
+    tags = [t for t in ((cell.get("metadata") or {}).get("tags") or []) if isinstance(t, str)]
+    if LEGACY_TEXT_TAG not in tags:
+        return False
+    shas = [t[len(LEGACY_SHA_TAG):] for t in tags if t.startswith(LEGACY_SHA_TAG)]
+    return len(shas) == 1 and shas[0] == hashlib.sha256(source.encode("utf-8")).hexdigest()[:16]
+
+
 GEN_DOT = re.compile(r"\bGen\.[0-9][0-9.]*")
 GEN_GLUED = re.compile(r"\bGen([0-9]+)(?![0-9A-Za-z_.])")
 REV_OK = re.compile(r"^Gen\.[1-9][0-9]*\.(?:0|[1-9][0-9]*)$")
@@ -137,10 +152,11 @@ class NameLinter:
             out = []
             for i, c in enumerate(d.get("cells", [])):
                 if c.get("cell_type") == "markdown":
-                    if LEGACY_TEXT_TAG in ((c.get("metadata") or {}).get("tags") or []):
-                        continue     # 동결 원본에서 옮긴 원문 보존 셀: 옛 세대 별칭이 많고 원문을 바꾸지 않으므로 문장 규칙에서 뺀다(Gen.2.1)
                     src = c.get("source", "")
-                    out.append((f"셀 {i} ", "".join(src) if isinstance(src, list) else src))
+                    src = "".join(src) if isinstance(src, list) else src
+                    if preserved_original_text(c, src):
+                        continue     # 동결 원본에서 옮긴 원문 보존 셀: 옛 세대 별칭이 많고 원문을 바꾸지 않으므로 문장 규칙에서 뺀다(Gen.2.1, 해시 확인 Gen.1.2)
+                    out.append((f"셀 {i} ", src))
             return out
         return [("", text)]
 

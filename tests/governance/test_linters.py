@@ -78,14 +78,25 @@ def tagged_md(text, tags):
     return {"cell_type": "markdown", "metadata": {"tags": tags}, "source": text}
 
 
+def sha16(text):
+    import hashlib
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def preserved_md(text):
+    """lib_legacy_cells.convert_markdown이 다는 태그와 같은 형식: 원문 보존 태그, 소스 해시 태그, 대응 태그."""
+    return tagged_md(text, ["legacy_original_text", "legacy_sha:" + sha16(text), "legacy_src:06:3"])
+
+
 def test_original_text_cells_are_exempt_from_the_sentence_rules_but_the_rest_is_not(synth):
     # Gen.2.1(D8): 동결 원본에서 옮긴 원문 보존 셀(legacy_original_text)은 옛 별칭을 담아도 T1~T4에서 뺀다. 우리가 쓴 안내 문구는 그대로 받는다.
+    # Gen.1.2(X10-04): 원문 보존 태그와 함께 현재 셀 소스의 해시 태그(legacy_sha)가 맞아야 한다.
     original = "구세대 01~05와 신세대 06~08, g2 비교, 개정 Gen.3, gen2 환경\n"
-    assert text_rules(synth, nb([tagged_md(original, ["legacy_original_text", "legacy_src:06:3"])]), "notebooks/x.ipynb") == []
+    assert text_rules(synth, nb([preserved_md(original)]), "notebooks/x.ipynb") == []
     # 같은 글이 태그 없이 있으면(옛 코드의 동작) 그대로 걸린다: 예외가 태그 하나에만 걸려 있다는 증명
     assert {("T1", "error"), ("T2", "error"), ("T3", "warning"), ("T4", "error")} <= set(text_rules(synth, nb([md(original)]), "notebooks/x.ipynb"))
     assert ("T2", "error") in text_rules(synth, nb([tagged_md(original, ["nbcheck:light"])]), "notebooks/x.ipynb")        # 다른 태그는 면제가 아니다
-    mixed = nb([tagged_md(original, ["legacy_original_text"]), md("우리가 쓴 문장에 구세대가 들어 있다.")])
+    mixed = nb([preserved_md(original), md("우리가 쓴 문장에 구세대가 들어 있다.")])
     assert text_rules(synth, mixed, "notebooks/x.ipynb") == [("T2", "error")]                                             # 안내 문구는 계속 검사한다
     assert text_rules(synth, nb([{"cell_type": "markdown", "source": original}]), "notebooks/x.ipynb")                    # metadata 없는 셀도 안전하게 처리
 

@@ -7,7 +7,9 @@
   N4 코드 셀 머리 주석 3줄: '# 이 셀이 하는 일:', '# 바꿔도 되는 값:', '# 실행 시간 대략:'
   N5 절 끝 '결과를 읽는 법'(코드 셀이 있는 절마다)
   N6 스위치(RUN_/START_/WATCH_/SAVE_ 접두사에 참·거짓 값)의 기본값은 False. 접두사를 참·거짓이 아닌 변수에 쓰면 경고
-  N7 동결 세대 절의 실행 셀은 LEGACY_LOCK = True와 require_legacy_unlock(...) 호출을 가진다
+  N7 동결 세대 절의 실행 셀은 LEGACY_LOCK = True와 require_legacy_unlock(...) 호출을 가진다.
+     require_legacy_gate(를 부르는 셀(조립 노트북의 원본 코드 셀)은 정확한 표지 줄 '# ----- 원본 코드 시작: Generation N -----'과
+     그 세대의 스위치(RUN_GEN<N>_SECTION, GEN<N>_UNLOCKED)를 가진다(표지 줄이 어긋나면 실행 게이트가 원본 코드를 막지 못한다)
   N8 커널 이름 env_2dsimul
   N9 출력 비움(outputs 빈 목록, execution_count None)
   N10 '저장된 결과 보기' 셀(세대 절이 있으면 절마다, 없으면 노트북에 하나 이상)
@@ -37,6 +39,7 @@ SWITCH_RX = re.compile(r"^((?:RUN|START|WATCH|SAVE)_[A-Z0-9_]+)\s*=\s*(.+?)\s*(?
 SECTION_RX = re.compile(r"^##\s+(.*)$", re.M)
 NUM_SECTION_RX = re.compile(r"^[0-9]+(?:\.[0-9]+)*\.\s+\S")
 GEN_SECTION_RX = re.compile(r"^Generation ([1-9][0-9]*) \((Gen\.([1-9][0-9]*)\.(?:0|[1-9][0-9]*))\): \S")
+MARKER_RX = re.compile(r"^# ----- 원본 코드 시작: Generation ([1-9][0-9]*) -----$", re.M)    # lib_notebook_guard.legacy_marker와 같은 형식(뒤 공백 없음)
 FAST_RULES = {"N6", "N7", "N9"}
 
 
@@ -167,6 +170,15 @@ class NotebookLinter:
                             self.add("N6", "error", name, i, f"스위치 {var}의 기본값이 {val}이다(False여야 한다).", only)
                     else:
                         self.add("N6", "warning", name, i, f"{var}는 스위치 접두사를 쓰지만 참·거짓 값이 아니다({val[:30]}).", only)
+                if "require_legacy_gate(" in src:
+                    # 실행 게이트(입력 변환기)는 정확한 표지 줄이 있어야 원본 코드를 막는다. 어긋난 표지 줄은 원본 코드가 잠금 없이 실행되는 열린 쪽 실패다(X10-01)
+                    mk = MARKER_RX.search(src)
+                    if not mk:
+                        self.add("N7", "error", name, i, "`require_legacy_gate(`가 있는 셀에 정확한 표지 줄('# ----- 원본 코드 시작: Generation N -----')이 없다.", only)
+                    else:
+                        g = mk.group(1)
+                        if f"RUN_GEN{g}_SECTION" not in src or f"GEN{g}_UNLOCKED" not in src:
+                            self.add("N7", "error", name, i, f"표지 줄의 세대 {g}와 이 셀의 스위치(RUN_GEN{g}_SECTION, GEN{g}_UNLOCKED)가 맞지 않는다.", only)
                 if gen is not None and gen in self.frozen_gens and (switches or "RUN_" in src or "START_" in src):
                     if not re.search(r"^LEGACY_LOCK\s*=\s*True\b", src, re.M) or "require_legacy_unlock(" not in src:
                         self.add("N7", "error", name, i, f"동결 세대 Generation {gen} 절의 실행 셀에 LEGACY_LOCK = True와 "

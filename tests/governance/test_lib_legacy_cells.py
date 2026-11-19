@@ -144,7 +144,8 @@ def test_demote_markdown_leaves_code_fences_alone_and_leaves_no_h1_or_h2_outside
 
 def test_convert_markdown_gets_the_original_text_tag_and_a_stable_id():
     cell = llc.convert_markdown({"index": 12, "cell_type": "markdown", "source": "## 4. 학습 준비\n본문"}, "06")
-    assert cell == {"cell_type": "markdown", "id": "nb06-c012", "source": "### 4. 학습 준비\n본문", "tags": ["legacy_original_text", "legacy_src:06:12"]}
+    assert cell == {"cell_type": "markdown", "id": "nb06-c012", "source": "### 4. 학습 준비\n본문",
+                    "tags": ["legacy_original_text", "legacy_sha:" + hashlib.sha256("### 4. 학습 준비\n본문".encode("utf-8")).hexdigest()[:16], "legacy_src:06:12"]}
 
 
 # ---------------------------------------------------------------------------------------------- 코드 셀
@@ -240,16 +241,16 @@ def test_switch_on_but_locked_raises_legacy_locked_and_runs_nothing(shell):
 
 def test_switch_on_unlocked_with_a_wrong_phrase_is_refused(shell):
     guard.install_legacy_gate(shell)
-    shell.user_ns.update(RUN_GEN2_SECTION=True, GEN2_UNLOCKED=True, LEGACY_CONFIRM="Gen.2.0 실행 확인")
+    shell.user_ns.update(RUN_GEN2_SECTION=True, GEN2_UNLOCKED=True, GEN2_CONFIRM="Gen.2.0 실행 확인")
     assert isinstance(run(shell, legacy("body_ran = 1\n")), guard.LegacyLocked)
     assert "body_ran" not in shell.user_ns
-    shell.user_ns["LEGACY_CONFIRM"] = "Gen.1.1 실행 확인"                                   # 다른 세대의 문구도 거부
+    shell.user_ns["GEN2_CONFIRM"] = "Gen.1.1 실행 확인"                                   # 다른 세대의 문구도 거부
     assert isinstance(run(shell, legacy("body_ran = 1\n")), guard.LegacyLocked)
 
 
 def test_switch_on_unlocked_with_the_phrase_runs_the_original_code_as_is(shell):
     guard.install_legacy_gate(shell)
-    shell.user_ns.update(RUN_GEN2_SECTION=True, GEN2_UNLOCKED=True, LEGACY_CONFIRM="Gen.2.1 실행 확인")
+    shell.user_ns.update(RUN_GEN2_SECTION=True, GEN2_UNLOCKED=True, GEN2_CONFIRM="Gen.2.1 실행 확인")
     assert run(shell, legacy("body_ran = 'plain'\nimport math\ncirc = round(math.pi, 2)\n")) is None
     assert shell.user_ns["body_ran"] == "plain" and shell.user_ns["circ"] == 3.14
     assert run(shell, legacy(EMBED_CASES["switch_true"])) is None and shell.user_ns["RUN_LEGACY"] is True
@@ -264,7 +265,7 @@ def test_cell_without_the_gate_stops_before_the_original_code(shell):
     assert guard.has_legacy_gate(shell) is False
     err = run(shell, legacy("body_ran = 1\n"))
     assert isinstance(err, guard.LegacyGuardMissing) and "body_ran" not in shell.user_ns
-    shell.user_ns.update(RUN_GEN2_SECTION=True, GEN2_UNLOCKED=True, LEGACY_CONFIRM="Gen.2.1 실행 확인")
+    shell.user_ns.update(RUN_GEN2_SECTION=True, GEN2_UNLOCKED=True, GEN2_CONFIRM="Gen.2.1 실행 확인")
     assert isinstance(run(shell, legacy("body_ran = 1\n")), guard.LegacyGuardMissing)       # 켜져 있어도 게이트 없이는 실행하지 않는다
     assert "body_ran" not in shell.user_ns
     assert guard.install_legacy_gate(shell) is True and guard.install_legacy_gate(shell) is False       # 두 번 걸지 않는다
@@ -273,7 +274,7 @@ def test_cell_without_the_gate_stops_before_the_original_code(shell):
 
 def test_generation_1_cells_use_their_own_switch(shell):
     assert run(shell, control(1, "Gen.1.1")) is None
-    shell.user_ns.update(RUN_GEN2_SECTION=True, GEN2_UNLOCKED=True, LEGACY_CONFIRM="Gen.2.1 실행 확인")      # 2번 스위치는 1번 절 셀에 영향 없다
+    shell.user_ns.update(RUN_GEN2_SECTION=True, GEN2_UNLOCKED=True, GEN2_CONFIRM="Gen.2.1 실행 확인")      # 2번 스위치는 1번 절 셀에 영향 없다
     assert run(shell, legacy("g1_ran = 1\n", 1, "Gen.1.1")) is None and "g1_ran" not in shell.user_ns
 
 
@@ -533,7 +534,7 @@ def test_assemble_section_structure_prerequisites_viewers_and_report(tmp_path):
             compile(c["source"], c["id"], "exec")
             assert "nbcheck:light" in c["tags"]
     control_src = by_id["control"]["source"]
-    for needle in ("RUN_GEN2_SECTION = False", "GEN2_UNLOCKED = False", 'LEGACY_CONFIRM = ""', "SAVE_GEN2_OUTPUTS = False", "GEN2_RESULTS_BASE = None",
+    for needle in ("RUN_GEN2_SECTION = False", "GEN2_UNLOCKED = False", 'GEN2_CONFIRM = ""', "SAVE_GEN2_OUTPUTS = False", "GEN2_RESULTS_BASE = None",
                    "Gen.2.1 실행 확인", "install_legacy_gate()", "LEGACY_LOCK = True"):
         assert needle in control_src, needle
     assert llc.TAG_TEXT == "legacy_original_text" and by_id["intro"]["tags"] == []

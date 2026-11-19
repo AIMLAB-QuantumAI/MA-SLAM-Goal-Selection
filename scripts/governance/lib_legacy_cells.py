@@ -29,8 +29,10 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tupl
 
 try:                                              # 패키지(scripts.governance)로 불러올 때와 이름만으로 불러올 때(시험, 린터) 모두 동작한다
     from . import lib_notebook_guard as guard     # type: ignore
+    from . import lib_results as results          # type: ignore
 except ImportError:                               # pragma: no cover
     import lib_notebook_guard as guard            # type: ignore
+    import lib_results as results                 # type: ignore
 
 HASH_SCHEME = "lf-normalized-v1"
 INDEX_SCHEMA = "ma_slam_legacy_outputs_v1"
@@ -39,15 +41,16 @@ TAG_TEXT = "legacy_original_text"                 # 원문 보존 마크다운 �
 TAG_CODE = "legacy_original_code"                 # 원본 코드를 담은 코드 셀
 TAG_PREREQ = "legacy_prerequisite"                # 전제 셀(다른 구간에서 정의한 이름을 위해 앞에 옮긴 셀)
 TAG_SRC = "legacy_src:"                           # ``legacy_src:<원본 번호>:<셀 번호>``: 역할 노트북 셀과 원본 셀의 대응
+TAG_SHA = "legacy_sha:"                           # ``legacy_sha:<셀 소스 sha256의 앞 16자리>``: 이름 린터가 이 해시가 현재 셀 소스와 같을 때만 문장 규칙에서 제외한다(X10-04)
 LIGHT = "nbcheck:light"
 HEAD = ("# 이 셀이 하는 일: ", "# 바꿔도 되는 값: ", "# 실행 시간 대략: ")
-#: 결과 폴더 이름이 역할 이름과 다른 역할. ``aux``는 Windows 예약 장치 이름(AUX)이라 폴더로 만들 수 없고 ``lib_results.access_result``도 거부한다(X9-02).
-RESULT_FOLDER_ALIASES = {"aux": "auxiliary"}
+# 결과 폴더 이름은 ``lib_results.role_dir_name`` 한 곳에서 정한다(``aux``는 Windows 예약 장치 이름이라 ``auxiliary``, X9-02. 두 곳에 따로 적으면 어긋난다, X10-12).
 REVISION_RE = re.compile(r"^Gen\.([1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
 HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.*?)[ \t]*$")
 TITLE_NUMBER_RE = re.compile(r"^[0-9]+\.[ \t]+")
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+EM_DASH_RE = re.compile(r"\s*" + chr(0x2014) + r"\s*")
 IPY_NAMES = frozenset({"get_ipython", "display", "In", "Out", "_", "__", "___", "_i", "_ii", "_iii", "_ih", "_oh", "_dh", "exit", "quit",
                        "__file__", "__name__", "__doc__", "__builtins__"})
 BUILTIN_NAMES = frozenset(dir(builtins)) | IPY_NAMES
@@ -117,30 +120,61 @@ def registry_revision(root: Path, owner: str) -> str:
     return rev
 
 
-def load_original(root: Path, pin: OriginalPin, *, owner: Optional[str] = "gen2") -> Original:
-    """원본 노트북을 읽는다(읽기만). 해시가 ``pin.sha256``과 다르면, 또는 ``owner``가 주어졌는데 레지스트리의 동결 해시와 다르면 LegacyHashMismatch."""
-    path = Path(root) / pin.rel
+#: 읽기 캐시: (원본 절대 경로, 수정 시각 ns, 크기) -> (``lf-normalized-v1`` 해시, 셀 목록). 한 절 모듈이 아니라 역할마다 같은 원본(01은 23 MB)을
+#: 여러 절 모듈이 읽으므로 한 프로세스 안에서는 한 번만 읽고 파싱한다. 해시 확인(고정 값과 레지스트리)은 캐시에서 꺼낼 때도 매번 한다.
+_ORIGINAL_CACHE: Dict[Tuple[str, int, int], Tuple[str, List[Dict[str, Any]]]] = {}
+
+
+def clear_original_cache() -> None:
+    _ORIGINAL_CACHE.clear()
+
+
+def _pin_mismatch(pin: OriginalPin, got: str) -> LegacyHashMismatch:
+    return LegacyHashMismatch(f"{pin.rel}의 해시({HASH_SCHEME})가 모듈이 고정한 값과 다르다: 실제 {got}, 고정 {pin.sha256}. 동결 원본이 바뀌었다. "
+                              "원본을 되돌리거나 승인된 개정에서 모듈의 해시를 갱신한다.")
+
+
+def _read_original(path: Path, pin: OriginalPin) -> Tuple[str, List[Dict[str, Any]]]:
+    """(해시, 셀 목록): 경로와 수정 시각과 크기가 같으면 캐시에서, 아니면 읽어서 해시를 계산하고(고정 값과 다르면 파싱하기 전에 멈춘다) 파싱한다."""
+    try:
+        st = path.stat()
+        key = (str(path.resolve()), st.st_mtime_ns, st.st_size)
+    except OSError as e:
+        raise LegacyCellsError(f"원본 노트북을 읽지 못했다: {pin.rel}: {e}") from e
+    hit = _ORIGINAL_CACHE.get(key)
+    if hit is not None:
+        return hit
     try:
         data = path.read_bytes()
     except OSError as e:
         raise LegacyCellsError(f"원본 노트북을 읽지 못했다: {pin.rel}: {e}") from e
     got = normalized_sha256(data)
     if got != pin.sha256:
-        raise LegacyHashMismatch(f"{pin.rel}의 해시({HASH_SCHEME})가 모듈이 고정한 값과 다르다: 실제 {got}, 고정 {pin.sha256}. 동결 원본이 바뀌었다. "
-                                 "원본을 되돌리거나 승인된 개정에서 모듈의 해시를 갱신한다.")
-    if owner:
-        frozen = registry_pin(root, owner, pin.rel)
-        if frozen is None:
-            raise LegacyHashMismatch(f"{REGISTRY_REL}의 {owner} 동결 해시 목록에 {pin.rel}이 없어 확인하지 못했다.")
-        if frozen != pin.sha256:
-            raise LegacyHashMismatch(f"{pin.rel}: 모듈이 고정한 해시 {pin.sha256}이 레지스트리 동결 해시 {frozen}과 다르다.")
+        raise _pin_mismatch(pin, got)
     try:
         nb = json.loads(data.decode("utf-8-sig"))
     except ValueError as e:
         raise LegacyCellsError(f"{pin.rel}가 노트북 JSON이 아니다: {e}") from e
     cells = [{"index": i, "cell_type": c.get("cell_type", ""), "source": cell_source(c), "outputs": list(c.get("outputs") or [])}
              for i, c in enumerate(nb.get("cells", []))]
-    return Original(pin=pin, sha256=got, cells=cells)
+    _ORIGINAL_CACHE[key] = (got, cells)
+    return got, cells
+
+
+def load_original(root: Path, pin: OriginalPin, *, owner: Optional[str] = "gen2") -> Original:
+    """원본 노트북을 읽는다(읽기만). 해시가 ``pin.sha256``과 다르면, 또는 ``owner``가 주어졌는데 레지스트리의 동결 해시와 다르면 LegacyHashMismatch.
+
+    같은 파일(경로, 수정 시각, 크기)은 프로세스 안에서 한 번만 읽는다(``_ORIGINAL_CACHE``). 해시 확인은 캐시에서 꺼낼 때도 한다."""
+    got, cells = _read_original(Path(root) / pin.rel, pin)
+    if got != pin.sha256:
+        raise _pin_mismatch(pin, got)
+    if owner:
+        frozen = registry_pin(root, owner, pin.rel)
+        if frozen is None:
+            raise LegacyHashMismatch(f"{REGISTRY_REL}의 {owner} 동결 해시 목록에 {pin.rel}이 없어 확인하지 못했다.")
+        if frozen != pin.sha256:
+            raise LegacyHashMismatch(f"{pin.rel}: 모듈이 고정한 해시 {pin.sha256}이 레지스트리 동결 해시 {frozen}과 다르다.")
+    return Original(pin=pin, sha256=got, cells=[dict(c) for c in cells])
 
 
 def normalize_ranges(ranges: Sequence[Sequence[int]], n_cells: int) -> List[Tuple[int, int]]:
@@ -200,9 +234,17 @@ def legacy_tags(nb_key: str, index: int, *extra: str) -> List[str]:
     return [*extra, f"{TAG_SRC}{nb_key}:{index}"]
 
 
+def source_digest(source: str) -> str:
+    """셀 소스(UTF-8)의 sha256 앞 16자리. 원문 보존 마크다운 셀의 ``legacy_sha:<해시>`` 태그 값이고, 이름 린터가 같은 식으로 다시 계산해 본다."""
+    return hashlib.sha256(source.encode("utf-8")).hexdigest()[:16]
+
+
 def convert_markdown(cell: Dict[str, Any], nb_key: str) -> Dict[str, Any]:
-    return {"cell_type": "markdown", "id": f"nb{nb_key}-c{cell['index']:03d}", "source": demote_markdown(cell["source"], nb_key),
-            "tags": legacy_tags(nb_key, cell["index"], TAG_TEXT)}
+    """원본 마크다운 셀을 제목 수준만 내려 옮긴다. 태그: 원문 보존(``legacy_original_text``), 변환된 소스의 해시(``legacy_sha:``), 대응(``legacy_src:``).
+    이름 린터는 앞의 두 태그가 모두 있고 해시가 **현재** 셀 소스와 같을 때만 문장 규칙에서 제외한다(손으로 고친 셀과 태그만 붙인 셀은 제외되지 않는다)."""
+    source = demote_markdown(cell["source"], nb_key)
+    return {"cell_type": "markdown", "id": f"nb{nb_key}-c{cell['index']:03d}", "source": source,
+            "tags": legacy_tags(nb_key, cell["index"], TAG_TEXT, f"{TAG_SHA}{source_digest(source)}")}
 
 
 # ================================================================================================ 코드 변환
@@ -237,7 +279,7 @@ def lock_prologue(generation: int, revision: str) -> str:
         f"LEGACY_LOCK = LEGACY_LOCK and not globals().get(\"GEN{g}_UNLOCKED\", False)\n"
         "require_legacy_gate()                                              # 절 첫 셀이 건 실행 게이트가 없으면 원본 코드보다 먼저 멈춘다\n"
         f"if globals().get(\"RUN_GEN{g}_SECTION\", False):\n"
-        f"    require_legacy_unlock(\"{revision}\", LEGACY_LOCK, globals().get(\"LEGACY_CONFIRM\", \"\"))   # 잠금이 남았거나 문구가 틀리면 LegacyLocked\n"
+        f"    require_legacy_unlock(\"{revision}\", LEGACY_LOCK, globals().get(\"GEN{g}_CONFIRM\", \"\"), \"GEN{g}_CONFIRM\")   # 잠금이 남았거나 문구가 틀리면 LegacyLocked\n"
     )
 
 
@@ -562,10 +604,10 @@ def analyze_prerequisites(cells: Sequence[Dict[str, Any]], targets: Sequence[int
 
 
 # ================================================================================================ 저장된 출력 꺼내기
-DISPLAY_PRIORITY = ("image/png", "image/jpeg", "image/svg+xml", "text/html", "text/markdown", "text/latex", "application/json", "text/plain")
-MIME_EXT = {"image/png": "png", "image/jpeg": "jpg", "image/svg+xml": "svg", "text/html": "html", "text/markdown": "md",
+DISPLAY_PRIORITY = ("image/png", "image/jpeg", "image/gif", "image/svg+xml", "text/html", "text/markdown", "text/latex", "application/json", "text/plain")
+MIME_EXT = {"image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/svg+xml": "svg", "text/html": "html", "text/markdown": "md",
             "text/latex": "tex", "application/json": "json", "text/plain": "txt"}
-BINARY_MIMES = frozenset({"image/png", "image/jpeg"})
+BINARY_MIMES = frozenset({"image/png", "image/jpeg", "image/gif"})
 
 
 def _text_of(value: Any) -> str:
@@ -583,17 +625,21 @@ def _output_files(out: Dict[str, Any]) -> Tuple[bytes, str, Dict[str, Any]]:
         return (json.dumps(blob, ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode("utf-8"), "json", \
             {"kind": "error", "mime": "application/vnd.jupyter.error+json", "viewable": True}
     data = out.get("data") or {}
-    for mime in DISPLAY_PRIORITY:
-        if mime in data:
-            value = data[mime]
-            if mime in BINARY_MIMES:
-                raw = base64.b64decode(_text_of(value))
-            elif mime == "application/json":
-                raw = (json.dumps(value, ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode("utf-8")
-            else:
-                raw = _text_of(value).encode("utf-8")
-            return raw, MIME_EXT[mime], {"kind": kind, "mime": mime, "viewable": True, "also": sorted(m for m in data if m != mime)}
-    # 표시할 수 있는 표현이 없다(위젯 등): 원본 데이터를 json으로 보관하고 보기에서 "표시 형식 없음"으로 알린다
+    # ``text/plain``은 어떤 풍부한 표현에나 딸린 자리 표시 글자(``<IPython.core.display.Image object>``, ``IntSlider(value=1)``)다. 처리할 수 있는 풍부한 표현이
+    # 있으면 그것을 보관하고, 처리하지 못하는 표현(``application/vnd.*``, javascript 등)만 있는데 자리 표시 글자로 바꿔 보관하면 그림이나 위젯이 사라진 줄 모르게 된다
+    # (X10-10). 그 경우는 원본 데이터를 그대로 json으로 보관하고 보기에서 파일 이름과 MIME 이름을 적은 "표시 형식 없음"으로 알린다.
+    rich = [m for m in DISPLAY_PRIORITY if m != "text/plain" and m in data]
+    unhandled = sorted(m for m in data if m not in DISPLAY_PRIORITY)
+    pick = rich[0] if rich else ("text/plain" if "text/plain" in data and not unhandled else None)
+    if pick is not None:
+        value = data[pick]
+        if pick in BINARY_MIMES:
+            raw = base64.b64decode(_text_of(value))
+        elif pick == "application/json":
+            raw = (json.dumps(value, ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode("utf-8")
+        else:
+            raw = _text_of(value).encode("utf-8")
+        return raw, MIME_EXT[pick], {"kind": kind, "mime": pick, "viewable": True, "also": sorted(m for m in data if m != pick)}
     raw = (json.dumps(data, ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode("utf-8")
     return raw, "json", {"kind": kind or "unknown", "mime": ",".join(sorted(data)) or "unknown", "viewable": False}
 
@@ -618,23 +664,47 @@ def extract_outputs(source_path: Any, dest_dir: Any, *, expected_sha256: Optiona
     dest = Path(dest_dir)
     if dest.exists() and any(dest.iterdir()):
         raise FileExistsError(f"보관 폴더가 비어 있지 않다(덮어쓰지 않는다): {dest}")
-    dest.mkdir(parents=True, exist_ok=True)
-    index: Dict[str, Any] = {"schema": INDEX_SCHEMA, "source": src.name, "source_sha256": sha, "hash_scheme": HASH_SCHEME,
-                             "ranges": [list(r) for r in ranges] if ranges else None, "cells": {}, "cells_with_outputs": 0, "items": 0}
-    for i, c in enumerate(nb.get("cells", [])):
-        if c.get("cell_type") != "code" or not in_ranges(i, ranges):
-            continue
-        entries = []
-        for seq, out in enumerate(c.get("outputs") or [], 1):
-            raw, ext, meta = _output_files(out)
-            name = f"cell_{i:03d}_{seq}.{ext}"
-            (dest / name).write_bytes(raw)
-            entries.append({"file": name, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest(), **meta})
-        if entries:
-            index["cells"][str(i)] = entries
-            index["cells_with_outputs"] += 1
-            index["items"] += len(entries)
-    (dest / "index.json").write_bytes((json.dumps(index, ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode("utf-8"))
+    made_dirs: List[Path] = []                       # 이 호출이 새로 만든 폴더(위에서 아래로). 실패하면 이 호출이 만든 것만 지운다(X10-13)
+    probe = dest
+    while not probe.exists() and probe.parent != probe:
+        made_dirs.insert(0, probe)
+        probe = probe.parent
+    written: List[Path] = []
+    try:
+        dest.mkdir(parents=True, exist_ok=True)
+        index: Dict[str, Any] = {"schema": INDEX_SCHEMA, "source": src.name, "source_sha256": sha, "hash_scheme": HASH_SCHEME,
+                                 "ranges": [list(r) for r in ranges] if ranges else None, "cells": {}, "cells_with_outputs": 0, "items": 0}
+        for i, c in enumerate(nb.get("cells", [])):
+            if c.get("cell_type") != "code" or not in_ranges(i, ranges):
+                continue
+            entries = []
+            for seq, out in enumerate(c.get("outputs") or [], 1):
+                try:
+                    raw, ext, meta = _output_files(out)
+                except Exception as e:
+                    raise LegacyCellsError(f"{src.name}의 셀 {i} 출력 {seq}을 보관 형식으로 바꾸지 못했다: {type(e).__name__}: {e}") from e
+                name = f"cell_{i:03d}_{seq}.{ext}"
+                written.append(dest / name)
+                (dest / name).write_bytes(raw)
+                entries.append({"file": name, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest(), **meta})
+            if entries:
+                index["cells"][str(i)] = entries
+                index["cells_with_outputs"] += 1
+                index["items"] += len(entries)
+        written.append(dest / "index.json")
+        (dest / "index.json").write_bytes((json.dumps(index, ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode("utf-8"))
+    except BaseException:
+        for fp in written:
+            try:
+                fp.unlink()
+            except OSError:
+                pass
+        for d in reversed(made_dirs):
+            try:
+                d.rmdir()
+            except OSError:
+                break
+        raise
     return index
 
 
@@ -651,21 +721,38 @@ def read_stored_outputs(folder: Any) -> Dict[str, Any]:
     return {"root": root, "index": index}
 
 
+def stored_file_path(root: Any, name: Any) -> Path:
+    """색인 항목의 ``file``을 보관 폴더 안의 경로로 바꾼다. 구분자 없는 이름 하나여야 하고(절대 경로, ``..``, 하위 폴더 불가) ``resolve()``한 경로가
+    보관 폴더 아래여야 한다(링크가 밖을 가리켜도 거부). 어긋나면 LegacyCellsError(변조한 색인이 폴더 밖 파일을 읽게 하지 않는다, X10-06)."""
+    if not isinstance(name, str) or not name or name in (".", "..") or "\x00" in name or re.search(r"[\\/:]", name) or name != name.strip():
+        raise LegacyCellsError(f"색인의 파일 이름 {name!r}이 구분자 없는 이름 하나가 아니다(보관 폴더 밖을 가리킬 수 있어 읽지 않는다).")
+    base = Path(root).resolve()
+    target = (Path(root) / name).resolve()
+    if target.parent != base:
+        raise LegacyCellsError(f"색인의 파일 {name!r}이 보관 폴더 밖을 가리킨다(링크를 따라가면 {target}). 읽지 않는다.")
+    return target
+
+
 def verify_stored_outputs(folder: Any) -> List[str]:
-    """색인에 적힌 파일 크기와 해시가 실제 파일과 같은지 확인한다(문제 목록, 비어 있으면 일치)."""
+    """색인에 적힌 파일 크기와 해시가 실제 파일과 같은지 확인한다(문제 목록, 비어 있으면 일치). 폴더 밖을 가리키는 파일 이름은 읽지 않고 문제로 적는다."""
     stored = read_stored_outputs(folder)
     problems: List[str] = []
     listed = {"index.json"}
     for cell, entries in stored["index"]["cells"].items():
         for e in entries:
-            listed.add(e["file"])
-            fp = stored["root"] / e["file"]
+            name = e.get("file") if isinstance(e, dict) else None
+            try:
+                fp = stored_file_path(stored["root"], name)
+            except LegacyCellsError as err:
+                problems.append(f"셀 {cell}: {err}")
+                continue
+            listed.add(name)
             if not fp.is_file():
-                problems.append(f"셀 {cell}: {e['file']}이 없다")
+                problems.append(f"셀 {cell}: {name}이 없다")
                 continue
             raw = fp.read_bytes()
-            if len(raw) != e["bytes"] or hashlib.sha256(raw).hexdigest() != e["sha256"]:
-                problems.append(f"셀 {cell}: {e['file']}의 크기나 해시가 색인과 다르다")
+            if len(raw) != e.get("bytes") or hashlib.sha256(raw).hexdigest() != e.get("sha256"):
+                problems.append(f"셀 {cell}: {name}의 크기나 해시가 색인과 다르다")
     extra = sorted(p.name for p in stored["root"].iterdir() if p.name not in listed)
     problems += [f"색인에 없는 파일: {n}" for n in extra]
     return problems
@@ -673,11 +760,13 @@ def verify_stored_outputs(folder: Any) -> List[str]:
 
 # ================================================================================================ 저장된 출력 보기
 def render_item(root: Path, entry: Dict[str, Any]) -> Tuple[str, Any]:
-    """보관된 출력 한 항목을 (표시 종류, 내용)으로: ``image``(파일 경로), ``markdown``, ``html``, ``text``. 표시 형식이 없으면 ``text``로 알린다."""
-    fp = Path(root) / entry["file"]
+    """보관된 출력 한 항목을 (표시 종류, 내용)으로: ``image``(png, jpeg, gif 파일 경로), ``svg``, ``markdown``, ``html``, ``text``.
+    표시 형식이 없으면 보관 파일 이름과 MIME 이름을 적은 ``text`` 안내로 알린다(자리 표시 글자로 바꾸지 않는다). 색인의 파일 이름이 보관 폴더 밖을 가리키면
+    LegacyCellsError(``stored_file_path``)."""
+    fp = stored_file_path(root, entry.get("file"))
     mime = entry.get("mime", "")
     if not entry.get("viewable", True):
-        return "text", f"[표시 형식 없음: {mime}] 원본 데이터는 {entry['file']}에 있다."
+        return "text", f"[표시 형식 없음: {mime}] 원본 데이터는 {fp.name}에 있다."
     if mime in BINARY_MIMES:
         return "image", fp
     text = fp.read_text(encoding="utf-8")
@@ -687,15 +776,19 @@ def render_item(root: Path, entry: Dict[str, Any]) -> Tuple[str, Any]:
         return "text", f"[저장된 오류 출력] {blob.get('ename', '')}: {blob.get('evalue', '')}\n{tb}".rstrip()
     if mime == "text/markdown":
         return "markdown", text
-    if mime in ("text/html", "image/svg+xml"):
+    if mime == "image/svg+xml":
+        return "svg", text
+    if mime == "text/html":
         return "html", text
     return "text", text
 
 
 def _emit_default(kind: str, payload: Any) -> None:
-    from IPython.display import HTML, Image, Markdown, display
+    from IPython.display import HTML, SVG, Image, Markdown, display
     if kind == "image":
-        display(Image(filename=str(payload)))
+        display(Image(filename=str(payload)))               # png, jpeg, gif(움직이는 그림도 그대로 재생된다)
+    elif kind == "svg":
+        display(SVG(data=payload))
     elif kind == "markdown":
         display(Markdown(payload))
     elif kind == "html":
@@ -714,11 +807,25 @@ def part_items(index: Dict[str, Any], first: int, last: int) -> List[Tuple[int, 
 
 
 def show_stored_outputs(stored: Dict[str, Any], *, parts: Sequence[Tuple[str, int, int]], part: int = 1, max_items: int = 20,
-                        emit: Optional[Callable[[str, Any], None]] = None) -> List[str]:
+                        emit: Optional[Callable[[str, Any], None]] = None, expected_sha256: Optional[str] = None) -> List[str]:
     """보관된 출력을 소절 단위로 보인다. ``parts``는 (소절 이름, 처음 셀, 끝 셀), ``part``는 1부터 센 소절 번호(0이면 목록만),
-    ``max_items``는 한 번에 보일 출력 수 상한. 돌려주는 값은 보인 항목의 파일 이름 목록이다(시험용)."""
+    ``max_items``는 한 번에 보일 출력 수 상한(1 이상. 더 작은 값은 1로 본다). 돌려주는 값은 보인 항목의 파일 이름 목록이다(시험용).
+
+    ``expected_sha256``을 주면 색인의 ``source_sha256``(보관본을 꺼낸 원본의 해시)이 같을 때만 보인다. 다르면 안내만 하고 아무것도 보이지 않는다
+    (다른 판의 원본에서 꺼낸 폴더를 이 절의 결과로 착각하지 않게 한다, X10-14)."""
     emit = emit or _emit_default
     index, root = stored["index"], stored["root"]
+    if expected_sha256 is not None and index.get("source_sha256") != expected_sha256:
+        emit("markdown", f"보관 폴더의 원본 해시({str(index.get('source_sha256'))[:16]}...)가 이 절이 고정한 원본의 해시({expected_sha256[:16]}...)와 달라 보이지 않는다. "
+                         "보관 폴더를 지우고 SAVE 스위치로 이 절의 원본에서 다시 꺼낸다.")
+        return []
+    try:
+        max_items = int(max_items)
+    except (TypeError, ValueError):
+        max_items = 20
+    if max_items < 1:
+        emit("markdown", f"VIEW_MAX_ITEMS는 1 이상이어야 해서 1로 본다(지금 {max_items}).")
+        max_items = 1
     lines = ["| 번호 | 소절 | 원본 셀 | 보관된 출력 |", "| ---: | :--- | :--- | ---: |"]
     for n, (title, a, b) in enumerate(parts, 1):
         lines.append(f"| {n} | {title} | {a}~{b} | {len(part_items(index, a, b))} |")
@@ -737,7 +844,11 @@ def show_stored_outputs(stored: Dict[str, Any], *, parts: Sequence[Tuple[str, in
     shown: List[str] = []
     for cell, n, entry in rows[:max_items]:
         emit("markdown", f"원본 셀 {cell}의 출력 {n}/{len(index['cells'][str(cell)])}")
-        kind, payload = render_item(root, entry)
+        try:
+            kind, payload = render_item(root, entry)
+        except LegacyCellsError as err:                      # 변조된 색인 항목은 읽지 않고 알린다. 나머지 항목은 계속 보인다
+            emit("text", f"[읽지 않음] {err}")
+            continue
         emit(kind, payload)
         shown.append(entry["file"])
     if len(rows) > max_items:
@@ -775,8 +886,8 @@ class Assembled:
 
 
 def results_folder(role: str) -> str:
-    """역할의 결과 폴더 이름(``outputs/gen<N>/<여기>/``). 대부분 역할 이름이고 ``aux``만 ``auxiliary``다."""
-    return RESULT_FOLDER_ALIASES.get(role, role)
+    """역할의 결과 폴더 이름(``outputs/gen<N>/<여기>/``). 대부분 역할 이름이고 ``aux``만 ``auxiliary``다(``lib_results.role_dir_name``과 같은 값)."""
+    return results.role_dir_name(role)
 
 
 def legacy_results_rel(generation: int, role: str, pin: OriginalPin) -> str:
@@ -802,7 +913,8 @@ def part_viewer_parts(original: Original, ranges: Sequence[Tuple[int, int]]) -> 
                 elif not fenced:
                     m = re.match(r"^##[ \t]+(.*?)[ \t]*$", line)
                     if m:
-                        heads.append((c["index"], m.group(1)))
+                        # 소절 이름은 우리가 쓰는 글(보기 셀의 소절 표)이라 원문 제목의 줄표(U+2014)는 쌍점으로 바꾼다. 원문 마크다운 셀은 바꾸지 않는다.
+                        heads.append((c["index"], EM_DASH_RE.sub(": ", m.group(1))))
                         break
     out: List[Tuple[str, int, int]] = []
     flat = indexes_in(ranges)
@@ -820,19 +932,19 @@ def control_cell_source(generation: int, revision: str) -> str:
     phrase = guard.confirm_phrase(revision)
     return (
         head_comments(f"Generation {g} 절의 스위치와 잠금 변수를 정하고 원본 코드 셀의 실행 게이트를 건다(기본은 모두 꺼짐이라 아래 원본 셀은 아무 일도 하지 않는다).",
-                      f"RUN_GEN{g}_SECTION, GEN{g}_UNLOCKED, LEGACY_CONFIRM, SAVE_GEN{g}_OUTPUTS, GEN{g}_RESULTS_BASE", "1초 미만")
+                      f"RUN_GEN{g}_SECTION, GEN{g}_UNLOCKED, GEN{g}_CONFIRM, SAVE_GEN{g}_OUTPUTS, GEN{g}_RESULTS_BASE", "1초 미만")
         + "from scripts.governance.lib_notebook_guard import install_legacy_gate, require_legacy_unlock\n"
         "\n"
         f"RUN_GEN{g}_SECTION = False          # True로 바꾸면 이 절의 원본 코드 셀이 실행된다(아래 잠금 해제와 확인 문구도 필요하다)\n"
         f"GEN{g}_UNLOCKED = False             # 동결 세대 잠금 해제. 실행하려면 True로 바꾼다\n"
-        f"LEGACY_CONFIRM = \"\"               # 실행하려면 \"{phrase}\"을 그대로 적는다\n"
+        f"GEN{g}_CONFIRM = \"\"                 # 실행하려면 \"{phrase}\"을 그대로 적는다\n"
         f"SAVE_GEN{g}_OUTPUTS = False         # True로 바꾸면 보관된 출력이 없을 때만 원본 노트북에서 꺼내 outputs/gen{g}/에 저장한다\n"
         f"GEN{g}_RESULTS_BASE = None          # 보관 출력을 다른 폴더에서 찾으려면 폴더를 적는다(None이면 프로젝트 루트 기준 outputs/gen{g}/)\n"
         "\n"
         "LEGACY_LOCK = True                  # 동결 세대 잠금의 코드 기본값. 실제로는 아래에서 GEN" f"{g}_UNLOCKED가 푼다\n"
         "install_legacy_gate()               # 스위치가 꺼진 동안 원본 코드 셀의 원본 부분을 실행하지 않게 하는 실행 게이트\n"
         f"if RUN_GEN{g}_SECTION:\n"
-        f"    require_legacy_unlock(\"{revision}\", LEGACY_LOCK and not GEN{g}_UNLOCKED, LEGACY_CONFIRM)   # 잠금이 남았거나 문구가 틀리면 LegacyLocked\n"
+        f"    require_legacy_unlock(\"{revision}\", LEGACY_LOCK and not GEN{g}_UNLOCKED, GEN{g}_CONFIRM, \"GEN{g}_CONFIRM\")   # 잠금이 남았거나 문구가 틀리면 LegacyLocked\n"
         "    print(\"켜짐: 이 절의 원본 코드 셀이 실행된다. 학습, 평가, 캠페인 셀은 원본 코드가 하던 일을 그대로 한다.\")\n"
         "else:\n"
         "    print(\"꺼짐: 이 절의 원본 코드 셀은 아무 일도 하지 않는다. 저장된 결과는 이 절 끝의 '저장된 결과 보기' 셀에서 본다.\")\n"
@@ -847,31 +959,37 @@ def viewer_cell_source(spec: SectionSpec, pin: OriginalPin, ranges: Sequence[Tup
         head_comments(f"저장된 결과 보기. {rel}에 보관된 원본 노트북 {pin.key}(셀 {_fmt_ranges(ranges)})의 저장된 출력(그림, 표, 글)을 소절별로 보인다(계산하지 않음).",
                       f"VIEW_PART(보일 소절 번호, 0이면 목록만), VIEW_MAX_ITEMS(한 번에 보일 출력 수). 보관된 출력이 없을 때 꺼내 저장하려면 절 첫 셀에서 SAVE_GEN{g}_OUTPUTS를 켠다",
                       "1~3초(파일 읽기만, 처음 꺼내 저장하면 수 초)")
-        + "from pathlib import Path\n"
+        + "from pathlib import Path as _view_Path\n"
         "\n"
-        "from IPython.display import Markdown, display\n"
+        "from IPython.display import Markdown as _view_Markdown, display as _view_display\n"
         "\n"
-        "from scripts.governance import lib_legacy_cells as llc\n"
-        "from scripts.governance.lib_results import access_result\n"
+        "from scripts.governance import lib_legacy_cells as _view_llc\n"
+        "from scripts.governance.lib_results import access_result as _view_access_result\n"
         "\n"
         "VIEW_PART = 1                     # 아래 소절 목록의 번호(0이면 목록만)\n"
-        "VIEW_MAX_ITEMS = 20               # 한 번에 보일 출력 수 상한\n"
+        "VIEW_MAX_ITEMS = 20               # 한 번에 보일 출력 수 상한(1 이상)\n"
         f"VIEW_REL = \"{rel}\"\n"
         f"VIEW_SOURCE = \"{pin.rel}\"\n"
         f"VIEW_SOURCE_SHA256 = \"{pin.sha256}\"\n"
         f"VIEW_CELLS = {[tuple(r) for r in ranges]!r}\n"
         "VIEW_PARTS = [\n" + plist + "]\n"
         "\n"
-        f"VIEW_BASE = Path(globals().get(\"GEN{g}_RESULTS_BASE\") or ROOT)\n"
-        "stored, state = access_result(\n"
-        f"    VIEW_BASE, VIEW_REL, run=bool(globals().get(\"SAVE_GEN{g}_OUTPUTS\", False)),\n"
-        "    produce=lambda dest: llc.extract_outputs(ROOT / VIEW_SOURCE, dest, expected_sha256=VIEW_SOURCE_SHA256, cells=VIEW_CELLS),\n"
-        "    read=llc.read_stored_outputs, label=\"보관된 원본 출력\")\n"
-        "if stored is None:\n"
-        f"    display(Markdown(state.message + \" 절 첫 셀에서 SAVE_GEN{g}_OUTPUTS = True로 바꾸고 이 셀을 다시 실행하면 원본 노트북(해시 확인 뒤)에서 꺼내 저장한다.\"))\n"
+        "# 세대 절은 한 커널의 이름 공간을 공유한다. 원본 코드가 쓸 만한 이름(state, stored, Path, display 등)을 덮어쓰지 않도록 임시 이름은 모두 _view_로 시작한다.\n"
+        f"_view_base = _view_Path(globals().get(\"GEN{g}_RESULTS_BASE\") or ROOT)\n"
+        "_view_stored, _view_state = _view_access_result(\n"
+        f"    _view_base, VIEW_REL, run=bool(globals().get(\"SAVE_GEN{g}_OUTPUTS\", False)),\n"
+        "    produce=lambda dest: _view_llc.extract_outputs(ROOT / VIEW_SOURCE, dest, expected_sha256=VIEW_SOURCE_SHA256, cells=VIEW_CELLS),\n"
+        "    read=_view_llc.read_stored_outputs, label=\"보관된 원본 출력\")\n"
+        "if _view_stored is None:\n"
+        f"    _view_display(_view_Markdown(_view_state.message + \" 절 첫 셀에서 SAVE_GEN{g}_OUTPUTS = True로 바꾸고 이 셀을 다시 실행하면 원본 노트북(해시 확인 뒤)에서 꺼내 저장한다.\"))\n"
         "else:\n"
-        "    llc.show_stored_outputs(stored, parts=VIEW_PARTS, part=VIEW_PART, max_items=VIEW_MAX_ITEMS)\n"
+        "    _view_llc.show_stored_outputs(_view_stored, parts=VIEW_PARTS, part=VIEW_PART, max_items=VIEW_MAX_ITEMS, expected_sha256=VIEW_SOURCE_SHA256)\n"
     )
+
+
+def josa_eun(number: int) -> str:
+    """숫자 뒤의 주제 조사: 일, 삼, 육, 칠, 팔, 십(받침 있음)은 ``은``, 이, 사, 오, 구는 ``는``(숫자 읽는 소리의 끝 글자 기준, 끝자리 수만 본다)."""
+    return "은" if int(number) % 10 in (0, 1, 3, 6, 7, 8) else "는"
 
 
 def section_intro_text(spec: SectionSpec, originals: Dict[str, Original]) -> str:
@@ -899,17 +1017,17 @@ def section_intro_text(spec: SectionSpec, originals: Dict[str, Original]) -> str
 
 ### 동결 세대 잠금
 
-Generation {g}는 동결 세대다. 이 절의 원본 코드 셀은 **기본으로 아무 일도 하지 않는다**(오류도 아니다). 아래 절 제어 셀의 변수로 켠다.
+Generation {g}{josa_eun(g)} 동결 세대다. 이 절의 원본 코드 셀은 **기본으로 아무 일도 하지 않는다**(오류도 아니다). 아래 절 제어 셀의 변수로 켠다.
 
 | 변수 | 기본값 | 뜻 |
 | :--- | :--- | :--- |
 | `RUN_GEN{g}_SECTION` | `False` | 켜면 원본 코드 셀이 실행된다. 꺼져 있는 동안 원본 코드 부분은 실행 게이트가 실행하지 않는다 |
 | `GEN{g}_UNLOCKED` | `False` | 동결 세대 잠금 해제 |
-| `LEGACY_CONFIRM` | `""` | 확인 문구. `"{phrase}"`을 그대로 적어야 한다 |
+| `GEN{g}_CONFIRM` | `""` | 확인 문구. `"{phrase}"`을 그대로 적어야 한다 |
 | `SAVE_GEN{g}_OUTPUTS` | `False` | 켜면 보관된 출력이 없을 때만 원본에서 꺼내 `outputs/gen{g}/`에 저장한다 |
 | `GEN{g}_RESULTS_BASE` | `None` | 보관 출력을 찾는 폴더의 뿌리(기본은 프로젝트 루트) |
 
-원본 코드를 실제로 다시 실행하려면 `RUN_GEN{g}_SECTION = True`, `GEN{g}_UNLOCKED = True`, `LEGACY_CONFIRM = "{phrase}"`로 바꾸고 제어 셀을 실행한 뒤 원하는
+원본 코드를 실제로 다시 실행하려면 `RUN_GEN{g}_SECTION = True`, `GEN{g}_UNLOCKED = True`, `GEN{g}_CONFIRM = "{phrase}"`로 바꾸고 제어 셀을 실행한 뒤 원하는
 셀만 실행한다. 잠금이 남았거나 문구가 틀리면 `LegacyLocked`로 멈춘다. 원본 코드 안의 변수 값은 원본 그대로이다. 원본이 꺼 둔 스위치는 꺼진 채, 켜 둔 값은 켜진 채로
 실행되므로 학습, 평가, 캠페인을 시작하는 셀은 원본 코드의 자체 스위치를 확인한 뒤 실행한다(각 소절 설명에 알려진 예를 적었다).
 
@@ -920,6 +1038,21 @@ Generation {g}는 동결 세대다. 이 절의 원본 코드 셀은 **기본으�
 """
 
 
+def later_redefined_note(prereq: "PrereqReport", nb_key: str) -> str:
+    """전제 셀 분석이 가장 이른 정의를 골라 가져오지 않은 나중 재정의를 노트북 안에 알리는 문단(없으면 빈 글). 이름마다 가져온 셀과 다시 정의하는 원본 셀
+    번호를 적는다. 가져온 값이 원본을 위에서 아래로 실행했을 때의 값과 다를 수 있다(X10-08)."""
+    if not prereq.later_redefined:
+        return ""
+    picked = {n: i for i, names in prereq.reasons.items() for n in names}
+    rows = []
+    for name in sorted(prereq.later_redefined):
+        later = ", ".join(str(c) for c in prereq.later_redefined[name])
+        rows.append(f"`{name}`(셀 {picked.get(name, '?')}에서 가져옴, 원본 셀 {later}이 다시 정의한다)")
+    return (f"**나중 재정의.** 원본 노트북 {nb_key}에서 아래 이름은 위 전제 셀 뒤에서 다시 정의된다. 이 조립은 가장 이른 정의 셀만 가져오므로 이 이름의 값이 "
+            f"원본을 위에서 아래로 실행했을 때의 값과 다를 수 있다. 값이 중요한 실행 전에는 다시 정의하는 원본 셀의 값을 확인한다(그 셀은 다른 역할 노트북에 있을 수 있다): "
+            f"{', '.join(rows)}.")
+
+
 def assemble_section(spec: SectionSpec) -> Assembled:
     """절 하나의 셀 목록(조립기가 받는 ``cells()`` 형식)과 보고 자료(대응표, 전제 셀, 셀 수)."""
     if not spec.owner:
@@ -928,7 +1061,7 @@ def assemble_section(spec: SectionSpec) -> Assembled:
     cells: List[Dict[str, Any]] = [
         {"cell_type": "markdown", "id": "intro", "source": section_intro_text(spec, originals), "tags": []},
         {"cell_type": "markdown", "id": "control-md",
-         "source": f"### 절 제어 셀\n\n아래 셀이 `RUN_GEN{spec.generation}_SECTION`, `GEN{spec.generation}_UNLOCKED`, `LEGACY_CONFIRM`, `SAVE_GEN{spec.generation}_OUTPUTS`를 정하고 "
+         "source": f"### 절 제어 셀\n\n아래 셀이 `RUN_GEN{spec.generation}_SECTION`, `GEN{spec.generation}_UNLOCKED`, `GEN{spec.generation}_CONFIRM`, `SAVE_GEN{spec.generation}_OUTPUTS`를 정하고 "
                    "원본 코드 셀의 실행 게이트를 건다. 이 절의 다른 코드 셀보다 먼저 실행한다(위에서 아래로 차례로 실행하면 된다).", "tags": []},
         {"cell_type": "code", "id": "control", "source": control_cell_source(spec.generation, spec.revision), "tags": [LIGHT]},
         {"cell_type": "markdown", "id": "control-read",
@@ -949,9 +1082,12 @@ def assemble_section(spec: SectionSpec) -> Assembled:
                       "source": f"### 원본 노트북 {p.key}의 셀 {_fmt_ranges(ranges)}: {p.title}\n\n{p.intro}", "tags": []})
         if prereq.cells:
             listing = ", ".join(f"{i}(" + ", ".join(f"`{n}`" for n in prereq.reasons[i][:6]) + (" 등" if len(prereq.reasons[i]) > 6 else "") + ")" for i in prereq.cells)
-            cells.append({"cell_type": "markdown", "id": f"pre-md-{slug}",
-                          "source": f"**전제 셀.** 아래 코드 셀 {len(prereq.cells)}개는 원본 노트북 {p.key}의 앞쪽 셀을 그대로 옮긴 것이다. 이 소절의 원본 셀이 쓰는 이름을 정의하므로 "
-                                    f"먼저 실행해야 한다(원본 셀 번호와 정의하는 이름: {listing}).", "tags": []})
+            note = (f"**전제 셀.** 아래 코드 셀 {len(prereq.cells)}개는 원본 노트북 {p.key}의 앞쪽 셀을 그대로 옮긴 것이다. 이 소절의 원본 셀이 쓰는 이름을 정의하므로 "
+                    f"먼저 실행해야 한다(원본 셀 번호와 정의하는 이름: {listing}).")
+            late = later_redefined_note(prereq, p.key)
+            if late:
+                note += "\n\n" + late
+            cells.append({"cell_type": "markdown", "id": f"pre-md-{slug}", "source": note, "tags": []})
             for i in prereq.cells:
                 cc = convert_code(orig.cells[i], p.key, spec.generation, spec.revision, prerequisite=True)
                 report["counts"]["prerequisite"] += 1

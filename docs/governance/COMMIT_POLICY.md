@@ -61,7 +61,7 @@ Generation 3 keeps its current path names until revision Gen.3.1.
 1. 작업 단위마다: 작업자 완료 보고와 의장 검증이 끝난 직후.
 2. 세션 종료 전.
 3. 구조 변경 직전: 이름 변경(Gen.3.1), 훅 활성화, 개정 시작, 대량 이동. 이때는 로컬 백업 브랜치 `backup/<YYYYMMDD>-<주제>`도 만든다.
-4. 감사 PASS 직후: 태그 `gen-N.R`(개정 완료) 또는 `gen-N.R-audit-<id>`(중간 감사).
+4. 감사 PASS 직후: 태그 `Gen.N.R`(개정 완료) 또는 `Gen.N.R-audit-<id>`(중간 감사).
 
 미커밋 경고: `python scripts/governance/checkpoint_status.py`(읽기 전용). 미커밋 변경이 기본 4시간 또는 30개 파일을 넘거나 여러 소유
 묶음에 걸치면 경고한다(`--hours`, `--files`, `--strict`). 2026-11-19 현재 결과: 미커밋 38개(거버넌스 산출물 포함), 경고 2건(파일 수, 여러 묶음).

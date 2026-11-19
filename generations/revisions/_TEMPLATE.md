@@ -40,6 +40,6 @@ files:
 ## 마무리
 
 - 커밋 트레일러: `Gen: N`, `Revision: Gen.N.R`
-- 태그(감사 PASS 뒤): `gen-N.R`
+- 태그(감사 PASS 뒤): `Gen.N.R`
 - 레지스트리 갱신: `revision`을 Gen.N.R로, 동결 세대면 `freeze_manifest.py --owner genN --write`로 해시 목록 재작성
 - `docs/governance/VERSIONS.md`에 행 추가(append)

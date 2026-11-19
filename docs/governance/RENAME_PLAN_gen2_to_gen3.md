@@ -73,7 +73,7 @@ sim2d_gen2/__init__.py       호환 안내: 경고를 한 번 내고 sim2d_gen3�
    `naming.json` 전환 예외에서 `scripts/gen2/**`, `tests/gen2/**` 제거.
 8. 시험: `tests/gen3/` 전체(이 개정은 Generation 3 시험만 돌린다), 거버넌스 시험, 검사기 `--staged`.
 9. 문서: 새 문서만 새 이름. 기존 문서(감사·노트)는 고치지 않고 `GLOSSARY.md`의 별칭으로 대응.
-10. `VERSIONS.md` 행 추가, 감사 PASS 뒤 태그 `gen-3.1`.
+10. `VERSIONS.md` 행 추가, 감사 PASS 뒤 태그 `Gen.3.1`.
 
 ## 7. 위험과 되돌리는 법
 

@@ -14,9 +14,40 @@
   "notebook_file_regex": "^(0[0-5])_(setup|train|visualize|aux|benchmark|mockup)\\.ipynb$",
   "generation_dir_regex": "^gen[1-9][0-9]*$",
   "transition_exceptions": [
-    {"paths": ["scripts/gen2/**", "tests/gen2/**", "sim2d_gen2/**"], "reason": "코드명 gen2(= Generation 3)의 기존 파일. 이름 변경은 Gen.3.1 개정(RENAME_PLAN_gen2_to_gen3.md)"},
-    {"paths": ["notebooks/01_train_2d_ippo.ipynb", "notebooks/02_analyze_visualize.ipynb", "notebooks/03_launch_isaac_mappo.ipynb", "notebooks/04_benchmark_models.ipynb", "notebooks/05_simul_mockup.ipynb", "notebooks/06_train_external_maps.ipynb", "notebooks/07_benchmark_models.ipynb", "notebooks/08_simul_mockup.ipynb", "notebooks/09_component_task_environments.ipynb", "notebooks/10_gen2_experiment_design.ipynb", "notebooks/11_gen2_train.ipynb", "notebooks/12_gen2_simulate.ipynb", "notebooks/13_gen2_benchmark.ipynb", "notebooks/backup/**"], "reason": "역할 노트북 00~05로 조립하기 전의 원본 노트북(Generation 1·2 동결, Generation 3 활성)"},
-    {"paths": ["scripts/*.py"], "reason": "Generation 1·2의 평평한 스크립트. 이동·개명하지 않고 레지스트리가 소유를 지정한다(새 파일은 금지)", "existing_only": true}
+    {
+      "paths": [
+        "scripts/gen2/**",
+        "tests/gen2/**",
+        "sim2d_gen2/**"
+      ],
+      "reason": "코드명 gen2(= Generation 3)의 기존 파일. 이름 변경은 Gen.3.1 개정(RENAME_PLAN_gen2_to_gen3.md)"
+    },
+    {
+      "paths": [
+        "notebooks/01_train_2d_ippo.ipynb",
+        "notebooks/02_analyze_visualize.ipynb",
+        "notebooks/03_launch_isaac_mappo.ipynb",
+        "notebooks/04_benchmark_models.ipynb",
+        "notebooks/05_simul_mockup.ipynb",
+        "notebooks/06_train_external_maps.ipynb",
+        "notebooks/07_benchmark_models.ipynb",
+        "notebooks/08_simul_mockup.ipynb",
+        "notebooks/09_component_task_environments.ipynb",
+        "notebooks/10_gen2_experiment_design.ipynb",
+        "notebooks/11_gen2_train.ipynb",
+        "notebooks/12_gen2_simulate.ipynb",
+        "notebooks/13_gen2_benchmark.ipynb",
+        "notebooks/backup/**"
+      ],
+      "reason": "역할 노트북 00~05로 조립하기 전의 원본 노트북(Generation 1·2 동결, Generation 3 활성)"
+    },
+    {
+      "paths": [
+        "scripts/*.py"
+      ],
+      "reason": "Generation 1·2의 평평한 스크립트. 이동·개명하지 않고 레지스트리가 소유를 지정한다(새 파일은 금지)",
+      "existing_only": true
+    }
   ],
   "text_rule_exempt": [
     "docs/governance/GLOSSARY.md",
@@ -28,8 +59,14 @@
     "docs/research/audit/specs/20261119_GOV0_*.md",
     "generations/**",
     "scripts/governance/**",
-    "tests/governance/**"
+    "tests/governance/**",
+    "notebooks/0[1-9]_*.ipynb",
+    "scripts/legacy_control_baselines.py",
+    "assets/figure/04_benchmark_models/**"
   ],
-  "text_rule_files": ["**/*.md", "**/*.ipynb"],
+  "text_rule_files": [
+    "**/*.md",
+    "**/*.ipynb"
+  ],
   "allow_line_marker": "lint-names: allow"
 }

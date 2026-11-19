@@ -1,0 +1,127 @@
+# 노트북 표준(역할 노트북 00~05)
+
+작성 2026-11-19, 작업 GOV0. 노트북 10~13이 이미 쓰는 규칙(머리 주석 3줄, "결과를 읽는 법", 스위치 기본 False, 출력 비움,
+커널 `env_2dsimul`)을 표준으로 올리고, 세대 절·동결 세대 잠금·저장된 결과 보기를 더했다. 린터: `scripts/governance/lint_notebooks.py`
+(규칙 번호 N1~N10). 린터는 보고만 하고 노트북을 고치지 않는다.
+
+## 1. 파일과 구성(N1)
+
+- 파일 이름 `NN_<역할>.ipynb`: `00_setup`, `01_train`, `02_visualize`, `03_aux`, `04_benchmark`, `05_mockup`.
+- 한 역할 노트북 안에 세대별 절이 모듈로 조립된다. 예: `00_setup` = Generation 1 절(옛 01 앞부분) + Generation 2 절(옛 06 앞부분)
+  + Generation 3 절(옛 10). 각 세대 절의 셀은 `scripts/gen<N>/cells_<역할>.py`가 내고, 조립기 `scripts/assembly/`가 합친다.
+- 역할 노트북은 조립 산출물이다. 손으로 고치지 않고 `cells_<역할>.py`를 고친 뒤 다시 조립한다.
+
+## 2. 헤더 셀(N2)
+
+첫 셀은 마크다운이고 `# ` 제목으로 시작하며 아래 필드를 표로 둔다.
+
+| 필드 | 쓰는 법 |
+| :--- | :--- |
+| 제목 | `# 01. 학습` |
+| 역할 슬롯 | `01 train` |
+| 포함 세대 | `Generation 1 (Gen.1.0), Generation 2 (Gen.2.0), Generation 3 (Gen.3.0)` |
+| 입력 | 이 노트북이 읽는 파일·폴더(환경변수 이름 포함, 절대 경로 금지) |
+| 출력 | 쓰는 위치(`outputs/<세대>/<역할>/<run>/`) |
+| 선행 노트북 | `00_setup` 등 |
+| 소요 시간 | 스위치를 모두 끈 상태와 켠 상태 |
+
+## 3. 절 번호(N3)
+
+- 공통 절: `## <번호>. <제목>`(예: `## 0. 개요와 실행 안내`).
+- 세대 절: `## Generation N (Gen.N.R): <제목>`. 세대 절 안의 소절은 `###`.
+- 세대 절 순서는 Generation 3, 2, 1(활성 세대가 위)로 한다(결정 필요 G-3, 기본 제안).
+
+## 4. 코드 셀 머리 주석 3줄(N4)
+
+```python
+# 이 셀이 하는 일: <한 문장>
+# 바꿔도 되는 값: <변수 이름 또는 '없음'>
+# 실행 시간 대략: <스위치 꺼짐/켜짐>
+```
+
+## 5. 절 끝 "결과를 읽는 법"(N5)과 스위치(N6)
+
+- 코드 셀이 있는 절은 마지막에 `**결과를 읽는 법.**`으로 시작하는 마크다운을 둔다.
+- 실행 스위치 접두사: `RUN_`(계산 실행), `START_`(독립 프로세스 시작), `WATCH_`(감시), `SAVE_`(파일 쓰기). 값은 `True`/`False`만,
+  **기본값은 False**다. 접두사를 참·거짓이 아닌 변수(`RUN_DIR` 등)에 쓰지 않는다(경고).
+
+## 6. 동결 세대 잠금(N7)
+
+동결 세대(Generation 1·2) 절의 실행 셀은 스위치와 별도로 잠금 변수와 확인 문구를 가진다. 잠금이 풀려 있고 확인 문구가 정확히
+`"<개정> 실행 확인"`일 때만 실행된다. 표준 코드 조각:
+
+```python
+# 이 셀이 하는 일: Generation 1 원본 학습을 다시 실행한다(동결 세대, 기본은 저장된 결과만 본다).
+# 바꿔도 되는 값: RUN_GEN1_TRAIN, LEGACY_LOCK, LEGACY_CONFIRM
+# 실행 시간 대략: 꺼짐 0초, 켜면 수 시간
+from scripts.governance.lib_notebook_guard import require_legacy_unlock
+
+RUN_GEN1_TRAIN = False
+LEGACY_LOCK = True                 # 동결 세대 잠금. 다시 실행하려면 False로 바꾼다
+LEGACY_CONFIRM = ""                # 다시 실행하려면 "Gen.1.0 실행 확인"을 그대로 적는다
+
+if RUN_GEN1_TRAIN:
+    require_legacy_unlock("Gen.1.0", LEGACY_LOCK, LEGACY_CONFIRM)   # 잠금이 남아 있거나 문구가 틀리면 LegacyLocked
+    ...                            # 원본 실행 코드(동결 세대 소유 모듈만 호출)
+else:
+    print("꺼짐: 저장된 결과는 '저장된 결과 보기' 셀에서 본다.")
+```
+
+`require_legacy_unlock`은 `scripts/governance/lib_notebook_guard.py`에 있다(세대 코드가 임포트해도 되는 거버넌스 모듈).
+확인 문구에 개정 표기가 들어가므로 다른 세대·개정의 문구를 복사하면 거부된다. 린터는 동결 세대 절에서 `RUN_`/`START_` 스위치가 있는
+셀에 `LEGACY_LOCK = True`와 `require_legacy_unlock(` 호출이 있는지, `LEGACY_LOCK = False`가 저장되지 않았는지 본다.
+
+## 7. 커널(N8)과 출력 비움(N9)
+
+- 커널 이름 `env_2dsimul`(표시 이름 `MA-SLAM 2D (env_2dsimul)`).
+- 저장된 노트북의 코드 셀은 `outputs: []`, `execution_count: null`. 결과는 노트북에 넣지 않고 외부에 보관한다. 고정 시점의 화면은
+  `reports/`에 HTML 스냅샷으로 남긴다(사용자 결정 2(b)).
+
+## 8. "저장된 결과 보기" 셀(N10)
+
+각 세대 절에 하나 이상 둔다(세대 절이 없는 노트북은 하나 이상). 결과 인덱스(`outputs/<세대>/index.json`, `RESULTS_SCHEMA.md`)를 읽어
+표·그림을 보이고, 없으면 안내만 한다. 계산하지 않으므로 스위치가 필요 없다.
+
+```python
+# 이 셀이 하는 일: 저장된 결과 보기. Generation 3 결과 인덱스를 읽어 표로 보인다(계산하지 않음).
+# 바꿔도 되는 값: VIEW_ROLE(역할 필터), VIEW_METRICS(보일 지표)
+# 실행 시간 대략: 1초
+from IPython.display import Markdown, display
+from scripts.governance.lib_results import index_rows, load_index
+
+VIEW_ROLE = "benchmark"
+VIEW_METRICS = ["d95_mean", "success_rate", "censor_rate", "horizon"]
+INDEX = load_index(ROOT / "outputs" / "gen3" / "index.json")     # ROOT는 1절 실행 환경 셀이 정한다
+if INDEX is None:
+    display(Markdown("저장된 결과가 없다. 실행 뒤 `python scripts/governance/results_index.py build --gen gen3 --write`로 인덱스를 만든다."))
+else:
+    rows = index_rows(INDEX, VIEW_ROLE, VIEW_METRICS)
+    head = list(rows[0]) if rows else ["run"]
+    lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    lines += ["| " + " | ".join("" if r[k] is None else str(r[k]) for k in head) + " |" for r in rows]
+    display(Markdown("\n".join(lines) if rows else "조건에 맞는 실행이 없다."))
+```
+
+## 9. 현재 노트북 01~13 점검 결과(2026-11-19, 보고만)
+
+`python scripts/governance/lint_notebooks.py`(작업 트리). 노트북 01~13 모두 기존 이름이라 N1은 전환 예외 경고다.
+
+| 노트북 | 오류 규칙(건수) |
+| :--- | :--- |
+| 01 | N2 1, N3 3, N4 21, N5 16, N8 1, N9 28, N10 1 |
+| 02 | N2 1, N4 26, N5 7, N6 3(경고), N8 1, N9 44, N10 1 |
+| 03 | N2 1, N3 3, N4 3, N5 2, N8 1, N10 1 |
+| 04 | N2 1, N4 42, N5 8, N6 2(경고), N8 1, N9 72, N10 1 |
+| 05 | N2 1, N4 13, N5 8, N6 1(`RUN_POLICY_SCENES = True`), N8 1, N9 25, N10 1 |
+| 06 | N2 1, N3 1, N4 49, N5 10, N6 1(경고), N8 1, N9 65, N10 1 |
+| 07 | N2 1, N3 1, N4 25, N5 8, N6 1(경고), N8 1, N9 45, N10 1 |
+| 08 | N2 1, N4 23, N5 7, N6 2(`RUN_LEGACY_MOCKUPS = True` 포함), N8 1, N9 32, N10 1 |
+| 09 | N2 1, N4 39, N5 13, N6 1(경고), N8 1, N9 6, N10 1 |
+| 10 | N2 1, N4 3, N10 1 |
+| 11 | N2 1, N4 2, N10 1 |
+| 12 | N2 1, N4 1, N10 1 |
+| 13 | N2 1, N10 1 |
+
+읽는 법: 노트북 10~13은 헤더 필드 이름(N2)과 "저장된 결과 보기"(N10)만 새 표준과 다르고, 머리 주석이 빠진 셀이 1~3개다.
+노트북 01~09는 출력이 저장되어 있고(N9), 커널 이름이 `python3`이며(N8), 머리 주석·결과를 읽는 법이 없는 셀이 많다. 01~09는 동결
+원본이므로 고치지 않고, 역할 노트북으로 조립할 때 `cells_<역할>.py`가 표준 형태로 다시 쓴다(이행 계획의 입력).

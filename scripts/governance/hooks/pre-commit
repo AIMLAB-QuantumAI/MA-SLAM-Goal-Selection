@@ -1,0 +1,13 @@
+#!/bin/sh
+# 거버넌스 pre-commit 훅: 세대 격리 검사기(--staged)와 노트북 린터 빠른 경로, 이름 린터를 돌린다.
+# 설치: python scripts/governance/install_hooks.py (core.hooksPath). 파이썬은 MA_SLAM_PYTHON 또는 python/python3.
+ROOT=$(git rev-parse --show-toplevel) || exit 1
+PY="${MA_SLAM_PYTHON:-}"
+if [ -z "$PY" ]; then
+  if command -v python >/dev/null 2>&1; then PY=python; else PY=python3; fi
+fi
+export PYTHONDONTWRITEBYTECODE=1
+"$PY" "$ROOT/scripts/governance/check_generations.py" --root "$ROOT" --staged || exit 1
+"$PY" "$ROOT/scripts/governance/lint_notebooks.py" --root "$ROOT" --staged --fast --limit 0 || exit 1
+"$PY" "$ROOT/scripts/governance/lint_names.py" --root "$ROOT" --staged || exit 1
+exit 0

@@ -1,0 +1,21 @@
+{
+  "schema": "ma_slam_cross_gen_exceptions_v1",
+  "note": "규칙 D(교차 세대 변경 금지)의 예외 선언. reason, approved_by, approved_on(YYYY-MM-DD), paths(glob)가 모두 채워진 항목만 효력이 있다. expires(YYYY-MM-DD)가 지나면 효력이 없다. 항목은 지우지 않고 expires로 닫는다.",
+  "exceptions": [
+    {
+      "id": "GOV-BOOT-001",
+      "paths": [
+        "generations/**",
+        "scripts/governance/**",
+        "tests/governance/**",
+        "docs/governance/**",
+        "docs/research/proposal/20261119_gov0_notes.md",
+        "docs/research/audit/specs/20261119_GOV0_*.md"
+      ],
+      "reason": "거버넌스 부트스트랩 커밋. 거버넌스 파일만 담고 다른 세대 파일과 섞지 않는다. 다른 묶음의 미커밋 변경이 작업 트리에 남아 있어도 이 커밋의 검사에서 거버넌스 파일을 묶음 계산에서 뺀다.",
+      "approved_by": "",
+      "approved_on": "",
+      "expires": "2026-11-30"
+    }
+  ]
+}

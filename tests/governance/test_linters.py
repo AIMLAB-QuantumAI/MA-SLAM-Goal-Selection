@@ -1,0 +1,176 @@
+"""이름 린터와 노트북 린터 시험: 규칙마다 통과 예와 위반 예."""
+from helpers_gov import code, md, nb
+
+import lint_names as ln
+import lint_notebooks as lnb
+
+
+# ---------------------------------------------------------------------------------------------- 이름(경로)
+def path_rules(synth, *paths):
+    lin = ln.NameLinter(synth.root)
+    lin.run(list(paths), text=False)
+    return sorted((f.rule, f.severity) for f in lin.findings)
+
+
+def test_P1_P5_script_names(synth):
+    assert path_rules(synth, "scripts/gen3/train_frontier.py", "scripts/gen3/cells_benchmark.py",
+                      "scripts/gen3/build_mockup.py", "scripts/gen3/lib_link.py", "scripts/gen3/__init__.py") == []
+    assert ("P1", "error") in path_rules(synth, "scripts/gen3/frontier_train.py")
+    assert ("P5", "error") in path_rules(synth, "scripts/gen3/train_frontier_v2.py")
+    assert ("P5", "error") in path_rules(synth, "scripts/gen3/train_frontier_gen3.py")
+    assert ("P1", "error") in path_rules(synth, "scripts/gen3/cells_unknown.py")
+
+
+def test_P2_new_flat_script_forbidden_but_existing_exempt(synth):
+    assert ("P2", "error") in path_rules(synth, "scripts/new_flat.py")
+    assert path_rules(synth, "scripts/old_tool.py") == []        # HEAD에 있는 평평한 스크립트는 전환 예외
+
+
+def test_P3_notebook_names(synth):
+    assert path_rules(synth, "notebooks/00_setup.ipynb", "notebooks/04_benchmark.ipynb") == []
+    assert ("P3", "error") in path_rules(synth, "notebooks/06_train.ipynb")
+    assert ("P3", "error") in path_rules(synth, "notebooks/01_benchmark.ipynb")      # 번호와 역할 불일치
+    assert path_rules(synth, "notebooks/11_gen2_train.ipynb") == []                   # 전환 예외(기존 노트북)
+
+
+def test_P4_P6_dirs_and_tests(synth):
+    assert ("P4", "warning") in path_rules(synth, "scripts/misc/train_x.py")
+    assert path_rules(synth, "scripts/governance/check_x.py") == []
+    assert path_rules(synth, "tests/gen3/test_link.py", "tests/gen3/conftest.py") == []
+    assert ("P6", "error") in path_rules(synth, "tests/gen3/helper.py")
+    assert path_rules(synth, "scripts/gen2/build_notebook_10.py") == []               # 코드명 gen2 전환 예외
+
+
+# ---------------------------------------------------------------------------------------------- 이름(문장)
+def text_rules(synth, text, path="docs/x.md"):
+    lin = ln.NameLinter(synth.root)
+    lin.check_text(path, text.encode("utf-8"))
+    return sorted({(f.rule, f.severity) for f in lin.findings})
+
+
+def test_text_rules_pass_examples(synth):
+    ok = ("Generation 3의 결과. Gen 3 구어 표기. 개정 Gen.3.0과 Gen.1.0. 코드명 gen2(= Generation 3). "
+          "경로 sim2d_gen2, scripts/gen2/eval_suite.py, 클래스 Gen2Env.")
+    assert text_rules(synth, ok) == []
+
+
+def test_T1_T2_forbidden_terms(synth):
+    assert ("T1", "error") in text_rules(synth, "g2 실험 결과")
+    assert ("T2", "error") in text_rules(synth, "구세대 노트북")
+    assert ("T2", "error") in text_rules(synth, "신세대 환경")
+    assert text_rules(synth, "구세대 노트북 <!-- lint-names: allow -->") == []
+
+
+def test_T3_bare_gen2_and_T4_revision_format(synth):
+    assert ("T3", "warning") in text_rules(synth, "gen2 환경에서 학습")
+    assert ("T4", "error") in text_rules(synth, "개정 Gen.3 진행")
+    assert ("T4", "error") in text_rules(synth, "개정 Gen.03.1 진행")
+    assert ("T4", "warning") in text_rules(synth, "Gen3 결과")
+
+
+def test_text_rules_in_notebook_markdown_only(synth):
+    t = nb([md("# 구세대 비교"), code("x = 'g1'  # 코드는 보지 않는다\n")])
+    assert text_rules(synth, t, "notebooks/x.ipynb") == [("T2", "error")]
+
+
+def test_text_exempt_governance_docs(synth):
+    synth.write("docs/governance/GLOSSARY.md", "구세대, 신세대, g1\n")
+    lin = ln.NameLinter(synth.root)
+    lin.run(["docs/governance/GLOSSARY.md"])
+    assert lin.findings == []
+
+
+def test_lint_names_cli_on_changed_files(synth):
+    synth.write("scripts/gen3/benchmark_suite.py", "x = 1\n")
+    synth.write("docs/note.md", "신세대 결과\n")
+    assert ln.main(["--root", str(synth.root)]) == 1
+    (synth.root / "docs" / "note.md").write_text("Generation 2 결과\n", encoding="utf-8")
+    assert ln.main(["--root", str(synth.root)]) == 0
+
+
+# ---------------------------------------------------------------------------------------------- 노트북
+HEADER = md("# 01. 학습\n\n| 필드 | 값 |\n|---|---|\n| 역할 슬롯 | 01 train |\n| 포함 세대 | Generation 1 (Gen.1.0), "
+            "Generation 3 (Gen.3.0) |\n| 입력 | 없음 |\n| 출력 | outputs/gen3/train/ |\n| 선행 노트북 | 00_setup |\n"
+            "| 소요 시간 | 1분 |\n")
+HEAD3 = "# 이 셀이 하는 일: 시험.\n# 바꿔도 되는 값: 없음.\n# 실행 시간 대략: 1초.\n"
+LEGACY_OK = (HEAD3 + "RUN_GEN1_TRAIN = False\nLEGACY_LOCK = True\nLEGACY_CONFIRM = \"\"\nif RUN_GEN1_TRAIN:\n"
+             "    require_legacy_unlock(\"Gen.1.0\", LEGACY_LOCK, LEGACY_CONFIRM)\n")
+VIEW = code(HEAD3 + "# 저장된 결과 보기\nshow = 1\n")
+READ = md("**결과를 읽는 법.** 표를 본다.")
+
+
+def good_cells():
+    return [HEADER,
+            md("## 0. 개요"), md("설명"),
+            md("## Generation 1 (Gen.1.0): 원본 학습"), code(LEGACY_OK), READ, VIEW, READ,
+            md("## Generation 3 (Gen.3.0): 합성 링크 학습"), code(HEAD3 + "START_TRAIN = False\n"), READ, VIEW, READ]
+
+
+def lint(synth, cells, name="notebooks/01_train.ipynb", kernel="env_2dsimul", only=None):
+    lin = lnb.NotebookLinter(synth.root, frozen_gens={1, 2})
+    lin.lint(name, nb(cells, kernel), only)
+    return sorted({f.rule for f in lin.findings if f.severity == "error"}), lin.findings
+
+
+def test_notebook_standard_pass(synth):
+    errs, f = lint(synth, good_cells())
+    assert errs == [], [(x.rule, x.message) for x in f]
+
+
+def test_N1_N8_name_and_kernel(synth):
+    errs, _ = lint(synth, good_cells(), name="notebooks/07_train.ipynb", kernel="python3")
+    assert "N1" in errs and "N8" in errs
+
+
+def test_N2_N3_N4_N5(synth):
+    cells = good_cells()
+    cells[0] = md("# 제목만")
+    cells[1] = md("## 개요")
+    cells[4] = code("RUN_GEN1_TRAIN = False\nLEGACY_LOCK = True\nrequire_legacy_unlock('Gen.1.0', LEGACY_LOCK, '')\n")
+    del cells[5]
+    del cells[6]
+    errs, _ = lint(synth, cells)
+    assert {"N2", "N3", "N4", "N5"} <= set(errs)
+
+
+def test_N6_switch_default_true(synth):
+    cells = good_cells()
+    cells[9] = code(HEAD3 + "START_TRAIN = True\n")
+    assert "N6" in lint(synth, cells)[0]
+
+
+def test_N7_legacy_lock_missing_or_false(synth):
+    cells = good_cells()
+    cells[4] = code(HEAD3 + "RUN_GEN1_TRAIN = False\nif RUN_GEN1_TRAIN:\n    pass\n")
+    assert "N7" in lint(synth, cells)[0]
+    cells[4] = code(LEGACY_OK.replace("LEGACY_LOCK = True", "LEGACY_LOCK = False"))
+    assert "N7" in lint(synth, cells)[0]
+    errs, _ = lint(synth, good_cells())          # 활성 세대(3) 절은 잠금이 필요 없다
+    assert "N7" not in errs
+
+
+def test_N9_outputs_and_N10_saved_view(synth):
+    cells = good_cells()
+    cells[9] = code(HEAD3 + "START_TRAIN = False\n", outputs=[{"output_type": "stream", "text": "x"}], count=3)
+    cells[11] = md("빈 칸")
+    errs, _ = lint(synth, cells)
+    assert "N9" in errs and "N10" in errs
+
+
+def test_fast_mode_only_checks_hook_rules(synth):
+    cells = good_cells()
+    cells[0] = md("# 제목만")
+    errs, _ = lint(synth, cells, only=lnb.FAST_RULES)
+    assert errs == []
+
+
+def test_legacy_guard_runtime():
+    import lib_notebook_guard as g
+    import pytest
+    with pytest.raises(g.LegacyLocked):
+        g.require_legacy_unlock("Gen.1.0", True, "Gen.1.0 실행 확인")
+    with pytest.raises(g.LegacyLocked):
+        g.require_legacy_unlock("Gen.1.0", False, "Gen.2.0 실행 확인")
+    g.require_legacy_unlock("Gen.1.0", False, " Gen.1.0 실행 확인 ")
+    with pytest.raises(ValueError):
+        g.confirm_phrase("Gen.1")

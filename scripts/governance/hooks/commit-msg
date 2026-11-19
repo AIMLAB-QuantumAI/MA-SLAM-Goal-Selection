@@ -1,0 +1,10 @@
+#!/bin/sh
+# 거버넌스 commit-msg 훅: 제목 형식, 금지 표현, 개정 트레일러(Gen:, Revision:)를 검사한다.
+ROOT=$(git rev-parse --show-toplevel) || exit 1
+PY="${MA_SLAM_PYTHON:-}"
+if [ -z "$PY" ]; then
+  if command -v python >/dev/null 2>&1; then PY=python; else PY=python3; fi
+fi
+export PYTHONDONTWRITEBYTECODE=1
+"$PY" "$ROOT/scripts/governance/check_commit_msg.py" "$1" --root "$ROOT" || exit 1
+exit 0

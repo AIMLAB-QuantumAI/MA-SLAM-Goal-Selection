@@ -30,7 +30,7 @@ def test_P3_notebook_names(synth):
     assert path_rules(synth, "notebooks/00_setup.ipynb", "notebooks/04_benchmark.ipynb") == []
     assert ("P3", "error") in path_rules(synth, "notebooks/06_train.ipynb")
     assert ("P3", "error") in path_rules(synth, "notebooks/01_benchmark.ipynb")      # 번호와 역할 불일치
-    assert path_rules(synth, "notebooks/11_gen2_train.ipynb") == []                   # 전환 예외(기존 노트북)
+    assert path_rules(synth, "notebooks/backup/11_gen2_train.ipynb") == []                   # 전환 예외(기존 노트북)
 
 
 def test_P4_P6_dirs_and_tests(synth):
@@ -189,19 +189,19 @@ def test_sealed_original_notebook_reports_but_does_not_block(synth):
     # 동결 세대의 원본 노트북(출력이 저장되어 있고 스위치가 켜져 있어도)은 경고로만 보고하고 훅을 막지 않는다.
     cells = good_cells()
     cells[9] = code(HEAD3 + "START_TRAIN = True\n", outputs=[{"output_type": "stream", "text": "x"}], count=3)
-    errs, found = lint(synth, cells, name="notebooks/04_benchmark_models.ipynb")
+    errs, found = lint(synth, cells, name="notebooks/backup/04_benchmark_models.ipynb")
     assert errs == [], [(x.rule, x.message) for x in found]
     assert any(x.rule == "N9" and x.severity == "warning" for x in found)
     assert any(x.rule == "N6" and x.severity == "warning" for x in found)
     # 같은 내용이 활성 세대 노트북이나 역할 노트북이면 막는다.
-    for name in ("notebooks/11_gen2_train.ipynb", "notebooks/01_train.ipynb"):
+    for name in ("notebooks/backup/11_gen2_train.ipynb", "notebooks/01_train.ipynb"):
         errs, _ = lint(synth, cells, name=name, only=lnb.FAST_RULES)
         assert {"N6", "N9"} <= set(errs), name
 
 
 def test_sealed_original_json_error_still_blocks(synth):
     lin = lnb.NotebookLinter(synth.root, frozen_gens={1, 2})
-    lin.lint("notebooks/04_benchmark_models.ipynb", "{ not json")
+    lin.lint("notebooks/backup/04_benchmark_models.ipynb", "{ not json")
     assert any(f.rule == "N0" and f.severity == "error" for f in lin.findings)
 
 
@@ -222,3 +222,9 @@ def test_legacy_guard_runtime():
     g.require_legacy_unlock("Gen.1.0", False, " Gen.1.0 실행 확인 ")
     with pytest.raises(ValueError):
         g.confirm_phrase("Gen.1")
+
+
+def test_old_notebook_names_at_the_top_level_are_name_errors_now(synth):
+    # since Gen.1.3, Gen.2.2 and Gen.3.5 only the six role notebooks live in notebooks/; the older ones are in notebooks/backup/
+    for old in ("notebooks/04_benchmark_models.ipynb", "notebooks/06_train_external_maps.ipynb", "notebooks/11_gen2_train.ipynb"):
+        assert ("P3", "error") in path_rules(synth, old), old

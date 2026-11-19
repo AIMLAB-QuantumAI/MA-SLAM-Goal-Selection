@@ -6,7 +6,8 @@
 
 ## 1. 파일과 구성(N1)
 
-- 파일 이름 `NN_<역할>.ipynb`: `00_setup`, `01_train`, `02_visualize`, `03_aux`, `04_benchmark`, `05_mockup`.
+- 파일 이름 `NN_<역할>.ipynb`: `00_setup`, `01_train`, `02_visualize`, `03_aux`, `04_benchmark`, `05_mockup`. `notebooks/`에는 이 여섯 개만 둔다.
+  옛 노트북(동결 원본 01~09와 생성본 10~13)은 `notebooks/backup/`에 있다(2026-11-19 연구 책임자 지시, Gen.1.3, Gen.2.2, Gen.3.5). 조립기는 동결 원본을 그 위치에서 읽는다.
 - 한 역할 노트북 안에 세대별 절이 모듈로 조립된다. 예: `00_setup` = Generation 1 절(옛 01 앞부분) + Generation 2 절(옛 06 앞부분)
   + Generation 3 절(옛 10). 각 세대 절의 셀은 `scripts/gen<N>/cells_<역할>.py`가 내고, 조립기 `scripts/assembly/`가 합친다.
 - 역할 노트북은 조립 산출물이다. 손으로 고치지 않고 `cells_<역할>.py`를 고친 뒤 다시 조립한다.

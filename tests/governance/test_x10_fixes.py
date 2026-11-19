@@ -163,14 +163,14 @@ def test_lint_names_exemption_needs_the_hash_tag_and_the_naming_pattern_is_exact
     assert "notebooks/0[1-9]_*.ipynb" not in exempt                                                  # 역할 노트북 01, 03, 04, 05를 통째로 면제하던 패턴
     olds = ["01_train_2d_ippo", "02_analyze_visualize", "03_launch_isaac_mappo", "04_benchmark_models", "05_simul_mockup", "06_train_external_maps",
             "07_benchmark_models", "08_simul_mockup", "09_component_task_environments"]
-    assert [f"notebooks/{n}.ipynb" for n in olds] == [e for e in exempt if e.startswith("notebooks/")]
+    assert [f"notebooks/backup/{n}.ipynb" for n in olds] == [e for e in exempt if e.startswith("notebooks/")]
 
 
 def test_role_notebooks_are_not_exempt_from_the_name_rules_with_the_real_config():
     lin = ln.NameLinter(ROOT)
     for n in ("00_setup", "01_train", "02_visualize", "03_aux", "04_benchmark", "05_mockup"):
         assert not lin.text_exempt(f"notebooks/{n}.ipynb"), n
-    assert lin.text_exempt("notebooks/04_benchmark_models.ipynb") and lin.text_exempt("notebooks/09_component_task_environments.ipynb")
+    assert lin.text_exempt("notebooks/backup/04_benchmark_models.ipynb") and lin.text_exempt("notebooks/backup/09_component_task_environments.ipynb")
 
 
 # ================================================================================================ P0-3 (X10-06, X10-14): 색인의 파일 이름과 원본 해시

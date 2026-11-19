@@ -135,14 +135,14 @@ def test_real_registry_loads_and_is_consistent():
     gens = {o.oid: o for o in reg.generations()}
     assert set(gens) == {"gen1", "gen2", "gen3"}
     assert gens["gen1"].status == gens["gen2"].status == "frozen" and gens["gen3"].status == "active"
-    assert gens["gen3"].data["code_name"] is None and gens["gen3"].data["revision"] == "Gen.3.4"
+    assert gens["gen3"].data["code_name"] is None and gens["gen3"].data["revision"] == "Gen.3.5"
     assert reg.owner_of("sim2d_gen3/env.py") == "gen3"
     assert reg.owner_of("sim2d_gen2/__init__.py") == "gen3"          # 호환 안내 패키지
     assert reg.owner_of("scripts/gen3/eval_suite.py") == "gen3"
     assert reg.owner_of("sim2d/comm.py") == "shared_sealed"
     assert reg.owner_of("scripts/cpu_gate.py") == "shared_sealed"
-    assert reg.owner_of("notebooks/04_benchmark_models.ipynb") == "gen1"
-    assert reg.owner_of("notebooks/08_simul_mockup.ipynb") == "gen2"
+    assert reg.owner_of("notebooks/backup/04_benchmark_models.ipynb") == "gen1"
+    assert reg.owner_of("notebooks/backup/08_simul_mockup.ipynb") == "gen2"
     assert reg.owner_of("docs/research/proposal/20261119_gov0_notes.md") == "governance"
     assert reg.owner_of("docs/research/proposal/20261119_j1d_notes.md") == "gen3"
     assert reg.owner_of("docs/reference/COMPARISON.md") == "shared_docs"
@@ -169,3 +169,16 @@ def test_aux_role_lives_in_the_auxiliary_folder(tmp_path):
     (wrong / "summary.json").write_text(json.dumps(summary(role="aux")), encoding="utf-8")
     runs, bad = lr.scan_runs(tmp_path)
     assert len(runs) == 1 and len(bad) == 1 and "폴더 역할" in bad[0][1][0]
+
+
+def test_notebooks_folder_keeps_only_the_six_role_notebooks_and_the_older_ones_live_in_backup():
+    """User instruction 2026-11-19: only 00 to 05 stay in notebooks/, the other notebooks are in notebooks/backup/."""
+    root = Path(lg.__file__).resolve().parents[2]
+    top = sorted(p.name for p in (root / "notebooks").glob("*.ipynb"))
+    assert top == ["00_setup.ipynb", "01_train.ipynb", "02_visualize.ipynb", "03_aux.ipynb", "04_benchmark.ipynb", "05_mockup.ipynb"], top
+    backup = {p.name for p in (root / "notebooks" / "backup").glob("*.ipynb")}
+    assert {"01_train_2d_ippo.ipynb", "05_simul_mockup.ipynb", "06_train_external_maps.ipynb", "09_component_task_environments.ipynb",
+            "10_gen2_experiment_design.ipynb", "13_gen2_benchmark.ipynb", "02_analyze_visualize_4ma_large.ipynb"} <= backup
+    reg = lg.Registry.load(root)
+    for name in backup:
+        assert reg.owner_of(f"notebooks/backup/{name}") in ("gen1", "gen2", "gen3"), name

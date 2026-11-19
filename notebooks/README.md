@@ -1,5 +1,23 @@
 # notebooks
 
+## 현재 구조 (2026-11-19, Gen.1.3, Gen.2.2, Gen.3.5)
+
+이 폴더에는 **역할 노트북 여섯 개만** 둔다. 각 노트북은 Generation 3, 2, 1의 절을 차례로 담은 조립 산출물이다(손으로 고치지 않고 `scripts/assembly/build_role_notebooks.py`로 다시 만든다).
+
+| 노트북 | 역할 | 절을 가져온 옛 노트북 |
+|---|---|---|
+| `00_setup.ipynb` | 설정과 실험 설계 | Generation 3 설계(옛 10), Generation 2의 06 앞부분, Generation 1의 01 앞부분 |
+| `01_train.ipynb` | 학습 | Generation 3 학습(옛 11), 06의 학습 부분, 01의 학습 부분 |
+| `02_visualize.ipynb` | 시각화 | Generation 1의 02 |
+| `03_aux.ipynb` | 보조 실험 | 06의 캠페인과 09(Generation 2), 03(Generation 1) |
+| `04_benchmark.ipynb` | 벤치마크 | Generation 3 벤치마크(옛 13), 06의 평가 프로토콜과 07, 04 |
+| `05_mockup.ipynb` | 목업 | Generation 3 시뮬레이션(옛 12), 08, 05 |
+
+옛 노트북 01~13은 [`backup/`](backup/)에 그대로 있다(동결 원본 01~09는 내용 불변, 10~13은 `scripts/gen3/build_notebook_1x.py`가 만드는 생성본). 동결 세대의 코드 셀은 역할 노트북에서 기본으로 잠겨 있고,
+저장돼 있던 출력은 `outputs/gen1/`, `outputs/gen2/`에 파일로 꺼내 두어 "저장된 결과 보기" 셀이 읽는다. 규칙은 `docs/governance/NOTEBOOK_STANDARD.md`다.
+
+아래 내용은 옛 노트북 체계(`backup/`)의 설명이다.
+
 ## 현재 IoT-J 연구 진입점 (2026-11-03)
 
 현재 새 지도 학습은 `06_train_external_maps.ipynb`의 목차를 따라 진행한다. 커널은 `MA-SLAM 2D (env_2dsimul)`이다. 순서는 **실행 환경 및 학습 설정 → 지도 데이터 사전 검증 → 지도 비교 및 공간 구조 분석 → 학습 실행 준비 → 백그라운드 학습 실행 → 학습 모니터링 및 실행 재연결**이다. 준비·시작·관찰 옵션은 각 섹션 코드 상단에서 바꾼다. 배포 기본값은 False지만 사용자가 실행·저장한 파일에는 True가 남을 수 있으므로, 실행 중인 학습에 다시 시작 명령을 보내지 않는다.

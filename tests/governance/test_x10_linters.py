@@ -60,7 +60,7 @@ def test_text_rule_exemption_names_only_the_old_original_notebooks(synth):
     lin = ln.NameLinter(synth.root)
     olds = ["01_train_2d_ippo", "02_analyze_visualize", "03_launch_isaac_mappo", "04_benchmark_models", "05_simul_mockup", "06_train_external_maps",
             "07_benchmark_models", "08_simul_mockup", "09_component_task_environments"]
-    assert all(lin.text_exempt(f"notebooks/{n}.ipynb") for n in olds)
+    assert all(lin.text_exempt(f"notebooks/backup/{n}.ipynb") for n in olds)
     roles = ["00_setup", "01_train", "02_visualize", "03_aux", "04_benchmark", "05_mockup"]
     assert not any(lin.text_exempt(f"notebooks/{n}.ipynb") for n in roles)                                  # 역할 노트북은 면제하지 않는다
     for n in ("04_benchmark", "01_train", "03_aux", "05_mockup"):                                          # 옛 패턴 notebooks/0[1-9]_*.ipynb는 이 넷을 통째로 면제했다
@@ -102,6 +102,6 @@ def test_N7_marker_check_also_runs_in_the_fast_hook_path(synth):
 
 def test_N7_marker_error_in_a_sealed_original_stays_a_warning(synth):
     lin = lnb.NotebookLinter(synth.root, frozen_gens={1, 2})
-    lin.lint("notebooks/06_train_external_maps.ipynb", nb(gate_cells(GATE_HEAD + "#  ----- 원본 코드 시작: Generation 2 -----\nx = 1\n")))
+    lin.lint("notebooks/backup/06_train_external_maps.ipynb", nb(gate_cells(GATE_HEAD + "#  ----- 원본 코드 시작: Generation 2 -----\nx = 1\n")))
     assert not any(f.rule == "N7" and f.severity == "error" for f in lin.findings)
     assert any(f.rule == "N7" and f.severity == "warning" for f in lin.findings)

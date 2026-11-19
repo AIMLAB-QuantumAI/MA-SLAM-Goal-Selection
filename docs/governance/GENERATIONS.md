@@ -11,6 +11,8 @@
 | Generation 2 | Gen 2 | `gen2` | 없음 | 동결(`frozen`) | Gen.2.0 | 06~09 | transport 통신, 산업 지도(스위트 v1), 조율 규칙, IoTJ·TMC v0.2 실험 |
 | Generation 3 | Gen 3 | `gen3` | 없음(옛 코드명 gen2) | 활성(`active`) | Gen.3.1 | 10~13 | 합성 링크와 패킷 전송, 새 환경 `Gen3Env`, ExperimentSpec, 스위트 v2 |
 
+**노트북 위치.** `notebooks/`에는 역할 노트북 00~05만 있고, 표의 노트북 01~05(Generation 1), 06~09(Generation 2), 10~13(Generation 3)은 `notebooks/backup/`에 있다(Gen.1.3, Gen.2.2, Gen.3.5). 동결 세대의 원본은 내용이 바뀌지 않았고 동결 해시 목록의 경로만 새 위치다.
+
 **옛 코드명 gen2(= Generation 3).** Gen.3.1(2026-11-19)에서 코드명을 `gen3`로 바꿨다. 패키지 `sim2d_gen3`, 디렉터리 `scripts/gen3`·`tests/gen3`,
 클래스 `Gen3Env`, 결과 폴더 `outputs/gen3`(Gen.3.2에서 옛 결과도 이동), 환경변수 `MA_SLAM_GEN3_*`가 새 이름이다. 옛 이름 `sim2d_gen2`(호환 안내 패키지), `Gen2Env`와
 `train_gen2`(별칭), `MA_SLAM_GEN2_*`(옛 환경변수 읽기)는 한 개정 동안 남긴다. 노트북 10~13 파일 이름의 `gen2`와 결과 파일에 기록된 형식

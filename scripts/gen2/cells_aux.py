@@ -12,8 +12,8 @@ from scripts.governance import lib_legacy_cells as llc
 ROOT = Path(__file__).resolve().parents[2]
 ROLE = "aux"
 PINS = {
-    "06": llc.OriginalPin("06", "notebooks/06_train_external_maps.ipynb", "8bfdd38eebd7d07bdc102bd4fcf10846920604c27e9fe48d1e75b7df6f62f29a"),
-    "09": llc.OriginalPin("09", "notebooks/09_component_task_environments.ipynb", "b69c39c05d81089346d4e0fe14d9afa6bc527c8108de63240da3290e5485b9cb"),
+    "06": llc.OriginalPin("06", "notebooks/backup/06_train_external_maps.ipynb", "8bfdd38eebd7d07bdc102bd4fcf10846920604c27e9fe48d1e75b7df6f62f29a"),
+    "09": llc.OriginalPin("09", "notebooks/backup/09_component_task_environments.ipynb", "b69c39c05d81089346d4e0fe14d9afa6bc527c8108de63240da3290e5485b9cb"),
 }
 PARTS = [
     llc.PartSpec(
@@ -34,7 +34,7 @@ SECTION = {
     "generation": 2,
     "title": "탐색 메커니즘 캠페인, 다중 시드 확장, 중계와 공간 합집합 진단",
     "origin": [{"number": 6, "file": "06_train_external_maps.ipynb"}, {"number": 9, "file": "09_component_task_environments.ipynb"}],
-    "inputs": ["동결 원본 `notebooks/06_train_external_maps.ipynb`(셀 84~94), `notebooks/09_component_task_environments.ipynb`(조립 때 읽기만)",
+    "inputs": ["동결 원본 `notebooks/backup/06_train_external_maps.ipynb`(셀 84~94), `notebooks/backup/09_component_task_environments.ipynb`(조립 때 읽기만)",
                "원본 코드가 읽는 상태 파일(`runs/active_exploration/`)과 대형 외부 지도 묶음(환경변수 `MA_SLAM_LARGE_MAP_ROOT`)"],
     "outputs": ["`outputs/gen2/auxiliary/legacy_06_train_external_maps/`, `outputs/gen2/auxiliary/legacy_09_component_task_environments/`"
                 "(원본이 저장해 둔 출력의 보관본. 역할 폴더 이름은 `auxiliary`다: `aux`는 Windows 예약 장치 이름이라 폴더로 만들 수 없다)"],

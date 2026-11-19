@@ -12,7 +12,7 @@ from scripts.governance import lib_legacy_cells as llc
 ROOT = Path(__file__).resolve().parents[2]
 ROLE = "train"
 PINS = {
-    "06": llc.OriginalPin("06", "notebooks/06_train_external_maps.ipynb", "8bfdd38eebd7d07bdc102bd4fcf10846920604c27e9fe48d1e75b7df6f62f29a"),
+    "06": llc.OriginalPin("06", "notebooks/backup/06_train_external_maps.ipynb", "8bfdd38eebd7d07bdc102bd4fcf10846920604c27e9fe48d1e75b7df6f62f29a"),
 }
 PARTS = [
     llc.PartSpec(
@@ -28,7 +28,7 @@ SECTION = {
     "generation": 2,
     "title": "외부 지도 학습 실행",
     "origin": {"number": 6, "file": "06_train_external_maps.ipynb"},
-    "inputs": ["동결 원본 `notebooks/06_train_external_maps.ipynb`(조립 때 읽기만)", "`00_setup`의 Generation 2 절이 확인한 학습 설정과 지도 묶음"],
+    "inputs": ["동결 원본 `notebooks/backup/06_train_external_maps.ipynb`(조립 때 읽기만)", "`00_setup`의 Generation 2 절이 확인한 학습 설정과 지도 묶음"],
     "outputs": ["`outputs/gen2/train/legacy_06_train_external_maps/`(원본 06 셀 54~77이 저장해 둔 출력의 보관본)",
                 "원본 코드를 켜면 원본이 쓰던 위치(`runs/active_exploration/iotj_training/`, `runs/active_exploration/iotj_campaigns/`)에 쓴다"],
     "prerequisites": ["`00_setup`"],

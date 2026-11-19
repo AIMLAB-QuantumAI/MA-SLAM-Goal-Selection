@@ -12,8 +12,8 @@ from scripts.governance import lib_legacy_cells as llc
 ROOT = Path(__file__).resolve().parents[2]
 ROLE = "benchmark"
 PINS = {
-    "06": llc.OriginalPin("06", "notebooks/06_train_external_maps.ipynb", "8bfdd38eebd7d07bdc102bd4fcf10846920604c27e9fe48d1e75b7df6f62f29a"),
-    "07": llc.OriginalPin("07", "notebooks/07_benchmark_models.ipynb", "ac2bfac8580e681ae4e91f21536f9cbf5072e653185ad5ee5d1c1765f272d397"),
+    "06": llc.OriginalPin("06", "notebooks/backup/06_train_external_maps.ipynb", "8bfdd38eebd7d07bdc102bd4fcf10846920604c27e9fe48d1e75b7df6f62f29a"),
+    "07": llc.OriginalPin("07", "notebooks/backup/07_benchmark_models.ipynb", "ac2bfac8580e681ae4e91f21536f9cbf5072e653185ad5ee5d1c1765f272d397"),
 }
 PARTS = [
     llc.PartSpec(
@@ -33,7 +33,7 @@ SECTION = {
     "generation": 2,
     "title": "고정 정책 평가 프로토콜과 외부 지도 모델 통합 벤치마크",
     "origin": [{"number": 6, "file": "06_train_external_maps.ipynb"}, {"number": 7, "file": "07_benchmark_models.ipynb"}],
-    "inputs": ["동결 원본 `notebooks/06_train_external_maps.ipynb`(부록 A), `notebooks/07_benchmark_models.ipynb`(조립 때 읽기만)",
+    "inputs": ["동결 원본 `notebooks/backup/06_train_external_maps.ipynb`(부록 A), `notebooks/backup/07_benchmark_models.ipynb`(조립 때 읽기만)",
                "원본 코드가 읽는 학습 실행(`runs/active_exploration/iotj_training/`)과 고정 정책 평가 결과(`results/active_exploration/posttraining/`)"],
     "outputs": ["`outputs/gen2/benchmark/legacy_06_train_external_maps/`, `outputs/gen2/benchmark/legacy_07_benchmark_models/`(원본이 저장해 둔 출력의 보관본)",
                 "원본 코드를 켜면 원본이 쓰던 위치(`results/active_exploration/posttraining/`)에 쓴다"],

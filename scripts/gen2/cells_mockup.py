@@ -11,7 +11,7 @@ from scripts.governance import lib_legacy_cells as llc
 ROOT = Path(__file__).resolve().parents[2]
 ROLE = "mockup"
 PINS = {
-    "08": llc.OriginalPin("08", "notebooks/08_simul_mockup.ipynb", "928d5c869e408ccd90d0c4d0889efd0b35c2295ce58d65460871cdf6727e40eb"),
+    "08": llc.OriginalPin("08", "notebooks/backup/08_simul_mockup.ipynb", "928d5c869e408ccd90d0c4d0889efd0b35c2295ce58d65460871cdf6727e40eb"),
 }
 PARTS = [
     llc.PartSpec(
@@ -26,7 +26,7 @@ SECTION = {
     "generation": 2,
     "title": "외부 지도 시뮬레이션 목업",
     "origin": {"number": 8, "file": "08_simul_mockup.ipynb"},
-    "inputs": ["동결 원본 `notebooks/08_simul_mockup.ipynb`(조립 때 읽기만)",
+    "inputs": ["동결 원본 `notebooks/backup/08_simul_mockup.ipynb`(조립 때 읽기만)",
                "원본 코드가 읽는 학습 모델(`model/`)과 시뮬레이션 결과 캐시(`results/active_exploration/notebook08_scenes/`)"],
     "outputs": ["`outputs/gen2/mockup/legacy_08_simul_mockup/`(원본 08이 저장해 둔 출력의 보관본)",
                 "원본 코드를 켜면 원본이 쓰던 위치(`results/active_exploration/notebook08_scenes/`, `assets/movie/08_simul_mockup/`)에 쓴다"],

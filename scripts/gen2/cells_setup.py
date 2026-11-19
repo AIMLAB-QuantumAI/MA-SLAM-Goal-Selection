@@ -13,7 +13,7 @@ from scripts.governance import lib_legacy_cells as llc
 ROOT = Path(__file__).resolve().parents[2]
 ROLE = "setup"
 PINS = {
-    "06": llc.OriginalPin("06", "notebooks/06_train_external_maps.ipynb", "8bfdd38eebd7d07bdc102bd4fcf10846920604c27e9fe48d1e75b7df6f62f29a"),
+    "06": llc.OriginalPin("06", "notebooks/backup/06_train_external_maps.ipynb", "8bfdd38eebd7d07bdc102bd4fcf10846920604c27e9fe48d1e75b7df6f62f29a"),
 }
 PARTS = [
     llc.PartSpec(
@@ -28,7 +28,7 @@ SECTION = {
     "generation": 2,
     "title": "외부 지도 학습 설정과 지도 검증",
     "origin": {"number": 6, "file": "06_train_external_maps.ipynb"},
-    "inputs": ["동결 원본 `notebooks/06_train_external_maps.ipynb`(조립 때 읽기만)",
+    "inputs": ["동결 원본 `notebooks/backup/06_train_external_maps.ipynb`(조립 때 읽기만)",
                "대형 외부 지도 묶음(원본 기본값 `assets/map/scale_suite_v1_20261023`, 환경변수 `MA_SLAM_LARGE_MAP_ROOT`)"],
     "outputs": ["`outputs/gen2/setup/legacy_06_train_external_maps/`(원본 06 셀 0~53이 저장해 둔 출력의 보관본, 저장된 결과 보기 셀이 읽는다)"],
     "prerequisites": ["없음(첫 노트북)"],

@@ -34,7 +34,7 @@ from ..protocols import EpisodeConditions, ObservationModule, StepContext, Train
 EVAL_ONLY_PROFILES = ("cluttered_degraded", "sub_ghz_lowrate")
 EVAL_ONLY_PROTOCOLS = ("hop_arq_only", "unreliable")
 #: 종단 ACK가 있는 규약(전송 계층 ``RealisticTransport.enqueue``에서 ``_pending``을 만드는 규약).
-E2E_ACK_PROTOCOLS = ("e2e_message_arq", "fragment_selective_repeat")
+E2E_ACK_PROTOCOLS = ("e2e_message_arq", "fragment_selective_repeat", "tcp_like")
 DEFAULT_SPREAD = 0.2      # sim2d_gen3.link_profiles.randomize의 기본값(프리셋 M7a도 0.2)
 
 

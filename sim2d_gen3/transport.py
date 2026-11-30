@@ -24,12 +24,18 @@ PER, 링크 재시도 상한, 경합은 경로 비용에 넣지 않는다(F1, X3
 지원하지 않는 원본 기능(F1, X3b-05): ``TransportConfig.propagation_delay``(전파 지연)는 구현하지 않는다(항상 0). 현재
 연구 설정(``sim2d/iotj_training.py``)은 0이므로 대조에는 차이가 없다. ``UNSUPPORTED_ORIGINAL_FEATURES`` 참고.
 
+산업 스택 동작 모사 기준선(Gen.3.6): ``tcp_like``와 ``dds_reliable_like``. 실제 TCP나 DDS 구현이 아니라 응답 대기 시간,
+혼잡 창, 하트비트와 선택 재전송의 동작만 메시지 단위로 모사한다. 새 이름에서만 작동하며 기존 네 규약의 경로는 바꾸지 않는다.
+각 값의 근거는 ``ProtocolConfig`` 필드 주석에 규격 값과 임의 선택으로 구분해 적는다.
+
 ``encode_compact``(F1, X306·X3b-06): 좌표 차분은 부호 있는 64비트 범위 ``[-2**63, 2**63-1]``만 허용하고 밖이면
 인코더가 ``ValueError``를 낸다. 셀 값은 파이썬 정수와 넘파이 정수를 모두 받는다. 페이로드가 셀 목록이 아니면(예: None)
 ``ValueError``다.
 """
-from dataclasses import dataclass, replace
+from collections import Counter, deque
+from dataclasses import dataclass, fields, replace
 import heapq
+from typing import Optional
 import math
 import struct
 import numpy as np
@@ -136,8 +142,32 @@ def decode_compact(data: bytes) -> Message:
     return Message(MessageKind(h[1]), *h[2:7], rows, *h[7:11])
 
 
+CLASSIC_PROTOCOLS = ('e2e_message_arq', 'fragment_selective_repeat', 'hop_arq_only', 'unreliable')
+LIKE_PROTOCOLS = ('tcp_like', 'dds_reliable_like')
+PROTOCOL_NAMES = CLASSIC_PROTOCOLS + LIKE_PROTOCOLS
+#: 종단 확인 응답(ACK)과 재전송 장부 ``_pending``를 쓰는 규약.
+_ACK_PROTOCOLS = ('e2e_message_arq', 'fragment_selective_repeat', 'tcp_like')
+
+#: 새 기준선 전용 필드. 기존 규약의 기록(해시, 사본)에서는 빼서 이전 기록과 같게 한다.
+LIKE_FIELDS = ('tcp_initial_rto_s', 'tcp_min_rto_s', 'tcp_max_rto_s', 'tcp_clock_granularity_s', 'tcp_mss_bytes',
+               'tcp_initial_cwnd_mss', 'tcp_give_up_s', 'durability', 'heartbeat_s', 'nack_response_delay_s', 'history_depth', 'lifespan_s',
+               'replay_depth')
+
+
 @dataclass(frozen=True)
 class ProtocolConfig:
+    """통신 규약 설정.
+
+    ``tcp_like``는 TCP와 TCP 위의 MQTT QoS 1, 2의 동작을, ``dds_reliable_like``는 DDS/RTPS 신뢰 모드(ROS 2 ``reliable``
+    QoS)의 동작을 모사한 기준선이다. 실제 구현이 아니다. 아래 값의 근거 표기: [규격]은 규격 문서의 값이나 규칙, [구현]은
+    구현체 기본값과 같음, [임의]는 이 연구가 정한 값이며 규격 기본값도 구현체 기본값도 아니다. 대조 결과(RFC 6298, 5681,
+    9293, OMG DDSI-RTPS v2.5, OMG DDS v1.4, ROS 2 rmw, Fast DDS, Cyclone DDS)는
+    ``.tmp-overnight/handoff/lit/protocol_constants.md``에 있다.
+
+    tcp_like에서 모사하지 않는 것: 빠른 재전송과 빠른 회복(중복 ACK는 메시지 단위 모사에 없다), SACK, 지연 ACK, 수신 창,
+    MQTT 브로커 홉과 QoS 2의 4단계 핸드셰이크. dds_reliable_like에서 모사하지 않는 것: 조각(DATA_FRAG) 복구, 디스커버리
+    트래픽, 하트비트 응답 지연(500 ms 규격 기본값, 모사에서는 즉시 응답).
+    """
     name: str
     mtu: int = 1500
     ack_timeout_s: float = 2.0
@@ -145,14 +175,114 @@ class ProtocolConfig:
     queue_capacity_bytes: int = 1_000_000
     routing: str = 'etx'
     encoding: str = 'json'
+    # ---- tcp_like (그 밖의 규약에서는 무시한다)
+    tcp_initial_rto_s: float = 1.0          # [규격] RFC 6298 2.1: 초기 RTO 1초. 설정 가능
+    tcp_min_rto_s: float = 1.0              # [규격] RFC 6298 2.4: 최소 1초(Linux 구현은 200 ms라 구현체와는 다름)
+    tcp_max_rto_s: float = 60.0             # [규격] RFC 6298 2.5: 상한을 둘 경우 60초 이상
+    tcp_clock_granularity_s: float = 0.1    # [임의] RFC 6298의 G. 규격이 값을 정하지 않음
+    tcp_mss_bytes: int = 1460               # [임의] 이더넷 MTU 1500에서 IPv4와 TCP 헤더 40바이트를 뺀 관례값
+    tcp_initial_cwnd_mss: int = 10          # [구현] RFC 6928의 10 MSS(미열람). RFC 5681 3.1의 규격값은 2~4 MSS
+    # 포기 기준: 첫 전송 뒤 이 시간이 지나 시간 초과가 나면 메시지를 포기한다. [규격] RFC 9293 3.8.3의 R2(100초 이상).
+    # None이면 시간 기준 대신 ``max_retries``(기존 규약과 같은 횟수 기준)를 쓴다.
+    tcp_give_up_s: Optional[float] = 100.0
+    # ---- dds_reliable_like (그 밖의 규약에서는 무시한다)
+    heartbeat_s: float = 1.0                # [임의] 규격은 값을 정하지 않음, Fast DDS 3 s, Cyclone DDS 100 ms~8 s. 둘 사이의 값
+    nack_response_delay_s: float = 0.2      # [규격] OMG DDSI-RTPS v2.5 8.4.7.1의 200 ms(구현체는 5~10 ms)
+    history_depth: int = 32                 # [임의] 규격 기본 1, ROS 2 기본 10. 지도 메시지를 이력에 오래 두려고 크게 잡음
+    lifespan_s: float = 60.0                # [임의] 규격과 ROS 2 기본은 무한. 유한 값은 최대 RTO(60초)와 같게 맞춘 선택
+    replay_depth: int = 4                   # [임의] transient_local 모사: 합류나 회복 때 다시 보내는 최근 메시지 수
+    # [임의] 'transient_local': 합류와 회복 때 이력을 다시 보낸다(지도 공유 설정). 'volatile': 다시 보내지 않는다
+    # (ROS 2 기본 durability가 volatile이므로 기본 설정 변형은 'volatile'로 평가한다).
+    durability: str = 'transient_local'
 
     def __post_init__(self):
-        if self.name not in ('e2e_message_arq', 'fragment_selective_repeat', 'hop_arq_only', 'unreliable'):
+        if self.name not in PROTOCOL_NAMES:
             raise ValueError('protocol name')
         if self.routing not in ('etx', 'hops') or self.encoding not in ('json', 'compact'):
             raise ValueError('routing or encoding')
         TransportConfig(mtu=self.mtu, ack_timeout=self.ack_timeout_s,
                         max_retries=self.max_retries, queue_capacity_bytes=self.queue_capacity_bytes)
+        for f in ('tcp_initial_rto_s', 'tcp_min_rto_s', 'tcp_max_rto_s', 'tcp_clock_granularity_s',
+                  'heartbeat_s', 'nack_response_delay_s', 'lifespan_s'):
+            v = getattr(self, f)
+            if not math.isfinite(v) or v <= 0:
+                raise ValueError(f'{f} must be finite and positive')
+        for f in ('tcp_mss_bytes', 'tcp_initial_cwnd_mss', 'history_depth', 'replay_depth'):
+            v = getattr(self, f)
+            if not isinstance(v, int) or v < 1:
+                raise ValueError(f'{f} must be a positive integer')
+        if self.tcp_give_up_s is not None and (not math.isfinite(self.tcp_give_up_s) or self.tcp_give_up_s <= 0):
+            raise ValueError('tcp_give_up_s must be None or finite and positive')
+        if self.durability not in ('transient_local', 'volatile'):
+            raise ValueError('durability')
+        if self.tcp_min_rto_s > self.tcp_max_rto_s:
+            raise ValueError('tcp_min_rto_s exceeds tcp_max_rto_s')
+
+
+def protocol_record(protocol: ProtocolConfig) -> dict:
+    """설정 기록(해시, 사본)용 사전. 기존 네 규약에서는 새 기준선 전용 필드를 뺀다(이전 기록과 같다)."""
+    data = {f.name: getattr(protocol, f.name) for f in fields(protocol)}
+    if protocol.name in CLASSIC_PROTOCOLS:
+        for k in LIKE_FIELDS:
+            data.pop(k, None)
+    return data
+
+
+class TcpConnection:
+    """TCP 연결 하나(출발지, 목적지 쌍)의 RTO(RFC 6298)와 혼잡 창(RFC 5681)의 순수 상태 기계. 전송 계층과 독립이다."""
+
+    ALPHA, BETA = 1/8, 1/4          # RFC 6298의 평활 계수(규격값, 미확인)
+
+    def __init__(self, cfg: ProtocolConfig):
+        self.mss = cfg.tcp_mss_bytes
+        self.min_rto, self.max_rto = cfg.tcp_min_rto_s, cfg.tcp_max_rto_s
+        self.granularity = cfg.tcp_clock_granularity_s
+        self.srtt = self.rttvar = None
+        self.rto = min(max(cfg.tcp_initial_rto_s, self.min_rto), self.max_rto)
+        self.cwnd = float(cfg.tcp_initial_cwnd_mss * self.mss)
+        self.ssthresh = math.inf
+        self.outstanding = 0
+        self.waiting = deque()
+        self.inflight = set()
+        self.last_loss_t = -math.inf
+        self.timeouts = self.samples = 0
+
+    def rtt_sample(self, r: float) -> None:
+        """새 왕복 시간 표본 ``r``(초)로 SRTT, RTTVAR, RTO를 갱신한다. 시간 초과로 키운 RTO는 여기서 풀린다."""
+        if self.srtt is None:
+            self.srtt, self.rttvar = r, r/2
+        else:
+            self.rttvar = (1-self.BETA)*self.rttvar + self.BETA*abs(self.srtt-r)
+            self.srtt = (1-self.ALPHA)*self.srtt + self.ALPHA*r
+        self.rto = min(max(self.srtt + max(self.granularity, 4*self.rttvar), self.min_rto), self.max_rto)
+        self.samples += 1
+
+    def on_timeout(self, now: float, timer_start: float) -> bool:
+        """시간 초과. 이미 반영한 손실 창(이번 손실 이전에 시작한 타이머)이면 무시하고 False를 돌려준다."""
+        if timer_start < self.last_loss_t:
+            return False
+        self.ssthresh = max(self.outstanding/2, 2*self.mss)      # FlightSize/2, 하한 2 MSS
+        self.cwnd = float(self.mss)                               # 손실 창 1 MSS
+        self.rto = min(self.rto*2, self.max_rto)
+        self.last_loss_t = now
+        self.timeouts += 1
+        return True
+
+    def on_acked(self, nbytes: int) -> None:
+        """응용 메시지 ``nbytes``가 확인됨. 메시지를 MSS 조각 수만큼의 확인으로 센다(슬로 스타트 +1 MSS, 혼잡 회피 +MSS^2/cwnd)."""
+        for _ in range(max(1, math.ceil(nbytes/self.mss))):
+            self.cwnd += self.mss if self.cwnd < self.ssthresh else self.mss*self.mss/self.cwnd
+
+    def admits(self, size: int) -> bool:
+        return self.outstanding == 0 or self.outstanding + size <= self.cwnd
+
+
+class _DdsRecord:
+    __slots__ = ('sn', 'key', 'message', 'encoded', 'created', 'count')
+
+    def __init__(self, sn, key, message, encoded):
+        self.sn, self.key, self.message, self.encoded = sn, key, message, encoded
+        self.created, self.count = float(message.created_tick), 0
 
 
 class RealisticTransport(CommTransport):
@@ -171,6 +301,13 @@ class RealisticTransport(CommTransport):
         self._unack_exhausted = set()
         self._contention = 0.
         self._loss_trials = self._loss_failures = 0
+        self._tcp = protocol.name == 'tcp_like'
+        self._dds = protocol.name == 'dds_reliable_like'
+        self._tcp_conns, self._tcp_start, self._tcp_first, self._tcp_held = {}, {}, {}, 0
+        self._dds_hist, self._dds_next, self._dds_acked, self._dds_got, self._dds_sn_of = {}, {}, {}, {}, {}
+        self._dds_hb_on, self._dds_resend_set = set(), set()
+        self._dds_comp = self._dds_ever = None
+        self._dds_stats = Counter()
 
     def set_link_state(self, state: LinkState) -> None:
         n = len(self.adjacency)
@@ -186,6 +323,8 @@ class RealisticTransport(CommTransport):
             raise ValueError('invalid symmetric link state')
         self._state = LinkState(state.t_s, *(a.copy() for a in arrays))
         self.adjacency = state.adjacency.copy()
+        if self._dds and self.protocol.durability == 'transient_local':
+            self._dds_on_link()
 
     def _route(self, source, target):
         heap, best = [(0., (source,))], {source: 0.}
@@ -287,9 +426,13 @@ class RealisticTransport(CommTransport):
                 raise ValueError('message identity already submitted')
             self._submitted.add(key)
             self._sizes[key] = len(encoded)
-            if self.protocol.name in ('e2e_message_arq', 'fragment_selective_repeat'):
+            if self.protocol.name in _ACK_PROTOCOLS:
                 self._pending[key] = [message, encoded, 0]
                 self._acked[key] = set()
+            if self._tcp:
+                return self._tcp_submit(key, message, encoded)
+            if self._dds:
+                return self._dds_publish(key, message, encoded)
         return self._send(message, encoded, 0, True)
 
     def _frames(self, encoded):
@@ -321,8 +464,10 @@ class RealisticTransport(CommTransport):
         return accepted
 
     def _schedule_timeout(self, message, attempt):
-        if self._key(message) in self._pending:
-            self._event(self.now+self.protocol.ack_timeout_s, 'timeout', (self._key(message), attempt))
+        key = self._key(message)
+        if key in self._pending:
+            wait = self._tcp_timer(key) if self._tcp else self.protocol.ack_timeout_s
+            self._event(self.now+wait, 'timeout', (key, attempt))
 
     def _source_done(self, p):
         if p[3] != 0 or p[0].kind == MessageKind.ACK:
@@ -382,7 +527,13 @@ class RealisticTransport(CommTransport):
                 key, attempt = value
                 pending = self._pending.get(key)
                 if pending is not None and pending[2] == attempt:
-                    if attempt < self.protocol.max_retries:
+                    if self._tcp:
+                        self._tcp_on_timeout(key)
+                    if self._tcp and self.protocol.tcp_give_up_s is not None:
+                        retry = self.now-self._tcp_first.get(key, self.now) < self.protocol.tcp_give_up_s
+                    else:
+                        retry = attempt < self.protocol.max_retries
+                    if retry:
                         pending[2] += 1
                         self._retries += 1
                         self._send(*pending)
@@ -390,6 +541,14 @@ class RealisticTransport(CommTransport):
                         self._drops['retry_exhausted'] += 1
                         self._unack_exhausted.add(key)
                         del self._pending[key]
+                        if self._tcp:
+                            self._tcp_leave(key)
+                continue
+            if kind == 'dds_hb':
+                self._dds_heartbeat(value)
+                continue
+            if kind == 'dds_resend':
+                self._dds_resend(value)
                 continue
             if kind == 'backoff':
                 # [F1, X3b-03] 같은 홉 재시도는 큐 앞으로 돌아간다(순서 보존). 대기 시간 재기록과 용량 재검사는 없다.
@@ -458,7 +617,9 @@ class RealisticTransport(CommTransport):
         decoded = decode_compact(encoded)
         if decoded.kind == MessageKind.ACK:
             payload = decoded.payload
-            if isinstance(payload, dict):
+            if isinstance(payload, dict) and 'dds' in payload:
+                self._dds_control_rx(decoded)
+            elif isinstance(payload, dict):
                 target = tuple(payload['key'])
                 if target in self._pending or target in self._unack_exhausted:
                     self._acked[target].add(payload['index'])
@@ -466,16 +627,226 @@ class RealisticTransport(CommTransport):
                         self._pending.pop(target, None)
                         self._unack_exhausted.discard(target)
             else:
+                if self._tcp:
+                    self._tcp_on_ack(tuple(payload))
                 self._pending.pop(tuple(payload), None)
                 self._unack_exhausted.discard(tuple(payload))
             return
+        if self._dds:
+            sn = self._dds_sn_of.get(key)
+            if sn is not None:
+                self._dds_got.setdefault((message.origin, message.receiver), set()).add(sn)
         if key not in self._seen:
             self._seen.add(key)
             self._goodput += len(encoded)
             self._latencies.append(self.now-decoded.created_tick)
             self._delivered.append(decoded)
-        if self.protocol.name == 'e2e_message_arq':
+        if self.protocol.name in ('e2e_message_arq', 'tcp_like'):
             self._ack(message, list(key))
+
+    # ------------------------------------------------------------------ tcp_like (RFC 6298 RTO, RFC 5681 혼잡 제어 모사)
+    def _tcp_conn(self, key) -> TcpConnection:
+        pair = (key[0], key[1])
+        conn = self._tcp_conns.get(pair)
+        if conn is None:
+            conn = self._tcp_conns[pair] = TcpConnection(self.protocol)
+        return conn
+
+    def tcp_connection(self, origin: int, receiver: int):
+        """읽기 전용: 연결 (``origin``, ``receiver``)의 상태 기계. 없으면 None."""
+        return self._tcp_conns.get((int(origin), int(receiver)))
+
+    def _tcp_submit(self, key, message, encoded) -> bool:
+        conn = self._tcp_conn(key)
+        conn.waiting.append((key, message, encoded))
+        accepted = self._tcp_pump(conn)
+        if key not in accepted:
+            self._tcp_held += 1
+        return accepted.get(key, True)
+
+    def _tcp_pump(self, conn: TcpConnection) -> dict:
+        """연결별 송신 대기열에서 ``미결 바이트 + 메시지 크기 <= cwnd``(미결 0이면 항상)인 메시지를 순서대로 내보낸다."""
+        accepted = {}
+        while conn.waiting and conn.admits(len(conn.waiting[0][2])):
+            key, message, encoded = conn.waiting.popleft()
+            conn.outstanding += len(encoded)
+            conn.inflight.add(key)
+            accepted[key] = self._send(message, encoded, 0, True)
+        return accepted
+
+    def _tcp_timer(self, key) -> float:
+        """응답 대기 타이머를 시작한다(마지막 조각을 보낸 시각). 반환값은 연결의 현재 RTO."""
+        self._tcp_start[key] = self.now
+        self._tcp_first.setdefault(key, self.now)
+        return self._tcp_conn(key).rto
+
+    def _tcp_on_timeout(self, key) -> None:
+        self._tcp_conn(key).on_timeout(self.now, self._tcp_start.get(key, self.now))
+
+    def _tcp_on_ack(self, key) -> None:
+        pending = self._pending.get(key)
+        if pending is None:
+            return
+        conn = self._tcp_conn(key)
+        if pending[2] == 0 and key in self._tcp_start:          # Karn: 재전송한 메시지의 왕복 시간은 표본이 아니다
+            conn.rtt_sample(self.now-self._tcp_start[key])
+        conn.on_acked(len(pending[1]))
+        del self._pending[key]
+        self._tcp_leave(key)
+
+    def _tcp_leave(self, key) -> None:
+        conn = self._tcp_conn(key)
+        self._tcp_start.pop(key, None)
+        self._tcp_first.pop(key, None)
+        if key in conn.inflight:
+            conn.inflight.discard(key)
+            conn.outstanding -= self._sizes[key]
+        self._tcp_pump(conn)
+
+    # ------------------------------------------------------------------ dds_reliable_like (RTPS 신뢰 모드 모사, 메시지 단위)
+    def _dds_publish(self, key, message, encoded) -> bool:
+        """처음 전송은 best-effort로 즉시 보내고, 이력(keep-last)에 넣고, 하트비트 타이머를 켠다."""
+        pair = (message.origin, message.receiver)
+        self._dds_purge(pair)
+        sn = self._dds_next.get(pair, 0)+1
+        self._dds_next[pair] = sn
+        hist = self._dds_hist.setdefault(pair, deque(maxlen=self.protocol.history_depth))
+        if len(hist) == hist.maxlen:
+            self._dds_stats['evicted'] += 1
+        hist.append(_DdsRecord(sn, key, message, encoded))
+        self._dds_sn_of[key] = sn
+        self._dds_arm(pair)
+        return self._send(message, encoded, 0, True)
+
+    def _dds_arm(self, pair) -> None:
+        if pair not in self._dds_hb_on:
+            self._dds_hb_on.add(pair)
+            self._event(self.now+self.protocol.heartbeat_s, 'dds_hb', pair)
+
+    def _dds_purge(self, pair) -> None:
+        """수명(lifespan)이 지난 메시지를 이력에서 뺀다. 빠진 메시지는 다시 보내지 않는다."""
+        hist = self._dds_hist.get(pair)
+        if not hist:
+            return
+        life = self.protocol.lifespan_s
+        keep = [r for r in hist if self.now-r.created <= life]
+        if len(keep) != len(hist):
+            self._dds_stats['expired'] += len(hist)-len(keep)
+            hist.clear()
+            hist.extend(keep)
+
+    def _dds_control(self, sender, receiver, payload, ttl) -> None:
+        self._ack_seq += 1
+        m = Message(MessageKind.ACK, sender, sender, receiver, self._ack_seq, self.now, payload, 1, ttl)
+        self._send(m, encode_message(m), 0, True)
+
+    def _dds_heartbeat(self, pair) -> None:
+        self._dds_hb_on.discard(pair)
+        self._dds_purge(pair)
+        hist = self._dds_hist.get(pair)
+        if not hist or self._dds_acked.get(pair, 0) >= hist[-1].sn:
+            return
+        self._dds_control(pair[0], pair[1], {'dds': 'hb', 'first': hist[0].sn, 'last': hist[-1].sn}, hist[-1].message.ttl)
+        self._dds_stats['heartbeats'] += 1
+        self._dds_arm(pair)
+
+    def _dds_control_rx(self, decoded) -> None:
+        payload = decoded.payload
+        if payload['dds'] == 'hb':                                   # 수신자: 빠진 번호를 찾아 ACKNACK
+            pair = (decoded.origin, decoded.receiver)
+            got = self._dds_got.get(pair, ())
+            first, last = int(payload['first']), int(payload['last'])
+            missing = [sn for sn in range(first, last+1) if sn not in got]
+            base = missing[0] if missing else last+1
+            self._dds_control(decoded.receiver, decoded.origin, {'dds': 'an', 'base': base, 'missing': missing}, decoded.ttl)
+            self._dds_stats['acknacks'] += 1
+        elif payload['dds'] == 'an':                                 # 송신자: 요청받은 번호만 지연 뒤 재전송
+            pair = (decoded.receiver, decoded.origin)
+            self._dds_acked[pair] = max(self._dds_acked.get(pair, 0), int(payload['base'])-1)
+            hist = self._dds_hist.get(pair)
+            for sn in payload['missing']:
+                tag = (pair, int(sn))
+                if tag not in self._dds_resend_set and hist and any(r.sn == sn for r in hist):
+                    self._dds_resend_set.add(tag)
+                    self._event(self.now+self.protocol.nack_response_delay_s, 'dds_resend', tag)
+            if hist and self._dds_acked[pair] < hist[-1].sn:
+                self._dds_arm(pair)
+
+    def _dds_retransmit(self, rec) -> None:
+        rec.count += 1
+        self._retries += 1
+        self._dds_stats['resends'] += 1
+        self._send(rec.message, rec.encoded, rec.count)
+
+    def _dds_resend(self, tag) -> None:
+        self._dds_resend_set.discard(tag)
+        pair, sn = tag
+        self._dds_purge(pair)                                        # 수명이 지난 메시지는 요청이 와도 보내지 않는다
+        for rec in self._dds_hist.get(pair, ()):
+            if rec.sn == sn:
+                self._dds_retransmit(rec)
+                break
+
+    def _dds_on_link(self) -> None:
+        """링크 상태가 바뀔 때 연결 성분을 비교한다. 같은 성분이 새로 된 (송신자, 수신자) 쌍에는 이력의 최근 분을 다시
+        보낸다(transient_local 모사). 첫 호출은 기준선이라 다시 보내지 않는다."""
+        n = len(self.adjacency)
+        comp = np.full(n, -1)
+        label = 0
+        for s in range(n):
+            if comp[s] >= 0:
+                continue
+            comp[s] = label
+            stack = [s]
+            while stack:
+                u = stack.pop()
+                for v in np.flatnonzero(self.adjacency[u]):
+                    if comp[v] < 0:
+                        comp[v] = label
+                        stack.append(int(v))
+            label += 1
+        conn = comp[:, None] == comp[None, :]
+        if self._dds_comp is None:
+            self._dds_comp, self._dds_ever = comp, conn.copy()
+            return
+        joined = conn & ~(self._dds_comp[:, None] == self._dds_comp[None, :])
+        np.fill_diagonal(joined, False)
+        ever = self._dds_ever
+        for w in sorted({p[0] for p, h in self._dds_hist.items() if h}):
+            for r in np.flatnonzero(joined[w]):
+                self._dds_replay(w, int(r), first_meeting=not bool(ever[w, r]))
+        self._dds_ever = ever | conn
+        self._dds_comp = comp
+
+    def _dds_replay(self, w: int, r: int, first_meeting: bool) -> None:
+        pair, depth = (w, r), self.protocol.replay_depth
+        self._dds_purge(pair)
+        hist = self._dds_hist.get(pair)
+        if hist:                                                     # 연결 회복: 아직 확인되지 않은 최근 메시지를 다시 보낸다
+            acked = self._dds_acked.get(pair, 0)
+            for rec in [x for x in hist if x.sn > acked][-depth:]:
+                self._dds_retransmit(rec)
+                self._dds_stats['replays'] += 1
+            self._dds_arm(pair)
+        elif first_meeting:                                          # 새 이웃: 송신자가 다른 수신자에게 보낸 최근 메시지를 사본으로 보낸다
+            cands = {}
+            for (pw, pr) in sorted(self._dds_hist):
+                if pw != w or pr == r:
+                    continue
+                self._dds_purge((pw, pr))
+                for rec in self._dds_hist[(pw, pr)]:
+                    cands.setdefault((int(rec.message.kind), rec.message.payload_version, rec.created,
+                                      repr(rec.message.payload)), rec)
+            for rec in sorted(cands.values(), key=lambda x: (x.created, x.sn))[-depth:]:
+                m = replace(rec.message, receiver=r)
+                key = self._key(m)
+                if key in self._submitted:
+                    continue
+                encoded = self._encode(m)
+                self._submitted.add(key)
+                self._sizes[key] = len(encoded)
+                self._dds_publish(key, m, encoded)
+                self._dds_stats['replays'] += 1
 
     def metrics(self) -> dict:
         """응용 봉투 장부: 생성 = 고유 전달 + 최종 폐기 + 미결, ACK/재전송 제외.
@@ -486,8 +857,10 @@ class RealisticTransport(CommTransport):
         """
         result = super().metrics()
         result['unacknowledged_backlog'] += len(self._unack_exhausted)
+        alive = {r.key for h in self._dds_hist.values() for r in h} if self._dds else ()
         dropped = sum(size for key,size in self._sizes.items()
-                      if key not in self._seen and not self._live.get(key, 0) and key not in self._pending)
+                      if key not in self._seen and not self._live.get(key, 0) and key not in self._pending
+                      and key not in alive)
         generated = sum(self._sizes.values())
         rates = self._state.rate_bps[self.adjacency] if self._state else np.array([])
         pers = self._state.per_ref[self.adjacency] if self._state else np.array([])
@@ -502,6 +875,13 @@ class RealisticTransport(CommTransport):
                       app_bytes_generated=generated, app_bytes_delivered=self._goodput,
                       app_bytes_dropped=dropped, app_bytes_in_flight=generated-self._goodput-dropped,
                       undelivered_bytes=generated-self._goodput)
+        if self._tcp:
+            result.update(tcp_timeouts=sum(c.timeouts for c in self._tcp_conns.values()),
+                          tcp_rtt_samples=sum(c.samples for c in self._tcp_conns.values()),
+                          tcp_held_messages=self._tcp_held, tcp_connections=len(self._tcp_conns))
+        if self._dds:
+            result.update({f'dds_{k}': int(self._dds_stats[k]) for k in
+                           ('heartbeats', 'acknacks', 'resends', 'replays', 'expired', 'evicted')})
         return result
 
 

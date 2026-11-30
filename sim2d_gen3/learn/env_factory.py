@@ -66,7 +66,7 @@ def protocol_config(name: str, encoding: str = "json", routing: str = "etx", pro
     kw: Dict[str, Any] = {}
     if isinstance(profile, str):
         from sim2d_gen3.experiment.levels import protocol_overrides
-        kw.update(protocol_overrides(profile))
+        kw.update(protocol_overrides(profile, name))
     return ProtocolConfig(name, encoding=encoding, routing=routing, **kw)
 
 

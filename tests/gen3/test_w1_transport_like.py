@@ -169,7 +169,7 @@ def test_larger_window_admits_in_parallel_and_message_accounting_is_complete():
 
 
 def test_tcp_timeout_backs_off_and_cuts_window_on_dead_link():
-    t = make("tcp_like", edges=[], tcp_initial_rto_s=1.0)
+    t = make("tcp_like", edges=[], tcp_initial_rto_s=1.0, tcp_give_up_s=None)    # 횟수 기준(max_retries=3)
     t.enqueue(msg(0))
     t.advance(60.)
     conn = t.tcp_connection(0, 1)
@@ -177,6 +177,31 @@ def test_tcp_timeout_backs_off_and_cuts_window_on_dead_link():
     assert m['drop_reasons']['retry_exhausted'] == 1
     assert conn.timeouts == 4 and conn.rto == 16.                    # 최초 1초 + 재시도 3회, 시간 초과마다 2배
     assert conn.cwnd == conn.mss and conn.outstanding == 0
+
+
+def test_tcp_gives_up_by_elapsed_time_not_retry_count():
+    t = make("tcp_like", edges=[], tcp_initial_rto_s=1.0, tcp_give_up_s=100.)
+    t.enqueue(msg(0))
+    t.advance(100.)
+    assert t.metrics()['drop_reasons'].get('retry_exhausted', 0) == 0       # 3회를 넘겨도 100초 전에는 포기하지 않는다
+    conn = t.tcp_connection(0, 1)
+    assert conn.timeouts >= 6 and conn.rto == 60.
+    t.advance(300.)
+    assert t.metrics()['drop_reasons']['retry_exhausted'] == 1
+    assert conn.outstanding == 0 and not t._pending
+
+
+def test_dds_volatile_does_not_replay_on_join():
+    t = make("dds_reliable_like", n=3, edges=[(0, 1, 1e6)], replay_depth=2, durability="volatile")
+    for i in range(3):
+        t.enqueue(replace(msg(i, receiver=1), payload=[[i, 2, -1]]))
+    t.advance(1.)
+    assert len(t.apply_delivered()) == 3
+    t.set_link_state(state(3, edges=[(0, 1, 1e6), (0, 2, 1e6)]))
+    t.advance(3.)
+    assert not t.apply_delivered() and t.metrics()['dds_replays'] == 0
+    with pytest.raises(ValueError):
+        ProtocolConfig("dds_reliable_like", durability="durable")
 
 
 # ------------------------------------------------------------------------------------------ dds_reliable_like

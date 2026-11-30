@@ -35,6 +35,7 @@ PER, 링크 재시도 상한, 경합은 경로 비용에 넣지 않는다(F1, X3
 from collections import Counter, deque
 from dataclasses import dataclass, fields, replace
 import heapq
+from typing import Optional
 import math
 import struct
 import numpy as np
@@ -149,7 +150,7 @@ _ACK_PROTOCOLS = ('e2e_message_arq', 'fragment_selective_repeat', 'tcp_like')
 
 #: 새 기준선 전용 필드. 기존 규약의 기록(해시, 사본)에서는 빼서 이전 기록과 같게 한다.
 LIKE_FIELDS = ('tcp_initial_rto_s', 'tcp_min_rto_s', 'tcp_max_rto_s', 'tcp_clock_granularity_s', 'tcp_mss_bytes',
-               'tcp_initial_cwnd_mss', 'heartbeat_s', 'nack_response_delay_s', 'history_depth', 'lifespan_s',
+               'tcp_initial_cwnd_mss', 'tcp_give_up_s', 'durability', 'heartbeat_s', 'nack_response_delay_s', 'history_depth', 'lifespan_s',
                'replay_depth')
 
 
@@ -158,8 +159,14 @@ class ProtocolConfig:
     """통신 규약 설정.
 
     ``tcp_like``는 TCP와 TCP 위의 MQTT QoS 1, 2의 동작을, ``dds_reliable_like``는 DDS/RTPS 신뢰 모드(ROS 2 ``reliable``
-    QoS)의 동작을 모사한 기준선이다. 실제 구현이 아니다. 아래 값의 근거 표기: [규격]은 인용한 규격의 값이나 규칙,
-    [임의]는 이 연구가 정한 값이며 문헌 근거가 없다. 문헌 대조는 별도 작업에서 하므로 [규격] 표기도 대조 전에는 미확인이다.
+    QoS)의 동작을 모사한 기준선이다. 실제 구현이 아니다. 아래 값의 근거 표기: [규격]은 규격 문서의 값이나 규칙, [구현]은
+    구현체 기본값과 같음, [임의]는 이 연구가 정한 값이며 규격 기본값도 구현체 기본값도 아니다. 대조 결과(RFC 6298, 5681,
+    9293, OMG DDSI-RTPS v2.5, OMG DDS v1.4, ROS 2 rmw, Fast DDS, Cyclone DDS)는
+    ``.tmp-overnight/handoff/lit/protocol_constants.md``에 있다.
+
+    tcp_like에서 모사하지 않는 것: 빠른 재전송과 빠른 회복(중복 ACK는 메시지 단위 모사에 없다), SACK, 지연 ACK, 수신 창,
+    MQTT 브로커 홉과 QoS 2의 4단계 핸드셰이크. dds_reliable_like에서 모사하지 않는 것: 조각(DATA_FRAG) 복구, 디스커버리
+    트래픽, 하트비트 응답 지연(500 ms 규격 기본값, 모사에서는 즉시 응답).
     """
     name: str
     mtu: int = 1500
@@ -169,18 +176,24 @@ class ProtocolConfig:
     routing: str = 'etx'
     encoding: str = 'json'
     # ---- tcp_like (그 밖의 규약에서는 무시한다)
-    tcp_initial_rto_s: float = 1.0          # [규격, 미확인] RFC 6298: 초기 RTO 1초. 설정 가능
-    tcp_min_rto_s: float = 1.0              # [규격, 미확인] RFC 6298: 최소 1초
-    tcp_max_rto_s: float = 60.0             # [규격, 미확인] RFC 6298: 최대 60초 이상
-    tcp_clock_granularity_s: float = 0.1    # [임의] RFC 6298의 G. 값을 정한 규격 근거 없음
+    tcp_initial_rto_s: float = 1.0          # [규격] RFC 6298 2.1: 초기 RTO 1초. 설정 가능
+    tcp_min_rto_s: float = 1.0              # [규격] RFC 6298 2.4: 최소 1초(Linux 구현은 200 ms라 구현체와는 다름)
+    tcp_max_rto_s: float = 60.0             # [규격] RFC 6298 2.5: 상한을 둘 경우 60초 이상
+    tcp_clock_granularity_s: float = 0.1    # [임의] RFC 6298의 G. 규격이 값을 정하지 않음
     tcp_mss_bytes: int = 1460               # [임의] 이더넷 MTU 1500에서 IPv4와 TCP 헤더 40바이트를 뺀 관례값
-    tcp_initial_cwnd_mss: int = 10          # [규격, 미확인] RFC 6928: 초기 창 10 MSS(RFC 5681의 2~4 MSS 대신)
+    tcp_initial_cwnd_mss: int = 10          # [구현] RFC 6928의 10 MSS(미열람). RFC 5681 3.1의 규격값은 2~4 MSS
+    # 포기 기준: 첫 전송 뒤 이 시간이 지나 시간 초과가 나면 메시지를 포기한다. [규격] RFC 9293 3.8.3의 R2(100초 이상).
+    # None이면 시간 기준 대신 ``max_retries``(기존 규약과 같은 횟수 기준)를 쓴다.
+    tcp_give_up_s: Optional[float] = 100.0
     # ---- dds_reliable_like (그 밖의 규약에서는 무시한다)
-    heartbeat_s: float = 1.0                # [임의] 하트비트 주기. 근거 미확인
-    nack_response_delay_s: float = 0.2      # [임의] 요청 응답 지연. 근거 미확인
-    history_depth: int = 32                 # [임의] keep-last 이력 깊이. 근거 미확인
-    lifespan_s: float = 60.0                # [임의] 메시지 수명. 근거 미확인
+    heartbeat_s: float = 1.0                # [임의] 규격은 값을 정하지 않음, Fast DDS 3 s, Cyclone DDS 100 ms~8 s. 둘 사이의 값
+    nack_response_delay_s: float = 0.2      # [규격] OMG DDSI-RTPS v2.5 8.4.7.1의 200 ms(구현체는 5~10 ms)
+    history_depth: int = 32                 # [임의] 규격 기본 1, ROS 2 기본 10. 지도 메시지를 이력에 오래 두려고 크게 잡음
+    lifespan_s: float = 60.0                # [임의] 규격과 ROS 2 기본은 무한. 유한 값은 최대 RTO(60초)와 같게 맞춘 선택
     replay_depth: int = 4                   # [임의] transient_local 모사: 합류나 회복 때 다시 보내는 최근 메시지 수
+    # [임의] 'transient_local': 합류와 회복 때 이력을 다시 보낸다(지도 공유 설정). 'volatile': 다시 보내지 않는다
+    # (ROS 2 기본 durability가 volatile이므로 기본 설정 변형은 'volatile'로 평가한다).
+    durability: str = 'transient_local'
 
     def __post_init__(self):
         if self.name not in PROTOCOL_NAMES:
@@ -198,6 +211,10 @@ class ProtocolConfig:
             v = getattr(self, f)
             if not isinstance(v, int) or v < 1:
                 raise ValueError(f'{f} must be a positive integer')
+        if self.tcp_give_up_s is not None and (not math.isfinite(self.tcp_give_up_s) or self.tcp_give_up_s <= 0):
+            raise ValueError('tcp_give_up_s must be None or finite and positive')
+        if self.durability not in ('transient_local', 'volatile'):
+            raise ValueError('durability')
         if self.tcp_min_rto_s > self.tcp_max_rto_s:
             raise ValueError('tcp_min_rto_s exceeds tcp_max_rto_s')
 
@@ -286,7 +303,7 @@ class RealisticTransport(CommTransport):
         self._loss_trials = self._loss_failures = 0
         self._tcp = protocol.name == 'tcp_like'
         self._dds = protocol.name == 'dds_reliable_like'
-        self._tcp_conns, self._tcp_start, self._tcp_held = {}, {}, 0
+        self._tcp_conns, self._tcp_start, self._tcp_first, self._tcp_held = {}, {}, {}, 0
         self._dds_hist, self._dds_next, self._dds_acked, self._dds_got, self._dds_sn_of = {}, {}, {}, {}, {}
         self._dds_hb_on, self._dds_resend_set = set(), set()
         self._dds_comp = self._dds_ever = None
@@ -306,7 +323,7 @@ class RealisticTransport(CommTransport):
             raise ValueError('invalid symmetric link state')
         self._state = LinkState(state.t_s, *(a.copy() for a in arrays))
         self.adjacency = state.adjacency.copy()
-        if self._dds:
+        if self._dds and self.protocol.durability == 'transient_local':
             self._dds_on_link()
 
     def _route(self, source, target):
@@ -512,7 +529,11 @@ class RealisticTransport(CommTransport):
                 if pending is not None and pending[2] == attempt:
                     if self._tcp:
                         self._tcp_on_timeout(key)
-                    if attempt < self.protocol.max_retries:
+                    if self._tcp and self.protocol.tcp_give_up_s is not None:
+                        retry = self.now-self._tcp_first.get(key, self.now) < self.protocol.tcp_give_up_s
+                    else:
+                        retry = attempt < self.protocol.max_retries
+                    if retry:
                         pending[2] += 1
                         self._retries += 1
                         self._send(*pending)
@@ -656,6 +677,7 @@ class RealisticTransport(CommTransport):
     def _tcp_timer(self, key) -> float:
         """응답 대기 타이머를 시작한다(마지막 조각을 보낸 시각). 반환값은 연결의 현재 RTO."""
         self._tcp_start[key] = self.now
+        self._tcp_first.setdefault(key, self.now)
         return self._tcp_conn(key).rto
 
     def _tcp_on_timeout(self, key) -> None:
@@ -675,6 +697,7 @@ class RealisticTransport(CommTransport):
     def _tcp_leave(self, key) -> None:
         conn = self._tcp_conn(key)
         self._tcp_start.pop(key, None)
+        self._tcp_first.pop(key, None)
         if key in conn.inflight:
             conn.inflight.discard(key)
             conn.outstanding -= self._sizes[key]

@@ -107,7 +107,8 @@ MANIFEST_STATUS_KEY = "manifest_status"
 CONDITIONS_SCHEMA = "gen2_conditions_v1"
 RULES = {"off": dict(goal_yield=False, passage_priority=False),
          "ab": dict(goal_yield=True, passage_priority=True, yield_radius=5.0)}
-PROTOCOLS = ("e2e_message_arq", "fragment_selective_repeat", "hop_arq_only", "unreliable")
+PROTOCOLS = ("e2e_message_arq", "fragment_selective_repeat", "hop_arq_only", "unreliable", "tcp_like",
+             "dds_reliable_like")
 # official producer configuration (runs/active_exploration/iotj_training/*/training_config.json, 2026-11-17 run)
 DEFAULT_METRES = dict(comm_range_m=20.0, sensor_range_m=6.0, travel_distance_m=2.0)
 ROW_KEYS = ("schema", "condition", "policy", "rules", "link_profile", "protocol", "information_structure", "split",
@@ -303,7 +304,11 @@ def make_protocol(args, name: str, profile: Optional[str] = None):
     kw: Dict[str, Any] = {}
     if profile is not None:
         from sim2d_gen3.experiment.levels import protocol_overrides
-        kw.update(protocol_overrides(str(profile)))
+        kw.update(protocol_overrides(str(profile), name))
+    extra = getattr(args, "protocol_params", None)
+    if extra:                                          # [Gen.3.6] 조건 매개변수가 legacy 덮어쓰기보다 우선한다
+        from sim2d_gen3.experiment.levels import normalize_protocol_params
+        kw.update(dict(normalize_protocol_params(json.loads(extra) if isinstance(extra, str) else extra)))
     return ProtocolConfig(name, encoding=args.encoding, routing=args.routing, **kw)
 
 
@@ -383,7 +388,8 @@ def _config_dict(cfg: Any) -> Any:
     if cfg is None:
         return None
     try:
-        return asdict(cfg)
+        from sim2d_gen3.transport import ProtocolConfig, protocol_record
+        return protocol_record(cfg) if isinstance(cfg, ProtocolConfig) else asdict(cfg)
     except TypeError:
         return {k: v for k, v in sorted(vars(cfg).items()) if not k.startswith("_")} if hasattr(cfg, "__dict__") else repr(cfg)
 
@@ -424,7 +430,7 @@ def episode_conditions(env, horizon: int) -> Dict[str, Any]:
         link_hash = profile_hash(profile) if profile is not None else None
     except Exception:  # noqa: BLE001
         link_hash = None
-    return {"schema": CONDITIONS_SCHEMA,
+    out = {"schema": CONDITIONS_SCHEMA,
             "map_sha256": meta.get("sha256") or meta.get("prepared_sha256"),
             "map_content_sha256": map_content_sha256(env),
             "local_window": int(env.local_window), "lidar_radius_cells": int(env.lidar_radius),
@@ -440,6 +446,9 @@ def episode_conditions(env, horizon: int) -> Dict[str, Any]:
             "protocol_config_sha256": _digest(_config_dict(getattr(env, "protocol", None))),
             "link_profile_hash": link_hash, "information_structure": str(getattr(env, "information_structure", "")),
             "fault_config_sha256": _digest(_config_dict(getattr(env, "fault_config", None)))}
+    if getattr(env, "share_policy", "all_pairs") != "all_pairs":     # [Gen.3.6] 기본 공유 정책이면 키를 넣지 않는다
+        out["share_policy"] = str(env.share_policy)
+    return out
 
 
 #: [F1, X309] 결과 행이 항상 담는 기록 항목(ROW_KEYS와 별도: 학습기 행 검사와의 호환을 위해 ROW_KEYS는 그대로 둔다).
@@ -576,6 +585,9 @@ def run(args) -> List[Dict[str, Any]]:
     harness_sha = sha256_file(Path(__file__))
     rows: List[Dict[str, Any]] = []
     allow_mm = bool(getattr(args, "allow_manifest_mismatch", False))
+    share_policy = getattr(args, "share", "all_pairs")
+    share_options = {k: float(v) if k != "cap" else int(v) for k, v in
+                     (kv.split("=") for kv in str(getattr(args, "share_opts", "") or "").split(",") if kv)}
     setups = {p: policy_setup(p, allow_manifest_mismatch=allow_mm) for p in {c[0] for c in plan["conditions"]}}
     manifests: Dict[Tuple[str, str], Optional[str]] = {}
     eval_maps = {i: suite.records[i] for i in suite.ids}      # [F4] 이 실행이 쓰는 지도(평가 조건 해시의 지도 집합)
@@ -594,7 +606,8 @@ def run(args) -> List[Dict[str, Any]]:
             loaded = suite.load(map_id)
             kw = env_kwargs(args, setup, loaded.metadata)
             env = Gen3Env(map_source=loaded, coordination=coord, link_profile=profile_name, protocol=protocol,
-                          link_seed_salt=map_salt(map_id), **kw)
+                          link_seed_salt=map_salt(map_id), share_policy=share_policy,
+                          share_options=share_options, **kw)
             policy = policy_runtime(setup, env)
             try:
                 for seed in plan["seeds"]:
@@ -614,6 +627,12 @@ def run(args) -> List[Dict[str, Any]]:
                                    "target_coverage": float(env.target_coverage), "suite_kind": suite.kind,
                                    "harness_sha256": harness_sha, "spawn_mode": str(env.spawn_mode)},
                            "policy_meta": setup["meta"], "unlock": plan["unlock"]}
+                    if share_policy != "all_pairs":                  # [Gen.3.6] 기본값이면 행에 키를 넣지 않는다
+                        row["share_policy"] = share_policy
+                        if share_options:
+                            row["share_options"] = dict(share_options)
+                    if getattr(args, "protocol_params", None):       # [Gen.3.6] 기본이면 행에 키를 넣지 않는다
+                        row["protocol_params"] = dict(json.loads(args.protocol_params))
                     row.update(row_meta(setup, result))     # [I1] arm 메타데이터
                     row["run_manifest_sha256"] = manifests[(profile_name, protocol_name)]   # [F3, F2 연계] 평가 manifest
                     row[EVAL_CONDITION_KEY] = eval_condition_of(        # [F4] 평가 조건 전용 해시(학습 정체성 제외)
@@ -672,6 +691,7 @@ def eval_condition_of(*, split: str, maps: Dict[str, Any], profile: str, protoco
 
 
 def make_parser() -> argparse.ArgumentParser:
+    from sim2d_gen3.share import SHARE_POLICIES
     ap = argparse.ArgumentParser(description="gen3 evaluation harness (plan section 5)")
     ap.add_argument("--suite-dir", default=None, help="map suite directory (default: sim2d_gen3.map_suite root)")
     ap.add_argument("--split", required=True, choices=SPLITS)
@@ -681,6 +701,11 @@ def make_parser() -> argparse.ArgumentParser:
     ap.add_argument("--protocol", default="e2e_message_arq", help=f"comma list of {PROTOCOLS}")
     ap.add_argument("--encoding", default="json", choices=("json", "compact"))
     ap.add_argument("--routing", default="etx", choices=("etx", "hops"))
+    ap.add_argument("--share", default="all_pairs", choices=SHARE_POLICIES,
+                    help="map-delta sharing policy (sim2d_gen3.share); the default leaves rows and hashes unchanged")
+    ap.add_argument("--protocol-params", default=None,
+                    help="JSON object of ProtocolConfig constants (levels.PROTOCOL_PARAM_KEYS); the default leaves rows unchanged")
+    ap.add_argument("--share-opts", default="", help="policy options as k=v,k=v (cap, near_cells, hold_s); empty = defaults")
     ap.add_argument("--seeds", required=True, help="comma list and/or a-b ranges of episode seeds")
     ap.add_argument("--max-maps", type=int, default=None)
     ap.add_argument("--agents", type=int, default=16, help="robots per episode")

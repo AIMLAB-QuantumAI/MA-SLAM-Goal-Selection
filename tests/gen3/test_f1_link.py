@@ -181,7 +181,7 @@ def test_legacy_behaviour_comes_from_fields_not_names():
             s = LinkModel(p, 2).update(np.array([[0, 0], [cells, 0]]), grid, 0)
             assert s.adjacency[0, 1] == linked, (p.name, cells)
             assert s.per_ref[0, 1] == (0. if linked else 1.)
-    for name, rate, loss in (('rate1e4', 1e4, 0.), ('loss30', 1e6, .3)):
+    for name, rate, loss in (('rate1e4', 1e4, 0.), ('rate1e5', 1e5, 0.), ('loss30', 1e6, .3)):
         p = get_profile(name)
         assert p.name == name and p.fixed_frame_loss == loss and p.hard_range_m == 20.
         s = LinkModel(p, 2).update(np.array([[0, 0], [10, 0]]), grid, 0)
@@ -200,7 +200,7 @@ def test_provenance_mirror_must_match_fields():
     assert q.hard_range_m == 40.
     with pytest.raises(ValueError):
         replace(p, fixed_frame_loss=1.5, provenance={**p.provenance, 'legacy_per_ref': 1.5})
-    assert set(LADDER_PROFILES) == {'rate1e4', 'loss30'}
+    assert set(LADDER_PROFILES) == {'rate1e4', 'rate1e5', 'loss30'}
 
 
 def test_profile_hash_ignores_name_and_provenance_only():

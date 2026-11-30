@@ -16,10 +16,12 @@ import difflib
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Mapping, Optional, Tuple
 
-PROTOCOL_NAMES = ("e2e_message_arq", "fragment_selective_repeat", "hop_arq_only", "unreliable")
+PROTOCOL_NAMES = ("e2e_message_arq", "fragment_selective_repeat", "hop_arq_only", "unreliable",
+                  "tcp_like", "dds_reliable_like")
 ENCODINGS = ("json", "compact")
+from sim2d_gen3.share import DEFAULT_SHARE, SHARE_POLICIES   # noqa: E402  (numpy만 불러온다)
 INFO_STRUCTURES = ("I0", "I2")
-LADDER_ONLY_PROFILES = ("rate1e4", "loss30")   # get_profile만 아는 이름
+LADDER_ONLY_PROFILES = ("rate1e4", "rate1e5", "loss30")   # get_profile만 아는 이름
 
 #: [F1, X302] legacy 사다리 규약. 원본 ``sim2d.comm.TransportConfig.ack_timeout`` 기본값 10과 연구 설정
 #: ``sim2d/iotj_training.py``의 10초에 맞춘다(새 ``ProtocolConfig`` 기본값 2초와 다르다). legacy 프로필
@@ -27,12 +29,53 @@ LADDER_ONLY_PROFILES = ("rate1e4", "loss30")   # get_profile만 아는 이름
 #: 속도·손실이 모든 쌍에서 같으므로 최단 경로 집합은 홉 수 기준과 같다(동점 경로의 선택 순서는 원본 BFS와 다를 수 있다).
 LEGACY_PROFILES = ("legacy_equivalent",) + LADDER_ONLY_PROFILES
 LEGACY_PROTOCOL_OVERRIDES: Mapping[str, float] = {"ack_timeout_s": 10.0}
+#: Gen.3.6 산업형 기준선은 고정 확인 응답 대기 시간이 없다(tcp_like는 RTO, dds_reliable_like는 하트비트). legacy 프로필의
+#: ACK 10초에 맞춰 tcp_like의 초기 RTO와 dds_reliable_like의 하트비트 주기를 10초로 둔다(임의 선택, 근거 미확인).
+LEGACY_LIKE_OVERRIDES: Mapping[str, Mapping[str, float]] = {
+    "tcp_like": {"tcp_initial_rto_s": 10.0},
+    "dds_reliable_like": {"heartbeat_s": 10.0},
+}
 
 
-def protocol_overrides(condition) -> Dict[str, float]:
-    """조건(또는 프로필 이름)에 적용할 ``ProtocolConfig`` 덮어쓰기. legacy 프로필이면 ACK 10초, 아니면 빈 사전."""
+def protocol_overrides(condition, protocol: Optional[str] = None) -> Dict[str, float]:
+    """조건(또는 프로필 이름)에 적용할 ``ProtocolConfig`` 덮어쓰기. legacy 프로필이면 ACK 10초, 아니면 빈 사전.
+    ``protocol``(또는 조건의 규약)이 tcp_like나 dds_reliable_like이면 ACK 10초 대신 ``LEGACY_LIKE_OVERRIDES``를 쓴다."""
     profile = condition if isinstance(condition, str) else condition.profile
-    return dict(LEGACY_PROTOCOL_OVERRIDES) if profile in LEGACY_PROFILES else {}
+    if protocol is None and not isinstance(condition, str):
+        protocol = condition.protocol
+    if profile not in LEGACY_PROFILES:
+        return {}
+    if protocol in LEGACY_LIKE_OVERRIDES:
+        return dict(LEGACY_LIKE_OVERRIDES[protocol])
+    return dict(LEGACY_PROTOCOL_OVERRIDES)
+
+
+#: [Gen.3.6] 조건의 ``protocol_params``에 쓸 수 있는 ``ProtocolConfig`` 필드(규약 상수). 이름, 인코딩, 경로 비용, MTU, 큐 크기는
+#: 조건의 다른 필드나 프로필이 정하므로 넣을 수 없다. ``transport.LIKE_FIELDS``와 같은 집합에 e2e류의 확인 응답 시간과 재시도 횟수를 더한 것이다.
+PROTOCOL_PARAM_KEYS = ("ack_timeout_s", "max_retries", "tcp_initial_rto_s", "tcp_min_rto_s", "tcp_max_rto_s",
+                       "tcp_clock_granularity_s", "tcp_mss_bytes", "tcp_initial_cwnd_mss", "tcp_give_up_s", "durability",
+                       "heartbeat_s", "nack_response_delay_s", "history_depth", "lifespan_s", "replay_depth")
+
+
+def normalize_protocol_params(params) -> Tuple[Tuple[str, object], ...]:
+    """``protocol_params``(사전 또는 쌍의 나열)를 키 순서로 정렬한 쌍의 튜플로 바꾼다. 모르는 키나 JSON 스칼라가 아닌 값은 오류다.
+    없거나 비어 있으면 빈 튜플(기본 조건)이다."""
+    if not params:
+        return ()
+    items = dict(params)
+    bad = sorted(k for k in items if k not in PROTOCOL_PARAM_KEYS)
+    if bad:
+        raise ValueError(f"protocol_params의 알 수 없는 키 {bad}.{_close(bad[0], PROTOCOL_PARAM_KEYS)}")
+    for k, v in items.items():
+        if v is not None and not isinstance(v, (bool, int, float, str)):
+            raise ValueError(f"protocol_params[{k!r}]는 숫자, 문자열, None만 받는다: {v!r}")
+    return tuple(sorted(items.items()))
+
+
+def protocol_params_key(pairs) -> str:
+    """조건 키와 행에서 쓰는 ``protocol_params``의 정규 문자열(키 순서 고정 JSON)."""
+    import json
+    return "params:" + json.dumps(dict(pairs), sort_keys=True, separators=(",", ":"))
 
 
 def protocol_config(condition, routing: Optional[str] = None):
@@ -40,6 +83,7 @@ def protocol_config(condition, routing: Optional[str] = None):
     이름만으로 만들지 말고 이 함수를 쓴다(F1 요청 목록 참고)."""
     from sim2d_gen3.transport import ProtocolConfig
     kw: Dict[str, object] = dict(protocol_overrides(condition))
+    kw.update(dict(getattr(condition, "protocol_params", ()) or ()))      # [Gen.3.6] 조건 매개변수가 legacy 덮어쓰기보다 우선한다
     if routing is not None:
         kw["routing"] = routing
     return ProtocolConfig(condition.protocol, encoding=condition.encoding, **kw)
@@ -72,13 +116,28 @@ class LinkCondition:
     encoding: str = "json"
     info_structure: str = "I0"
     notes: str = ""
+    #: [Gen.3.6] 지도 변화분 공유 정책(``sim2d_gen3.share``). 기본값이면 직렬화, 키, 단위 해시에 나타나지 않는다.
+    share: str = DEFAULT_SHARE
+    #: [Gen.3.6] 규약 상수 덮어쓰기(``PROTOCOL_PARAM_KEYS``). 기본(비어 있음)이면 직렬화, 키, 단위 해시에 나타나지 않는다.
+    #: legacy 프로필의 ``protocol_overrides``와 겹치면 이 값이 이긴다. 내부에는 정렬된 쌍의 튜플로 보관한다.
+    protocol_params: Tuple[Tuple[str, object], ...] = ()
+
+    def __post_init__(self):
+        object.__setattr__(self, "protocol_params", normalize_protocol_params(self.protocol_params))
 
     def as_dict(self) -> Dict[str, str]:
-        return {"name": self.name, "profile": self.profile, "protocol": self.protocol, "encoding": self.encoding,
-                "info_structure": self.info_structure, "notes": self.notes}
+        out = {"name": self.name, "profile": self.profile, "protocol": self.protocol, "encoding": self.encoding,
+               "info_structure": self.info_structure, "notes": self.notes}
+        if self.share != DEFAULT_SHARE:
+            out["share"] = self.share
+        if self.protocol_params:
+            out["protocol_params"] = dict(self.protocol_params)
+        return out
 
-    def key(self) -> Tuple[str, str, str, str]:
-        return (self.profile, self.protocol, self.encoding, self.info_structure)
+    def key(self) -> Tuple[str, ...]:
+        base = (self.profile, self.protocol, self.encoding, self.info_structure)
+        key = base if self.share == DEFAULT_SHARE else base + (self.share,)
+        return key + (protocol_params_key(self.protocol_params),) if self.protocol_params else key
 
 
 def _close(word: str, choices) -> str:
@@ -119,15 +178,24 @@ def _validate(cond: LinkCondition, deep: bool) -> None:
     check_protocol(cond.protocol, cond.encoding, deep=deep)
     if cond.info_structure not in INFO_STRUCTURES:
         raise ValueError(f"정보 구조 {cond.info_structure!r}은 없다.{_close(cond.info_structure, INFO_STRUCTURES)}")
+    if cond.share not in SHARE_POLICIES:
+        raise ValueError(f"공유 정책 {cond.share!r}은 없다.{_close(cond.share, SHARE_POLICIES)}")
+    if cond.share != DEFAULT_SHARE and cond.protocol in ("tcp_like", "dds_reliable_like"):
+        # [Gen.3.6 감사 A1] 이웃 단위 전파는 종단 확인 응답을 읽는 전송 규약(e2e_message_arq)에서만 검증했다. TCP형과 DDS형은
+        # 확인을 내부 상태로 처리해 되감기 판정이 맞지 않으므로 조합을 허용하지 않는다.
+        raise ValueError(f"공유 정책 {cond.share!r}은 규약 {cond.protocol!r}과 함께 쓸 수 없다(검증 범위: e2e_message_arq).")
+    if cond.protocol_params and deep:
+        protocol_config(cond)        # 값까지 ProtocolConfig가 받아들이는지 확인한다
 
 
 LEVELS: Dict[str, LinkCondition] = {}
 
 
 def register_condition(name: str, profile: str, protocol: str, encoding: str = "json", info_structure: str = "I0",
-                       notes: str = "", *, replace: bool = False, deep: bool = True) -> LinkCondition:
+                       notes: str = "", *, replace: bool = False, deep: bool = True,
+                       share: str = DEFAULT_SHARE, protocol_params=None) -> LinkCondition:
     """새 평가 조건을 등록한다(노트북용). 같은 이름을 다른 내용으로 다시 쓰려면 ``replace=True``."""
-    cond = LinkCondition(name, profile, protocol, encoding, info_structure, notes)
+    cond = LinkCondition(name, profile, protocol, encoding, info_structure, notes, share, protocol_params or ())
     _validate(cond, deep=deep)
     old = LEVELS.get(name)
     if old is not None and old.key() != cond.key() and not replace:
@@ -141,6 +209,9 @@ def _register_defaults() -> None:
     reg("nominal", "wifi5_office", "e2e_message_arq", notes="명목 조건", deep=False)
     reg("legacy_rate100", "rate1e4", "e2e_message_arq",
         notes="원본 설정 대비 속도 1/100과 동등한 rate1e4(legacy_equivalent 기반, 20 m 범위 상수 근사). "
+              "규약은 protocol_config()로 만들면 ACK 10초", deep=False)
+    reg("legacy_rate1e5", "rate1e5", "e2e_message_arq",
+        notes="속도 1e5 bit/s 중간 사다리(rate1e4와 같은 legacy_equivalent 기반, 속도만 다름). "
               "규약은 protocol_config()로 만들면 ACK 10초", deep=False)
     reg("legacy_loss30", "loss30", "e2e_message_arq",
         notes="원본 손실 0.3 사다리(legacy_equivalent 기반, 프레임 크기 무관 고정 손실 0.3). "
@@ -164,7 +235,8 @@ def get_condition(name: str, custom: Optional[Mapping[str, Mapping]] = None) -> 
     if custom and name in custom:
         c = dict(custom[name])
         cond = LinkCondition(name, c.get("profile", ""), c.get("protocol", ""), c.get("encoding", "json"),
-                             c.get("info_structure", "I0"), c.get("notes", ""))
+                             c.get("info_structure", "I0"), c.get("notes", ""), c.get("share", DEFAULT_SHARE),
+                             c.get("protocol_params") or ())
         _validate(cond, deep=False)
         return cond
     if name not in LEVELS:

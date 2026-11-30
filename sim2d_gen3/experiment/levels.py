@@ -180,10 +180,11 @@ def _validate(cond: LinkCondition, deep: bool) -> None:
         raise ValueError(f"정보 구조 {cond.info_structure!r}은 없다.{_close(cond.info_structure, INFO_STRUCTURES)}")
     if cond.share not in SHARE_POLICIES:
         raise ValueError(f"공유 정책 {cond.share!r}은 없다.{_close(cond.share, SHARE_POLICIES)}")
-    if cond.share != DEFAULT_SHARE and cond.protocol in ("tcp_like", "dds_reliable_like"):
-        # [Gen.3.6 감사 A1] 이웃 단위 전파는 종단 확인 응답을 읽는 전송 규약(e2e_message_arq)에서만 검증했다. TCP형과 DDS형은
-        # 확인을 내부 상태로 처리해 되감기 판정이 맞지 않으므로 조합을 허용하지 않는다.
-        raise ValueError(f"공유 정책 {cond.share!r}은 규약 {cond.protocol!r}과 함께 쓸 수 없다(검증 범위: e2e_message_arq).")
+    if cond.share != DEFAULT_SHARE and cond.protocol == "dds_reliable_like":
+        # [Gen.3.6 감사 A1] 이웃 단위 전파는 종단 확인 응답을 ``message_state``로 읽는다. TCP형은 제출 즉시 미결 상태이고
+        # 확인 응답과 소진이 e2e와 같은 장부(``_pending``, ``_unack_exhausted``)에 남아 허용한다. DDS형은 확인을 내부 상태로
+        # 처리해 되감기 판정이 맞지 않으므로 허용하지 않는다.
+        raise ValueError(f"공유 정책 {cond.share!r}은 규약 {cond.protocol!r}과 함께 쓸 수 없다(검증 범위: e2e_message_arq, fragment_selective_repeat, tcp_like).")
     if cond.protocol_params and deep:
         protocol_config(cond)        # 값까지 ProtocolConfig가 받아들이는지 확인한다
 

@@ -49,6 +49,7 @@ class Fake:
         self._gen3_share = make_policy(policy, n, **opts)
         self.agent_positions = np.array([[100 * k, 0] for k in range(n)])      # far apart unless a test moves them
         self.link_profile = self.profile
+        self.micro_step_s = DT
         self.sent = []                                   # every message handed to the transport
         raw = self._transport.enqueue
         self._transport.enqueue = lambda m: (self.sent.append(m), raw(m))[1]

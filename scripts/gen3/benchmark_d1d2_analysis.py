@@ -21,14 +21,24 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "outputs" / "gen3" / "diagnostics_20261124"
-CONDS = ("nominal", "nominal_compact", "legacy_ideal", "legacy_rate100", "legacy_rate100_compact")
+CONDS = ("nominal", "nominal_compact", "legacy_ideal", "legacy_rate100", "legacy_rate100_compact",
+         "legacy_rate100_frag", "legacy_rate100_hop", "legacy_rate100_unrel",
+         "legacy_rate100_frag_compact", "legacy_rate100_hop_compact", "legacy_rate100_unrel_compact")
 MODELS = ("R1", "R1+AB", "R2")
 PAIRS = (("legacy_rate100", "legacy_ideal", "D1 속도만(같은 범위, 손실, 확인 응답)"),
          ("legacy_ideal", "nominal", "D1 이상 링크 대 보통 Wi-Fi"),
          ("legacy_rate100", "nominal", "D1 열화 전체(속도 외 요인 포함)"),
          ("nominal_compact", "nominal", "D2 보통 조건에서 compact"),
          ("legacy_rate100_compact", "legacy_rate100", "D2 속도 1/100에서 compact"),
-         ("legacy_rate100_compact", "legacy_ideal", "D2 compact 뒤에 남는 격차"))
+         ("legacy_rate100_compact", "legacy_ideal", "D2 compact 뒤에 남는 격차"),
+         ("legacy_rate100_frag", "legacy_rate100", "D6 json: 조각 선택 재전송 대 종단 확인 응답"),
+         ("legacy_rate100_hop", "legacy_rate100", "D6 json: 종단 확인 응답 없음(홉 재시도만) 대 종단 확인 응답"),
+         ("legacy_rate100_unrel", "legacy_rate100", "D6 json: 재전송 없음 대 종단 확인 응답"),
+         ("legacy_rate100_frag_compact", "legacy_rate100_compact", "D6 compact: 조각 선택 재전송 대 종단 확인 응답"),
+         ("legacy_rate100_hop_compact", "legacy_rate100_compact", "D6 compact: 종단 확인 응답 없음 대 종단 확인 응답"),
+         ("legacy_rate100_unrel_compact", "legacy_rate100_compact", "D6 compact: 재전송 없음 대 종단 확인 응답"),
+         ("legacy_rate100_hop_compact", "legacy_ideal", "D6 compact, 종단 확인 응답 없음 뒤에 남는 격차"),
+         ("legacy_rate100_unrel_compact", "legacy_ideal", "D6 compact, 재전송 없음 뒤에 남는 격차"))
 N_BOOT, SEED = 5000, 20261124
 
 
@@ -43,7 +53,8 @@ def load(folder: Path):
             data[(cond, model)][r["map_id"]] = dict(
                 family=r["map_family"], d95=float(r["d95"]), censored=bool(r["censored"]), overlap=r["gen2"]["overlap_ratio"],
                 gen=t["app_bytes_generated"], dlv=t["app_bytes_delivered"], drp=t["app_bytes_dropped"],
-                lat=t.get("latency_mean_s"), ncomp=r["gen2"]["mean_components"], reasons=dict(t.get("drop_reasons") or {}))
+                lat=t.get("latency_mean_s"), ncomp=r["gen2"]["mean_components"], reasons=dict(t.get("drop_reasons") or {}),
+                retry=t.get("retry_count") or 0)
     return data
 
 
@@ -72,7 +83,7 @@ def main(argv) -> int:
     if missing:
         lines.append(f"주의: 아직 없는 단위 {missing}. 있는 단위만 보인다.\n")
     lines += ["## 조건별 요약 (모델 3종 평균)", "",
-              "| 조건 | n | D95 평균 | 검열 | 전달 % | 폐기 % | 생성 MB | 평균 지연 s | 겹침 | 성분 수 |", "|---|---|---|---|---|---|---|---|---|---|"]
+              "| 조건 | n | D95 평균 | 검열 | 전달 % | 폐기 % | 생성 MB | 평균 지연 s | 겹침 | 성분 수 | 종단 재전송(에피소드당) |", "|---|---|---|---|---|---|---|---|---|---|---|"]
     summary = {}
     for c in CONDS:
         rows = [r for m in MODELS for r in data.get((c, m), {}).values()]
@@ -81,10 +92,10 @@ def main(argv) -> int:
         g = lambda k: float(np.nanmean([r[k] for r in rows if r[k] is not None]))
         gen = g("gen")
         summary[c] = dict(n=len(rows), d95=g("d95"), censored=int(sum(r["censored"] for r in rows)), delivered=100 * g("dlv") / gen,
-                          dropped=100 * g("drp") / gen, gen_mb=gen / 1e6, latency=g("lat"), overlap=g("overlap"), ncomp=g("ncomp"))
+                          dropped=100 * g("drp") / gen, gen_mb=gen / 1e6, latency=g("lat"), overlap=g("overlap"), ncomp=g("ncomp"), retry=g("retry"))
         s = summary[c]
         lines.append(f"| {c} | {s['n']} | {s['d95']:.1f} | {s['censored']} | {s['delivered']:.1f} | {s['dropped']:.1f} | {s['gen_mb']:.2f} | "
-                     f"{s['latency']:.2f} | {s['overlap']:.2f} | {s['ncomp']:.2f} |")
+                     f"{s['latency']:.2f} | {s['overlap']:.2f} | {s['ncomp']:.2f} | {s['retry']:.0f} |")
     kinds = ("link_down", "no_route", "retry_exhausted", "overflow", "loss")
     lines += ["", "## 폐기 사유 (에피소드 평균 건수, 모델 3종 평균)", "", "| 조건 | " + " | ".join(kinds) + " |", "|---|" + "---|" * len(kinds)]
     for c in CONDS:

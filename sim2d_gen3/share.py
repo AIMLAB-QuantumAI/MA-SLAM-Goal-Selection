@@ -224,8 +224,8 @@ class NeighborRelayPolicy(SharePolicy):
 #: Defaults of the capped variants. K was chosen on the train_v2 maps (``handoff/share/tune_M2.md``), not on val_v2.
 DEFAULT_CAP = 400
 DEFAULT_NEAR_CELLS = 40.0
-DEFAULT_BLOCK = 8                    # syncb block size; period chosen on train_v2 (handoff/share/tune_M4.md)
-DEFAULT_BLOCK_PERIOD = 10.0
+DEFAULT_BLOCK = 16                   # syncb block size; period chosen on train_v2 (handoff/share/tune_M4.md)
+DEFAULT_BLOCK_PERIOD = 20.0
 
 
 class RelayVariantPolicy(NeighborRelayPolicy):

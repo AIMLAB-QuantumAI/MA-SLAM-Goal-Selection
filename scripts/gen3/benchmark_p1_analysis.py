@@ -10,6 +10,7 @@
   main          {팔 이름: 조건 이름}  (주 조건 rate1e4)
   aux           {프로필 이름: {팔 이름: 조건 이름}}  (보조 프로필)
   out           출력 폴더(``results_summary.json``, ``results_tables.md``)
+  seeds         선택: 이 에피소드 시드의 행만 쓴다(없으면 전부)
   n_boot, seed  선택(기본 5000, 20261201)
 
 규칙: 지도마다 시드 평균을 먼저 내고, D95는 행의 ``d95``를 그대로 평균한다(검열은 지평으로 계산되어 있다). 비는 모델별로 따로, ``pooled``는
@@ -27,7 +28,7 @@ from typing import Any, Dict, List
 import numpy as np
 
 
-def load_units(dirs: List[Path]) -> Dict[tuple, Dict[str, List[dict]]]:
+def load_units(dirs: List[Path], seeds=None) -> Dict[tuple, Dict[str, List[dict]]]:
     """(조건, 모델) -> 지도 -> 행 목록(시드별)."""
     data: Dict[tuple, Dict[str, List[dict]]] = {}
     seen = set()
@@ -47,6 +48,8 @@ def load_units(dirs: List[Path]) -> Dict[tuple, Dict[str, List[dict]]]:
                 if not line.strip():
                     continue
                 r = json.loads(line)
+                if seeds is not None and int(r.get("seed", 0)) not in seeds:
+                    continue
                 g = r.get("gen2", {})
                 t = g.get("transport", {}) or {}
                 sh = g.get("share", {}) or {}
@@ -174,7 +177,7 @@ def main(argv=None) -> int:
     ap.add_argument("--spec", required=True)
     a = ap.parse_args(argv)
     spec = json.loads(Path(a.spec).read_text(encoding="utf-8"))
-    data = load_units([Path(d) for d in spec["dirs"]])
+    data = load_units([Path(d) for d in spec["dirs"]], spec.get("seeds"))
     rng = np.random.default_rng(int(spec.get("seed", 20261201)))
     n_boot = int(spec.get("n_boot", 5000))
     models = spec["models"]

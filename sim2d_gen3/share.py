@@ -42,7 +42,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 SHARE_POLICIES = ("all_pairs", "neighbor_relay", "neighbor_relay_cap", "neighbor_relay_dedup", "neighbor_relay_prio",
-                  "neighbor_relay_sync")
+                  "neighbor_relay_sync", "neighbor_relay_syncb")
 DEFAULT_SHARE = "all_pairs"
 
 #: 종단 확인 응답이 있어 ``message_state``가 전달 여부를 알려 주는 규약.
@@ -224,6 +224,8 @@ class NeighborRelayPolicy(SharePolicy):
 #: Defaults of the capped variants. K was chosen on the train_v2 maps (``handoff/share/tune_M2.md``), not on val_v2.
 DEFAULT_CAP = 400
 DEFAULT_NEAR_CELLS = 40.0
+DEFAULT_BLOCK = 8                    # syncb block size; period chosen on train_v2 (handoff/share/tune_M4.md)
+DEFAULT_BLOCK_PERIOD = 10.0
 
 
 class RelayVariantPolicy(NeighborRelayPolicy):
@@ -440,13 +442,16 @@ class SyncRelayPolicy(RelayVariantPolicy):
         self.has_sync.setdefault((j, i), set()).update(fresh)
         has |= fresh                                             # union only
 
-    def _send_summary(self, env: Any, i: int, j: int, t_s: float, known: int) -> None:
+    def _summary_payload(self, env: Any, i: int) -> Dict[str, Any]:
         import base64
-        from sim2d import comm as _comm
         belief = env.beliefs[i]
         packed = np.packbits((belief != env.UNKNOWN).ravel())
-        payload = {"h": int(belief.shape[0]), "w": int(belief.shape[1]),
-                   "s": base64.b64encode(packed.tobytes()).decode("ascii")}
+        return {"h": int(belief.shape[0]), "w": int(belief.shape[1]),
+                "s": base64.b64encode(packed.tobytes()).decode("ascii")}
+
+    def _send_summary(self, env: Any, i: int, j: int, t_s: float, known: int) -> None:
+        from sim2d import comm as _comm
+        payload = self._summary_payload(env, i)
         transport = env._ensure_transport()
         env._msg_seq += 1
         message = _comm.Message(_comm.MessageKind(self.SUMMARY_KIND), i, i, j, env._msg_seq, float(t_s), payload)
@@ -496,6 +501,55 @@ class SyncRelayPolicy(RelayVariantPolicy):
         self.was_neighbour = now_nbrs
 
 
+class SyncBlockPolicy(SyncRelayPolicy):
+    """``neighbor_relay_syncb``: the summary of ``neighbor_relay_sync`` shrunk to a block bit map (Gen.3.6, M4).
+
+    The map is cut into ``block`` x ``block`` cells. A block bit is 1 only when **every** cell of the block is known to the
+    sender (cells outside the map count as known, so edge blocks can be complete). The bit map has ceil(H/B) x ceil(W/B)
+    bits, about 1/B^2 of the cell bit map, packed with ``numpy.packbits`` and base64-coded in the JSON envelope of an
+    ordinary transport message, like the cell summary. The receiver adds only the cells of complete blocks to
+    ``has[(j, i)]`` (union only, partial blocks are not used). Timing (new or restored link at once, otherwise every
+    ``sync_period`` decisions), no rewinding of exhausted summaries and I0 handling are those of ``SyncRelayPolicy``: the
+    sender reads its own belief, the receiver reads the packet.
+    """
+
+    def __init__(self, num_agents: int, block: int = DEFAULT_BLOCK, sync_period: float = DEFAULT_BLOCK_PERIOD,
+                 **kw: Any) -> None:
+        super().__init__(num_agents, sync_period=sync_period, **kw)
+        self.block = int(block)
+        if self.block < 1:
+            raise ValueError("block must be >= 1")
+        self.options["block"] = self.block
+
+    def _summary_payload(self, env: Any, i: int) -> Dict[str, Any]:
+        import base64
+        known = np.asarray(env.beliefs[i]) != env.UNKNOWN
+        h, w = known.shape
+        b = self.block
+        gh, gw = -(-h // b), -(-w // b)
+        padded = np.ones((gh * b, gw * b), dtype=bool)
+        padded[:h, :w] = known
+        full = padded.reshape(gh, b, gw, b).all(axis=(1, 3))
+        return {"h": int(h), "w": int(w), "b": b,
+                "s": base64.b64encode(np.packbits(full.ravel()).tobytes()).decode("ascii")}
+
+    def on_other(self, env: Any, message: Any) -> None:
+        if int(message.kind) != self.SUMMARY_KIND or not isinstance(message.payload, dict) or "b" not in message.payload:
+            return
+        import base64
+        j, i = int(message.receiver), int(message.origin)
+        h, w, b = (int(message.payload[k]) for k in ("h", "w", "b"))
+        gh, gw = -(-h // b), -(-w // b)
+        bits = np.unpackbits(np.frombuffer(base64.b64decode(message.payload["s"]), dtype=np.uint8))[: gh * gw]
+        cells = np.kron(bits.reshape(gh, gw), np.ones((b, b), dtype=np.uint8))[:h, :w]
+        ys, xs = np.nonzero(cells)
+        keys = set(((xs << 16) | ys).tolist())
+        has = self.has.setdefault((j, i), set())
+        fresh = keys - has
+        self.has_sync.setdefault((j, i), set()).update(fresh)
+        has |= fresh                                             # union only
+
+
 def _variant(**kw):
     return lambda n, **opts: RelayVariantPolicy(n, **{**kw, **opts})
 
@@ -504,7 +558,8 @@ _POLICIES = {"all_pairs": AllPairsPolicy, "neighbor_relay": NeighborRelayPolicy,
              "neighbor_relay_cap": _variant(),
              "neighbor_relay_dedup": _variant(dedup=True),
              "neighbor_relay_prio": _variant(dedup=True, prio=True),
-             "neighbor_relay_sync": lambda n, **opts: SyncRelayPolicy(n, **opts)}
+             "neighbor_relay_sync": lambda n, **opts: SyncRelayPolicy(n, **opts),
+             "neighbor_relay_syncb": lambda n, **opts: SyncBlockPolicy(n, **opts)}
 
 
 def make_policy(name: str, num_agents: int, **options: Any) -> SharePolicy:

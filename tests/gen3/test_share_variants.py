@@ -100,3 +100,11 @@ def test_prio_sends_cells_near_the_neighbour_first_then_recent():
     assert got[0] == [(2, 1), (1, 1)] or set(got[0]) == {(1, 1), (2, 1)}             # near cells first
     assert got[1] == [(60, 60), (51, 50)] and got[2] == [(50, 50)]                   # then the most recent
     assert env.known(1) == set(cells)
+
+
+def test_conditions_accept_the_variant_names():
+    from sim2d_gen3.experiment import levels
+    for name in ("neighbor_relay_cap", "neighbor_relay_dedup", "neighbor_relay_prio"):
+        cond = levels.register_condition(f"t_{name}", "rate1e4", "e2e_message_arq", share=name, deep=False, replace=True)
+        assert cond.as_dict()["share"] == name and cond.key()[-1] == name
+        levels.LEVELS.pop(f"t_{name}")

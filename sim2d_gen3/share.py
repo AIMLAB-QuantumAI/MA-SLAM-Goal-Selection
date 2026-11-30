@@ -215,7 +215,7 @@ class NeighborRelayPolicy(SharePolicy):
 
 #: Defaults of the capped variants. K was chosen on the train_v2 maps (``handoff/share/tune_M2.md``), not on val_v2.
 DEFAULT_CAP = 400
-DEFAULT_NEAR_CELLS = 20.0
+DEFAULT_NEAR_CELLS = 40.0
 
 
 class RelayVariantPolicy(NeighborRelayPolicy):

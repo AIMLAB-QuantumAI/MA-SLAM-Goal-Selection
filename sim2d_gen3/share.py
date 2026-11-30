@@ -41,7 +41,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
-SHARE_POLICIES = ("all_pairs", "neighbor_relay", "neighbor_relay_cap", "neighbor_relay_dedup", "neighbor_relay_prio")
+SHARE_POLICIES = ("all_pairs", "neighbor_relay", "neighbor_relay_cap", "neighbor_relay_dedup", "neighbor_relay_prio",
+                  "neighbor_relay_sync")
 DEFAULT_SHARE = "all_pairs"
 
 #: 종단 확인 응답이 있어 ``message_state``가 전달 여부를 알려 주는 규약.
@@ -104,6 +105,13 @@ class SharePolicy:
 
     def enqueue(self, env: Any, comm_state: Any, t_s: float) -> None:       # pragma: no cover - interface
         raise NotImplementedError
+
+    def on_other(self, env: Any, message: Any) -> None:
+        """지도 변화분이 아닌 메시지가 도착했을 때(요약 교환 정책만 쓴다). 기본은 무시."""
+
+    def extra_summary(self) -> Dict[str, Any]:
+        """정책 고유 기록(``gen2.share``에 더해진다). 기본은 비어 있어 기존 기록이 바뀌지 않는다."""
+        return {}
 
     def on_delivered(self, env: Any, message: Any, added: List[Tuple[int, int, int]]) -> None:
         """도착한 지도 메시지 하나를 믿음에 반영한 직후. ``added``는 그 메시지가 새로 채운 칸 (x, y, 값)."""
@@ -291,6 +299,9 @@ class RelayVariantPolicy(NeighborRelayPolicy):
             self.has.setdefault(pair, set()).update((know[p][0] << 16) | know[p][1] for p in idx)
 
     # --- selection ---
+    def _dropped(self, pair: Tuple[int, int], positions: List[int]) -> None:
+        """Hook: pending positions removed because the neighbour is known to have the cell."""
+
     def _queue_new(self, i: int, j: int) -> None:
         pair = (i, j)
         know = self.know[i]
@@ -349,6 +360,7 @@ class RelayVariantPolicy(NeighborRelayPolicy):
                         continue                                  # triangle: src is expected to tell j itself
                     cand.append(p)
                 if drop:
+                    self._dropped(pair, drop)
                     gone = set(drop)
                     self.pending[pair] = [p for p in pend if p not in gone]
                 if not cand:
@@ -371,6 +383,119 @@ class RelayVariantPolicy(NeighborRelayPolicy):
                     self._acknowledge(pair, cand)
 
 
+class SyncRelayPolicy(RelayVariantPolicy):
+    """``neighbor_relay_prio`` plus periodic summary exchange (Gen.3.6, M3, S4).
+
+    Each robot i sends neighbour j a **summary**: a bit map of the cells i knows (belief != UNKNOWN) at the send time,
+    ``ceil(H*W/8)`` bytes packed with ``numpy.packbits``, carried in an ordinary transport message (kind ``PLAN``, which
+    the sealed enum offers and nothing else in gen3 uses; the canonical JSON envelope carries the bytes base64-coded,
+    about 4/3 of the raw size). The message goes through the same queues, links, retransmissions and byte ledger as map
+    cells and is only effective when it arrives. When j receives it, j adds the summarised cells to ``has[(j, i)]``
+    (union only: the map is a snapshot of the send time, so cells i learnt later are simply not in it) and stops
+    offering i those cells. A summary that is exhausted is not rewound: the next period sends a fresh one.
+
+    When: immediately when a neighbour appears or reappears (link new or restored), otherwise every ``sync_period``
+    decisions, and then only if i knows more cells than at its previous summary to that neighbour.
+
+    I0: the summary reaches j only as a packet. Nobody reads another robot's belief. The sender reads its own belief,
+    the receiver reads the packet it was given. Everything else is as in ``neighbor_relay_prio``.
+    """
+
+    SUMMARY_KIND = 3                                            # MessageKind.PLAN
+
+    def __init__(self, num_agents: int, sync_period: float = 40.0, **kw: Any) -> None:
+        kw.setdefault("dedup", True)
+        kw.setdefault("prio", True)
+        super().__init__(num_agents, **kw)
+        self.sync_period = float(sync_period)
+        self.options["sync_period"] = self.sync_period
+        self.sync_messages = self.sync_bytes = self.sync_corrections = 0
+        self.has_sync: Dict[Tuple[int, int], set] = {}
+        self.sync_out: Dict[Tuple[int, int], tuple] = {}         # (i, j) -> key of the summary in flight
+        self.last_sync_t: Dict[Tuple[int, int], float] = {}
+        self.last_sync_known: Dict[Tuple[int, int], int] = {}
+        self.was_neighbour: set = set()
+
+    def extra_summary(self) -> Dict[str, Any]:
+        return {"sync_messages": int(self.sync_messages), "sync_bytes": int(self.sync_bytes),
+                "sync_corrections": int(self.sync_corrections)}
+
+    def _dropped(self, pair: Tuple[int, int], positions: List[int]) -> None:
+        mine = self.has_sync.get(pair)
+        if mine:
+            know = self.know[pair[0]]
+            self.sync_corrections += sum(1 for p in positions if ((know[p][0] << 16) | know[p][1]) in mine)
+
+    def on_other(self, env: Any, message: Any) -> None:
+        if int(message.kind) != self.SUMMARY_KIND or not isinstance(message.payload, dict) or "s" not in message.payload:
+            return
+        import base64
+        j, i = int(message.receiver), int(message.origin)       # j learns which cells i had
+        h, w = int(message.payload["h"]), int(message.payload["w"])
+        bits = np.unpackbits(np.frombuffer(base64.b64decode(message.payload["s"]), dtype=np.uint8))[: h * w]
+        ys, xs = np.divmod(np.flatnonzero(bits), w)
+        keys = set(((xs << 16) | ys).tolist())
+        has = self.has.setdefault((j, i), set())
+        fresh = keys - has
+        self.has_sync.setdefault((j, i), set()).update(fresh)
+        has |= fresh                                             # union only
+
+    def _send_summary(self, env: Any, i: int, j: int, t_s: float, known: int) -> None:
+        import base64
+        from sim2d import comm as _comm
+        belief = env.beliefs[i]
+        packed = np.packbits((belief != env.UNKNOWN).ravel())
+        payload = {"h": int(belief.shape[0]), "w": int(belief.shape[1]),
+                   "s": base64.b64encode(packed.tobytes()).decode("ascii")}
+        transport = env._ensure_transport()
+        env._msg_seq += 1
+        message = _comm.Message(_comm.MessageKind(self.SUMMARY_KIND), i, i, j, env._msg_seq, float(t_s), payload)
+        transport.enqueue(message)
+        key = transport._key(message)
+        size = int(transport._sizes.get(key, 0))
+        self.sync_messages += 1
+        self.sync_bytes += size
+        self.stats.pair_bytes[(i, j)] = self.stats.pair_bytes.get((i, j), 0) + size
+        self.last_sync_t[(i, j)] = float(t_s)
+        self.last_sync_known[(i, j)] = known
+        if env.protocol.name in ACKED_PROTOCOLS:
+            self.sync_out[(i, j)] = key
+
+    def enqueue(self, env: Any, comm_state: Any, t_s: float) -> None:
+        from sim2d.component_maps import _CAP_ENDPOINT, _CAP_EXPORT
+        super().enqueue(env, comm_state, t_s)
+        if self.sync_period <= 0:                               # 0 switches the summaries off (equals neighbor_relay_prio)
+            return
+        transport = env._ensure_transport()
+        for pair, key in list(self.sync_out.items()):
+            if transport.message_state(key) != "pending":
+                del self.sync_out[pair]                          # done, or exhausted (not rewound)
+        caps = env._capability_table()
+        endpoint, export = caps[:, _CAP_ENDPOINT], caps[:, _CAP_EXPORT]
+        period_s = self.sync_period * int(getattr(env, "max_travel_per_decision", 1)) * float(
+            getattr(env, "micro_step_s", 1.0))
+        now_nbrs = set()
+        for i in range(self.n):
+            if not (endpoint[i] and export[i]):
+                continue
+            nbrs = np.flatnonzero(env.wire_state.adjacency[i] & endpoint)
+            if nbrs.size == 0:
+                continue
+            known = int(np.count_nonzero(env.beliefs[i] != env.UNKNOWN))
+            for j in nbrs:
+                j = int(j)
+                pair = (i, j)
+                now_nbrs.add(pair)
+                if pair in self.sync_out:
+                    continue
+                fresh_link = pair not in self.was_neighbour
+                due = (t_s - self.last_sync_t.get(pair, -1e18) >= period_s
+                       and known > self.last_sync_known.get(pair, -1))
+                if fresh_link or due:
+                    self._send_summary(env, i, j, t_s, known)
+        self.was_neighbour = now_nbrs
+
+
 def _variant(**kw):
     return lambda n, **opts: RelayVariantPolicy(n, **{**kw, **opts})
 
@@ -378,7 +503,8 @@ def _variant(**kw):
 _POLICIES = {"all_pairs": AllPairsPolicy, "neighbor_relay": NeighborRelayPolicy,
              "neighbor_relay_cap": _variant(),
              "neighbor_relay_dedup": _variant(dedup=True),
-             "neighbor_relay_prio": _variant(dedup=True, prio=True)}
+             "neighbor_relay_prio": _variant(dedup=True, prio=True),
+             "neighbor_relay_sync": lambda n, **opts: SyncRelayPolicy(n, **opts)}
 
 
 def make_policy(name: str, num_agents: int, **options: Any) -> SharePolicy:

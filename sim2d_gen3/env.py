@@ -359,6 +359,7 @@ class Gen3Env(CoordinatedEnv):
     def _gen3_apply_delivered(self) -> None:
         for message in self._ensure_transport().apply_delivered():
             if message.kind != _comm.MessageKind.MAP_DELTA:
+                self._gen3_share.on_other(self, message)   # [Gen.3.6] 요약 교환 정책만 쓴다(그 밖의 정책은 무시)
                 continue
             if self._gen3_drop_rng is not None and self._gen3_drop_rng.random() < self._gen3_map_drop_prob:
                 self._gen3_map_drops += 1           # [gen3 추가] 수신 측 지도 메시지 드롭(학습 분포용, 기본 0)
@@ -560,6 +561,7 @@ class Gen3Env(CoordinatedEnv):
         out = self._gen3_share.stats.summary(self.share_policy)
         if self._gen3_share.options:
             out["options"] = dict(self._gen3_share.options)
+        out.update(self._gen3_share.extra_summary())
         alive = np.asarray(self._status_array()) != _SHUTDOWN
         know = robot_knowledge(self.beliefs, self.gt_map, alive, free=int(self.FREE), occupied=int(self.OCCUPIED))
         out["min_robot_knowledge"] = float(know.min()) if know.size else 0.0

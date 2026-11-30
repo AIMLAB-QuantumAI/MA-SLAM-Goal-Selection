@@ -107,7 +107,8 @@ MANIFEST_STATUS_KEY = "manifest_status"
 CONDITIONS_SCHEMA = "gen2_conditions_v1"
 RULES = {"off": dict(goal_yield=False, passage_priority=False),
          "ab": dict(goal_yield=True, passage_priority=True, yield_radius=5.0)}
-PROTOCOLS = ("e2e_message_arq", "fragment_selective_repeat", "hop_arq_only", "unreliable")
+PROTOCOLS = ("e2e_message_arq", "fragment_selective_repeat", "hop_arq_only", "unreliable", "tcp_like",
+             "dds_reliable_like")
 # official producer configuration (runs/active_exploration/iotj_training/*/training_config.json, 2026-11-17 run)
 DEFAULT_METRES = dict(comm_range_m=20.0, sensor_range_m=6.0, travel_distance_m=2.0)
 ROW_KEYS = ("schema", "condition", "policy", "rules", "link_profile", "protocol", "information_structure", "split",
@@ -303,7 +304,7 @@ def make_protocol(args, name: str, profile: Optional[str] = None):
     kw: Dict[str, Any] = {}
     if profile is not None:
         from sim2d_gen3.experiment.levels import protocol_overrides
-        kw.update(protocol_overrides(str(profile)))
+        kw.update(protocol_overrides(str(profile), name))
     return ProtocolConfig(name, encoding=args.encoding, routing=args.routing, **kw)
 
 
@@ -383,7 +384,8 @@ def _config_dict(cfg: Any) -> Any:
     if cfg is None:
         return None
     try:
-        return asdict(cfg)
+        from sim2d_gen3.transport import ProtocolConfig, protocol_record
+        return protocol_record(cfg) if isinstance(cfg, ProtocolConfig) else asdict(cfg)
     except TypeError:
         return {k: v for k, v in sorted(vars(cfg).items()) if not k.startswith("_")} if hasattr(cfg, "__dict__") else repr(cfg)
 

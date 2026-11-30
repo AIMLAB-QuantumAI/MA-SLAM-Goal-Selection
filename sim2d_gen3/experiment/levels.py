@@ -16,7 +16,8 @@ import difflib
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Mapping, Optional, Tuple
 
-PROTOCOL_NAMES = ("e2e_message_arq", "fragment_selective_repeat", "hop_arq_only", "unreliable")
+PROTOCOL_NAMES = ("e2e_message_arq", "fragment_selective_repeat", "hop_arq_only", "unreliable",
+                  "tcp_like", "dds_reliable_like")
 ENCODINGS = ("json", "compact")
 INFO_STRUCTURES = ("I0", "I2")
 LADDER_ONLY_PROFILES = ("rate1e4", "loss30")   # get_profile만 아는 이름
@@ -27,12 +28,25 @@ LADDER_ONLY_PROFILES = ("rate1e4", "loss30")   # get_profile만 아는 이름
 #: 속도·손실이 모든 쌍에서 같으므로 최단 경로 집합은 홉 수 기준과 같다(동점 경로의 선택 순서는 원본 BFS와 다를 수 있다).
 LEGACY_PROFILES = ("legacy_equivalent",) + LADDER_ONLY_PROFILES
 LEGACY_PROTOCOL_OVERRIDES: Mapping[str, float] = {"ack_timeout_s": 10.0}
+#: Gen.3.6 산업형 기준선은 고정 확인 응답 대기 시간이 없다(tcp_like는 RTO, dds_reliable_like는 하트비트). legacy 프로필의
+#: ACK 10초에 맞춰 tcp_like의 초기 RTO와 dds_reliable_like의 하트비트 주기를 10초로 둔다(임의 선택, 근거 미확인).
+LEGACY_LIKE_OVERRIDES: Mapping[str, Mapping[str, float]] = {
+    "tcp_like": {"tcp_initial_rto_s": 10.0},
+    "dds_reliable_like": {"heartbeat_s": 10.0},
+}
 
 
-def protocol_overrides(condition) -> Dict[str, float]:
-    """조건(또는 프로필 이름)에 적용할 ``ProtocolConfig`` 덮어쓰기. legacy 프로필이면 ACK 10초, 아니면 빈 사전."""
+def protocol_overrides(condition, protocol: Optional[str] = None) -> Dict[str, float]:
+    """조건(또는 프로필 이름)에 적용할 ``ProtocolConfig`` 덮어쓰기. legacy 프로필이면 ACK 10초, 아니면 빈 사전.
+    ``protocol``(또는 조건의 규약)이 tcp_like나 dds_reliable_like이면 ACK 10초 대신 ``LEGACY_LIKE_OVERRIDES``를 쓴다."""
     profile = condition if isinstance(condition, str) else condition.profile
-    return dict(LEGACY_PROTOCOL_OVERRIDES) if profile in LEGACY_PROFILES else {}
+    if protocol is None and not isinstance(condition, str):
+        protocol = condition.protocol
+    if profile not in LEGACY_PROFILES:
+        return {}
+    if protocol in LEGACY_LIKE_OVERRIDES:
+        return dict(LEGACY_LIKE_OVERRIDES[protocol])
+    return dict(LEGACY_PROTOCOL_OVERRIDES)
 
 
 def protocol_config(condition, routing: Optional[str] = None):

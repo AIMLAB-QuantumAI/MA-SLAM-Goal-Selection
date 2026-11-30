@@ -125,7 +125,7 @@ def link_record(profile: Any, protocol: Any, information_structure: str) -> Dict
     프로필 이름, 파라미터 해시(``link_profiles.profile_hash``: 이름·provenance 제외), 파라미터 전체,
     ``provenance.measured``(측정 보정 여부, 기본 프로필은 모두 False), 사다리 이름, 규약 이름·인코딩·경로 비용·ACK
     시간 초과, 정보 구조를 담는다. JSON 직렬화 가능하다."""
-    from dataclasses import asdict
+    from .transport import protocol_record
 
     from .link_model import SHADOW_CORRELATION_BASIS, WALL_TRAVERSAL
     from .link_profiles import profile_hash, profile_params
@@ -135,7 +135,7 @@ def link_record(profile: Any, protocol: Any, information_structure: str) -> Dict
             "measured": prov.get("measured"), "value_basis": prov.get("value_basis"), "ladder": prov.get("ladder"),
             "randomization_spread": prov.get("randomization_spread"), "profile_params": profile_params(profile),
             "protocol": str(protocol.name), "encoding": str(protocol.encoding), "routing": str(protocol.routing),
-            "protocol_config": asdict(protocol), "information_structure": str(information_structure),
+            "protocol_config": protocol_record(protocol), "information_structure": str(information_structure),
             "shadow_correlation_basis": SHADOW_CORRELATION_BASIS, "wall_traversal": WALL_TRAVERSAL}
 
 

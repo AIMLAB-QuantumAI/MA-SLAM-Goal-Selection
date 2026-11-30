@@ -70,7 +70,7 @@ SOURCE_FILES: Tuple[str, ...] = (
     "sim2d/component_maps.py", "sim2d/research_environments.py",
     "scripts/posttraining_frontier.py",              # R1 교사
     # gen3 링크·전송·환경·지도·기준선·지표
-    "sim2d_gen3/env.py", "sim2d_gen3/link_model.py", "sim2d_gen3/link_profiles.py", "sim2d_gen3/transport.py",
+    "sim2d_gen3/env.py", "sim2d_gen3/share.py", "sim2d_gen3/link_model.py", "sim2d_gen3/link_profiles.py", "sim2d_gen3/transport.py",
     "sim2d_gen3/map_suite.py", "sim2d_gen3/baselines.py", "sim2d_gen3/metrics.py",
     "scripts/gen3/eval_suite.py",
     # 설정층에서 실행 동작에 들어가는 것
@@ -311,7 +311,7 @@ EVAL_CONDITION_SCHEME = SOURCE_HASH_SCHEME
 EVAL_CONDITION_SOURCE_FILES: Tuple[str, ...] = (
     "env.py", "sim2d/comm.py", "sim2d/coordination.py", "sim2d/faults.py", "sim2d/presets.py", "sim2d/external_maps.py",
     "sim2d/component_maps.py", "sim2d/research_environments.py",
-    "sim2d_gen3/env.py", "sim2d_gen3/link_model.py", "sim2d_gen3/link_profiles.py", "sim2d_gen3/transport.py",
+    "sim2d_gen3/env.py", "sim2d_gen3/share.py", "sim2d_gen3/link_model.py", "sim2d_gen3/link_profiles.py", "sim2d_gen3/transport.py",
     "sim2d_gen3/map_suite.py", "sim2d_gen3/metrics.py", "sim2d_gen3/experiment/levels.py",
     "scripts/gen3/eval_suite.py",
 )

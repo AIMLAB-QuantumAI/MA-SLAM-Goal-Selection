@@ -93,6 +93,8 @@ def unit_args(h, plan: Dict[str, Any], unit: Dict[str, Any], out: Optional[Path]
             "--map-profile", str(int(plan.get("map_profile", 16))), "--horizon", str(int(plan["horizon"])),
             "--target-coverage", str(float(plan.get("target_coverage", 0.95))),
             "--spawn-mode", plan.get("spawn_mode", "random")]
+    if unit.get("share", "all_pairs") != "all_pairs":      # [Gen.3.6] 기본 공유 정책이면 인자를 넣지 않는다
+        argv += ["--share", str(unit["share"])]
     if plan.get("suite_dir"):
         argv += ["--suite-dir", str(plan["suite_dir"])]
     if plan.get("unlock_record"):

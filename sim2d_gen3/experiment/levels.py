@@ -18,8 +18,9 @@ from typing import Dict, Iterable, List, Mapping, Optional, Tuple
 
 PROTOCOL_NAMES = ("e2e_message_arq", "fragment_selective_repeat", "hop_arq_only", "unreliable")
 ENCODINGS = ("json", "compact")
+from sim2d_gen3.share import DEFAULT_SHARE, SHARE_POLICIES   # noqa: E402  (numpy만 불러온다)
 INFO_STRUCTURES = ("I0", "I2")
-LADDER_ONLY_PROFILES = ("rate1e4", "loss30")   # get_profile만 아는 이름
+LADDER_ONLY_PROFILES = ("rate1e4", "rate1e5", "loss30")   # get_profile만 아는 이름
 
 #: [F1, X302] legacy 사다리 규약. 원본 ``sim2d.comm.TransportConfig.ack_timeout`` 기본값 10과 연구 설정
 #: ``sim2d/iotj_training.py``의 10초에 맞춘다(새 ``ProtocolConfig`` 기본값 2초와 다르다). legacy 프로필
@@ -72,13 +73,19 @@ class LinkCondition:
     encoding: str = "json"
     info_structure: str = "I0"
     notes: str = ""
+    #: [Gen.3.6] 지도 변화분 공유 정책(``sim2d_gen3.share``). 기본값이면 직렬화, 키, 단위 해시에 나타나지 않는다.
+    share: str = DEFAULT_SHARE
 
     def as_dict(self) -> Dict[str, str]:
-        return {"name": self.name, "profile": self.profile, "protocol": self.protocol, "encoding": self.encoding,
-                "info_structure": self.info_structure, "notes": self.notes}
+        out = {"name": self.name, "profile": self.profile, "protocol": self.protocol, "encoding": self.encoding,
+               "info_structure": self.info_structure, "notes": self.notes}
+        if self.share != DEFAULT_SHARE:
+            out["share"] = self.share
+        return out
 
-    def key(self) -> Tuple[str, str, str, str]:
-        return (self.profile, self.protocol, self.encoding, self.info_structure)
+    def key(self) -> Tuple[str, ...]:
+        base = (self.profile, self.protocol, self.encoding, self.info_structure)
+        return base if self.share == DEFAULT_SHARE else base + (self.share,)
 
 
 def _close(word: str, choices) -> str:
@@ -119,15 +126,18 @@ def _validate(cond: LinkCondition, deep: bool) -> None:
     check_protocol(cond.protocol, cond.encoding, deep=deep)
     if cond.info_structure not in INFO_STRUCTURES:
         raise ValueError(f"정보 구조 {cond.info_structure!r}은 없다.{_close(cond.info_structure, INFO_STRUCTURES)}")
+    if cond.share not in SHARE_POLICIES:
+        raise ValueError(f"공유 정책 {cond.share!r}은 없다.{_close(cond.share, SHARE_POLICIES)}")
 
 
 LEVELS: Dict[str, LinkCondition] = {}
 
 
 def register_condition(name: str, profile: str, protocol: str, encoding: str = "json", info_structure: str = "I0",
-                       notes: str = "", *, replace: bool = False, deep: bool = True) -> LinkCondition:
+                       notes: str = "", *, replace: bool = False, deep: bool = True,
+                       share: str = DEFAULT_SHARE) -> LinkCondition:
     """새 평가 조건을 등록한다(노트북용). 같은 이름을 다른 내용으로 다시 쓰려면 ``replace=True``."""
-    cond = LinkCondition(name, profile, protocol, encoding, info_structure, notes)
+    cond = LinkCondition(name, profile, protocol, encoding, info_structure, notes, share)
     _validate(cond, deep=deep)
     old = LEVELS.get(name)
     if old is not None and old.key() != cond.key() and not replace:
@@ -141,6 +151,9 @@ def _register_defaults() -> None:
     reg("nominal", "wifi5_office", "e2e_message_arq", notes="명목 조건", deep=False)
     reg("legacy_rate100", "rate1e4", "e2e_message_arq",
         notes="원본 설정 대비 속도 1/100과 동등한 rate1e4(legacy_equivalent 기반, 20 m 범위 상수 근사). "
+              "규약은 protocol_config()로 만들면 ACK 10초", deep=False)
+    reg("legacy_rate1e5", "rate1e5", "e2e_message_arq",
+        notes="속도 1e5 bit/s 중간 사다리(rate1e4와 같은 legacy_equivalent 기반, 속도만 다름). "
               "규약은 protocol_config()로 만들면 ACK 10초", deep=False)
     reg("legacy_loss30", "loss30", "e2e_message_arq",
         notes="원본 손실 0.3 사다리(legacy_equivalent 기반, 프레임 크기 무관 고정 손실 0.3). "
@@ -164,7 +177,7 @@ def get_condition(name: str, custom: Optional[Mapping[str, Mapping]] = None) -> 
     if custom and name in custom:
         c = dict(custom[name])
         cond = LinkCondition(name, c.get("profile", ""), c.get("protocol", ""), c.get("encoding", "json"),
-                             c.get("info_structure", "I0"), c.get("notes", ""))
+                             c.get("info_structure", "I0"), c.get("notes", ""), c.get("share", DEFAULT_SHARE))
         _validate(cond, deep=False)
         return cond
     if name not in LEVELS:

@@ -79,6 +79,7 @@ from sim2d.faults import AgentStatus
 
 from .link_model import LinkModel, LinkState
 from .link_profiles import LinkProfile, get_profile
+from .share import DEFAULT_SHARE, check_share, make_policy
 from .transport import ProtocolConfig, RealisticTransport
 
 _ACTIVE = int(AgentStatus.ACTIVE)
@@ -156,7 +157,8 @@ class Gen3Env(CoordinatedEnv):
     def __init__(self, *args: Any, link_profile: ProfileSpec = "legacy_equivalent",
                  protocol: Union[None, str, ProtocolConfig] = None, micro_step_s: Optional[float] = None,
                  coordination: Optional[CoordinationConfig] = None, link_seed_salt: int = 0,
-                 information_structure: str = "I0", **kwargs: Any) -> None:
+                 information_structure: str = "I0", share_policy: str = DEFAULT_SHARE, **kwargs: Any) -> None:
+        self.share_policy = check_share(share_policy)        # [Gen.3.6] 지도 변화분 공유 정책(sim2d_gen3.share)
         if information_structure not in INFORMATION_STRUCTURES:
             raise NotImplementedError(f"information_structure {information_structure!r} is not implemented; "
                                       f"supported: {INFORMATION_STRUCTURES}")
@@ -233,6 +235,7 @@ class Gen3Env(CoordinatedEnv):
         self.gen3_episode_stats: Dict[str, Any] = {}
         # [gen3 추가] 지도 메시지 드롭 난수: 확률이 0이면 만들지 않는다(4번째 자식 시드라 위 세 시드는 그대로다).
         self._gen3_map_drops = 0
+        self._gen3_share = make_policy(self.share_policy, n)     # [Gen.3.6] 공유 정책 상태(에피소드마다 새로)
         self._gen3_last_map_rx = np.zeros(n, dtype=np.float64)   # [I1] 수신 측 마지막 새 지도 칸 반영 시각(초)
         p = float(self.__dict__.get("_gen3_map_drop_prob", 0.0))
         self._gen3_drop_rng = np.random.default_rng(seq.spawn(1)[0]) if p > 0 else None
@@ -346,29 +349,10 @@ class Gen3Env(CoordinatedEnv):
         self._gen3_wire_state = wire
 
     def _gen3_enqueue(self, comm_state: _comm.CommState, t_s: float) -> None:
-        """Same pairing rule as ComponentMapEnv._transport_share: every in-component ordered pair of radio endpoints,
-        own-sensed cells not yet handed over. [gen3 변경] components come from the link, creation time is seconds."""
-        caps = self._capability_table()
-        transport = self._ensure_transport()
-        endpoint = caps[:, _CAP_ENDPOINT]
-        comp = comm_state.component_id
-        senders = np.flatnonzero(endpoint & caps[:, _CAP_EXPORT] & (comp >= 0))
-        for i in senders:
-            i = int(i)
-            log = self._own_log[i]
-            if not log:
-                continue
-            for j in np.flatnonzero((comp == comp[i]) & endpoint):
-                j = int(j)
-                if j == i:
-                    continue
-                start = int(self._sent_upto[i, j])
-                if start >= len(log):
-                    continue
-                payload = [list(entry) for entry in log[start:]]
-                self._msg_seq += 1
-                self._sent_upto[i, j] = len(log)
-                transport.enqueue(_comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, self._msg_seq, float(t_s), payload))
+        """Hand the new map cells to the transport. [Gen.3.6] the pairing rule lives in ``sim2d_gen3.share``;
+        ``all_pairs`` (default) is the original rule: every in-component ordered pair of radio endpoints, own-sensed
+        cells not yet handed over. [gen3 변경] components come from the link, creation time is seconds."""
+        self._gen3_share.enqueue(self, comm_state, float(t_s))
 
     def _gen3_apply_delivered(self) -> None:
         for message in self._ensure_transport().apply_delivered():
@@ -378,13 +362,14 @@ class Gen3Env(CoordinatedEnv):
                 self._gen3_map_drops += 1           # [gen3 추가] 수신 측 지도 메시지 드롭(학습 분포용, 기본 0)
                 continue
             belief = self.beliefs[int(message.receiver)]
-            added = False
+            new_cells = []
             for x, y, value in message.payload:
                 if belief[y, x] == self.UNKNOWN:
                     belief[y, x] = value
                     self._belief_dirty = True
-                    added = True
-            if added:                                   # [I1] 읽기 전용 접근자 last_map_rx_s의 기록(동작 불변)
+                    new_cells.append((x, y, value))
+            self._gen3_share.on_delivered(self, message, new_cells)   # [Gen.3.6] 공유 정책 기록(믿음에는 영향 없음)
+            if new_cells:                                   # [I1] 읽기 전용 접근자 last_map_rx_s의 기록(동작 불변)
                 self._gen3_last_map_rx[int(message.receiver)] = self.transport_clock_s
 
     def _gen3_open(self, status: np.ndarray) -> None:
@@ -549,6 +534,7 @@ class Gen3Env(CoordinatedEnv):
             "travel": {"distance_cells": distance.tolist(), "distance_cells_total": float(distance.sum()),
                        "moves": (end["moves"] - start["moves"]).tolist()},
         })
+        record["share"] = self._gen3_share.stats.brief(self.share_policy)
         info["gen2"] = record
         if terminated or truncated:
             summary = self.gen3_summary()
@@ -567,8 +553,17 @@ class Gen3Env(CoordinatedEnv):
                 counts[cells[:, 0], cells[:, 1]] += 1
         return counts
 
+    def _gen3_share_summary(self, robot_knowledge: Callable) -> Dict[str, Any]:
+        """[Gen.3.6] ``gen2.share``: 공유 정책 기록과 에피소드 끝의 지식 분포(가장 모르는 로봇의 지식 비율 등)."""
+        out = self._gen3_share.stats.summary(self.share_policy)
+        alive = np.asarray(self._status_array()) != _SHUTDOWN
+        know = robot_knowledge(self.beliefs, self.gt_map, alive, free=int(self.FREE), occupied=int(self.OCCUPIED))
+        out["min_robot_knowledge"] = float(know.min()) if know.size else 0.0
+        out["mean_robot_knowledge"] = float(know.mean()) if know.size else 0.0
+        return out
+
     def gen3_summary(self) -> Dict[str, Any]:
-        from .metrics import overlap_ratio
+        from .metrics import overlap_ratio, robot_knowledge
         decisions = max(1, self._gen3_decisions)
         transport = self._transport.metrics() if self._transport is not None else {}
         keep = ("app_bytes_generated", "app_bytes_delivered", "app_bytes_dropped", "app_bytes_in_flight",
@@ -588,6 +583,7 @@ class Gen3Env(CoordinatedEnv):
                        "distance_m_total": float(self._gen3_distance.sum()) * float(self.link_profile.cell_size_m),
                        "moves": self._gen3_moves.tolist(), "moves_total": int(self._gen3_moves.sum())},
             "overlap_ratio": overlap_ratio(self.discovery_counts()),
+            "share": self._gen3_share_summary(robot_knowledge),
             "transport": {k: transport[k] for k in keep if k in transport},
             "profile_provenance": dict(self.link_profile.provenance),
             "protocol_config": asdict(self.protocol),

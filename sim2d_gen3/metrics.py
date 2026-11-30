@@ -119,6 +119,18 @@ LINK_RECORD_SCHEMA = "gen2_link_record_v1"
 LINK_RECORD_KEYS = ("profile_name", "profile_hash", "measured", "protocol", "encoding", "information_structure")
 
 
+def robot_knowledge(beliefs: np.ndarray, gt_map: np.ndarray, alive: np.ndarray, *, free: int = 1,
+                    occupied: int = -1) -> np.ndarray:
+    """[Gen.3.6] 살아 있는 로봇마다 자기 믿음이 정답 지도의 자유 칸을 아는 비율(float [n_alive]). ``beliefs``는 ``[N, H, W]``,
+    정답 지도는 벽이 ``occupied``, 나머지가 자유 칸이다. 자유 칸이 없으면 모두 1이다."""
+    free_cells = np.asarray(gt_map) != occupied
+    total = int(free_cells.sum())
+    idx = np.flatnonzero(np.asarray(alive, dtype=bool))
+    if total == 0:
+        return np.ones(idx.size)
+    return np.array([float(np.count_nonzero((beliefs[i] == free) & free_cells)) / total for i in idx])
+
+
 def link_record(profile: Any, protocol: Any, information_structure: str) -> Dict[str, Any]:
     """결과 행에 넣을 링크 조건 기록. ``profile``은 ``LinkProfile``, ``protocol``은 ``ProtocolConfig``.
 

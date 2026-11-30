@@ -46,7 +46,7 @@ SHARE_POLICIES = ("all_pairs", "neighbor_relay", "neighbor_relay_cap", "neighbor
 DEFAULT_SHARE = "all_pairs"
 
 #: 종단 확인 응답이 있어 ``message_state``가 전달 여부를 알려 주는 규약.
-ACKED_PROTOCOLS = ("e2e_message_arq", "fragment_selective_repeat")
+ACKED_PROTOCOLS = ("e2e_message_arq", "fragment_selective_repeat", "tcp_like")
 
 
 def check_share(name: str) -> str:

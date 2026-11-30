@@ -50,6 +50,7 @@ def ensure_cert(directory: Path):
 
 class Shared:
     def __init__(self):
+        self.closed = []             # (역할, 오류 코드, 이유) 연결 종료 이벤트
         self.recv_wall = {}          # stream_id -> 수신 완료 벽시계(초)
         self.sizes = {}
         self.done_bytes = 0
@@ -57,8 +58,16 @@ class Shared:
 
 class SinkProtocol(QuicConnectionProtocol):
     shared: Shared = None
+    max_streams_uni: int = None
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.max_streams_uni is not None:           # 동시 단방향 스트림 한도(aioquic 기본 128)를 올린다
+            self._quic._local_max_streams_uni.value = self.max_streams_uni
 
     def quic_event_received(self, event):
+        if isinstance(event, ConnectionTerminated):
+            self.shared.closed.append(("server", int(event.error_code), str(event.reason_phrase), time.perf_counter()))
         if isinstance(event, StreamDataReceived):
             sh = self.shared
             sh.sizes[event.stream_id] = sh.sizes.get(event.stream_id, 0) + len(event.data)
@@ -67,12 +76,14 @@ class SinkProtocol(QuicConnectionProtocol):
                 sh.done_bytes += sh.sizes[event.stream_id]
 
 
-async def replay_once(rows, params, time_scale, seed, drain_s, cert_dir, cap_bytes=None, congestion="reno"):
+async def replay_once(rows, params, time_scale, seed, drain_s, cert_dir, cap_bytes=None, congestion="reno",
+                      max_streams=None):
     shared = Shared()
 
     class Proto(SinkProtocol):
         pass
     Proto.shared = shared
+    Proto.max_streams_uni = max_streams
     cert, key = ensure_cert(cert_dir)
     scfg = QuicConfiguration(is_client=False, alpn_protocols=["rp"], congestion_control_algorithm=congestion,
                              initial_rtt=0.1 / time_scale)
@@ -82,13 +93,17 @@ async def replay_once(rows, params, time_scale, seed, drain_s, cert_dir, cap_byt
     scaled = params.scaled(time_scale)
     from dataclasses import replace
     handle = emu.spawn_udp(replace(scaled, seed=seed), server_addr)
+    class ClientProto(QuicConnectionProtocol):
+        def quic_event_received(self, event):
+            if isinstance(event, ConnectionTerminated):
+                shared.closed.append(("client", int(event.error_code), str(event.reason_phrase), time.perf_counter()))
     ccfg = QuicConfiguration(is_client=True, alpn_protocols=["rp"], verify_mode=0,
                              congestion_control_algorithm=congestion, initial_rtt=0.1 / time_scale)
     t_end_sim = max((r["t_s"] for r in rows), default=0.0) + drain_s
     sent_stream, dropped_cap, lag = {}, 0, 0.0
     sent_bytes = 0
     try:
-        async with connect(*handle.addr, configuration=ccfg, create_protocol=QuicConnectionProtocol) as client:
+        async with connect(*handle.addr, configuration=ccfg, create_protocol=ClientProto) as client:
             quic = client._quic
             t0 = time.perf_counter()
             k = 0
@@ -132,10 +147,11 @@ async def replay_once(rows, params, time_scale, seed, drain_s, cert_dir, cap_byt
         w = shared.recv_wall.get(sid)
         if w is not None and shared.sizes.get(sid) == rows[k]["bytes"]:
             delivered[k] = (w - t0) * time_scale
-    wire = stats["up"]["bytes_in"] + stats["down"]["bytes_in"]
+    t_cut = t0 + t_end_sim / time_scale
+    wire = emu.started_bytes(stats.pop("tx_log"), t_cut)
     extra = {"seed": seed, "time_scale": time_scale, "replay_max_lag_sim_s": lag, "dropped_app_cap": dropped_cap,
-             "link_stats": stats, "emulator_dropped_bytes": stats["up"]["bytes_dropped_loss"] + stats["up"]["bytes_dropped_queue"],
-             "congestion_control": congestion, "app_cap_bytes": cap_bytes,
+             "link_stats": stats, "wire_offered_bytes": stats["up"]["bytes_in"] + stats["down"]["bytes_in"], "emulator_dropped_bytes": stats["up"]["bytes_dropped_loss"] + stats["up"]["bytes_dropped_queue"],
+             "congestion_control": congestion, "closed_events": [(r, c, p, round((t - t0) * time_scale, 2)) for r, c, p, t in shared.closed], "max_streams_uni": max_streams or 128, "app_cap_bytes": cap_bytes,
              "wall_s": t_stop - t0}
     return summarize(rows, delivered, wire, t_end_sim, extra)
 
@@ -163,6 +179,7 @@ def main(argv=None):
     ap.add_argument("--src", type=int, default=None, help="이 출발지의 메시지만 재생(-1: 가장 많이 보낸 출발지)")
     ap.add_argument("--t-max", type=float, default=None, help="이 시각(시뮬레이션 초) 이후의 메시지는 버린다(시험용)")
     ap.add_argument("--congestion", default="reno")
+    ap.add_argument("--max-streams", type=int, default=None, help="서버의 동시 단방향 스트림 한도(기본 aioquic 128)")
     ap.add_argument("--cert-dir", default=str(Path(__file__).resolve().parent / ".." / ".." / ".." / ".tmp_cert"))
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
@@ -178,7 +195,7 @@ def main(argv=None):
     results = []
     for seed in parse_seeds(a.seeds):
         r = asyncio.run(replay_once(rows, params, a.time_scale, seed, a.drain_s, Path(a.cert_dir),
-                                    a.cap_bytes, a.congestion))
+                                    a.cap_bytes, a.congestion, a.max_streams))
         r.update(stack="quic" if a.cap_bytes is None else "quic_cap", condition=a.condition,
                  map_id=header["map_id"], src_filter=a.src)
         results.append(r)

@@ -153,3 +153,12 @@ def test_tcp_emulator_rate_and_delay():
     expected = 8 * (100000 + 69 * 40) / 800e3 + 0.05
     assert abs(elapsed - expected) < 0.15
     assert got["first"] - t0 > 0.05
+
+
+def test_started_bytes_counts_packets_whose_airtime_began_before_the_cut():
+    s = emu.Shaper(P(rate_bps=8e3))                   # 100 B = 0.1 s
+    for _ in range(10):
+        s.offer(0.0, 100)                             # 시작 시각 0.0, 0.1, ..., 0.9
+    assert emu.started_bytes({"up": s.log}, 0.35) == 400
+    assert emu.started_bytes({"up": s.log}, 5.0) == 1000
+    assert emu.started_bytes({"up": s.log, "down": s.log}, 0.05, overhead_per_item=40) == 280

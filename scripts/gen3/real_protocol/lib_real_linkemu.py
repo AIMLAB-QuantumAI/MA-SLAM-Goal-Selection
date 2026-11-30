@@ -66,6 +66,7 @@ class Shaper:
         self.free_at = 0.0
         self.waiting = deque()               # (송신 시작 시각, 바이트)
         self.waiting_bytes = 0
+        self.log = []                        # (송신 시작 시각, 바이트): 공기시간을 쓰기 시작한 패킷(손실 폐기 포함)
         self.stats = dict(packets_in=0, bytes_in=0, packets_out=0, bytes_out=0, dropped_queue=0, dropped_loss=0,
                           bytes_dropped_queue=0, bytes_dropped_loss=0, airtime_s=0.0)
 
@@ -85,6 +86,7 @@ class Shaper:
         air = 8.0 * wire / p.effective_bps
         finish = start + air
         s["airtime_s"] += air
+        self.log.append((start, size))
         if start > t:
             self.waiting.append((start, size))
             self.waiting_bytes += size
@@ -96,6 +98,11 @@ class Shaper:
         s["packets_out"] += 1
         s["bytes_out"] += size
         return "ok", finish + p.delay_s
+
+
+def started_bytes(tx_log, t_cut, overhead_per_item=0):
+    """``t_cut``(``time.perf_counter`` 기준) 전에 송신을 시작한 바이트 합. 모든 방향의 로그를 더한다."""
+    return sum(size + overhead_per_item for log in tx_log.values() for start, size in log if start <= t_cut)
 
 
 def _timer_resolution_1ms():
@@ -145,7 +152,8 @@ class UdpLinkEmulator:
         self.back.close()
 
     def stats(self):
-        return {"up": dict(self.up.stats), "down": dict(self.down.stats)}
+        return {"up": dict(self.up.stats), "down": dict(self.down.stats),
+                "tx_log": {"up": list(self.up.log), "down": list(self.down.log)}}
 
     def _loop(self):
         _timer_resolution_1ms()
@@ -224,7 +232,9 @@ class RoutedUdpLinkEmulator:
             s.close()
 
     def stats(self):
-        return {k: dict(v.stats) for k, v in self.shapers.items()}
+        out = {k: dict(v.stats) for k, v in self.shapers.items()}
+        out["tx_log"] = {k: list(v.log) for k, v in self.shapers.items()}
+        return out
 
     def _loop(self):
         _timer_resolution_1ms()
@@ -313,6 +323,7 @@ class TcpLinkEmulator:
         self.front_addr = self.listener.getsockname()
         self._stop = threading.Event()
         self.stats_ = dict(bytes_in=0, bytes_out=0, airtime_s=0.0)
+        self.tx_log = []                      # (송신 시작 시각, 바이트+헤더)
         self._lock = threading.Lock()
 
     def start(self):
@@ -328,7 +339,7 @@ class TcpLinkEmulator:
 
     def stats(self):
         with self._lock:
-            return dict(self.stats_)
+            return dict(self.stats_, tx_log={"all": list(self.tx_log)})
 
     def _accept(self):
         _timer_resolution_1ms()
@@ -370,6 +381,7 @@ class TcpLinkEmulator:
                     state["waiting"] += len(data)
                     buf.append((start + air + self.p.delay_s, data))
                     with self._lock:
+                        self.tx_log.append((start, len(data) + self.overhead))
                         self.stats_["bytes_in"] += len(data)
                         self.stats_["airtime_s"] += air
                     cv.notify_all()

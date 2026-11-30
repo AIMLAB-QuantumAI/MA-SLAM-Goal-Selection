@@ -118,10 +118,9 @@ def replay_once(rows, params, time_scale, drain_s, cap_bytes=None):
     stats = handle.finish()
     srv.close()
     delivered = {k: (w - t0) * time_scale for k, w in recv_wall.items()}
-    segs = -(-stats["bytes_in"] // 1460)
-    wire = stats["bytes_in"] + 40 * segs          # 헤더 40바이트/세그먼트는 추정이다(프록시가 세그먼트를 직접 보지 못한다)
+    wire = emu.started_bytes(stats.pop("tx_log"), t0 + t_end_sim / time_scale)   # 청크마다 TCP/IP 헤더 40바이트(추정)
     extra = {"time_scale": time_scale, "replay_max_lag_sim_s": lag["max"], "dropped_app_cap": flags["dropped"],
-             "link_stats": stats, "wire_bytes_is_estimate": True, "wall_s": t_stop - t0, "app_cap_bytes": cap_bytes}
+             "link_stats": stats, "wire_offered_bytes": stats["bytes_in"], "wire_bytes_is_estimate": True, "wall_s": t_stop - t0, "app_cap_bytes": cap_bytes}
     return summarize(rows, delivered, wire, t_end_sim, extra)
 
 

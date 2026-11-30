@@ -179,10 +179,11 @@ def replay_once(rows, params, time_scale, drain_s, cert_dir, cap_bytes=None):
         except subprocess.TimeoutExpired:
             child.kill()
     delivered = {k: (w - t0) * time_scale for k, w in recv.items() if k < len(rows)}
-    wire = stats["up"]["bytes_in"] + stats["down"]["bytes_in"]
+    t_cut = t0 + t_end_sim / time_scale
+    wire = emu.started_bytes(stats.pop("tx_log"), t_cut)
     extra = {"time_scale": time_scale, "replay_max_lag_sim_s": lag["max"], "dropped_app_cap": flags["dropped"], "write_timeouts": flags["write_timeouts"],
              "max_blocking_time_wall_s": max(0.1, 1.0 / time_scale),
-             "link_stats": stats, "wall_s": t_stop - t0, "app_cap_bytes": cap_bytes}
+             "link_stats": stats, "wire_offered_bytes": stats["up"]["bytes_in"] + stats["down"]["bytes_in"], "wall_s": t_stop - t0, "app_cap_bytes": cap_bytes}
     return summarize(rows, delivered, wire, t_end_sim, extra)
 
 

@@ -305,6 +305,10 @@ def make_protocol(args, name: str, profile: Optional[str] = None):
     if profile is not None:
         from sim2d_gen3.experiment.levels import protocol_overrides
         kw.update(protocol_overrides(str(profile), name))
+    extra = getattr(args, "protocol_params", None)
+    if extra:                                          # [Gen.3.6] 조건 매개변수가 legacy 덮어쓰기보다 우선한다
+        from sim2d_gen3.experiment.levels import normalize_protocol_params
+        kw.update(dict(normalize_protocol_params(json.loads(extra) if isinstance(extra, str) else extra)))
     return ProtocolConfig(name, encoding=args.encoding, routing=args.routing, **kw)
 
 
@@ -622,6 +626,8 @@ def run(args) -> List[Dict[str, Any]]:
                            "policy_meta": setup["meta"], "unlock": plan["unlock"]}
                     if share_policy != "all_pairs":                  # [Gen.3.6] 기본값이면 행에 키를 넣지 않는다
                         row["share_policy"] = share_policy
+                    if getattr(args, "protocol_params", None):       # [Gen.3.6] 기본이면 행에 키를 넣지 않는다
+                        row["protocol_params"] = dict(json.loads(args.protocol_params))
                     row.update(row_meta(setup, result))     # [I1] arm 메타데이터
                     row["run_manifest_sha256"] = manifests[(profile_name, protocol_name)]   # [F3, F2 연계] 평가 manifest
                     row[EVAL_CONDITION_KEY] = eval_condition_of(        # [F4] 평가 조건 전용 해시(학습 정체성 제외)
@@ -691,6 +697,8 @@ def make_parser() -> argparse.ArgumentParser:
     ap.add_argument("--routing", default="etx", choices=("etx", "hops"))
     ap.add_argument("--share", default="all_pairs", choices=("all_pairs", "neighbor_relay"),
                     help="map-delta sharing policy (sim2d_gen3.share); the default leaves rows and hashes unchanged")
+    ap.add_argument("--protocol-params", default=None,
+                    help="JSON object of ProtocolConfig constants (levels.PROTOCOL_PARAM_KEYS); the default leaves rows unchanged")
     ap.add_argument("--seeds", required=True, help="comma list and/or a-b ranges of episode seeds")
     ap.add_argument("--max-maps", type=int, default=None)
     ap.add_argument("--agents", type=int, default=16, help="robots per episode")

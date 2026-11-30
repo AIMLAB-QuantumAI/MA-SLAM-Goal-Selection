@@ -50,11 +50,40 @@ def protocol_overrides(condition, protocol: Optional[str] = None) -> Dict[str, f
     return dict(LEGACY_PROTOCOL_OVERRIDES)
 
 
+#: [Gen.3.6] 조건의 ``protocol_params``에 쓸 수 있는 ``ProtocolConfig`` 필드(규약 상수). 이름, 인코딩, 경로 비용, MTU, 큐 크기는
+#: 조건의 다른 필드나 프로필이 정하므로 넣을 수 없다. ``transport.LIKE_FIELDS``와 같은 집합에 e2e류의 확인 응답 시간과 재시도 횟수를 더한 것이다.
+PROTOCOL_PARAM_KEYS = ("ack_timeout_s", "max_retries", "tcp_initial_rto_s", "tcp_min_rto_s", "tcp_max_rto_s",
+                       "tcp_clock_granularity_s", "tcp_mss_bytes", "tcp_initial_cwnd_mss", "tcp_give_up_s", "durability",
+                       "heartbeat_s", "nack_response_delay_s", "history_depth", "lifespan_s", "replay_depth")
+
+
+def normalize_protocol_params(params) -> Tuple[Tuple[str, object], ...]:
+    """``protocol_params``(사전 또는 쌍의 나열)를 키 순서로 정렬한 쌍의 튜플로 바꾼다. 모르는 키나 JSON 스칼라가 아닌 값은 오류다.
+    없거나 비어 있으면 빈 튜플(기본 조건)이다."""
+    if not params:
+        return ()
+    items = dict(params)
+    bad = sorted(k for k in items if k not in PROTOCOL_PARAM_KEYS)
+    if bad:
+        raise ValueError(f"protocol_params의 알 수 없는 키 {bad}.{_close(bad[0], PROTOCOL_PARAM_KEYS)}")
+    for k, v in items.items():
+        if v is not None and not isinstance(v, (bool, int, float, str)):
+            raise ValueError(f"protocol_params[{k!r}]는 숫자, 문자열, None만 받는다: {v!r}")
+    return tuple(sorted(items.items()))
+
+
+def protocol_params_key(pairs) -> str:
+    """조건 키와 행에서 쓰는 ``protocol_params``의 정규 문자열(키 순서 고정 JSON)."""
+    import json
+    return "params:" + json.dumps(dict(pairs), sort_keys=True, separators=(",", ":"))
+
+
 def protocol_config(condition, routing: Optional[str] = None):
     """조건이 뜻하는 ``ProtocolConfig``(규약 이름, 인코딩, legacy 덮어쓰기)를 만든다. 하네스·학습기는 규약을
     이름만으로 만들지 말고 이 함수를 쓴다(F1 요청 목록 참고)."""
     from sim2d_gen3.transport import ProtocolConfig
     kw: Dict[str, object] = dict(protocol_overrides(condition))
+    kw.update(dict(getattr(condition, "protocol_params", ()) or ()))      # [Gen.3.6] 조건 매개변수가 legacy 덮어쓰기보다 우선한다
     if routing is not None:
         kw["routing"] = routing
     return ProtocolConfig(condition.protocol, encoding=condition.encoding, **kw)
@@ -89,17 +118,26 @@ class LinkCondition:
     notes: str = ""
     #: [Gen.3.6] 지도 변화분 공유 정책(``sim2d_gen3.share``). 기본값이면 직렬화, 키, 단위 해시에 나타나지 않는다.
     share: str = DEFAULT_SHARE
+    #: [Gen.3.6] 규약 상수 덮어쓰기(``PROTOCOL_PARAM_KEYS``). 기본(비어 있음)이면 직렬화, 키, 단위 해시에 나타나지 않는다.
+    #: legacy 프로필의 ``protocol_overrides``와 겹치면 이 값이 이긴다. 내부에는 정렬된 쌍의 튜플로 보관한다.
+    protocol_params: Tuple[Tuple[str, object], ...] = ()
+
+    def __post_init__(self):
+        object.__setattr__(self, "protocol_params", normalize_protocol_params(self.protocol_params))
 
     def as_dict(self) -> Dict[str, str]:
         out = {"name": self.name, "profile": self.profile, "protocol": self.protocol, "encoding": self.encoding,
                "info_structure": self.info_structure, "notes": self.notes}
         if self.share != DEFAULT_SHARE:
             out["share"] = self.share
+        if self.protocol_params:
+            out["protocol_params"] = dict(self.protocol_params)
         return out
 
     def key(self) -> Tuple[str, ...]:
         base = (self.profile, self.protocol, self.encoding, self.info_structure)
-        return base if self.share == DEFAULT_SHARE else base + (self.share,)
+        key = base if self.share == DEFAULT_SHARE else base + (self.share,)
+        return key + (protocol_params_key(self.protocol_params),) if self.protocol_params else key
 
 
 def _close(word: str, choices) -> str:
@@ -142,6 +180,8 @@ def _validate(cond: LinkCondition, deep: bool) -> None:
         raise ValueError(f"정보 구조 {cond.info_structure!r}은 없다.{_close(cond.info_structure, INFO_STRUCTURES)}")
     if cond.share not in SHARE_POLICIES:
         raise ValueError(f"공유 정책 {cond.share!r}은 없다.{_close(cond.share, SHARE_POLICIES)}")
+    if cond.protocol_params and deep:
+        protocol_config(cond)        # 값까지 ProtocolConfig가 받아들이는지 확인한다
 
 
 LEVELS: Dict[str, LinkCondition] = {}
@@ -149,9 +189,9 @@ LEVELS: Dict[str, LinkCondition] = {}
 
 def register_condition(name: str, profile: str, protocol: str, encoding: str = "json", info_structure: str = "I0",
                        notes: str = "", *, replace: bool = False, deep: bool = True,
-                       share: str = DEFAULT_SHARE) -> LinkCondition:
+                       share: str = DEFAULT_SHARE, protocol_params=None) -> LinkCondition:
     """새 평가 조건을 등록한다(노트북용). 같은 이름을 다른 내용으로 다시 쓰려면 ``replace=True``."""
-    cond = LinkCondition(name, profile, protocol, encoding, info_structure, notes, share)
+    cond = LinkCondition(name, profile, protocol, encoding, info_structure, notes, share, protocol_params or ())
     _validate(cond, deep=deep)
     old = LEVELS.get(name)
     if old is not None and old.key() != cond.key() and not replace:
@@ -191,7 +231,8 @@ def get_condition(name: str, custom: Optional[Mapping[str, Mapping]] = None) -> 
     if custom and name in custom:
         c = dict(custom[name])
         cond = LinkCondition(name, c.get("profile", ""), c.get("protocol", ""), c.get("encoding", "json"),
-                             c.get("info_structure", "I0"), c.get("notes", ""), c.get("share", DEFAULT_SHARE))
+                             c.get("info_structure", "I0"), c.get("notes", ""), c.get("share", DEFAULT_SHARE),
+                             c.get("protocol_params") or ())
         _validate(cond, deep=False)
         return cond
     if name not in LEVELS:

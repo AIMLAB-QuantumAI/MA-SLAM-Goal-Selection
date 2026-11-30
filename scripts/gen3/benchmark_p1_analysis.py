@@ -96,17 +96,20 @@ def arm_stats(data, cond: str, models: List[str]) -> Dict[str, Any] | None:
         return float(np.mean(v)) if v else None
 
     gen, dlv, drp = mean("gen"), mean("dlv"), mean("drp")
-    out = dict(n=len(rows), d95_mean=mean("d95"), censored=int(sum(r["censored"] for r in rows)),
+    # [감사 A1 E] D95 평균은 비의 분자와 같은 가중치(지도별 시드 평균, 풀링이면 모델 평균)로 만든다. 지도 수를 함께 기록한다.
+    pm = [per_map(data[(cond, n)], "d95") for n in models]
+    common = sorted(set.intersection(*[set(d) for d in pm])) if pm else []
+    d95_w = float(np.mean([np.mean([d[m] for d in pm]) for m in common])) if common else None
+    out = dict(n=len(rows), n_maps=len(common), d95_mean=d95_w, d95_row_mean=mean("d95"),
+               censored=int(sum(r["censored"] for r in rows)),
                deliv=(100.0 * dlv / gen) if gen and dlv is not None else None,
                dropped=(100.0 * drp / gen) if gen and drp is not None else None,
                mb=(gen / 1e6) if gen is not None else None, delay_s=mean("lat"), retx=mean("retry"),
                dup_frac=mean("dup"), min_know=mean("kmin"), mean_know=mean("kmean"), pair_max_bytes=mean("pairmax"),
                rewinds=mean("rewinds"), messages=mean("msgs"), overlap=mean("overlap"), ncomp=mean("ncomp"))
-    reasons = defaultdict(list)
-    for r in rows:
-        for k, v in r["reasons"].items():
-            reasons[k].append(v)
-    out["drop_reasons_mean"] = {k: float(np.mean(v)) for k, v in reasons.items()}
+    kinds = sorted({k for r in rows for k in r["reasons"]})
+    # [감사 A1 E] 사유 키가 없는 행은 0건으로 센다(에피소드당 평균).
+    out["drop_reasons_mean"] = {k: float(np.mean([r["reasons"].get(k, 0) for r in rows])) for k in kinds}
     return out
 
 
@@ -135,15 +138,20 @@ def section(data, arms: Dict[str, str], models: Dict[str, str], ref_arm: str, rn
                         den.setdefault(mp, []).append(v)
                 num = {k: float(np.mean(v)) for k, v in num.items() if len(v) == len(names)}
                 den = {k: float(np.mean(v)) for k, v in den.items() if len(v) == len(names)}
-                st.update(ratio_ci(num, den, fam, rng, n_boot))
+                if set(num) & set(den) and all(den[m] > 0 for m in set(num) & set(den)):
+                    st.update(ratio_ci(num, den, fam, rng, n_boot))
+                    if set(num) != set(den):
+                        st["pair_note"] = f"지도 집합이 다르다(분자 {len(num)}, 분모 {len(den)}); 공통 {st['n_maps']}만 쓴다"
+                else:
+                    st["pair_note"] = "공통 지도가 없어 비를 계산하지 않았다"
             out[arm][pk] = st
     return out
 
 
 def md_table(title: str, sec: Dict[str, Any], policies: List[str]) -> List[str]:
     lines = [f"### {title}", "",
-             "| 팔 | 정책 | n | D95 평균 | 비(기준 대비) | 95% 구간 | 더 빠름/느림 | 검열 | 전달 % | MB | 지연 s | 재전송 | 중복 | 가장 모르는 지식 | 쌍 최대 B | 되감기 |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+             "| 팔 | 정책 | 행 수 | 지도 수 | D95 평균 | 비(기준 대비) | 95% 구간 | 더 빠름/느림 | 검열 | 전달 % | MB | 지연 s | 재전송 | 중복 | 가장 모르는 지식 | 쌍 최대 B | 되감기 |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
 
     def f(v, nd=2):
         return "-" if v is None else f"{v:.{nd}f}"
@@ -154,7 +162,7 @@ def md_table(title: str, sec: Dict[str, Any], policies: List[str]) -> List[str]:
                 continue
             ci = f"[{s['ci_lo']:.3f}, {s['ci_hi']:.3f}]" if "ci_lo" in s else "-"
             wl = f"{s['faster']}/{s['slower']}" if "faster" in s else "-"
-            lines.append(f"| {arm} | {pk} | {s['n']} | {f(s['d95_mean'], 1)} | {f(s.get('ratio'), 3)} | {ci} | {wl} | {s['censored']} | "
+            lines.append(f"| {arm} | {pk} | {s['n']} | {s['n_maps']} | {f(s['d95_mean'], 1)} | {f(s.get('ratio'), 3)} | {ci} | {wl} | {s['censored']} | "
                          f"{f(s['deliv'], 1)} | {f(s['mb'], 2)} | {f(s['delay_s'], 1)} | {f(s['retx'], 0)} | {f(s['dup_frac'])} | "
                          f"{f(s['min_know'], 3)} | {f(s['pair_max_bytes'], 0)} | {f(s['rewinds'], 0)} |")
     lines.append("")

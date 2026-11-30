@@ -403,7 +403,7 @@ class SyncRelayPolicy(RelayVariantPolicy):
 
     SUMMARY_KIND = 3                                            # MessageKind.PLAN
 
-    def __init__(self, num_agents: int, sync_period: float = 10.0, **kw: Any) -> None:
+    def __init__(self, num_agents: int, sync_period: float = 40.0, **kw: Any) -> None:
         kw.setdefault("dedup", True)
         kw.setdefault("prio", True)
         super().__init__(num_agents, **kw)

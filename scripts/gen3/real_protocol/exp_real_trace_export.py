@@ -81,6 +81,8 @@ def main(argv=None) -> int:
     ap.add_argument("--profile", default="rate1e4")
     ap.add_argument("--protocol", default="e2e_message_arq")
     ap.add_argument("--encoding", default="compact")
+    ap.add_argument("--share", default=None, help="지도 변화분 공유 정책(기본 all_pairs)")
+    ap.add_argument("--tag", default="", help="궤적 파일 이름에 붙일 표시")
     a = ap.parse_args(argv)
     out_dir = Path(a.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -99,7 +101,7 @@ def main(argv=None) -> int:
         loaded = suite.load(map_id)
         env = Gen3Env(map_source=loaded, coordination=coord, link_profile=a.profile,
                       protocol=es.make_protocol(args, a.protocol, a.profile),
-                      link_seed_salt=es.map_salt(map_id), **es.env_kwargs(args, setup, loaded.metadata))
+                      link_seed_salt=es.map_salt(map_id), **({"share_policy": a.share} if a.share else {}), **es.env_kwargs(args, setup, loaded.metadata))
         policy = es.policy_runtime(setup, env)
         try:
             with TraceRecorder() as rec:
@@ -108,9 +110,9 @@ def main(argv=None) -> int:
             summary = env.gen3_summary()
         finally:
             env.close()
-        path = out_dir / f"trace_{map_id}_seed{a.seed}.jsonl"
+        path = out_dir / f"trace_{map_id}{a.tag}_seed{a.seed}.jsonl"
         header = {"header": {"map_id": map_id, "seed": a.seed, "profile": a.profile, "protocol": a.protocol,
-                             "encoding": a.encoding, "rule": "R1", "agents": a.agents, "micro_step_s": 1.0,
+                             "encoding": a.encoding, "rule": "R1", "share": a.share or "all_pairs", "agents": a.agents, "micro_step_s": 1.0,
                              "decision_s": 5.0, "steps": result["steps"], "d95": result["d95"],
                              "censored": result["censored"], "n_messages": len(rows),
                              "sim_delivered": sum(r["sim_delivered"] for r in rows),

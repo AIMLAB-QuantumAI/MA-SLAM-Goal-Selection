@@ -135,14 +135,15 @@ PROFILES = {
 }
 
 #: legacy 사다리 이름(``get_profile``만 아는 이름). 이름이 ``profile.name``에 그대로 남는다(F1, X309).
-LADDER_PROFILES = ('rate1e4', 'loss30')
+LADDER_PROFILES = ('rate1e4', 'rate1e5', 'loss30')
+_LADDER_RATE_BPS = {'rate1e4': 1e4, 'rate1e5': 1e5, 'loss30': 1e6}
 
 
 def get_profile(name: str) -> LinkProfile:
     if name in LADDER_PROFILES:
         p = get_profile('legacy_equivalent')
         loss = .3 if name == 'loss30' else 0.
-        return replace(p, name=name, rate_table=((-100., 1e4 if name == 'rate1e4' else 1e6),),
+        return replace(p, name=name, rate_table=((-100., _LADDER_RATE_BPS[name]),),
                        fixed_frame_loss=loss,
                        provenance={**p.provenance, 'legacy_per_ref': loss, 'ladder': name})
     p = PROFILES[name]

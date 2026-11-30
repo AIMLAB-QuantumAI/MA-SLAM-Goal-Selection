@@ -72,7 +72,8 @@ def per_map(rows_by_map: Dict[str, List[dict]], key: str) -> Dict[str, float]:
     return out
 
 
-def ratio_ci(num: Dict[str, float], den: Dict[str, float], fam: Dict[str, str], rng, n_boot: int):
+def ratio_ci(num: Dict[str, float], den: Dict[str, float], fam: Dict[str, str], rng, n_boot: int, horizon: float = 1200.0,
+             cens_maps=frozenset()):
     maps = sorted(set(num) & set(den))
     by_fam = defaultdict(list)
     for m in maps:
@@ -84,7 +85,13 @@ def ratio_ci(num: Dict[str, float], den: Dict[str, float], fam: Dict[str, str], 
         boots.append(np.mean([num[m] for m in pick]) / np.mean([den[m] for m in pick]))
     lo, hi = np.percentile(boots, [2.5, 97.5])
     diffs = [num[m] - den[m] for m in maps]
+    per_map_ratio = [num[m] / den[m] for m in maps if den[m] > 0]
+    # [감사 A2 E] 검열 한 건이 평균 비를 크게 흔들 수 있으므로 지도별 비의 중앙값과 검열 제외 감도(분자나 분모가 지평인 지도 제외)를 함께 쓴다.
+    keep = [m for m in maps if num[m] < horizon and den[m] < horizon and m not in cens_maps]
+    sens = float(np.mean([num[m] for m in keep]) / np.mean([den[m] for m in keep])) if keep else None
     return dict(n_maps=len(maps), ratio=point, ci_lo=float(lo), ci_hi=float(hi),
+                median_map_ratio=float(np.median(per_map_ratio)) if per_map_ratio else None,
+                ratio_excl_censored=sens, n_excl_censored=len(maps) - len(keep),
                 faster=int(sum(d < 0 for d in diffs)), slower=int(sum(d > 0 for d in diffs)), tied=int(sum(d == 0 for d in diffs)))
 
 
@@ -134,15 +141,20 @@ def section(data, arms: Dict[str, str], models: Dict[str, str], ref_arm: str, rn
             if ref_cond and all((ref_cond, n) in data for n in names):
                 num = {}
                 den = {}
+                cens = set()
                 for n in names:
                     for mp, v in per_map(data[(cond, n)], "d95").items():
                         num.setdefault(mp, []).append(v)
+                        if v >= 1200:
+                            cens.add(mp)
                     for mp, v in per_map(data[(ref_cond, n)], "d95").items():
                         den.setdefault(mp, []).append(v)
+                        if v >= 1200:
+                            cens.add(mp)
                 num = {k: float(np.mean(v)) for k, v in num.items() if len(v) == len(names)}
                 den = {k: float(np.mean(v)) for k, v in den.items() if len(v) == len(names)}
                 if set(num) & set(den) and all(den[m] > 0 for m in set(num) & set(den)):
-                    st.update(ratio_ci(num, den, fam, rng, n_boot))
+                    st.update(ratio_ci(num, den, fam, rng, n_boot, cens_maps=cens))
                     if set(num) != set(den):
                         st["pair_note"] = f"지도 집합이 다르다(분자 {len(num)}, 분모 {len(den)}); 공통 {st['n_maps']}만 쓴다"
                 else:

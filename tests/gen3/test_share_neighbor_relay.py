@@ -17,7 +17,7 @@ from sim2d_gen3.share import ACKED_PROTOCOLS, SHARE_POLICIES, check_share, make_
 from sim2d_gen3.transport import ProtocolConfig, RealisticTransport
 
 UNKNOWN, FREE = 0, 1
-H = W = 12
+H = W = 64
 DT = 0.5
 ACTIVE, ACT_FAILED, SHUT = int(AgentStatus.ACTIVE), int(AgentStatus.ACTUATOR_FAILED), int(AgentStatus.SHUTDOWN)
 CAPS = {ACTIVE: (True, True, True, True, True), ACT_FAILED: (False, True, True, True, True),
@@ -29,7 +29,7 @@ class Fake:
     UNKNOWN, FREE, OCCUPIED = UNKNOWN, FREE, -1
     _gen3_apply_delivered = Gen3Env._gen3_apply_delivered
 
-    def __init__(self, n, protocol="e2e_message_arq", policy="neighbor_relay"):
+    def __init__(self, n, protocol="e2e_message_arq", policy="neighbor_relay", **opts):
         self.num_agents = n
         self.protocol = ProtocolConfig(protocol, ack_timeout_s=2.0, max_retries=3)
         self.profile = get_profile("rate1e4")
@@ -46,7 +46,9 @@ class Fake:
         self.rate = 1e4
         self.now = 0.0
         self.wire_state = None
-        self._gen3_share = make_policy(policy, n)
+        self._gen3_share = make_policy(policy, n, **opts)
+        self.agent_positions = np.array([[100 * k, 0] for k in range(n)])      # far apart unless a test moves them
+        self.link_profile = self.profile
         self.sent = []                                   # every message handed to the transport
         raw = self._transport.enqueue
         self._transport.enqueue = lambda m: (self.sent.append(m), raw(m))[1]
@@ -105,7 +107,7 @@ def _cells(message):
 
 
 def test_policy_names_and_validation():
-    assert SHARE_POLICIES == ("all_pairs", "neighbor_relay")
+    assert SHARE_POLICIES[:2] == ("all_pairs", "neighbor_relay")
     assert check_share("neighbor_relay") == "neighbor_relay"
     with pytest.raises(ValueError):
         check_share("flood")

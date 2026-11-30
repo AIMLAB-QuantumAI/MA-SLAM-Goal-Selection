@@ -580,6 +580,8 @@ def run(args) -> List[Dict[str, Any]]:
     rows: List[Dict[str, Any]] = []
     allow_mm = bool(getattr(args, "allow_manifest_mismatch", False))
     share_policy = getattr(args, "share", "all_pairs")
+    share_options = {k: float(v) if k != "cap" else int(v) for k, v in
+                     (kv.split("=") for kv in str(getattr(args, "share_opts", "") or "").split(",") if kv)}
     setups = {p: policy_setup(p, allow_manifest_mismatch=allow_mm) for p in {c[0] for c in plan["conditions"]}}
     manifests: Dict[Tuple[str, str], Optional[str]] = {}
     eval_maps = {i: suite.records[i] for i in suite.ids}      # [F4] 이 실행이 쓰는 지도(평가 조건 해시의 지도 집합)
@@ -598,7 +600,8 @@ def run(args) -> List[Dict[str, Any]]:
             loaded = suite.load(map_id)
             kw = env_kwargs(args, setup, loaded.metadata)
             env = Gen3Env(map_source=loaded, coordination=coord, link_profile=profile_name, protocol=protocol,
-                          link_seed_salt=map_salt(map_id), share_policy=share_policy, **kw)
+                          link_seed_salt=map_salt(map_id), share_policy=share_policy,
+                          share_options=share_options, **kw)
             policy = policy_runtime(setup, env)
             try:
                 for seed in plan["seeds"]:
@@ -620,6 +623,8 @@ def run(args) -> List[Dict[str, Any]]:
                            "policy_meta": setup["meta"], "unlock": plan["unlock"]}
                     if share_policy != "all_pairs":                  # [Gen.3.6] 기본값이면 행에 키를 넣지 않는다
                         row["share_policy"] = share_policy
+                        if share_options:
+                            row["share_options"] = dict(share_options)
                     row.update(row_meta(setup, result))     # [I1] arm 메타데이터
                     row["run_manifest_sha256"] = manifests[(profile_name, protocol_name)]   # [F3, F2 연계] 평가 manifest
                     row[EVAL_CONDITION_KEY] = eval_condition_of(        # [F4] 평가 조건 전용 해시(학습 정체성 제외)
@@ -678,6 +683,7 @@ def eval_condition_of(*, split: str, maps: Dict[str, Any], profile: str, protoco
 
 
 def make_parser() -> argparse.ArgumentParser:
+    from sim2d_gen3.share import SHARE_POLICIES
     ap = argparse.ArgumentParser(description="gen3 evaluation harness (plan section 5)")
     ap.add_argument("--suite-dir", default=None, help="map suite directory (default: sim2d_gen3.map_suite root)")
     ap.add_argument("--split", required=True, choices=SPLITS)
@@ -687,8 +693,9 @@ def make_parser() -> argparse.ArgumentParser:
     ap.add_argument("--protocol", default="e2e_message_arq", help=f"comma list of {PROTOCOLS}")
     ap.add_argument("--encoding", default="json", choices=("json", "compact"))
     ap.add_argument("--routing", default="etx", choices=("etx", "hops"))
-    ap.add_argument("--share", default="all_pairs", choices=("all_pairs", "neighbor_relay"),
+    ap.add_argument("--share", default="all_pairs", choices=SHARE_POLICIES,
                     help="map-delta sharing policy (sim2d_gen3.share); the default leaves rows and hashes unchanged")
+    ap.add_argument("--share-opts", default="", help="policy options as k=v,k=v (cap, near_cells, hold_s); empty = defaults")
     ap.add_argument("--seeds", required=True, help="comma list and/or a-b ranges of episode seeds")
     ap.add_argument("--max-maps", type=int, default=None)
     ap.add_argument("--agents", type=int, default=16, help="robots per episode")

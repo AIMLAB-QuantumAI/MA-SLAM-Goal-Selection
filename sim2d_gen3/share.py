@@ -41,7 +41,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
-SHARE_POLICIES = ("all_pairs", "neighbor_relay")
+SHARE_POLICIES = ("all_pairs", "neighbor_relay", "neighbor_relay_cap", "neighbor_relay_dedup", "neighbor_relay_prio")
 DEFAULT_SHARE = "all_pairs"
 
 #: 종단 확인 응답이 있어 ``message_state``가 전달 여부를 알려 주는 규약.
@@ -95,9 +95,12 @@ class ShareStats:
 class SharePolicy:
     name = ""
 
-    def __init__(self, num_agents: int) -> None:
+    def __init__(self, num_agents: int, **options: Any) -> None:
+        if options:
+            raise ValueError(f"policy {self.name!r} takes no options, got {sorted(options)}")
         self.n = int(num_agents)
         self.stats = ShareStats()
+        self.options: Dict[str, Any] = {}
 
     def enqueue(self, env: Any, comm_state: Any, t_s: float) -> None:       # pragma: no cover - interface
         raise NotImplementedError
@@ -210,8 +213,175 @@ class NeighborRelayPolicy(SharePolicy):
                     self.acked[i, j] = end         # optimistic mode: no end-to-end acknowledgement to wait for
 
 
-_POLICIES = {"all_pairs": AllPairsPolicy, "neighbor_relay": NeighborRelayPolicy}
+#: Defaults of the capped variants. K was chosen on the train_v2 maps (``handoff/share/tune_M2.md``), not on val_v2.
+DEFAULT_CAP = 400
+DEFAULT_NEAR_CELLS = 20.0
 
 
-def make_policy(name: str, num_agents: int) -> SharePolicy:
-    return _POLICIES[check_share(name)](num_agents)
+class RelayVariantPolicy(NeighborRelayPolicy):
+    """``neighbor_relay`` with a size cap and, cumulatively, duplicate suppression and priority (Gen.3.6, M2).
+
+    Unlike the base class this one keeps, per neighbour j, a list of **pending** log positions (cells not yet
+    acknowledged by j) instead of one acknowledged position, because suppression and priority send subsets.
+
+    * ``neighbor_relay_cap``: at most ``cap`` cells per message, oldest first, window of one. Exhausted messages leave
+      their cells pending (rewind). With ``cap=None`` the behaviour equals ``neighbor_relay``.
+    * ``neighbor_relay_dedup``: (a) ``has[(i, j)]`` is what i knows that j already has: every cell j sent to i (also the
+      ones i already knew) and every cell of a message to j that was acknowledged. Those cells are not sent to j. (b)
+      triangle suppression: a cell that i received from neighbour A is not relayed to neighbour C when A and C are
+      estimated to be neighbours of each other, because A sends it to C itself. The estimate uses only information I0
+      allows: the positions of A and C (shared inside a component) and i's own measured link distances (its own row of
+      the link distance matrix; the farthest of its current links is the range estimate). The A-C entry of the link
+      matrix or the adjacency is never read. Because the estimate can be wrong (walls, shadowing) and i cannot observe
+      whether A reached C, a suppressed cell is relayed anyway once it has been held ``hold_s`` seconds (default: the
+      protocol's acknowledgement timeout). That fallback stands in for "A->C was exhausted": no transport outcome of
+      other robots is read.
+    * ``neighbor_relay_prio``: among the pending cells of a neighbour the cap keeps cells within ``near_cells`` of the
+      neighbour's position (I0) first, then the most recent ones. The neighbour's frontier is approximated by its
+      position because i does not know j's belief.
+    """
+
+    def __init__(self, num_agents: int, cap: Optional[int] = DEFAULT_CAP, dedup: bool = False, prio: bool = False,
+                 near_cells: float = DEFAULT_NEAR_CELLS, hold_s: Optional[float] = None) -> None:
+        super().__init__(num_agents)
+        self.cap, self.dedup, self.prio = (None if cap is None else int(cap)), bool(dedup), bool(prio)
+        self.near_cells, self.hold_s = float(near_cells), hold_s
+        self.options = {"cap": self.cap, "near_cells": self.near_cells, "hold_s": hold_s}
+        self.seen: Dict[Tuple[int, int], int] = {}                 # (i, j) -> log entries already queued for j
+        self.pending: Dict[Tuple[int, int], List[int]] = {}        # (i, j) -> log positions not yet acknowledged
+        self.has: Dict[Tuple[int, int], set] = {}                  # (i, j) -> cells j is known to have
+        self.sent_idx: Dict[Tuple[int, int], List[int]] = {}       # outstanding message -> log positions it carries
+        self.stamp: List[List[float]] = [[] for _ in range(self.n)]  # arrival time of each log entry
+
+    # --- log ---
+    def _absorb_own(self, env: Any) -> None:
+        for i in range(self.n):
+            log = env._own_log[i]
+            p = self.own_ptr[i]
+            if len(log) > p:
+                self.know[i].extend((x, y, v, i) for x, y, v in log[p:])
+                self.stamp[i].extend([env.transport_clock_s] * (len(log) - p))
+                self.own_ptr[i] = len(log)
+
+    def on_delivered(self, env: Any, message: Any, added: List[Tuple[int, int, int]]) -> None:
+        SharePolicy.on_delivered(self, env, message, added)
+        r, src = int(message.receiver), int(message.origin)
+        self.know[r].extend((x, y, v, src) for x, y, v in added)
+        self.stamp[r].extend([env.transport_clock_s] * len(added))
+        if self.dedup:                                           # src has every cell it sent, whether or not r knew it
+            self.has.setdefault((r, src), set()).update((x << 16) | y for x, y, _ in message.payload)
+
+    def _settle(self, transport: Any) -> None:
+        for pair, (key, _end) in list(self.outstanding.items()):
+            state = transport.message_state(key)
+            if state == "pending":
+                continue
+            idx = self.sent_idx.pop(pair)
+            if state == "done":
+                self._acknowledge(pair, idx)
+            else:
+                self.stats.rewinds += 1                          # the positions stay pending and go out again
+            del self.outstanding[pair]
+
+    def _acknowledge(self, pair: Tuple[int, int], idx: List[int]) -> None:
+        gone = set(idx)
+        self.pending[pair] = [p for p in self.pending.get(pair, []) if p not in gone]
+        if self.dedup:
+            know = self.know[pair[0]]
+            self.has.setdefault(pair, set()).update((know[p][0] << 16) | know[p][1] for p in idx)
+
+    # --- selection ---
+    def _queue_new(self, i: int, j: int) -> None:
+        pair = (i, j)
+        know = self.know[i]
+        start = self.seen.get(pair, 0)
+        if start < len(know):
+            self.pending.setdefault(pair, []).extend(p for p in range(start, len(know)) if know[p][3] != j)
+            self.seen[pair] = len(know)
+
+    @staticmethod
+    def _near_estimate(env: Any, i: int, nbrs: np.ndarray):
+        """Estimated neighbour relation among i's neighbours (I0 information only, see the class docstring)."""
+        pos = np.asarray(env.agent_positions, dtype=np.float64)[nbrs]
+        cell = float(env.link_profile.cell_size_m)
+        reach = float(np.max(env.wire_state.dist_m[i, nbrs]))      # i's own measured link distances
+        d = np.hypot(pos[:, None, 0] - pos[None, :, 0], pos[:, None, 1] - pos[None, :, 1]) * cell
+        return {int(a): k for k, a in enumerate(nbrs)}, d <= reach
+
+    def enqueue(self, env: Any, comm_state: Any, t_s: float) -> None:
+        from sim2d import comm as _comm
+        from sim2d.component_maps import _CAP_ENDPOINT, _CAP_EXPORT
+        caps = env._capability_table()
+        transport = env._ensure_transport()
+        wire = env.wire_state
+        endpoint, export = caps[:, _CAP_ENDPOINT], caps[:, _CAP_EXPORT]
+        track = env.protocol.name in ACKED_PROTOCOLS
+        hold = float(env.protocol.ack_timeout_s) if self.hold_s is None else float(self.hold_s)
+        self._absorb_own(env)
+        self._settle(transport)
+        pos = np.asarray(env.agent_positions)
+        for i in range(self.n):
+            if not (endpoint[i] and export[i]):
+                continue
+            nbrs = np.flatnonzero(wire.adjacency[i] & endpoint)
+            if nbrs.size == 0:
+                continue
+            index, near = self._near_estimate(env, i, nbrs) if self.dedup else (None, None)
+            know, stamp = self.know[i], self.stamp[i]
+            for j in nbrs:
+                j = int(j)
+                pair = (i, j)
+                if pair in self.outstanding:
+                    continue
+                self._queue_new(i, j)
+                pend = self.pending.get(pair)
+                if not pend:
+                    continue
+                has = self.has.get(pair) if self.dedup else None
+                cand, drop = [], []
+                for p in pend:
+                    x, y, _v, src = know[p]
+                    if has is not None and ((x << 16) | y) in has:
+                        drop.append(p)                           # j already has it
+                        continue
+                    if (self.dedup and src != i and src in index and near[index[src], index[j]]
+                            and t_s - stamp[p] < hold):
+                        continue                                  # triangle: src is expected to tell j itself
+                    cand.append(p)
+                if drop:
+                    gone = set(drop)
+                    self.pending[pair] = [p for p in pend if p not in gone]
+                if not cand:
+                    continue
+                if self.cap is not None and len(cand) > self.cap:
+                    if self.prio:
+                        px, py = float(pos[j][0]), float(pos[j][1])
+                        r2 = self.near_cells ** 2
+                        cand.sort(key=lambda p: ((know[p][0] - px) ** 2 + (know[p][1] - py) ** 2 > r2, -p))
+                    cand = cand[: self.cap]
+                payload = [[know[p][0], know[p][1], know[p][2]] for p in cand]
+                env._msg_seq += 1
+                message = _comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, env._msg_seq, float(t_s), payload)
+                transport.enqueue(message)
+                self.stats.sent(transport, message, len(payload))
+                if track:
+                    self.outstanding[pair] = (transport._key(message), 0)
+                    self.sent_idx[pair] = cand
+                else:
+                    self._acknowledge(pair, cand)
+
+
+def _variant(**kw):
+    return lambda n, **opts: RelayVariantPolicy(n, **{**kw, **opts})
+
+
+_POLICIES = {"all_pairs": AllPairsPolicy, "neighbor_relay": NeighborRelayPolicy,
+             "neighbor_relay_cap": _variant(),
+             "neighbor_relay_dedup": _variant(dedup=True),
+             "neighbor_relay_prio": _variant(dedup=True, prio=True)}
+
+
+def make_policy(name: str, num_agents: int, **options: Any) -> SharePolicy:
+    policy = _POLICIES[check_share(name)](num_agents, **options)
+    policy.name = name
+    return policy

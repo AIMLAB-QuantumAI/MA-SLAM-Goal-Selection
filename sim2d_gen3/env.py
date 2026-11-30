@@ -157,7 +157,9 @@ class Gen3Env(CoordinatedEnv):
     def __init__(self, *args: Any, link_profile: ProfileSpec = "legacy_equivalent",
                  protocol: Union[None, str, ProtocolConfig] = None, micro_step_s: Optional[float] = None,
                  coordination: Optional[CoordinationConfig] = None, link_seed_salt: int = 0,
-                 information_structure: str = "I0", share_policy: str = DEFAULT_SHARE, **kwargs: Any) -> None:
+                 information_structure: str = "I0", share_policy: str = DEFAULT_SHARE,
+                 share_options: Optional[Dict[str, Any]] = None, **kwargs: Any) -> None:
+        self.share_options = dict(share_options or {})        # [Gen.3.6] 정책 매개변수(기본값이면 비어 있음)
         self.share_policy = check_share(share_policy)        # [Gen.3.6] 지도 변화분 공유 정책(sim2d_gen3.share)
         if information_structure not in INFORMATION_STRUCTURES:
             raise NotImplementedError(f"information_structure {information_structure!r} is not implemented; "
@@ -235,7 +237,7 @@ class Gen3Env(CoordinatedEnv):
         self.gen3_episode_stats: Dict[str, Any] = {}
         # [gen3 추가] 지도 메시지 드롭 난수: 확률이 0이면 만들지 않는다(4번째 자식 시드라 위 세 시드는 그대로다).
         self._gen3_map_drops = 0
-        self._gen3_share = make_policy(self.share_policy, n)     # [Gen.3.6] 공유 정책 상태(에피소드마다 새로)
+        self._gen3_share = make_policy(self.share_policy, n, **self.share_options)     # [Gen.3.6] 공유 정책 상태(에피소드마다 새로)
         self._gen3_last_map_rx = np.zeros(n, dtype=np.float64)   # [I1] 수신 측 마지막 새 지도 칸 반영 시각(초)
         p = float(self.__dict__.get("_gen3_map_drop_prob", 0.0))
         self._gen3_drop_rng = np.random.default_rng(seq.spawn(1)[0]) if p > 0 else None
@@ -556,6 +558,8 @@ class Gen3Env(CoordinatedEnv):
     def _gen3_share_summary(self, robot_knowledge: Callable) -> Dict[str, Any]:
         """[Gen.3.6] ``gen2.share``: 공유 정책 기록과 에피소드 끝의 지식 분포(가장 모르는 로봇의 지식 비율 등)."""
         out = self._gen3_share.stats.summary(self.share_policy)
+        if self._gen3_share.options:
+            out["options"] = dict(self._gen3_share.options)
         alive = np.asarray(self._status_array()) != _SHUTDOWN
         know = robot_knowledge(self.beliefs, self.gt_map, alive, free=int(self.FREE), occupied=int(self.OCCUPIED))
         out["min_robot_knowledge"] = float(know.min()) if know.size else 0.0

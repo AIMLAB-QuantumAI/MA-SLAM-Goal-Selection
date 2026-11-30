@@ -424,7 +424,7 @@ def episode_conditions(env, horizon: int) -> Dict[str, Any]:
         link_hash = profile_hash(profile) if profile is not None else None
     except Exception:  # noqa: BLE001
         link_hash = None
-    return {"schema": CONDITIONS_SCHEMA,
+    out = {"schema": CONDITIONS_SCHEMA,
             "map_sha256": meta.get("sha256") or meta.get("prepared_sha256"),
             "map_content_sha256": map_content_sha256(env),
             "local_window": int(env.local_window), "lidar_radius_cells": int(env.lidar_radius),
@@ -440,6 +440,9 @@ def episode_conditions(env, horizon: int) -> Dict[str, Any]:
             "protocol_config_sha256": _digest(_config_dict(getattr(env, "protocol", None))),
             "link_profile_hash": link_hash, "information_structure": str(getattr(env, "information_structure", "")),
             "fault_config_sha256": _digest(_config_dict(getattr(env, "fault_config", None)))}
+    if getattr(env, "share_policy", "all_pairs") != "all_pairs":     # [Gen.3.6] 기본 공유 정책이면 키를 넣지 않는다
+        out["share_policy"] = str(env.share_policy)
+    return out
 
 
 #: [F1, X309] 결과 행이 항상 담는 기록 항목(ROW_KEYS와 별도: 학습기 행 검사와의 호환을 위해 ROW_KEYS는 그대로 둔다).
@@ -576,6 +579,7 @@ def run(args) -> List[Dict[str, Any]]:
     harness_sha = sha256_file(Path(__file__))
     rows: List[Dict[str, Any]] = []
     allow_mm = bool(getattr(args, "allow_manifest_mismatch", False))
+    share_policy = getattr(args, "share", "all_pairs")
     setups = {p: policy_setup(p, allow_manifest_mismatch=allow_mm) for p in {c[0] for c in plan["conditions"]}}
     manifests: Dict[Tuple[str, str], Optional[str]] = {}
     eval_maps = {i: suite.records[i] for i in suite.ids}      # [F4] 이 실행이 쓰는 지도(평가 조건 해시의 지도 집합)
@@ -594,7 +598,7 @@ def run(args) -> List[Dict[str, Any]]:
             loaded = suite.load(map_id)
             kw = env_kwargs(args, setup, loaded.metadata)
             env = Gen3Env(map_source=loaded, coordination=coord, link_profile=profile_name, protocol=protocol,
-                          link_seed_salt=map_salt(map_id), **kw)
+                          link_seed_salt=map_salt(map_id), share_policy=share_policy, **kw)
             policy = policy_runtime(setup, env)
             try:
                 for seed in plan["seeds"]:
@@ -614,6 +618,8 @@ def run(args) -> List[Dict[str, Any]]:
                                    "target_coverage": float(env.target_coverage), "suite_kind": suite.kind,
                                    "harness_sha256": harness_sha, "spawn_mode": str(env.spawn_mode)},
                            "policy_meta": setup["meta"], "unlock": plan["unlock"]}
+                    if share_policy != "all_pairs":                  # [Gen.3.6] 기본값이면 행에 키를 넣지 않는다
+                        row["share_policy"] = share_policy
                     row.update(row_meta(setup, result))     # [I1] arm 메타데이터
                     row["run_manifest_sha256"] = manifests[(profile_name, protocol_name)]   # [F3, F2 연계] 평가 manifest
                     row[EVAL_CONDITION_KEY] = eval_condition_of(        # [F4] 평가 조건 전용 해시(학습 정체성 제외)
@@ -681,6 +687,8 @@ def make_parser() -> argparse.ArgumentParser:
     ap.add_argument("--protocol", default="e2e_message_arq", help=f"comma list of {PROTOCOLS}")
     ap.add_argument("--encoding", default="json", choices=("json", "compact"))
     ap.add_argument("--routing", default="etx", choices=("etx", "hops"))
+    ap.add_argument("--share", default="all_pairs", choices=("all_pairs", "neighbor_relay"),
+                    help="map-delta sharing policy (sim2d_gen3.share); the default leaves rows and hashes unchanged")
     ap.add_argument("--seeds", required=True, help="comma list and/or a-b ranges of episode seeds")
     ap.add_argument("--max-maps", type=int, default=None)
     ap.add_argument("--agents", type=int, default=16, help="robots per episode")

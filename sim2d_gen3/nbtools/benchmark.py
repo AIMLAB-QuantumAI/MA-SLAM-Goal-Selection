@@ -440,7 +440,8 @@ def make_plan(*, models: Sequence[ModelSpec], conditions: Sequence[Any], split: 
                               "model": m.label, "policy": m.policy, "rules": m.rules, "condition": cond.name,
                               "profile": cond.profile, "protocol": cond.protocol, "encoding": cond.encoding,
                               "info_structure": cond.info_structure, "seed": int(s), "supported": supported,
-                              "reason": None if supported else "정보 구조 I2는 Gen3Env에 없다(3물결)"})
+                              "reason": None if supported else "정보 구조 I2는 Gen3Env에 없다(3물결)",
+                              **({"share": cond.share} if cond.share != "all_pairs" else {})})
     body = {"format": PLAN_FORMAT, "split": split, "suite_dir": suite_dir, "unlock_record": unlock_record,
             "maps": list(maps), "max_maps": len(maps), "seeds": [int(s) for s in seeds], "n_robots": int(n_robots),
             "map_profile": int(map_profile), "horizon": int(horizon), "target_coverage": float(target_coverage),
@@ -988,7 +989,9 @@ def slim_row(row: Mapping[str, Any], source: str, cond_names: Mapping[Tuple[str,
     tp = g.get("transport") or {}
     enc = _encoding_of(row)
     key = (str(row.get("link_profile")), str(row.get("protocol")), str(enc), str(row.get("information_structure")))
-    cond = cond_names.get(key) or f"custom:{key[0]}|{key[1]}|{key[2]}|{key[3]}"
+    if row.get("share_policy"):                      # [Gen.3.6] 기본이 아닌 공유 정책만 행에 있다(LinkCondition.key와 같은 규칙)
+        key = key + (str(row["share_policy"]),)
+    cond = cond_names.get(key) or "custom:" + "|".join(key)
     rec = row.get(RECORD_KEY)
     out = {"source": source, "schema": row.get("schema"), "policy": row.get("policy"), "rules": row.get("rules", "off"),
            "condition": cond, "condition_label": row.get("condition"), "link_profile": row.get("link_profile"),

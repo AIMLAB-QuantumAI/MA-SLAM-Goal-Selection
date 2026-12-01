@@ -1,0 +1,181 @@
+"""[Gen.3.7] δ-CRDT형 기준선(Almeida 외, JPDC 2018, arXiv:1603.01529v1 Algorithm 2, 명세 8절).
+
+원문 대응(Algorithm 2, PDF 12쪽 행 번호)
+--------------------------------------
+* 상태: 로봇 i마다 순번 c_i, 델타 장부 D_i(순번 -> 칸 목록), 확인 장부 A_i(피어 -> 순번), 발행 장부 sent_max(DD9).
+* 지역 연산(17~21행): 마이크로스텝마다 자기 직접 발견 칸(``_own_log``의 새 부분)을 한 델타로 D_i[c_i]에 넣고 c_i += 1(DD5).
+* 수신(9~14행): 받은 델타에 새 칸이 있으면(d ⋢ X_i, DD8) **받은 d 전체**를 D_i[c_i]에 넣고 c_i += 1(전이 전파, DD6 기본).
+  새 칸이 없어도 확인 (ack, n)을 보낸다(DC4). 확인은 다음 ``enqueue``에서 ``PLAN`` 응용 확인으로 발행한다(C1, DD7).
+* 확인 처리(15~16행): 확인은 그 피어에게 실제로 보낸 최대 순번 이하일 때만 A_i(j) = max(A_i(j), n)(DD9, 그 밖은 무시).
+* 발행(22~29행): T_s마다 현재 1홉 이웃 중 무작위 하나 j(로봇별 독립 난수, DD4). A_i(j)(장부에 없으면 0) ≥ c_i면 보내지 않는다.
+  D_i가 비었거나 min dom D_i > A_i(j)면 **전체 상태**(자기 믿음의 아는 칸 전부), 아니면 A_i(j) ≤ l < c_i 델타의 합집합.
+  메타 꼬리에 n = c_i(태그 dcrdt_delta 또는 dcrdt_full). 모든 메시지는 direct(1홉).
+* 수거(30~32행): l = min{A_i(k) : k ∈ dom A_i}, 순번 < l 델타 삭제, 장부가 비면 생략(DD2, DD9). 같은 시각이면 수거 뒤 발행.
+
+옵션(OPTION_SCHEMA): ``period_s``(T_s), ``gc``('same' = 발행 시각마다, 'fixed' = ``gc_period_s``마다, 'off'),
+``store``('whole' 원문 / 'new' 민감도 S-DCNEW), ``ack``('app' 원문 / 'transport' 민감도 S-DCDONE: 전송 계층 결과로 대신).
+"""
+from __future__ import annotations
+
+from typing import Any, Dict, List, Tuple
+
+import numpy as np
+
+from .common import BaselinePolicy, OptionSpec, pack_meta, robot_rng, unpack_meta
+
+_EPS = 1e-9
+
+
+class DeltaCrdtPolicy(BaselinePolicy):
+    IMPLEMENTED = True
+    METHOD_TAG = "dc"
+    RNG_CONST = 0xDC
+    OPTION_SCHEMA = {
+        "period_s": OptionSpec("float", 1.0, lo=0.0, lo_open=True),
+        "gc": OptionSpec("str", "same", choices=("same", "fixed", "off")),
+        "gc_period_s": OptionSpec("float", 30.0, lo=0.0, lo_open=True),
+        "store": OptionSpec("str", "whole", choices=("whole", "new")),
+        "ack": OptionSpec("str", "app", choices=("app", "transport")),
+    }
+
+    def __init__(self, num_agents: int, **options: Any) -> None:
+        super().__init__(num_agents, **options)
+        n = self.n
+        self.c = [0] * n
+        self.D: List[Dict[int, List[List[int]]]] = [{} for _ in range(n)]
+        self.A: List[Dict[int, int]] = [{} for _ in range(n)]
+        self.sent_max: List[Dict[int, int]] = [{} for _ in range(n)]
+        self.own_ptr = [0] * n
+        self.next_ship = [0.0] * n
+        self.next_gc = [0.0] * n
+        self.rngs = None
+        self.ack_intents: List[Tuple[int, int, int]] = []       # (확인을 보낼 로봇, 받을 피어, n)
+        self.out: Dict[tuple, Tuple[int, int, int]] = {}         # ack='transport': 메시지 키 -> (i, j, n)
+        self.counts = {"ship_slots": 0, "ship_eligible": 0, "delta_sends": 0, "full_state_sends": 0,
+                       "full_state_cells": 0, "app_acks_sent": 0, "app_acks_received": 0, "invalid_acks": 0,
+                       "gc_removed": 0, "acked_sends": 0, "missing_meta": 0, "acks_dropped": 0}
+        self.peak_store_cells = 0
+
+    # ------------------------------------------------------------------ 확인
+    def _apply_ack(self, i: int, j: int, n: int) -> bool:
+        if j not in self.sent_max[i] or n > self.sent_max[i][j]:
+            self.counts["invalid_acks"] += 1
+            return False
+        self.A[i][j] = max(self.A[i].get(j, 0), int(n))
+        return True
+
+    def on_other(self, env: Any, message: Any) -> None:
+        p = message.payload
+        if not (isinstance(p, dict) and p.get("b") == self.METHOD_TAG and p.get("t") == "ack"):
+            return
+        i, j = int(message.receiver), int(message.sender)
+        try:
+            n = int(p["n"])
+        except (KeyError, TypeError, ValueError):
+            self.counts["invalid_acks"] += 1
+            return
+        self.counts["app_acks_received"] += 1
+        if self._apply_ack(i, j, n):
+            self.counts["acked_sends"] += 1
+
+    def on_delivered(self, env: Any, message: Any, added: List[Tuple[int, int, int]]) -> None:
+        super().on_delivered(env, message, added)
+        transport = env._ensure_transport()
+        kind, values = unpack_meta(transport.delivered_meta(transport._key(message)))
+        if kind not in ("dcrdt_delta", "dcrdt_full"):
+            self.counts["missing_meta"] += 1
+            return
+        r, j, n = int(message.receiver), int(message.sender), int(values[0])
+        if added:                                                # d ⋢ X_r: 새 순번으로 저장(전이 전파)
+            cells = message.payload if self.opt["store"] == "whole" else added
+            self.D[r][self.c[r]] = [[int(x), int(y), int(v)] for x, y, v in cells]
+            self.c[r] += 1
+        if self.opt["ack"] == "app":
+            self.ack_intents.append((r, j, n))                  # 발행은 enqueue에서(C1)
+
+    # ------------------------------------------------------------------ 주기 동작
+    def _full_state(self, env: Any, i: int) -> List[List[int]]:
+        belief = np.asarray(env.beliefs[i])
+        ys, xs = np.nonzero(belief != env.UNKNOWN)
+        return [[int(x), int(y), int(belief[y, x])] for y, x in zip(ys, xs)]
+
+    def _gc(self, i: int) -> None:
+        if not self.A[i]:
+            return
+        low = min(self.A[i].values())
+        stale = [k for k in self.D[i] if k < low]
+        for k in stale:
+            self.counts["gc_removed"] += len(self.D[i][k])
+            del self.D[i][k]
+
+    def enqueue(self, env: Any, comm_state: Any, t_s: float) -> None:
+        self.require_compact(env)
+        transport = env._ensure_transport()
+        endpoint, export = self.endpoint_export(env)
+        if self.rngs is None:
+            self.rngs = [robot_rng(env, self.RNG_CONST, i) for i in range(self.n)]
+        if self.opt["ack"] == "transport":                     # S-DCDONE: 전송 계층의 done을 확인으로
+            for key, (i, j, n) in list(self.out.items()):
+                state = transport.message_state(key)
+                if state == "pending":
+                    continue
+                if state == "done" and self._apply_ack(i, j, n):
+                    self.counts["acked_sends"] += 1
+                del self.out[key]
+        for i, j, n in self.ack_intents:                        # 콜백이 기록한 확인 발행
+            if endpoint[i] and endpoint[j]:
+                self._send_control(env, i, j, {"b": self.METHOD_TAG, "t": "ack", "n": int(n)}, t_s)
+                self.counts["app_acks_sent"] += 1
+            else:
+                self.counts["acks_dropped"] += 1
+        self.ack_intents = []
+        for i in range(self.n):                                 # 지역 연산(DD5)
+            log = env._own_log[i]
+            if len(log) > self.own_ptr[i]:
+                self.D[i][self.c[i]] = [[int(x), int(y), int(v)] for x, y, v in log[self.own_ptr[i]:]]
+                self.c[i] += 1
+                self.own_ptr[i] = len(log)
+        period = float(self.opt["period_s"])
+        for i in range(self.n):
+            if not (endpoint[i] and export[i]):
+                continue
+            gc_mode = self.opt["gc"]
+            if gc_mode == "fixed" and t_s + _EPS >= self.next_gc[i]:
+                self._gc(i)
+                self.next_gc[i] = t_s + float(self.opt["gc_period_s"])
+            if t_s + _EPS < self.next_ship[i]:
+                continue
+            self.next_ship[i] = t_s + period
+            if gc_mode == "same":                               # 같은 시각이면 수거 뒤 발행
+                self._gc(i)
+            self.counts["ship_slots"] += 1
+            nbrs = self.neighbors(env, i, endpoint)
+            if nbrs.size == 0:
+                continue
+            j = int(nbrs[int(self.rngs[i].integers(nbrs.size))])
+            a = self.A[i].get(j, 0)
+            if a >= self.c[i]:
+                continue
+            self.counts["ship_eligible"] += 1
+            if not self.D[i] or min(self.D[i]) > a:
+                cells = self._full_state(env, i)
+                meta = pack_meta("dcrdt_full", self.c[i])
+                self.counts["full_state_sends"] += 1
+                self.counts["full_state_cells"] += len(cells)
+            else:
+                cells = [cell for l in range(a, self.c[i]) if l in self.D[i] for cell in self.D[i][l]]
+                meta = pack_meta("dcrdt_delta", self.c[i])
+                self.counts["delta_sends"] += 1
+            key = self._send_map(env, i, j, cells, t_s, meta)
+            self.sent_max[i][j] = max(self.sent_max[i].get(j, 0), self.c[i])
+            if self.opt["ack"] == "transport":
+                self.out[key] = (i, j, self.c[i])
+        store = sum(len(v) for d in self.D for v in d.values())
+        self.peak_store_cells = max(self.peak_store_cells, store)
+
+    def method_summary(self) -> Dict[str, Any]:
+        out = {k: int(v) for k, v in self.counts.items()}
+        out["peak_delta_store_cells"] = int(self.peak_store_cells)
+        out["exchange_completion"] = (self.counts["acked_sends"],
+                                      self.counts["delta_sends"] + self.counts["full_state_sends"])
+        return out

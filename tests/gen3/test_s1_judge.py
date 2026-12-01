@@ -367,10 +367,10 @@ def test_frozen_queue_is_consistent():
     assert len(req) == len(set(req)) == 17 * 2 * 2
     req_e0 = [(u["condition"], u["model"], u["seed"]) for q in e0["s1_queue"] for u in q["units"].values()]
     assert len(req_e0) == len(set(req_e0)) == 15 * 2 * 2
-    import hashlib
-    harness = hashlib.sha256((ROOT / "scripts/gen3/eval_suite.py").read_bytes().replace(b"\r\n", b"\n")).hexdigest()
     for m in (s1a, e0):
-        assert m["s1_expect"]["harness_sha256"] == harness                # 하네스가 바뀌면 동결을 다시 해야 한다
+        # 동결한 하네스 해시와 소스 묶음의 하네스 항목이 같다(작업 폴더 상태와 무관한 내부 일치)
+        assert m["s1_expect"]["harness_sha256"] == m["s1_source"]["files"]["scripts/gen3/eval_suite.py"]
+        assert m["s1_source"] == s1a["s1_source"]
         assert all(len(q["plan_sha256"]) == 64 for q in m["s1_queue"])
         for q in m["s1_queue"]:
             for u in q["units"].values():
@@ -394,6 +394,7 @@ def test_reused_plan_file_with_changed_settings_is_refused(tmp_path, monkeypatch
     out = tmp_path / "out"
     monkeypatch.setenv("MA_SLAM_GEN3_OUT", str(out))
     masters = _small_masters()
+    monkeypatch.setattr(Q, "check_source", lambda *a, **k: [])         # 이 시험은 계획 내용만 본다(소스 대조는 아래 시험)
     queue = Q.plan_shards(masters, out)
     assert Q.verify_queue(masters, out) == queue
     q = next(x for x in queue if x["set"] == "e0")
@@ -417,6 +418,42 @@ def test_reused_plan_file_with_changed_settings_is_refused(tmp_path, monkeypatch
     monkeypatch.setattr(Q, "load_masters", lambda *a, **k: masters)
     monkeypatch.setattr(Q.subprocess, "Popen", no_launch)
     assert Q.main(["run"]) == 3
+    assert launched == []
+
+
+def _git_blob(path: str):
+    import subprocess
+    try:
+        return subprocess.run(["git", "show", f"HEAD:{path}"], cwd=ROOT, capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def test_source_drift_refuses_plan_and_run(tmp_path, monkeypatch):
+    """결과를 좌우하는 소스 묶음(하네스, 기준선 정책, 시뮬레이터)이 동결 값과 다르면 plan과 run이 거부한다."""
+    masters = J.load_masters()
+    frozen = masters["s1a"]["s1_source"]
+    src = tmp_path / "src"
+    for rel in frozen["files"]:
+        blob = _git_blob(rel)
+        if blob is None:
+            pytest.skip("git 저장본을 읽을 수 없다")
+        (src / rel).parent.mkdir(parents=True, exist_ok=True)
+        (src / rel).write_bytes(blob)
+    if Q.source_digest(src)[0] != frozen["sha256"]:
+        pytest.skip("HEAD의 소스가 동결 이후 바뀌었다(동결을 다시 해야 한다)")
+    assert Q.check_source(masters, root=src) == []
+    (src / "sim2d_gen3" / "share.py").write_bytes((src / "sim2d_gen3" / "share.py").read_bytes() + b"\n# changed\n")
+    errs = Q.check_source(masters, root=src)
+    assert errs and "sim2d_gen3/share.py" in errs[0]
+    out = tmp_path / "out"
+    monkeypatch.setenv("MA_SLAM_GEN3_OUT", str(out))
+    monkeypatch.setattr(Q, "check_source", lambda *a, **k: errs)
+    with pytest.raises(Q.QueueError, match="소스 묶음"):
+        Q.plan_shards(_small_masters(), out)
+    launched = []
+    monkeypatch.setattr(Q.subprocess, "Popen", lambda *a, **k: launched.append(a))
+    assert Q.main(["plan"]) == 3 and Q.main(["run"]) == 3
     assert launched == []
 
 

@@ -25,7 +25,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -103,6 +103,35 @@ def plan_matches(master: dict, q: dict, plan: dict) -> List[str]:
     return errs
 
 
+#: 에피소드 결과를 좌우하는 소스 묶음. 계획 생성 도구(``sim2d_gen3/nbtools``)는 계획 내용 해시가 따로 지킨다.
+SOURCE_GLOBS = ("scripts/gen3/eval_suite.py", "scripts/gen3/run_benchmark.py", "scripts/posttraining_frontier.py", "env.py",
+                "sim2d/*.py", "sim2d_gen3/*.py", "sim2d_gen3/experiment/*.py")
+
+
+def source_digest(root: Path = ROOT) -> Tuple[str, Dict[str, str]]:
+    """소스 묶음의 해시(파일마다 줄바꿈을 LF로 맞춘 SHA-256, 경로 순으로 묶은 SHA-256)와 파일별 해시."""
+    import hashlib
+    files: Dict[str, str] = {}
+    for pat in SOURCE_GLOBS:
+        for p in sorted(Path(root).glob(pat)):
+            if p.is_file():
+                rel = p.relative_to(root).as_posix()
+                files[rel] = hashlib.sha256(p.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    blob = "".join(f"{k}\t{v}\n" for k, v in sorted(files.items()))
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest(), files
+
+
+def check_source(masters: Dict[str, dict], root: Path = ROOT) -> List[str]:
+    """지금 작업 폴더의 소스 묶음이 동결 값과 같은지. 다르면 바뀐 파일 목록(다른 개정이 시뮬레이터나 하네스를 바꾼 경우)."""
+    frozen = masters["s1a"]["s1_source"]
+    digest, files = source_digest(root)
+    if digest == frozen["sha256"]:
+        return []
+    changed = sorted(k for k in set(files) | set(frozen["files"]) if files.get(k) != frozen["files"].get(k))
+    return [f"소스 묶음이 동결 값과 다르다(바뀐 파일 {len(changed)}개: {', '.join(changed[:8])}). "
+            f"S1 동결 커밋으로 checkout하거나 동결을 다시 한다"]
+
+
 def plan_digest(plan: dict) -> str:
     """계획 내용 전체(생성 시각 ``created_at`` 제외)의 정규 JSON SHA-256. 실효 설정(목표 탐색률, 배치, 단위의 정책 규칙,
     규약 상수 등)이 모두 들어간다."""
@@ -150,6 +179,9 @@ def plan_shards(masters: Dict[str, dict], out: Path) -> List[dict]:
     공용 ``write_plan``은 같은 이름의 파일이 이미 있으면 그 파일을 그대로 쓴다. 그래서 새로 만든 계획만이 아니라 디스크의
     파일 내용을 동결 값(``plan_sha256``)과 비교한다(재확인 BLOCKER 1의 반례)."""
     from sim2d_gen3.nbtools import benchmark as nbb, common as nbc
+    errs = check_source(masters)
+    if errs:
+        raise QueueError("; ".join(errs))
     (out / "specs").mkdir(parents=True, exist_ok=True)
     for name, m in masters.items():
         check_split(name, m["split"])
@@ -174,6 +206,9 @@ def plan_shards(masters: Dict[str, dict], out: Path) -> List[dict]:
 
 def verify_queue(masters: Dict[str, dict], out: Path) -> List[dict]:
     """실행과 재시작 직전: ``queue.json``이 마스터에서 다시 만든 대기열과 같고, 모든 계획 파일 내용이 동결 값과 같은지."""
+    errs = check_source(masters)
+    if errs:
+        raise QueueError("; ".join(errs))
     want = expected_queue(masters)
     try:
         got = json.loads((out / "queue.json").read_text(encoding="utf-8"))

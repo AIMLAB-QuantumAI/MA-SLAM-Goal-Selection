@@ -1,0 +1,477 @@
+% L4_refs.bib: 하이브리드 지도 공유 규약 설계 조사(L4_hybrid_design.md)에서 새로 인용한 서지.
+% 작성 2026-12-01. 기존 handoff/lit/ref_new.bib(69편)에 이미 있는 항목(rfc6298, rfc5681, rfc6206, rfc9002,
+% wan2005psfq, stann2003rmst, demers1987epidemic, vahdat2000epidemic, ge2025streamlining, corah2019communication,
+% zhou2023racer, hudson2022csiro, saboia2022achord, lee2025optimizing, psomiadis2025multiagent 등)은 중복하지 않았다.
+%
+% 검증 수준 표기(항목 위 "% verified:" 줄):
+%   Crossref/arXiv API/rfc-editor 조회로 서지 존재와 필드 확인은 전 항목 공통이다.
+%   "text"      : 원문 PDF/TXT를 내려받아 텍스트를 추출하고 해당 수치와 문장을 직접 대조했다.
+%   "html"      : 원문 HTML/공식 페이지를 WebFetch 요약으로 확인했다(직접 대조 아님).
+%   "abstract"  : 초록 텍스트(Semantic Scholar API, 공식 페이지)만 확인했다.
+%   "snippet"   : 검색 결과 요약만 확인했다(수치 인용 금지).
+%   "bib-only"  : 서지 존재만 확인했다(내용 인용은 원리 수준만 허용).
+% 개최지와 월은 Crossref event/issued 필드로 확인된 것만 적었고, 확인하지 못한 항목은 생략했다.
+
+% ---------------- IETF RFC (rfc-editor.org JSON 조회) ----------------
+% verified: https://www.rfc-editor.org/rfc/rfc3366.json (2026-12-01), text (Sec. 1.4.1, 1.4.2, 2.4 직접 대조)
+% 월: 문서 머리말은 August 2002이고 rfc-editor JSON의 pub_date는 September 2002이다. 문서 자체의 날짜를 따랐다.
+@techreport{rfc3366,
+  author      = {Fairhurst, G. and Wood, L.},
+  title       = {Advice to Link Designers on Link Automatic Repeat r{eQ}uest ({ARQ})},
+  institution = {IETF},
+  type        = {RFC},
+  number      = {3366},
+  month       = {August},
+  year        = {2002},
+  doi         = {10.17487/RFC3366},
+  url         = {https://www.rfc-editor.org/info/rfc3366}
+}
+
+% verified: https://www.rfc-editor.org/rfc/rfc8985.json (2026-12-01), text (PTO = 2*SRTT, Sec. 7.2 부근 직접 대조)
+@techreport{rfc8985,
+  author      = {Cheng, Y. and Cardwell, N. and Dukkipati, N. and Jha, P.},
+  title       = {The {RACK-TLP} Loss Detection Algorithm for {TCP}},
+  institution = {IETF},
+  type        = {RFC},
+  number      = {8985},
+  month       = {February},
+  year        = {2021},
+  doi         = {10.17487/RFC8985},
+  url         = {https://www.rfc-editor.org/info/rfc8985}
+}
+
+% verified: https://www.rfc-editor.org/rfc/rfc6330.json (2026-12-01), text (초록 직접 대조)
+@techreport{rfc6330,
+  author      = {Luby, M. and Shokrollahi, A. and Watson, M. and Stockhammer, T. and Minder, L.},
+  title       = {{RaptorQ} Forward Error Correction Scheme for Object Delivery},
+  institution = {IETF},
+  type        = {RFC},
+  number      = {6330},
+  month       = {August},
+  year        = {2011},
+  doi         = {10.17487/RFC6330},
+  url         = {https://www.rfc-editor.org/info/rfc6330}
+}
+
+% verified: https://www.rfc-editor.org/rfc/rfc2018.json (2026-12-01), bib-only
+@techreport{rfc2018,
+  author      = {Mathis, M. and Mahdavi, J. and Floyd, S. and Romanow, A.},
+  title       = {{TCP} Selective Acknowledgment Options},
+  institution = {IETF},
+  type        = {RFC},
+  number      = {2018},
+  month       = {October},
+  year        = {1996},
+  doi         = {10.17487/RFC2018},
+  url         = {https://www.rfc-editor.org/info/rfc2018}
+}
+
+% ---------------- 무선 손실 환경의 TCP와 신뢰 전달 ----------------
+% verified: Crossref 10.1109/90.650137 (2026-12-01), text (초록, 10%-30%, ELN 2배 직접 대조)
+@article{balakrishnan1997comparison,
+  author  = {Balakrishnan, Hari and Padmanabhan, Venkata N. and Seshan, Srinivasan and Katz, Randy H.},
+  title   = {A Comparison of Mechanisms for Improving {TCP} Performance over Wireless Links},
+  journal = {IEEE/ACM Transactions on Networking},
+  volume  = {5},
+  number  = {6},
+  pages   = {756--769},
+  month   = {December},
+  year    = {1997},
+  doi     = {10.1109/90.650137}
+}
+
+% verified: Crossref 10.1023/a:1016590112381 (2026-12-01), bib-only (수치는 UCLA TR 초록만 확인, 이 저널본 본문은 미열람)
+@article{casetti2002westwood,
+  author  = {Casetti, Claudio and Gerla, Mario and Mascolo, Saverio and Sanadidi, M. Y. and Wang, Ren},
+  title   = {{TCP} {Westwood}: End-to-End Congestion Control for Wired/Wireless Networks},
+  journal = {Wireless Networks},
+  volume  = {8},
+  number  = {5},
+  pages   = {467--479},
+  month   = {September},
+  year    = {2002},
+  doi     = {10.1023/A:1016590112381}
+}
+
+% verified: Crossref 10.1109/jsac.2002.807336 (2026-12-01), text (초록 "up to 80%" 직접 대조)
+@article{fu2003veno,
+  author  = {Fu, Cheng Peng and Liew, Soung C.},
+  title   = {{TCP} {Veno}: {TCP} Enhancement for Transmission over Wireless Access Networks},
+  journal = {IEEE Journal on Selected Areas in Communications},
+  volume  = {21},
+  number  = {2},
+  pages   = {216--228},
+  month   = {February},
+  year    = {2003},
+  doi     = {10.1109/JSAC.2002.807336}
+}
+
+% verified: Crossref 10.1145/3012426.3022184 (2026-12-01), text (Fig. 8 설명, 손실 0.001%~50% 직접 대조)
+@article{cardwell2016bbr,
+  author  = {Cardwell, Neal and Cheng, Yuchung and Gunn, C. Stephen and Yeganeh, Soheil Hassas and Jacobson, Van},
+  title   = {{BBR}: Congestion-Based Congestion Control},
+  journal = {ACM Queue},
+  volume  = {14},
+  number  = {5},
+  pages   = {20--53},
+  month   = {September--October},
+  year    = {2016},
+  doi     = {10.1145/3012426.3022184}
+}
+
+% verified: Crossref 10.1145/2486001.2486014 (2026-12-01), text (초록과 서론 직접 대조)
+@inproceedings{flach2013reducing,
+  author    = {Flach, Tobias and Dukkipati, Nandita and Terzis, Andreas and Raghavan, Barath and Cardwell, Neal and Cheng, Yuchung and Jain, Ankur and Hao, Shuai and Katz-Bassett, Ethan and Govindan, Ramesh},
+  title     = {Reducing Web Latency: The Virtue of Gentle Aggression},
+  booktitle = {Proc. ACM SIGCOMM},
+  address   = {Hong Kong, China},
+  month     = {August},
+  year      = {2013},
+  pages     = {159--170},
+  doi       = {10.1145/2486001.2486014}
+}
+
+% verified: Crossref 10.1145/1322263.1322296 (2026-12-01), abstract (Semantic Scholar API)
+@inproceedings{kim2007flush,
+  author    = {Kim, Sukun and Fonseca, Rodrigo and Dutta, Prabal and Tavakoli, Arsalan and Culler, David and Levis, Philip and Shenker, Scott and Stoica, Ion},
+  title     = {Flush: A Reliable Bulk Transport Protocol for Multihop Wireless Networks},
+  booktitle = {Proc. ACM Conference on Embedded Networked Sensor Systems (SenSys)},
+  address   = {Sydney, Australia},
+  month     = {November},
+  year      = {2007},
+  pages     = {351--365},
+  doi       = {10.1145/1322263.1322296}
+}
+
+% verified: Crossref 10.1145/1644038.1644040 (2026-12-01), abstract (Semantic Scholar API)
+@inproceedings{gnawali2009ctp,
+  author    = {Gnawali, Omprakash and Fonseca, Rodrigo and Jamieson, Kyle and Moss, David and Levis, Philip},
+  title     = {Collection Tree Protocol},
+  booktitle = {Proc. ACM Conference on Embedded Networked Sensor Systems (SenSys)},
+  address   = {Berkeley, CA, USA},
+  month     = {November},
+  year      = {2009},
+  pages     = {1--14},
+  doi       = {10.1145/1644038.1644040}
+}
+
+% ---------------- 순방향 오류 정정, 분수 부호, 네트워크 부호화 ----------------
+% verified: Crossref 10.1109/90.720869 (2026-12-01), text (초록 직접 대조)
+@article{nonnenmacher1998parity,
+  author  = {Nonnenmacher, J{\"o}rg and Biersack, Ernst W. and Towsley, Don},
+  title   = {Parity-Based Loss Recovery for Reliable Multicast Transmission},
+  journal = {IEEE/ACM Transactions on Networking},
+  volume  = {6},
+  number  = {4},
+  pages   = {349--361},
+  month   = {August},
+  year    = {1998},
+  doi     = {10.1109/90.720869}
+}
+
+% verified: Crossref 10.1109/sfcs.2002.1181950 (2026-12-01), bib-only
+@inproceedings{luby2002lt,
+  author    = {Luby, Michael},
+  title     = {{LT} Codes},
+  booktitle = {Proc. IEEE Symposium on Foundations of Computer Science (FOCS)},
+  address   = {Vancouver, BC, Canada},
+  year      = {2002},
+  pages     = {271--280},
+  doi       = {10.1109/SFCS.2002.1181950}
+}
+
+% verified: Crossref 10.1145/263876.263881 (2026-12-01), bib-only
+@article{rizzo1997erasure,
+  author  = {Rizzo, Luigi},
+  title   = {Effective Erasure Codes for Reliable Computer Communication Protocols},
+  journal = {ACM SIGCOMM Computer Communication Review},
+  volume  = {27},
+  number  = {2},
+  pages   = {24--36},
+  month   = {April},
+  year    = {1997},
+  doi     = {10.1145/263876.263881}
+}
+
+% verified: Crossref 10.1109/mcom.1984.1091865 (2026-12-01), bib-only
+@article{lin1984arq,
+  author  = {Lin, Shu and Costello, Daniel J. and Miller, Michael J.},
+  title   = {Automatic-Repeat-Request Error-Control Schemes},
+  journal = {IEEE Communications Magazine},
+  volume  = {22},
+  number  = {12},
+  pages   = {5--17},
+  month   = {December},
+  year    = {1984},
+  doi     = {10.1109/MCOM.1984.1091865}
+}
+
+% verified: Crossref 10.1109/tnet.2008.923722 (2026-12-01), text (초록, 3-4x, 38% 직접 대조)
+@article{katti2008cope,
+  author  = {Katti, Sachin and Rahul, Hariharan and Hu, Wenjun and Katabi, Dina and M{\'e}dard, Muriel and Crowcroft, Jon},
+  title   = {{XORs} in the Air: Practical Wireless Network Coding},
+  journal = {IEEE/ACM Transactions on Networking},
+  volume  = {16},
+  number  = {3},
+  pages   = {497--510},
+  month   = {June},
+  year    = {2008},
+  doi     = {10.1109/TNET.2008.923722}
+}
+
+% verified: Crossref 10.1145/1282380.1282400 (2026-12-01), text (초록 직접 대조)
+@inproceedings{chachulski2007more,
+  author    = {Chachulski, Szymon and Jennings, Michael and Katti, Sachin and Katabi, Dina},
+  title     = {Trading Structure for Randomness in Wireless Opportunistic Routing},
+  booktitle = {Proc. ACM SIGCOMM},
+  address   = {Kyoto, Japan},
+  month     = {August},
+  year      = {2007},
+  pages     = {169--180},
+  doi       = {10.1145/1282380.1282400}
+}
+
+% verified: Crossref 10.1109/infcom.2009.5061931 (2026-12-01), text (결론의 0.007 -> 0.39 Mbps 직접 대조; arXiv:0809.5022 사본)
+@inproceedings{sundararajan2009coding,
+  author    = {Sundararajan, Jay Kumar and Shah, Devavrat and M{\'e}dard, Muriel and Mitzenmacher, Michael and Barros, Jo{\~a}o},
+  title     = {Network Coding Meets {TCP}},
+  booktitle = {Proc. IEEE International Conference on Computer Communications (INFOCOM)},
+  address   = {Rio de Janeiro, Brazil},
+  month     = {April},
+  year      = {2009},
+  pages     = {280--288},
+  doi       = {10.1109/INFCOM.2009.5061931}
+}
+
+% verified: Crossref 10.1109/jproc.2010.2093850 (2026-12-01), bib-only (INFOCOM 2009판의 저널 확장판, 수치는 INFOCOM판에서 확인)
+@article{sundararajan2011coding,
+  author  = {Sundararajan, Jay Kumar and Shah, Devavrat and M{\'e}dard, Muriel and Jakubczak, Szymon and Mitzenmacher, Michael and Barros, Jo{\~a}o},
+  title   = {Network Coding Meets {TCP}: Theory and Implementation},
+  journal = {Proceedings of the IEEE},
+  volume  = {99},
+  number  = {3},
+  pages   = {490--512},
+  month   = {March},
+  year    = {2011},
+  doi     = {10.1109/JPROC.2010.2093850}
+}
+
+% verified: arXiv API 2603.17472v2 (2026-12-01), html (WebFetch 요약: AC-RLNC 대 SR-ARQ, 약 80% 대 약 60%). 게재처는 확인하지 못함.
+@misc{zaher2026coding,
+  author       = {Zaher, Anil and Solovey, Kiril and Cohen, Alejandro},
+  title        = {Bringing Network Coding into Multi-Robot Systems: Interplay Study for Autonomous Systems over Wireless Communications},
+  howpublished = {arXiv preprint arXiv:2603.17472v2},
+  year         = {2026}
+}
+
+% verified: Crossref 10.1109/tit.2006.881746 (2026-12-01), bib-only
+@article{ho2006rlnc,
+  author  = {Ho, Tracey and M{\'e}dard, Muriel and Koetter, Ralf and Karger, David R. and Effros, Michelle and Shi, Jun},
+  title   = {A Random Linear Network Coding Approach to Multicast},
+  journal = {IEEE Transactions on Information Theory},
+  volume  = {52},
+  number  = {10},
+  pages   = {4413--4430},
+  month   = {October},
+  year    = {2006},
+  doi     = {10.1109/TIT.2006.881746}
+}
+
+% verified: Crossref 10.1109/tit.2006.874532 (2026-12-01), bib-only
+@article{deb2006algebraic,
+  author  = {Deb, Supratim and M{\'e}dard, Muriel and Choute, Clifford},
+  title   = {Algebraic Gossip: A Network Coding Approach to Optimal Multiple Rumor Mongering},
+  journal = {IEEE Transactions on Information Theory},
+  volume  = {52},
+  number  = {6},
+  pages   = {2486--2507},
+  month   = {June},
+  year    = {2006},
+  doi     = {10.1109/TIT.2006.874532}
+}
+
+% ---------------- 방송 기반 전파, 요약 교환, 가십 ----------------
+% verified: usenix.org NSDI '04 페이지와 HTML 전문(2026-12-01), html (WebFetch 요약). 쪽 번호는 확인하지 못해 생략.
+@inproceedings{levis2004trickle,
+  author    = {Levis, Philip and Patel, Neil and Culler, David and Shenker, Scott},
+  title     = {Trickle: A Self-Regulating Algorithm for Code Propagation and Maintenance in Wireless Sensor Networks},
+  booktitle = {Proc. USENIX Symposium on Networked Systems Design and Implementation (NSDI)},
+  address   = {San Francisco, CA, USA},
+  month     = {March},
+  year      = {2004}
+}
+
+% verified: Crossref 10.1145/1031495.1031506 (2026-12-01), bib-only (초록 미열람)
+@inproceedings{hui2004deluge,
+  author    = {Hui, Jonathan W. and Culler, David},
+  title     = {The Dynamic Behavior of a Data Dissemination Protocol for Network Programming at Scale},
+  booktitle = {Proc. ACM Conference on Embedded Networked Sensor Systems (SenSys)},
+  address   = {Baltimore, MD, USA},
+  month     = {November},
+  year      = {2004},
+  pages     = {81--94},
+  doi       = {10.1145/1031495.1031506}
+}
+
+% verified: Crossref 10.1109/ipsn.2008.9 (2026-12-01), snippet (검색 요약만, 절감 수치는 미확인이므로 인용 금지)
+@inproceedings{hagedorn2008rateless,
+  author    = {Hagedorn, Andrew and Starobinski, David and Trachtenberg, Ari},
+  title     = {Rateless {Deluge}: Over-the-Air Programming of Wireless Sensor Networks Using Random Linear Codes},
+  booktitle = {Proc. International Conference on Information Processing in Sensor Networks (IPSN)},
+  address   = {St. Louis, MO, USA},
+  month     = {April},
+  year      = {2008},
+  pages     = {457--466},
+  doi       = {10.1109/IPSN.2008.9}
+}
+
+% verified: Crossref 10.1109/90.650139 (2026-12-01), text (초록과 요청/복구 억제 서술 직접 대조, ee.lbl.gov 사본)
+@article{floyd1997srm,
+  author  = {Floyd, Sally and Jacobson, Van and Liu, Ching-Gung and McCanne, Steven and Zhang, Lixia},
+  title   = {A Reliable Multicast Framework for Light-weight Sessions and Application Level Framing},
+  journal = {IEEE/ACM Transactions on Networking},
+  volume  = {5},
+  number  = {6},
+  pages   = {784--803},
+  month   = {December},
+  year    = {1997},
+  doi     = {10.1109/90.650139}
+}
+
+% verified: Crossref 10.1109/infcom.2002.1019424 (2026-12-01), text (arXiv:cs/0209011 사본의 초록, "up to 35%" 직접 대조)
+@inproceedings{haas2002gossip,
+  author    = {Haas, Zygmunt J. and Halpern, Joseph Y. and Li, Li},
+  title     = {Gossip-Based Ad Hoc Routing},
+  booktitle = {Proc. IEEE International Conference on Computer Communications (INFOCOM)},
+  address   = {New York, NY, USA},
+  year      = {2002},
+  pages     = {1707--1716},
+  doi       = {10.1109/INFCOM.2002.1019424}
+}
+
+% verified: Crossref 10.1109/tnet.2006.876186 (2026-12-01), bib-only (haas2002gossip의 저널판, 수치는 2002년 판에서 확인)
+@article{haas2006gossip,
+  author  = {Haas, Zygmunt J. and Halpern, Joseph Y. and Li, Li},
+  title   = {Gossip-Based Ad Hoc Routing},
+  journal = {IEEE/ACM Transactions on Networking},
+  volume  = {14},
+  number  = {3},
+  pages   = {479--491},
+  month   = {June},
+  year    = {2006},
+  doi     = {10.1109/TNET.2006.876186}
+}
+
+% verified: Crossref 10.1023/a:1013763825347 (2026-12-01), snippet (검색 요약만)
+@article{tseng2002broadcast,
+  author  = {Tseng, Yu-Chee and Ni, Sze-Yao and Chen, Yuh-Shyan and Sheu, Jang-Ping},
+  title   = {The Broadcast Storm Problem in a Mobile Ad Hoc Network},
+  journal = {Wireless Networks},
+  volume  = {8},
+  number  = {2--3},
+  pages   = {153--167},
+  month   = {March},
+  year    = {2002},
+  doi     = {10.1023/A:1013763825347}
+}
+
+% verified: Crossref 10.1145/1529974.1529983 (2026-12-01), text (초록, MTU 제한 델타 선택과 순서 정책 직접 대조)
+@inproceedings{vanrenesse2008scuttlebutt,
+  author    = {van Renesse, Robbert and Dumitriu, Dan and Gough, Valient and Thomas, Chris},
+  title     = {Efficient Reconciliation and Flow Control for Anti-Entropy Protocols},
+  booktitle = {Proc. Workshop on Large-Scale Distributed Systems and Middleware (LADIS)},
+  address   = {Yorktown Heights, NY, USA},
+  month     = {September},
+  year      = {2008},
+  pages     = {1--7},
+  doi       = {10.1145/1529974.1529983}
+}
+
+% verified: Crossref 10.1145/2018436.2018462 (2026-12-01), html (research.google 초록 페이지)
+@inproceedings{eppstein2011difference,
+  author    = {Eppstein, David and Goodrich, Michael T. and Uyeda, Frank and Varghese, George},
+  title     = {What's the Difference? {E}fficient Set Reconciliation without Prior Context},
+  booktitle = {Proc. ACM SIGCOMM},
+  address   = {Toronto, ON, Canada},
+  month     = {August},
+  year      = {2011},
+  pages     = {218--229},
+  doi       = {10.1145/2018436.2018462}
+}
+
+% verified: Crossref 10.1109/icra57147.2024.10611469 (2026-12-01), html (arXiv:2309.15975 HTML, WebFetch 요약)
+@inproceedings{cladera2024mocha,
+  author    = {Cladera, Fernando and Ravichandran, Zachary and Miller, Ian D. and Hsieh, M. Ani and Taylor, C. J. and Kumar, Vijay},
+  title     = {Enabling Large-Scale Heterogeneous Collaboration with Opportunistic Communications},
+  booktitle = {Proc. IEEE International Conference on Robotics and Automation (ICRA)},
+  address   = {Yokohama, Japan},
+  month     = {May},
+  year      = {2024},
+  pages     = {2610--2616},
+  doi       = {10.1109/ICRA57147.2024.10611469}
+}
+
+% ---------------- 상황 적응 전환 ----------------
+% verified: usenix.org ATC '18 PDF (2026-12-01), text (Sec. 1 요약문 "no single existing protocol" 직접 대조)
+@inproceedings{yan2018pantheon,
+  author    = {Yan, Francis Y. and Ma, Jestin and Hill, Greg D. and Raghavan, Deepti and Wahby, Riad S. and Levis, Philip and Winstein, Keith},
+  title     = {Pantheon: The Training Ground for Internet Congestion-Control Research},
+  booktitle = {Proc. USENIX Annual Technical Conference (ATC)},
+  address   = {Boston, MA, USA},
+  month     = {July},
+  year      = {2018},
+  pages     = {731--743}
+}
+
+% verified: Crossref 10.1145/3387514.3405892 (2026-12-01), abstract (Semantic Scholar API). 월은 확인하지 못해 생략.
+@inproceedings{abbasloo2020orca,
+  author    = {Abbasloo, Soheil and Yen, Chen-Yu and Chao, H. Jonathan},
+  title     = {Classic Meets Modern: A Pragmatic Learning-Based Congestion Control for the {Internet}},
+  booktitle = {Proc. ACM SIGCOMM},
+  address   = {Virtual Event, USA},
+  year      = {2020},
+  pages     = {632--647},
+  doi       = {10.1145/3387514.3405892}
+}
+
+% verified: Crossref 10.1145/2486001.2486020 (2026-12-01), abstract (Semantic Scholar API)
+@inproceedings{winstein2013remy,
+  author    = {Winstein, Keith and Balakrishnan, Hari},
+  title     = {{TCP} ex Machina: Computer-Generated Congestion Control},
+  booktitle = {Proc. ACM SIGCOMM},
+  address   = {Hong Kong, China},
+  month     = {August},
+  year      = {2013},
+  pages     = {123--134},
+  doi       = {10.1145/2486001.2486020}
+}
+
+% ---------------- 정보 가치와 우선순위 ----------------
+% verified: Crossref 10.1007/s10514-019-09849-0 (2026-12-01), snippet (검색 요약: 통신량 최대 한 자릿수 감소, 원문 미열람)
+@article{marcotte2020ocbc,
+  author  = {Marcotte, Ryan J. and Wang, Xipeng and Mehta, Dhanvin and Olson, Edwin},
+  title   = {Optimizing Multi-Robot Communication under Bandwidth Constraints},
+  journal = {Autonomous Robots},
+  volume  = {44},
+  number  = {1},
+  pages   = {43--55},
+  month   = {January},
+  year    = {2020},
+  doi     = {10.1007/s10514-019-09849-0}
+}
+
+% verified: arXiv API 2409.09975v2 (2026-12-01), snippet (arXiv 초록 페이지 요약, 수치 없음)
+@misc{chari2024iknap,
+  author       = {Chari, Anirudh and Chen, Rui and Zheng, Han and Liu, Changliu},
+  title        = {Constrained Bandwidth Observation Sharing for Multi-Robot Navigation in Dynamic Environments via Intelligent Knapsack},
+  howpublished = {arXiv preprint arXiv:2409.09975v2},
+  year         = {2024}
+}
+
+% verified: arXiv API 2512.06207v1 (2026-12-01), snippet (arXiv 초록 페이지 요약, 수치 없음)
+@misc{suthar2025voi,
+  author       = {Suthar, Harshil and Maity, Dipankar},
+  title        = {Where to Fly, What to Send: Communication-Aware Aerial Support for Ground Robots},
+  howpublished = {arXiv preprint arXiv:2512.06207v1},
+  year         = {2025}
+}

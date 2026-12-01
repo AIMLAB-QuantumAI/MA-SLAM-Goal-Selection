@@ -1,5 +1,9 @@
-"""[Gen.3.7] 조정 선별과 선택식 시험(명세 11절, 20.2절). 합성 점수만 쓰며 조정을 실행하지 않는다."""
+"""[Gen.3.7] 조정 선별, 조정 계획 동결, 선택식 시험(명세 11절, 20.2절, 감사 A-I1 B6). 합성 행만 쓰며 조정을 실행하지 않는다."""
+import copy
+import hashlib
 import importlib.util
+import json
+import random
 from pathlib import Path
 
 import pytest
@@ -15,12 +19,18 @@ _spec.loader.exec_module(ts)
 MAPS = [f"m{k}" for k in range(6)]
 
 
-def _eps(d95, censored=(), failed=(), bapp=1000.0, bctrl=100.0):
-    """12 에피소드. ``d95``는 정수 하나(모두 같음) 또는 12개 목록."""
+def _eps(d95, censored=(), bapp=1000.0, bctrl=100.0):
+    """선택식 입력용 12 에피소드. ``d95``는 정수 하나(모두 같음) 또는 12개 목록."""
     vals = d95 if isinstance(d95, list) else [d95] * 12
     keys = [(m, s) for m in MAPS for s in (0, 1)]
-    return [{"map_id": m, "seed": s, "d95": int(v), "censored": k in censored, "failed": k in failed,
-             "bapp25": bapp, "bctrl25": bctrl} for k, ((m, s), v) in enumerate(zip(keys, vals))]
+    return [{"map_id": m, "seed": s, "d95": int(v), "censored": k in censored, "bapp25": bapp, "bctrl25": bctrl}
+            for k, ((m, s), v) in enumerate(zip(keys, vals))]
+
+
+def _rec(eps, state=None):
+    if state is None:
+        state = "censored" if sum(e["censored"] for e in eps) > ts.MAX_CENSORED else "feasible"
+    return {"state": state, "episodes": eps}
 
 
 def test_fa_loads_table():
@@ -65,23 +75,251 @@ def test_tuning_select_rule():
                 validate_options(method, o)
 
     # c* = lowest score; the band keeps candidates within one paired SE; the band picks the fewest app bytes
-    a = _eps(100, bapp=900.0)
-    b = _eps([100, 104] * 6, bapp=500.0)          # score 102, paired diffs 0/4 -> SE ~ 0.60: outside the band
-    c = _eps([99, 101] * 6, bapp=400.0)           # score 100, SE ~ 0.30: inside the band, fewer bytes
-    d = _eps(90, failed={3})                      # execution failure after the rerun: infeasible
-    e = _eps(80, censored={0, 1, 2})              # 3 censored episodes: not feasible
-    out = ts.select([("a", a), ("b", b), ("c", c), ("d", d), ("e", e)])
+    recs = {"a": _rec(_eps(100, bapp=900.0)),
+            "b": _rec(_eps([100, 104] * 6, bapp=500.0)),       # score 102, SE ~ 0.60: outside the band
+            "c": _rec(_eps([99, 101] * 6, bapp=400.0)),        # score 100, SE ~ 0.30: inside the band, fewer bytes
+            "d": {"state": "infeasible", "episodes": _eps(90)[1:]},
+            "e": _rec(_eps(80, censored={0, 1, 2}))}           # 3 censored episodes: not feasible
+    out = ts.selection_rule(recs, ["a", "b", "c", "d", "e"])
     assert out["status"] == "SELECTED" and out["c_star"] == "a" and out["band"] == ["a", "c"] and out["chosen"] == "c"
     assert out["table"]["d"]["state"] == "infeasible" and out["table"]["e"]["state"] == "censored"
     assert out["table"]["c"]["se"] == pytest.approx(0.30151134, rel=1e-6)
 
-    # ties: control bytes, then freeze order; c* ties go to the earlier candidate
-    f1, f2, f3 = _eps(100, bapp=500.0, bctrl=90.0), _eps(100, bapp=500.0, bctrl=80.0), _eps(100, bapp=500.0, bctrl=80.0)
-    out = ts.select([("f1", f1), ("f2", f2), ("f3", f3)])
+    # ties: control bytes, then freeze order (the order argument, not the dict order); c* ties go to the earlier one
+    recs = {"f3": _rec(_eps(100, bapp=500.0, bctrl=80.0)), "f2": _rec(_eps(100, bapp=500.0, bctrl=80.0)),
+            "f1": _rec(_eps(100, bapp=500.0, bctrl=90.0))}
+    out = ts.selection_rule(recs, ["f1", "f2", "f3"])
     assert out["c_star"] == "f1" and out["band"] == ["f1", "f2", "f3"] and out["chosen"] == "f2"
-    assert ts.select([("g", _eps(100, censored={0, 1})), ("h", _eps(100, failed={0}))])["chosen"] == "g"
-    none = ts.select([("x", _eps(100, failed={0})), ("y", _eps(100, censored={0, 1, 2})), ("z", _eps(100)[:11])])
+    out = ts.selection_rule(recs, ["f3", "f1", "f2"])
+    assert out["c_star"] == "f3" and out["chosen"] == "f3"
+    none = ts.selection_rule({"x": {"state": "infeasible", "episodes": []}, "y": _rec(_eps(100, censored={0, 1, 2}))},
+                             ["x", "y"])
     assert none["status"] == "INFEASIBLE" and none["chosen"] is None
-    assert none["table"]["z"]["state"] == "incomplete"
-    capped = ts.select([("p", _eps(1500)), ("q", _eps(1200, bapp=1.0))])       # D95 is capped at 1200 before scoring
+    capped = ts.selection_rule({"p": _rec(_eps(1500)), "q": _rec(_eps(1200, bapp=1.0))}, ["p", "q"])
     assert capped["table"]["p"]["score"] == 1200.0 and capped["chosen"] == "q"
+    with pytest.raises(ValueError, match="order"):
+        ts.selection_rule({"p": _rec(_eps(100))}, ["p", "q"])
+
+
+# ------------------------------------------------------------------------------------------------ 동결 계획과 원 행(B6)
+def test_tuning_plan_frozen():
+    plan = ts.load_tuning_plan()
+    assert plan == ts.build_tuning_plan()
+    data = ts.TUNING_PLAN_PATH.read_bytes()
+    assert ts.normalized_sha256(data) == ts.TUNING_PLAN_SHA256
+    assert [m["map_id"] for m in plan["maps"]] == sorted(m["map_id"] for m in plan["maps"])
+    assert {m["family"] for m in plan["maps"]} == {"factory"} and plan["seeds"] == [0, 1]
+    assert plan["condition"] == {"policy": "r1_local_window", "rules": "off", "profile": "rate1e4",
+                                 "protocol": "e2e_message_arq", "encoding": "compact", "representation": "compact",
+                                 "queue": "fifo"}
+    for method, entry in plan["methods"].items():
+        assert [c["options"] for c in entry["candidates"]] == ts.candidate_grid(method)
+        assert [c["name"] for c in entry["candidates"]] == [ts.candidate_name(method, k)
+                                                            for k in range(len(entry["candidates"]))]
+    fa = [c["fa"] for c in plan["methods"]["mocha_pull"]["candidates"]]
+    assert fa.count("boundary") == 4 and fa.count("pass") == 14
+    with pytest.raises(ts.PlanError, match="hash"):
+        ts.load_tuning_plan(ts.TUNING_PLAN_PATH.parent / "20261201_s2_baseline_fidelity_spec.md")
+
+
+def _fake_arm_id(setting, profile):
+    blob = json.dumps([setting, profile], sort_keys=True, default=str).encode("utf-8")
+    return hashlib.sha256(blob).hexdigest()[:12]
+
+
+PLAN = None
+
+
+def _plan():
+    global PLAN
+    if PLAN is None:
+        PLAN = ts.load_tuning_plan()
+    return PLAN
+
+
+def _trace(d95, censored):
+    return [0.5] * ts.HORIZON if censored else [0.5] * (d95 - 1) + [0.96]
+
+
+def _trow(method, cand, m, s, d95, censored=False, app=1000, ctrl=100):
+    norm = ts.normalized_options(method, cand["options"])
+    return {"split": "train_v2", "link_profile": "rate1e4", "protocol": "e2e_message_arq",
+            "policy": "r1_local_window", "rules": "off", "map_id": m["map_id"], "map_family": m["family"],
+            "map_sha256": m["prepared_sha256"], "seed": s, "horizon": 1200, "num_agents": 16,
+            "d95": 1200 if censored else d95, "censored": censored, "coverage_trace": _trace(d95, censored),
+            "share_policy": method, "share_options": dict(norm),
+            "arm_id": _fake_arm_id(ts.setting_of(method, cand["options"]), "rate1e4"),
+            "gen2": {"transport": {"encoding": "compact"}, "share": {"policy": method, "options": dict(norm)},
+                     "checkpoints": {"25": {"decision": 25, "carried": False, "app_bytes_generated": app,
+                                            "control_app_bytes": ctrl}}}}
+
+
+def _method_rows(method="marble_diff"):
+    """후보 k의 D95 = 300 - 5k(마지막 후보가 가장 빠름), 응용 바이트는 후보마다 다름."""
+    plan = _plan()
+    rows = []
+    for k, cand in enumerate(ts.frozen_candidates(method, plan)):
+        for mi, m in enumerate(plan["maps"]):
+            for s in (0, 1):
+                rows.append(_trow(method, cand, m, s, 300 - 5 * k + (mi + s) % 3, app=1000 + 10 * k, ctrl=100))
+    return rows
+
+
+def _select(rows, failures=None, method="marble_diff"):
+    return ts.select_method(method, rows, failures, arm_id_fn=_fake_arm_id)
+
+
+def test_tune_select_raw_rows_and_order_independence():
+    rows = _method_rows()
+    out = _select(rows)
+    assert out["status"] == "SELECTED" and out["errors"] == []
+    assert out["c_star"] == "marble_diff/17" and out["chosen"] == "marble_diff/17"
+    assert out["options"] == ts.frozen_candidates("marble_diff")[17]["options"]
+    assert out["tuning_plan_sha256"] == ts.TUNING_PLAN_SHA256
+    shuffled = list(rows)
+    random.Random(5).shuffle(shuffled)
+    again = _select(shuffled)
+    assert {k: again[k] for k in ("chosen", "c_star", "band", "table")} == \
+        {k: out[k] for k in ("chosen", "c_star", "band", "table")}
+    # ties: every candidate scores the same -> the frozen order decides, whatever the row order
+    tie = [dict(r, d95=300, coverage_trace=_trace(300, False)) for r in rows]
+    for r in tie:
+        r["gen2"] = copy.deepcopy(r["gen2"])
+        r["gen2"]["checkpoints"]["25"]["app_bytes_generated"] = 500
+    random.Random(9).shuffle(tie)
+    res = _select(tie)
+    assert res["chosen"] == "marble_diff/00" and res["band"] == [f"marble_diff/{k:02d}" for k in range(18)]
+
+
+def test_tune_select_not_in_grid_rejected():
+    """감사 반례: 격자 밖 후보 ``not-in-grid``(임의 지도, 시드 90)의 유일 12행이 선택되던 경우."""
+    rows = _method_rows()
+    plan = _plan()
+    rogue = {"name": "not-in-grid", "options": {"advert_s": 2.0, "diff_s": 2.0, "scope": "hop1"}}
+    for k in range(12):
+        r = _trow("marble_diff", rogue, plan["maps"][0], 0, 10)
+        r["map_id"], r["seed"] = f"anything_{k}", 90
+        rows.append(r)
+    out = _select(rows)
+    assert out["status"] == "INVALID" and out["chosen"] is None
+    assert any("not a frozen candidate" in e for e in out["errors"])
+    rows = _method_rows()                                          # a frozen candidate's row on a foreign seed
+    rows.append(dict(rows[0], seed=90))
+    assert _select(rows)["status"] == "INVALID"
+
+
+@pytest.mark.parametrize("case", ["d95_minus_one", "negative_app_bytes", "control_above_app", "censored_not_bool",
+                                  "censored_disagrees", "float_seed", "foreign_map_hash", "wrong_split",
+                                  "duplicate_key", "missing_checkpoint", "options_mismatch"])
+def test_tune_select_invalid_rows(case):
+    """감사 반례(D95 -1, 음수 응용 바이트)와 형·범위·출처 검사: 하나라도 어기면 선택하지 않는다."""
+    rows = _method_rows()
+    r = rows[40] = copy.deepcopy(rows[40])
+    cp = r["gen2"]["checkpoints"]["25"]
+    if case == "d95_minus_one":
+        r["d95"] = -1
+    elif case == "negative_app_bytes":
+        cp["app_bytes_generated"] = -5
+    elif case == "control_above_app":
+        cp["control_app_bytes"] = cp["app_bytes_generated"] + 1
+    elif case == "censored_not_bool":
+        r["censored"] = 0
+    elif case == "censored_disagrees":
+        r["censored"], r["d95"] = True, 1200                       # the trace reaches 0.95 earlier
+    elif case == "float_seed":
+        r["seed"] = float(r["seed"])
+    elif case == "foreign_map_hash":
+        r["map_sha256"] = "0" * 64
+    elif case == "wrong_split":
+        r["split"] = "val_v2"
+    elif case == "duplicate_key":
+        rows.append(copy.deepcopy(r))
+    elif case == "missing_checkpoint":
+        del r["gen2"]["checkpoints"]
+    elif case == "options_mismatch":
+        r["share_options"] = dict(r["share_options"], scope="component" if r["share_options"]["scope"] == "hop1"
+                                  else "hop1")
+    out = _select(rows)
+    assert out["status"] == "INVALID" and out["chosen"] is None and out["errors"]
+
+
+def test_tune_select_missing_candidate():
+    """감사 반례: 빠진 후보를 탐지하지 않던 경우."""
+    rows = [r for r in _method_rows() if r["arm_id"] != _method_rows()[0]["arm_id"]]
+    out = _select(rows)
+    assert out["status"] == "INVALID" and any("marble_diff/00: missing keys" in e for e in out["errors"])
+    rows = _method_rows()[:-1]                                     # one key of the last candidate
+    assert _select(rows)["status"] == "INVALID"
+
+
+def test_tune_select_failure_ledger():
+    rows = _method_rows()
+    plan = _plan()
+    last = ts.frozen_candidates("marble_diff", plan)[17]
+    m0 = plan["maps"][0]["map_id"]
+    dropped = [r for r in rows if not (r["arm_id"] == rows[-1]["arm_id"] and r["map_id"] == m0 and r["seed"] == 0)]
+    fail = [{"candidate": last["name"], "map_id": m0, "seed": 0, "attempts": ["failed", "failed"]}]
+    out = _select(dropped, fail)                                   # rerun failed again: that candidate is infeasible
+    assert out["status"] == "SELECTED" and out["table"][last["name"]]["state"] == "infeasible"
+    assert out["chosen"] == "marble_diff/16"
+    for bad in ([dict(fail[0], attempts=["failed"])],                       # rerun not done
+                [dict(fail[0], attempts=["failed", "failed", "ok"])],       # more than one rerun
+                [dict(fail[0], attempts=["failed", "ok"])],                 # rerun ok but the row is missing
+                fail + fail,                                                 # duplicate record
+                [dict(fail[0], candidate="not-in-grid")]):
+        assert _select(dropped, bad)["status"] == "INVALID"
+    assert _select(rows, fail)["status"] == "INVALID"              # failed twice but the row exists
+    ok = [{"candidate": last["name"], "map_id": m0, "seed": 0, "attempts": ["failed", "ok"]}]
+    assert _select(rows, ok)["chosen"] == "marble_diff/17"         # the rerun row is used
+
+
+def test_tune_select_all_infeasible_and_duplicate_arm_ids():
+    rows = _method_rows()
+    plan = _plan()
+    fails, keep = [], []
+    first = {}
+    for r in rows:
+        k = (r["arm_id"], r["map_id"], r["seed"])
+        if r["arm_id"] not in first:
+            first[r["arm_id"]] = (r["map_id"], r["seed"])
+        if first[r["arm_id"]] == (r["map_id"], r["seed"]):
+            continue
+        keep.append(r)
+    names = {r["arm_id"]: None for r in rows}
+    for k, cand in enumerate(ts.frozen_candidates("marble_diff", plan)):
+        fails.append({"candidate": cand["name"], "map_id": plan["maps"][0]["map_id"], "seed": 0,
+                      "attempts": ["failed", "failed"]})
+    out = _select(keep, fails)
+    assert out["status"] == "INFEASIBLE" and out["chosen"] is None and len(names) == 18
+    out = ts.select_method("marble_diff", rows, None, arm_id_fn=lambda s, p: "same")
+    assert out["status"] == "INVALID" and any("same arm_id" in e for e in out["errors"])
+
+
+def test_tune_select_real_arm_ids():
+    """공통 쪽 팔 식별자(``share_baselines.arm.arm_id_from_setting``)로 모든 동결 후보의 식별자가 계산되고 서로 다르다."""
+    from sim2d_gen3.share_baselines import arm as _arm
+    plan = _plan()
+    seen = {}
+    for method in plan["methods"]:
+        for cand in ts.frozen_candidates(method, plan):
+            setting = ts.setting_of(method, cand["options"])
+            aid = ts.arm_id_for(setting, "rate1e4")
+            assert aid == _arm.arm_id_from_setting(setting, "rate1e4") and len(aid) == 12
+            assert aid not in seen, (cand["name"], seen.get(aid))
+            seen[aid] = cand["name"]
+    assert len(seen) == 18 + 18 + 15 + 18 + 9
+
+
+def test_select_public_formula_rejects_invalid_values():
+    """공용 선택식 ``select``도 감사 반례(D95 -1, 음수 응용 바이트)를 선택 가능으로 두지 않는다."""
+    good = _eps(100, bapp=900.0)
+    fast = _eps(50, bapp=100.0)
+    fast[3]["d95"] = -1
+    cheap = _eps(100, bapp=-5.0)
+    out = ts.select([("good", good), ("fast", fast), ("cheap", cheap)])
+    assert out["chosen"] == "good" and out["table"]["fast"]["state"] == "invalid"
+    assert out["table"]["cheap"]["state"] == "invalid"
+    assert ts.feasibility(_eps(100)[:11]) == "incomplete"
+    assert ts.feasibility([dict(e, failed=(k == 0)) for k, e in enumerate(_eps(100))]) == "infeasible"
+    with pytest.raises(ValueError, match="unique"):
+        ts.select([("a", good), ("a", good)])

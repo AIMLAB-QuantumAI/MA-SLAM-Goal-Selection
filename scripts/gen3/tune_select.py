@@ -1,26 +1,38 @@
-"""[Gen.3.7] 기준선 조정의 F-A 선별, 후보 격자, 공통 선택식. 명세 `docs/research/proposal/20261201_s2_baseline_fidelity_spec.md`
-11절(v3.1)과 20.2절.
+"""[Gen.3.7] 기준선 조정의 F-A 선별, 후보 격자, 조정 계획 동결, 공통 선택식. 명세
+`docs/research/proposal/20261201_s2_baseline_fidelity_spec.md` 11절(v3.1)과 20.2절, 감사 A-I1 B6.
 
 - ``max_control_sizes()``: 20.2절 제어 메시지의 최대 크기를 실제 인코더(``sim2d.comm.encode_message``, PLAN은 JSON 봉투)로
   다시 계산한다. 제안 syncb 블록 요약은 ``SyncBlockPolicy._summary_payload``로 160 x 240 지도에서 계산한다.
 - ``fa_load(...)``: 11.1절 부하식(초/초). 1.0을 넘으면 실행하지 않는다(MOCHA형 최대 헤더 수 경계 후보 두 개는 예외).
 - ``candidate_grid(method)``: 11.4절 동결 순서의 후보 옵션 목록(MARBLE 18, MOCHA 18, δ 15, Shi 18, syncb 9).
-- ``select(candidates)``: 11.2절 실행 가능성과 11.3절 선택식.
+- ``build_tuning_plan()``, ``load_tuning_plan()``: 조정 계획(``TUNING_PLAN_PATH``)을 만들고 읽는다. 계획은 방법별 후보 이름,
+  옵션, F-A 판정과 동결 순서, 선택 대상 팔의 공유 설정, train_v2 정렬 앞 6장(파일 해시와 계열)과 시드 {0, 1}, 조건
+  (R1, rate1e4, ``e2e_message_arq``, compact, 16대, 지평 1200, 25결정 시점 기록)을 담는다. 파일 내용의 줄바꿈 정규화 해시를
+  ``TUNING_PLAN_SHA256``으로 고정한다.
+- ``select(candidates)``, ``feasibility(episodes)``: 공용 선택식(이름 유지). 호출자가 동결 순서의 에피소드 목록을 넘긴다.
+- ``select_method(method, rows, failures)``: 운영 선택. 원 평가 행(``eval_suite`` 출력)을 계획에서 계산한 팔 식별자로 후보에
+  대응시키고, 후보마다 유일한 12키, 재실행·실패 장부, 검열과 지평의 일치, 25결정 바이트의 형·범위·출처를 대조한 뒤
+  ``selection_rule``(11.2절 실행 가능성, 11.3절 선택식)을 적용한다. 동률 순서는 계획의 동결 순서이며 입력 순서와 무관하다.
+  무효 입력은 ``INVALID``로 끝나고 선택하지 않는다.
 
 MARBLE형, MOCHA형, Shi형 모듈의 ``OPTION_SCHEMA`` 키 이름은 아래 ``GRID_KEYS``와 같아야 한다(구현할 때 이 표를 따른다).
-``test_tuning_select_rule``은 구현된 방법(``IMPLEMENTED = True``)의 후보가 그 스키마 검증을 통과하는지 확인한다.
 
-사용: python scripts/gen3/tune_select.py SCORES.json    (SCORES = {후보 이름: [에피소드 기록, ...]}, 순서 = 동결 순서)
+사용:
+    python scripts/gen3/tune_select.py write-plan [PATH]
+    python scripts/gen3/tune_select.py select --method M --rows A.jsonl[,B.jsonl] [--failures F.json] [--out OUT.json]
 """
 from __future__ import annotations
 
+import argparse
 import base64
+import hashlib
+import importlib.util
 import json
 import math
 import statistics
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -38,6 +50,7 @@ TUNE_EPISODES = 12                  # train_v2 정렬 앞 6장 x 시드 {0, 1}
 TUNE_SEEDS = (0, 1)
 TUNE_MAPS = 6
 MAX_CENSORED = 2
+CHECKPOINT = 25                     # 25결정 시점 기록(C11)
 
 #: 방법별 후보 옵션 키(정책 ``OPTION_SCHEMA`` 이름).
 GRID_KEYS = {
@@ -50,6 +63,26 @@ GRID_KEYS = {
 MOCHA_TOPIC_HEADERS = {"full": 16, "tile32": 640, "tile16": 2400}
 MOCHA_BOUNDARY = {("tile32", 20.0), ("tile16", 40.0)}        # 최대 헤더 수 경계 후보(11.1절)
 SYNCB_SUMMARY_BYTES = {4: 475, 8: 175, 16: 104}              # 11.1절 표(``test_fa_loads_table``이 인코더로 확인)
+
+# ------------------------------------------------------------------------------------------------ 조정 계획(B6)
+TUNING_PLAN_PATH = ROOT / "docs" / "research" / "proposal" / "20261201_s2_plan_tuning.json"
+#: 조정 계획 파일의 줄바꿈 정규화(CRLF -> LF) SHA-256. 계획을 바꾸면 이 값과 시험 고정값이 함께 바뀐다.
+TUNING_PLAN_SHA256 = "db98846ac9016213da26edae1b64dae31096d994858db9d80a7720e04f34191d"
+TUNING_PLAN_FORMAT = "s2_tuning_plan_v1"
+TUNE_SPLIT = "train_v2"
+TUNE_AGENTS = 16
+#: 11.3절 조정 조건(모든 방법 공통).
+TUNE_CONDITION = {"policy": "r1_local_window", "rules": "off", "profile": "rate1e4", "protocol": "e2e_message_arq",
+                  "encoding": "compact", "representation": "compact", "queue": "fifo"}
+#: 방법 이름 = 공유 정책 이름. 기준선은 1홉 메시지를 direct로(정책 규칙), 제안 syncb는 direct 없음(21절).
+METHOD_DIRECT = {"marble_diff": True, "mocha_pull": True, "delta_crdt": True, "shi_ogm_sync": True,
+                 "neighbor_relay_syncb": False}
+
+ArmIdFn = Callable[[Dict[str, Any], str], str]
+
+
+class PlanError(ValueError):
+    """동결 계획 파일이 없거나 고정 해시·구조와 다르다."""
 
 
 # ------------------------------------------------------------------------------------------------ 최대 크기
@@ -151,67 +184,417 @@ def candidate_grid(method: str, sizes: Optional[Dict[str, int]] = None) -> List[
     return [o for o in _raw_grid(method) if fa_verdict(method, o, s) != "excluded"]
 
 
+def candidate_name(method: str, k: int) -> str:
+    """동결 순서 ``k``(0부터)의 후보 이름."""
+    return f"{method}/{int(k):02d}"
+
+
+# ------------------------------------------------------------------------------------------------ 계획 파일
+def normalized_sha256(data: bytes) -> str:
+    """줄바꿈 정규화(CRLF -> LF) 내용 해시. Windows 체크아웃의 자동 CRLF 변환이 고정 해시를 깨지 않게 한다."""
+    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
+
+
+def dump_plan(plan: Dict[str, Any]) -> str:
+    return json.dumps(plan, ensure_ascii=True, indent=1, sort_keys=True) + "\n"
+
+
+def suite_map_records(split: str, count: Optional[int] = None) -> Tuple[List[Dict[str, Any]], str]:
+    """지도 스위트에서 ``split``의 ``map_id`` 정렬 지도 기록(앞 ``count``장)과 카탈로그 해시."""
+    from sim2d_gen3.map_suite import load_suite_catalog
+    cat = load_suite_catalog()
+    ids = sorted(cat.ids(split))
+    if count is not None:
+        ids = ids[:count]
+    maps = [{"map_id": m, "family": str(cat.records[m]["family"]),
+             "prepared_sha256": str(cat.records[m]["prepared_sha256"])} for m in ids]
+    return maps, str(cat.catalog_sha256["catalog.json"])
+
+
+def setting_of(method: str, options: Dict[str, Any]) -> Dict[str, Any]:
+    """선택 대상 팔의 공유 설정(팔 식별자 재계산의 입력)."""
+    return {"share": method, "options": dict(sorted(options.items())), "protocol": TUNE_CONDITION["protocol"],
+            "encoding": TUNE_CONDITION["encoding"], "representation": TUNE_CONDITION["representation"],
+            "queue": TUNE_CONDITION["queue"], "direct": METHOD_DIRECT[method]}
+
+
+def build_tuning_plan() -> Dict[str, Any]:
+    """11절 조정 계획. 지도 스위트와 실제 인코더에서 다시 만든다(``test_tuning_plan_frozen``이 파일과 대조)."""
+    sizes = max_control_sizes()
+    maps, cat_sha = suite_map_records(TUNE_SPLIT, TUNE_MAPS)
+    methods = {}
+    for method in GRID_KEYS:
+        cands = []
+        for k, o in enumerate(candidate_grid(method, sizes)):
+            cands.append({"name": candidate_name(method, k), "options": o, "fa": fa_verdict(method, o, sizes),
+                          "fa_load": round(fa_load(method, sizes, **o), 6)})
+        methods[method] = {"setting": {k: v for k, v in setting_of(method, {}).items() if k != "options"},
+                           "candidates": cands}
+    return {"format": TUNING_PLAN_FORMAT,
+            "spec": "docs/research/proposal/20261201_s2_baseline_fidelity_spec.md v3.1 sections 11.1-11.4, 21",
+            "split": TUNE_SPLIT, "suite_catalog_sha256": cat_sha, "maps": maps, "seeds": list(TUNE_SEEDS),
+            "horizon": HORIZON, "agents": TUNE_AGENTS, "checkpoint_decision": CHECKPOINT,
+            "condition": dict(TUNE_CONDITION), "max_censored": MAX_CENSORED, "reruns_per_key": 1,
+            "methods": methods}
+
+
+def load_tuning_plan(path: Path = TUNING_PLAN_PATH) -> Dict[str, Any]:
+    """동결 조정 계획. 파일 해시가 ``TUNING_PLAN_SHA256``과 다르거나 구조가 고정값과 다르면 ``PlanError``."""
+    try:
+        data = Path(path).read_bytes()
+    except OSError as exc:
+        raise PlanError(f"tuning plan not readable: {exc}") from exc
+    sha = normalized_sha256(data)
+    if sha != TUNING_PLAN_SHA256:
+        raise PlanError(f"tuning plan hash {sha} differs from the frozen {TUNING_PLAN_SHA256}")
+    plan = json.loads(data.decode("utf-8"))
+    _check_tuning_plan(plan)
+    return plan
+
+
+def _check_tuning_plan(plan: Dict[str, Any]) -> None:
+    if plan.get("format") != TUNING_PLAN_FORMAT or plan.get("split") != TUNE_SPLIT:
+        raise PlanError("tuning plan format or split differs")
+    if plan.get("seeds") != list(TUNE_SEEDS) or plan.get("horizon") != HORIZON or plan.get("agents") != TUNE_AGENTS:
+        raise PlanError("tuning plan seeds, horizon or agents differ from section 11.3")
+    if plan.get("condition") != TUNE_CONDITION or plan.get("checkpoint_decision") != CHECKPOINT:
+        raise PlanError("tuning plan condition differs from section 11.3")
+    maps = plan.get("maps") or []
+    ids = [m.get("map_id") for m in maps]
+    if len(maps) != TUNE_MAPS or ids != sorted(set(ids)):
+        raise PlanError("tuning plan must list six distinct maps in map_id order")
+    if set(plan.get("methods") or {}) != set(GRID_KEYS):
+        raise PlanError("tuning plan methods differ from GRID_KEYS")
+    for method, entry in plan["methods"].items():
+        names = [c["name"] for c in entry["candidates"]]
+        if names != [candidate_name(method, k) for k in range(len(names))]:
+            raise PlanError(f"{method}: candidate names are not in frozen order")
+        if any(set(c["options"]) != set(GRID_KEYS[method]) for c in entry["candidates"]):
+            raise PlanError(f"{method}: candidate option keys differ from GRID_KEYS")
+
+
+def frozen_candidates(method: str, plan: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    """계획의 후보 목록(동결 순서). 각 항목: ``name``, ``options``, ``fa``, ``fa_load``."""
+    plan = plan or load_tuning_plan()
+    return list(plan["methods"][method]["candidates"])
+
+
+def normalized_options(share: str, options: Dict[str, Any]) -> Dict[str, Any]:
+    """공유 정책의 옵션 스키마로 정규화(``share.validate_options``). 결과 행의 ``share_options``와 같은 형이다."""
+    from sim2d_gen3.share import validate_options
+    return dict(validate_options(share, dict(options)))
+
+
+# ------------------------------------------------------------------------------------------------ 팔 식별자 어댑터
+_HARNESS = None
+
+
+def _harness():
+    global _HARNESS
+    if _HARNESS is None:
+        spec = importlib.util.spec_from_file_location("tune_select_eval_suite", ROOT / "scripts" / "gen3" / "eval_suite.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _HARNESS = mod
+    return _HARNESS
+
+
+def arm_id_for(setting: Dict[str, Any], profile: str) -> str:
+    """팔 설정과 프로필에서 결과 행의 ``arm_id``를 다시 계산한다(명세 C9).
+
+    공통 쪽 ``sim2d_gen3.share_baselines.arm``의 함수를 부른다. 그 모듈이 설정에서 바로 식별자를 구하는 함수
+    ``arm_id_from_setting(setting, profile)``을 제공하면 그것을 쓰고, 없으면 평가기와 같은 경로(``make_protocol``,
+    ``protocol_record``, ``profile_hash``, ``arm_identity``)로 구한다."""
+    from sim2d_gen3.share_baselines import arm as _arm
+    direct_fn = getattr(_arm, "arm_id_from_setting", None)
+    if direct_fn is not None:
+        return str(direct_fn(dict(setting), str(profile)))
+    from sim2d_gen3.link_profiles import get_profile, profile_hash
+    from sim2d_gen3.transport import protocol_record
+    h = _harness()
+    args = h.make_parser().parse_args(["--split", "val_v2", "--policy", "r1_local_window", "--seeds", "0",
+                                       "--encoding", str(setting["encoding"])])
+    proto = h.make_protocol(args, str(setting["protocol"]), str(profile))
+    options = setting["options"] if setting["share"] == "all_pairs" else normalized_options(setting["share"], setting["options"])
+    return str(_arm.arm_identity(share=setting["share"], share_options=options, protocol_record=protocol_record(proto),
+                                 profile=str(profile), profile_hash=profile_hash(get_profile(str(profile))),
+                                 info="I0")["arm_id"])
+
+
+# ------------------------------------------------------------------------------------------------ 원 행 검사(공용)
+def is_int(v: Any) -> bool:
+    return isinstance(v, (int, np.integer)) and not isinstance(v, (bool, np.bool_))
+
+
+def is_number(v: Any) -> bool:
+    return isinstance(v, (int, float, np.integer, np.floating)) and not isinstance(v, (bool, np.bool_)) \
+        and math.isfinite(float(v))
+
+
+def dig(row: Any, *path: str) -> Any:
+    cur = row
+    for p in path:
+        if not isinstance(cur, dict) or p not in cur:
+            return None
+        cur = cur[p]
+    return cur
+
+
+def check_d95_censor(row: Dict[str, Any], horizon: int = HORIZON) -> Optional[str]:
+    """D95(1~지평 정수), 검열(참거짓)과 탐색률 궤적의 일치. 문제가 없으면 None, 있으면 사유."""
+    from sim2d_gen3.metrics import d95_with_censoring
+    d95, cens, trace = row.get("d95"), row.get("censored"), row.get("coverage_trace")
+    if not is_int(d95) or not 1 <= int(d95) <= horizon:
+        return "d95 is not an integer in 1..horizon"
+    if not isinstance(cens, (bool, np.bool_)):
+        return "censored is not a bool"
+    if not isinstance(trace, (list, tuple)) or not trace or not all(is_number(v) for v in trace):
+        return "coverage_trace missing or not finite numbers"
+    if (int(d95), bool(cens)) != tuple(d95_with_censoring(trace, horizon, threshold=0.95)):
+        return "d95 and censored disagree with coverage_trace at the horizon"
+    return None
+
+
 # ------------------------------------------------------------------------------------------------ 선택식
+def selection_rule(records: Dict[str, Dict[str, Any]], order: Sequence[str]) -> Dict[str, Any]:
+    """11.2절 실행 가능성과 11.3절 선택식. ``records[name]`` = ``{"state": "feasible" | "infeasible" | "censored",
+    "episodes": [...]}``(실행 가능일 때 검증된 12 에피소드: ``map_id``, ``seed``, ``d95``, ``bapp25``, ``bctrl25``).
+    ``order``는 계획의 동결 순서이며 모든 이름을 담아야 한다. 동률은 이 순서로 깬다(입력 순서와 무관)."""
+    if sorted(order) != sorted(records) or len(set(order)) != len(order):
+        raise ValueError("order must list every candidate exactly once")
+    rank = {name: k for k, name in enumerate(order)}
+    table: Dict[str, Dict[str, Any]] = {}
+    feasible: Dict[str, Dict[Tuple[str, int], Dict[str, Any]]] = {}
+    for name in order:
+        rec = records[name]
+        row: Dict[str, Any] = {"state": rec["state"]}
+        if rec.get("episodes"):
+            row["censored"] = int(sum(bool(e.get("censored")) for e in rec["episodes"]))
+        if rec["state"] == "feasible":
+            eps = rec["episodes"]
+            row["score"] = statistics.fmean(float(min(int(e["d95"]), HORIZON)) for e in eps)
+            row["bapp25"] = statistics.fmean(float(e["bapp25"]) for e in eps)
+            row["bctrl25"] = statistics.fmean(float(e["bctrl25"]) for e in eps)
+            feasible[name] = {(str(e["map_id"]), int(e["seed"])): e for e in eps}
+        table[name] = row
+    if not feasible:
+        return {"status": "INFEASIBLE", "chosen": None, "c_star": None, "band": [], "table": table}
+    c_star = min(feasible, key=lambda c: (table[c]["score"], rank[c]))
+    keys = sorted(feasible[c_star])
+    for c in sorted(feasible, key=rank.get):
+        if sorted(feasible[c]) != keys:
+            raise ValueError(f"candidate {c} does not share the (map, seed) keys of {c_star}")
+        if c == c_star:
+            table[c]["se"] = 0.0
+            continue
+        d = [min(int(feasible[c][k]["d95"]), HORIZON) - min(int(feasible[c_star][k]["d95"]), HORIZON) for k in keys]
+        table[c]["se"] = statistics.stdev(d) / math.sqrt(len(d))
+    band = [c for c in sorted(feasible, key=rank.get) if table[c]["score"] <= table[c_star]["score"] + table[c]["se"]]
+    chosen = min(band, key=lambda c: (table[c]["bapp25"], table[c]["bctrl25"], rank[c]))
+    return {"status": "SELECTED", "chosen": chosen, "c_star": c_star, "band": band, "table": table}
+
+
 def _ep_key(e: Dict[str, Any]) -> Tuple[str, int]:
     return (str(e["map_id"]), int(e["seed"]))
 
 
+def _episode_values_ok(e: Dict[str, Any]) -> bool:
+    """선택식 입력 에피소드의 형과 범위: D95는 1~지평 정수, 검열은 참거짓, 25결정 바이트는 0 이상 유한 수."""
+    return (is_int(e.get("d95")) and 1 <= int(e["d95"]) <= HORIZON and isinstance(e.get("censored"), (bool, np.bool_))
+            and is_int(e.get("seed")) and all(is_number(e.get(k)) and float(e[k]) >= 0 for k in ("bapp25", "bctrl25")))
+
+
 def feasibility(episodes: Sequence[Dict[str, Any]]) -> str:
-    """11.2절. 에피소드 기록: ``map_id``, ``seed``, ``d95``, ``censored``, ``failed``(같은 시드 재실행까지 실패), ``bapp25``,
-    ``bctrl25``. 돌려주는 값: ``feasible``, ``infeasible``(실행 실패), ``censored``(검열 3개 이상), ``incomplete``(12개 아님)."""
+    """11.2절(입력 에피소드 목록용 공용 함수). 에피소드 기록: ``map_id``, ``seed``, ``d95``, ``censored``, ``failed``(같은 시드
+    재실행까지 실패), ``bapp25``, ``bctrl25``. 돌려주는 값: ``feasible``, ``infeasible``(실행 실패), ``censored``(검열 3개
+    이상), ``incomplete``(12개 아님), ``invalid``(형·범위 위반, 선택 대상 아님)."""
     if len(episodes) != TUNE_EPISODES or len({_ep_key(e) for e in episodes}) != TUNE_EPISODES:
         return "incomplete"
     if any(bool(e.get("failed")) for e in episodes):
         return "infeasible"
+    if not all(_episode_values_ok(e) for e in episodes):
+        return "invalid"
     if sum(bool(e["censored"]) for e in episodes) > MAX_CENSORED:
         return "censored"
     return "feasible"
 
 
-def _d95r(e: Dict[str, Any]) -> float:
-    return float(min(int(e["d95"]), HORIZON))
-
-
 def select(candidates: Sequence[Tuple[str, Sequence[Dict[str, Any]]]]) -> Dict[str, Any]:
-    """11.3절 공통 선택식. ``candidates`` = [(이름, 에피소드 12개), ...], 순서 = 동결 순서.
+    """11.3절 공통 선택식(공용 이름 유지). ``candidates`` = [(이름, 에피소드 12개), ...], 목록 순서 = 호출자가 보장하는 동결
+    순서. 상태는 :func:`feasibility`, 산식은 :func:`selection_rule`이다. 운영 선택은 계획에서 후보와 순서를 읽는
+    :func:`select_method`를 쓴다(감사 A-I1 B6: 이 함수는 이름과 순서를 호출자에게서 받는다)."""
+    names = [str(name) for name, _ in candidates]
+    if len(set(names)) != len(names):
+        raise ValueError("candidate names must be unique")
+    records = {str(name): {"state": feasibility(eps), "episodes": list(eps)} for name, eps in candidates}
+    return selection_rule(records, names)
 
-    돌려주는 값: ``status``(``SELECTED`` 또는 ``INFEASIBLE``), ``chosen``, ``c_star``, ``band``(후보 집합 S, 동결 순서),
-    ``table``(후보별 상태, 점수, SE, 25결정 바이트 평균)."""
-    order = {name: k for k, (name, _) in enumerate(candidates)}
-    table: Dict[str, Dict[str, Any]] = {}
-    feasible: Dict[str, Dict[Tuple[str, int], Dict[str, Any]]] = {}
-    for name, eps in candidates:
-        st = feasibility(eps)
-        row: Dict[str, Any] = {"state": st}
-        if st == "feasible":
-            row["score"] = statistics.fmean(_d95r(e) for e in eps)
-            row["bapp25"] = statistics.fmean(float(e["bapp25"]) for e in eps)
-            row["bctrl25"] = statistics.fmean(float(e["bctrl25"]) for e in eps)
-            feasible[name] = {_ep_key(e): e for e in eps}
-        table[name] = row
-    if not feasible:
-        return {"status": "INFEASIBLE", "chosen": None, "c_star": None, "band": [], "table": table}
-    c_star = min(feasible, key=lambda c: (table[c]["score"], order[c]))
-    keys = sorted(feasible[c_star])
-    for c in feasible:
-        if set(feasible[c]) != set(keys):
-            raise ValueError(f"candidate {c} does not share the (map, seed) keys of {c_star}")
-        if c == c_star:
-            table[c]["se"] = 0.0
+
+def _episode_of(row: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """검증된 조정 에피소드 기록 또는 무효 사유. 25결정 바이트는 행의 ``gen2.checkpoints["25"]``에서만 읽는다."""
+    bad = check_d95_censor(row)
+    if bad:
+        return None, bad
+    cp = dig(row, "gen2", "checkpoints", str(CHECKPOINT))
+    if not isinstance(cp, dict):
+        return None, "checkpoint 25 record missing"
+    if not is_int(cp.get("decision")) or int(cp["decision"]) != CHECKPOINT or not isinstance(cp.get("carried"), bool):
+        return None, "checkpoint 25 record has a wrong decision or carried flag"
+    app, ctrl = cp.get("app_bytes_generated"), cp.get("control_app_bytes")
+    if not is_int(app) or not is_int(ctrl) or int(app) < 0 or not 0 <= int(ctrl) <= int(app):
+        return None, "checkpoint 25 bytes are not integers with 0 <= control <= app"
+    return {"map_id": str(row["map_id"]), "seed": int(row["seed"]), "d95": int(row["d95"]),
+            "censored": bool(row["censored"]), "bapp25": int(app), "bctrl25": int(ctrl)}, None
+
+
+def select_method(method: str, rows: Sequence[Dict[str, Any]], failures: Optional[Sequence[Dict[str, Any]]] = None,
+                  *, arm_id_fn: Optional[ArmIdFn] = None) -> Dict[str, Any]:
+    """운영 선택(감사 A-I1 B6). ``rows``는 ``eval_suite``의 원 결과 행(이 방법의 모든 후보, 순서 무관), ``failures``는
+    실행 실패 장부(항목: ``candidate``, ``map_id``, ``seed``, ``attempts``(첫 실행과 같은 시드 재실행의 결과 목록,
+    ``"failed"`` 또는 ``"ok"``)). 돌려주는 ``status``: ``SELECTED``, ``INFEASIBLE``, ``INVALID``(입력 오류, 선택 없음)."""
+    arm_id_fn = arm_id_fn or arm_id_for
+    errors: List[str] = []
+    out: Dict[str, Any] = {"method": method, "tuning_plan_sha256": TUNING_PLAN_SHA256}
+    try:
+        plan = load_tuning_plan()
+    except PlanError as exc:
+        return dict(out, status="INVALID", chosen=None, errors=[str(exc)])
+    if method not in plan["methods"]:
+        return dict(out, status="INVALID", chosen=None, errors=[f"unknown method {method!r}"])
+    cands = frozen_candidates(method, plan)
+    order = [c["name"] for c in cands]
+    profile = TUNE_CONDITION["profile"]
+    settings = {c["name"]: setting_of(method, c["options"]) for c in cands}
+    by_id: Dict[str, str] = {}
+    for name, st in settings.items():
+        aid = arm_id_fn(st, profile)
+        if aid in by_id:
+            errors.append(f"candidates {by_id[aid]} and {name} have the same arm_id {aid}")
+        by_id[aid] = name
+    maps = {m["map_id"]: m for m in plan["maps"]}
+    keys = [(m, s) for m in sorted(maps) for s in TUNE_SEEDS]
+    cond = plan["condition"]
+    got: Dict[str, Dict[Tuple[str, int], Dict[str, Any]]] = {n: {} for n in order}
+    for k, r in enumerate(rows):
+        where = f"row {k}"
+        if not isinstance(r, dict):
+            errors.append(f"{where}: not an object")
             continue
-        d = [_d95r(feasible[c][k]) - _d95r(feasible[c_star][k]) for k in keys]
-        table[c]["se"] = statistics.stdev(d) / math.sqrt(len(d))
-    band = [c for c in sorted(feasible, key=order.get) if table[c]["score"] <= table[c_star]["score"] + table[c]["se"]]
-    chosen = min(band, key=lambda c: (table[c]["bapp25"], table[c]["bctrl25"], order[c]))
-    return {"status": "SELECTED", "chosen": chosen, "c_star": c_star, "band": band, "table": table}
+        name = by_id.get(r.get("arm_id"))
+        if name is None:
+            errors.append(f"{where}: arm_id {r.get('arm_id')!r} is not a frozen candidate of {method}")
+            continue
+        opts = settings[name]["options"]
+        if (r.get("share_policy") != method or not isinstance(r.get("share_options"), dict)
+                or r["share_options"] != normalized_options(method, opts)
+                or dig(r, "gen2", "share", "policy") != method
+                or (dig(r, "gen2", "share", "options") or {}) != normalized_options(method, opts)):
+            errors.append(f"{where}: share policy or options do not match candidate {name}")
+            continue
+        if (r.get("split") != TUNE_SPLIT or r.get("link_profile") != cond["profile"]
+                or r.get("protocol") != cond["protocol"] or r.get("policy") != cond["policy"]
+                or r.get("rules") != cond["rules"] or dig(r, "gen2", "transport", "encoding") != cond["encoding"]
+                or "protocol_params" in r or r.get("horizon") != HORIZON or r.get("num_agents") != TUNE_AGENTS):
+            errors.append(f"{where}: condition differs from the tuning plan")
+            continue
+        m = maps.get(r.get("map_id"))
+        if m is None or r.get("map_sha256") != m["prepared_sha256"] or r.get("map_family") != m["family"]:
+            errors.append(f"{where}: map {r.get('map_id')!r} is not a tuning map with the frozen hash and family")
+            continue
+        if not is_int(r.get("seed")) or int(r["seed"]) not in TUNE_SEEDS:
+            errors.append(f"{where}: seed {r.get('seed')!r} is not a tuning seed")
+            continue
+        key = (str(r["map_id"]), int(r["seed"]))
+        if key in got[name]:
+            errors.append(f"{where}: duplicate key {key} for {name}")
+            continue
+        ep, bad = _episode_of(r)
+        if bad:
+            errors.append(f"{where} ({name} {key}): {bad}")
+            continue
+        got[name][key] = ep
+    failed: Dict[str, set] = {n: set() for n in order}
+    seen_fail = set()
+    for k, f in enumerate(failures or ()):
+        where = f"failure {k}"
+        if not isinstance(f, dict) or f.get("candidate") not in got:
+            errors.append(f"{where}: unknown candidate")
+            continue
+        if not is_int(f.get("seed")):
+            errors.append(f"{where}: seed is not an integer")
+            continue
+        key = (str(f.get("map_id")), int(f["seed"]))
+        att = f.get("attempts")
+        if key not in keys:
+            errors.append(f"{where}: key {key} is not in the tuning plan")
+        elif (f["candidate"], key) in seen_fail:
+            errors.append(f"{where}: duplicate failure record")
+        elif att not in (["failed", "failed"], ["failed", "ok"]):
+            errors.append(f"{where}: attempts must be [failed, failed] or [failed, ok] (one rerun with the same seed)")
+        elif att[-1] == "ok" and key not in got[f["candidate"]]:
+            errors.append(f"{where}: rerun reported ok but the row is missing")
+        elif att[-1] == "failed" and key in got[f["candidate"]]:
+            errors.append(f"{where}: rerun reported failed but a row exists")
+        elif att[-1] == "failed":
+            failed[f["candidate"]].add(key)
+        seen_fail.add((f["candidate"], key))
+    records: Dict[str, Dict[str, Any]] = {}
+    for name in order:
+        missing = [k for k in keys if k not in got[name] and k not in failed[name]]
+        if missing:
+            errors.append(f"{name}: missing keys {missing[:3]}{'...' if len(missing) > 3 else ''} without a failure record")
+        eps = [got[name][k] for k in keys if k in got[name]]
+        if failed[name]:
+            records[name] = {"state": "infeasible", "episodes": eps}
+        elif sum(e["censored"] for e in eps) > MAX_CENSORED:
+            records[name] = {"state": "censored", "episodes": eps}
+        else:
+            records[name] = {"state": "feasible", "episodes": eps}
+    if errors:
+        return dict(out, status="INVALID", chosen=None, errors=errors)
+    res = selection_rule(records, order)
+    for c in cands:
+        res["table"][c["name"]]["fa"] = c["fa"]
+    out.update(res)
+    if res["chosen"] is not None:
+        out["options"] = dict(settings[res["chosen"]]["options"])
+        out["arm_id"] = next(a for a, n in by_id.items() if n == res["chosen"])
+    out["errors"] = []
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ CLI
+def _read_rows(paths: str) -> List[Dict[str, Any]]:
+    rows: List[Dict[str, Any]] = []
+    for p in str(paths).split(","):
+        if p:
+            rows += [json.loads(line) for line in Path(p).read_text(encoding="utf-8").splitlines() if line.strip()]
+    return rows
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    args = list(sys.argv[1:] if argv is None else argv)
-    data = json.loads(Path(args[0]).read_text(encoding="utf-8"))
-    out = select(list(data.items()))
-    print(json.dumps(out, ensure_ascii=False, indent=1))
-    return 0 if out["status"] == "SELECTED" else 1
+    ap = argparse.ArgumentParser(description="Gen.3.7 tuning plan and common selection rule (spec section 11)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    wp = sub.add_parser("write-plan", help="write the frozen tuning plan built from the suite and the encoders")
+    wp.add_argument("path", nargs="?", default=str(TUNING_PLAN_PATH))
+    sp = sub.add_parser("select", help="select one method's setting from raw evaluation rows")
+    sp.add_argument("--method", required=True, choices=sorted(GRID_KEYS))
+    sp.add_argument("--rows", required=True, help="comma list of eval_suite JSONL files")
+    sp.add_argument("--failures", default=None, help="JSON list of failure records (optional)")
+    sp.add_argument("--out", default=None, help="write the full selection record here")
+    args = ap.parse_args(argv)
+    if args.cmd == "write-plan":
+        text = dump_plan(build_tuning_plan())
+        Path(args.path).write_text(text, encoding="utf-8", newline="\n")
+        print(f"wrote {args.path} sha256 {normalized_sha256(text.encode('utf-8'))}")
+        return 0
+    failures = json.loads(Path(args.failures).read_text(encoding="utf-8")) if args.failures else []
+    out = select_method(args.method, _read_rows(args.rows), failures)
+    text = json.dumps(out, ensure_ascii=True, indent=1, sort_keys=True)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8", newline="\n")
+    print(text)
+    return {"SELECTED": 0, "INFEASIBLE": 1}.get(out["status"], 2)
 
 
 if __name__ == "__main__":

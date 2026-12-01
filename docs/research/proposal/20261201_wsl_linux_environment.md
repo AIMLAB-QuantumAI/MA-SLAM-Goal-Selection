@@ -57,10 +57,25 @@ Windows PC 안에 Ubuntu 22.04(WSL2)를 D 드라이브에 설치하고, 지연�
 
 두 시험은 Linux 실험의 유효성과 무관하다. 시험 쪽을 OS별로 조건 처리할지는 정하지 않았다.
 
+## Windows와 Linux 평가 결과 대조 (2026-12-01)
+
+같은 평가를 양쪽에서 실행했다: `eval_suite.py --split val_v2 --policy r1_local_window --rules off --link-profile rate1e4 --protocol e2e_message_arq --encoding compact --seeds 0 --max-maps 2`. 결과 파일과 비교 스크립트는 `outputs/gen3/wsl_check/`(`check_win.jsonl`, `check_linux.jsonl`, `compare.py`, git 추적 대상 아님)에 있다.
+
+| 지도 | D95 Windows | D95 Linux | 감사 A1 기록 |
+|---|---|---|---|
+| `synthetic_factory__n016_b210000` | 79 | 79 | 79 |
+| `synthetic_factory__n016_b210001` | 46 | 46 | 46 |
+
+행 전체를 필드별로 비교하면 D95, 걸음 수, 커버리지, 충돌, 통신 통계, 정보 구조가 모두 같다. 다른 필드는 3개다.
+
+- `per_decision_inference_ms`, `policy_ms_per_decision`: 실행 시간이라 달라지는 것이 정상이다.
+- `env.harness_sha256`: 평가 스크립트 `eval_suite.py`의 원시 바이트 해시다. Windows 값은 작업 폴더(CRLF) 파일의 해시와, Linux 값은 LF로 정규화한 해시와 각각 일치함을 확인했다. 줄바꿈 차이일 뿐이다.
+
+범위: 2개 지도, 시드 1개, 규칙 정책 1개다. 다른 정책, 링크 프로필, 학습 정책에서의 동일성은 확인하지 않았다. 다만 `harness_sha256`이 OS마다 달라지므로, Windows와 Linux 결과를 한 표에 섞는 비교 도구가 이 필드로 "같은 하니스인지"를 검사한다면 줄바꿈 정규화가 필요하다(해당 도구는 확인하지 않았다).
+
 ## 아직 하지 않은 것
 
 - 시험 묶음 전체 재실행(지금은 실패가 있던 파일 7개만 재실행했다).
-- Windows와 Linux의 평가 결과 동일성 대조: `eval_suite.py --split val_v2 --policy r1_local_window --link-profile rate1e4 --protocol e2e_message_arq --encoding compact --seeds 0 --max-maps 2`를 양쪽에서 실행해 `d95`, `steps`, `coverage`, `coord_stats`를 비교한다. 기대값(감사 A1): `n016_b210000` D95 79, `n016_b210001` D95 46.
 - 실제 프로토콜용 가상환경(`~/venvs/realproto`: aioquic, paho-mqtt, amqtt, cyclonedds, cryptography, numpy) 구성. `eclipse-zenoh`는 설치 승인 후.
 - 실제 프로토콜 폐루프 실험(CL-NSE) 설계 확정과 `.wslconfig`(메모리 한도, 스왑 위치) 결정.
 - ROS 2 Humble 설치는 필요해질 때 한다.

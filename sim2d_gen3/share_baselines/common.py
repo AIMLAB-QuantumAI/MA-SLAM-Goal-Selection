@@ -3,11 +3,18 @@
 ``BaselinePolicy`` 계약
 ----------------------
 * C1 호출 순서: 정책은 에피소드마다 새로 만들어진다. 환경은 t = 0에 ``enqueue``를 한 번 부르고, 매 마이크로스텝 끝에 전송 진행 →
-  도착 반영(``accept_map`` → 믿음 병합 → ``on_delivered``, 또는 ``on_other``) → 링크·능력 갱신 → ``enqueue`` 순서로 부른다.
-  **콜백은 메시지를 보내지 않는다**(``strict_callbacks = True``라 환경이 오류를 낸다). 응답, 확인, 요청은 의도만 기록하고
-  같은 마이크로스텝의 ``enqueue``가 새 링크 상태로 보낸다. 생성 시각은 ``enqueue``의 ``t_s``.
+  도착 반영(수신 능력 → ``accept_map`` → 믿음 병합 → ``on_delivered``, 또는 ``on_other``) → 링크·능력 갱신 → ``enqueue`` 순서로
+  부른다. **콜백은 메시지를 보내지 않는다.** 세 콜백(``accept_map``, ``on_delivered``, ``on_other``) 동안 환경이 전송 제출
+  (``transport.enqueue``, 내부 송신과 ACK 생성)을 부작용 전에 막고 ``ShareContractError``(``RuntimeError`` 하위)를 낸다. 공통
+  발행 도우미도 콜백 단계면 시퀀스 번호를 올리기 전에 같은 오류를 낸다. 응답, 확인, 요청은 의도만 기록하고 같은 마이크로스텝의
+  ``enqueue``가 새 링크 상태로 보낸다. 생성 시각은 ``enqueue``의 ``t_s``. 정책은 ``MessageKind.ACK``(전송 ACK)를 만들 수 없다
+  (``enqueue`` 단계에서도 거부).
 * C3 병합 전 수용: ``accept_map(env, message)``가 False면 환경이 믿음에 넣지 않고 수용 장부에 거부로 센다.
-* C4 능력과 경로: 지도 제공은 끝점 + 내보내기, 제어는 끝점 능력(``endpoint_export``). 1홉 의미의 메시지는 ``direct=True``.
+* C4 능력과 경로: 지도 제공은 공급자(송신자)의 끝점 + 내보내기와 수신자의 끝점, 제어는 양 끝점 능력. 환경이 발행(``enqueue``
+  동안의 모든 전송 제출)과 수신(도착 반영)에서 집행하고, 공통 도우미 ``_send_map``·``_send_control``도 부작용 전에 검사해 어기면
+  ``ShareContractError``를 낸다. 정책은 보내기 전에 ``can_send_map``·``can_send_control``(또는 ``endpoint_export``)로 확인한다.
+  능력 표는 닫기마다 한 번 읽은 같은 표다(``Gen3Env._gen3_apply_delivered`` 설명). 수신에서 막힌 지도는 수용 장부의
+  ``cap_blocked``, 제어는 ``control_cap_blocked``에 남는다. 1홉 의미의 메시지는 ``direct=True``.
 * C5 메타데이터: 업무 식별자는 ``pack_meta``로 만든 바이트를 ``_send_map(..., meta=...)``에 넘겨 ``COM3`` 꼬리로 싣고, 받는 쪽은
   ``env.transport.delivered_meta(key)``(이번 도착 반영 동안만 유효)를 ``unpack_meta``로 푼다. 다른 로봇의 정책 내부 사전을
   읽어 식별자를 얻으면 안 된다(자기 송신 장부는 읽어도 된다).
@@ -22,7 +29,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from ..share import SharePolicy
+from ..share import CALLBACK_PHASES, SharePolicy, ShareContractError
 
 #: 메타 태그(명세 20.1절). 형식 문자열은 태그 뒤 필드(큰 엔디언).
 META_TAGS: Dict[str, Tuple[int, str]] = {
@@ -155,6 +162,7 @@ class BaselinePolicy(SharePolicy):
 
     strict_callbacks = True
     report_accept = True
+    enforce_capabilities = True
     IMPLEMENTED = True
     #: 옵션 스키마(이름 -> OptionSpec). 하위 클래스가 덮어쓴다.
     OPTION_SCHEMA: Dict[str, OptionSpec] = {}
@@ -174,10 +182,38 @@ class BaselinePolicy(SharePolicy):
 
     # ------------------------------------------------------------------ 환경 접근
     @staticmethod
-    def endpoint_export(env: Any) -> Tuple[np.ndarray, np.ndarray]:
+    def capabilities(env: Any) -> np.ndarray:
+        """``bool[N, 5]`` 능력 표. 환경의 정책 단계 안이면 그 단계가 읽어 둔 표(능력 시점 고정), 밖이면 지금 표."""
+        caps = getattr(env, "__dict__", {}).get("_gen3_share_caps")
+        return env._capability_table() if caps is None else caps
+
+    @classmethod
+    def endpoint_export(cls, env: Any) -> Tuple[np.ndarray, np.ndarray]:
         from sim2d.component_maps import _CAP_ENDPOINT, _CAP_EXPORT
-        caps = env._capability_table()
+        caps = cls.capabilities(env)
         return caps[:, _CAP_ENDPOINT], caps[:, _CAP_EXPORT]
+
+    @classmethod
+    def can_send_map(cls, env: Any, i: int, j: int) -> bool:
+        """C4: 공급자 i의 끝점과 내보내기, 수신자 j의 끝점."""
+        endpoint, export = cls.endpoint_export(env)
+        return bool(endpoint[int(i)] and export[int(i)] and endpoint[int(j)])
+
+    @classmethod
+    def can_send_control(cls, env: Any, i: int, j: int) -> bool:
+        """C4: 제어 메시지의 양 끝점."""
+        endpoint, _export = cls.endpoint_export(env)
+        return bool(endpoint[int(i)] and endpoint[int(j)])
+
+    def _check_send(self, env: Any, what: str, allowed: bool, i: int, j: int) -> None:
+        """공통 발행 도우미의 사전 검사(부작용 전): 콜백 단계 금지(C1), 능력(C4)."""
+        phase = getattr(env, "__dict__", {}).get("_gen3_share_phase")
+        if phase in CALLBACK_PHASES:
+            raise ShareContractError(f"share policy {self.name!r} sent a message from {phase} (contract C1): "
+                                     "callbacks only record intents, enqueue sends them")
+        if not allowed:
+            raise ShareContractError(f"share policy {self.name!r} sent a {what} message {int(i)}->{int(j)} without the "
+                                     "capabilities (contract C4); check can_send_map/can_send_control first")
 
     @staticmethod
     def neighbors(env: Any, i: int, endpoint: np.ndarray) -> np.ndarray:
@@ -192,8 +228,10 @@ class BaselinePolicy(SharePolicy):
     # ------------------------------------------------------------------발행
     def _send_map(self, env: Any, i: int, j: int, cells: Iterable[Sequence[int]], t_s: float,
                   meta: Optional[bytes], direct: bool = True):
-        """지도 메시지(칸은 중복 제거 후 (y, x) 정렬). 전송 키를 돌려준다."""
+        """지도 메시지(칸은 중복 제거 후 (y, x) 정렬). 전송 키를 돌려준다. 콜백 단계이거나 C4 능력(공급자 i의 끝점과
+        내보내기, 수신자 j의 끝점)이 없으면 아무것도 바꾸기 전에 ``ShareContractError``."""
         from sim2d import comm as _comm
+        self._check_send(env, "map", self.can_send_map(env, i, j), i, j)
         payload = canonical_cells(cells)
         transport = env._ensure_transport()
         env._msg_seq += 1
@@ -203,8 +241,10 @@ class BaselinePolicy(SharePolicy):
         return transport._key(message)
 
     def _send_control(self, env: Any, i: int, j: int, payload: Dict[str, Any], t_s: float, direct: bool = True):
-        """정책 제어 메시지(``PLAN`` 종류, JSON). 전송 키를 돌려준다."""
+        """정책 제어 메시지(``PLAN`` 종류, JSON). 전송 키를 돌려준다. 콜백 단계이거나 C4 능력(양 끝점)이 없으면 아무것도
+        바꾸기 전에 ``ShareContractError``."""
         from sim2d import comm as _comm
+        self._check_send(env, "control", self.can_send_control(env, i, j), i, j)
         transport = env._ensure_transport()
         env._msg_seq += 1
         message = _comm.Message(_comm.MessageKind.PLAN, int(i), int(i), int(j), env._msg_seq, float(t_s), payload)

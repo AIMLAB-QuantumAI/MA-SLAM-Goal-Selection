@@ -187,7 +187,7 @@ def test_callbacks_defer_to_enqueue():
         g._gen3_apply_delivered()
 
 
-def test_share_opts_typed_and_dry_run():
+def test_share_opts_typed_and_dry_run(monkeypatch):
     h = _harness()
     assert h.parse_share_opts("delta_crdt", "period_s=5,gc=off") == {"gc": "off", "period_s": 5.0}
     assert h.parse_share_opts("neighbor_relay_prio", "cap=400,near_cells=40") == {"cap": 400, "near_cells": 40.0}
@@ -199,8 +199,12 @@ def test_share_opts_typed_and_dry_run():
     with pytest.raises(ValueError):
         h.run(h.make_parser().parse_args(base + ["--share", "delta_crdt", "--share-opts", "period_s=abc"]))
     assert h.run(h.make_parser().parse_args(base + ["--share", "delta_crdt", "--share-opts", "period_s=5"])) == []
+    marble = base + ["--share", "marble_diff", "--share-opts", "advert_s=5,diff_s=10,scope=hop1"]
+    assert h.run(h.make_parser().parse_args(marble)) == []
+    from sim2d_gen3.share_baselines.marble import MarblePolicy
+    monkeypatch.setattr(MarblePolicy, "IMPLEMENTED", False)     # 등록만 된 방법의 경로(방법 이름에 기대지 않는다)
     with pytest.raises(NotImplementedError, match="not implemented yet"):
-        h.run(h.make_parser().parse_args(base + ["--share", "marble_diff"]))
+        h.run(h.make_parser().parse_args(marble))
 
 
 def test_guard_shared_by_cli_and_levels():

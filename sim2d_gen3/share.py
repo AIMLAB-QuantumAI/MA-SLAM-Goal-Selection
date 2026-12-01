@@ -51,6 +51,15 @@ DEFAULT_SHARE = "all_pairs"
 ACKED_PROTOCOLS = ("e2e_message_arq", "fragment_selective_repeat", "tcp_like")
 
 
+#: [Gen.3.7] 정책 콜백 단계 이름(계약 C1). ``Gen3Env``가 이 단계 동안 전송 제출을 막는다.
+CALLBACK_PHASES = ("accept_map", "on_delivered", "on_other")
+
+
+class ShareContractError(RuntimeError):
+    """[Gen.3.7] 기준선 공유 정책이 공통 계약을 어겼다(C1 콜백 송신, 전송 ACK 생성, C4 능력 밖 발행). 환경과 공통 발행 도우미가
+    **부작용 전에** 낸다. 기존 시험과의 호환을 위해 ``RuntimeError``의 하위 클래스다."""
+
+
 def check_share(name: str) -> str:
     if name not in SHARE_POLICIES:
         raise ValueError(f"share policy {name!r} is unknown; choose from {SHARE_POLICIES}")
@@ -97,10 +106,14 @@ class ShareStats:
 
 class SharePolicy:
     name = ""
-    #: [Gen.3.7] 계약 C1: True면 콜백(``on_delivered``, ``on_other``)에서 메시지를 보내면 환경이 오류를 낸다(기준선 정책).
+    #: [Gen.3.7] 계약 C1: True면 세 콜백(``accept_map``, ``on_delivered``, ``on_other``) 동안 환경이 전송 제출을 부작용 전에
+    #: 막고 ``ShareContractError``를 낸다(기준선 정책).
     strict_callbacks = False
     #: [Gen.3.7] True면 환경이 에피소드 요약의 ``share.accept``에 수용 장부를 적는다(기준선 정책).
     report_accept = False
+    #: [Gen.3.7] 계약 C4: True면 환경이 발행(``enqueue`` 동안의 전송 제출)과 수신(도착 반영)에서 끝점·내보내기 능력을 집행하고,
+    #: 정책이 전송 ACK를 만들지 못하게 한다(기준선 정책). 기본 False면 기존 경로 그대로다.
+    enforce_capabilities = False
 
     def __init__(self, num_agents: int, **options: Any) -> None:
         if options:

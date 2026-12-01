@@ -22,7 +22,8 @@ def test_no_map_sends_no_map():
         env.step([(int(v) % w, int(v) // w) for v in pol.act(env)])
     s = env.gen3_summary()
     assert s["transport"].get("app_bytes_generated", 0) == 0 and s["share"]["messages"] == 0
-    assert s["share"]["accept"] == {"merged": 0, "rejected": 0, "rejected_bytes": 0}
+    assert s["share"]["accept"] == {"merged": 0, "rejected": 0, "rejected_bytes": 0, "cap_blocked": 0,
+                                    "cap_blocked_bytes": 0, "control_cap_blocked": 0, "control_cap_blocked_bytes": 0}
     for i in range(env.num_agents):            # every robot knows exactly what it sensed itself
         own = {(x, y) for x, y, _ in env._own_log[i]}
         ys, xs = np.nonzero(env.beliefs[i] != env.UNKNOWN)

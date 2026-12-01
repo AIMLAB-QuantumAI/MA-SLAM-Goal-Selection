@@ -79,7 +79,7 @@ from sim2d.faults import AgentStatus
 
 from .link_model import LinkModel, LinkState
 from .link_profiles import LinkProfile, get_profile
-from .share import DEFAULT_SHARE, check_share, make_policy
+from .share import CALLBACK_PHASES, DEFAULT_SHARE, ShareContractError, check_share, make_policy
 from .transport import ProtocolConfig, RealisticTransport, protocol_asdict
 
 _ACTIVE = int(AgentStatus.ACTIVE)
@@ -141,6 +141,120 @@ def _masked_state(state: LinkState, keep: np.ndarray) -> LinkState:
     mask = keep[:, None] & keep[None, :]
     rate = np.where(mask, state.rate_bps, 0.0)
     return LinkState(state.t_s, state.dist_m, state.n_walls, state.snr_db, rate, state.per_ref, rate > 0)
+
+
+# ---------------------------------------------------------------------------------------------- [Gen.3.7] 계약 C1, C4 집행
+#: 콜백 동안 막는 전송 제출 경로(공개 ``enqueue``와 내부 송신·ACK 생성). 콜백 동안에는 어떤 전송 제출도 정당하지 않다.
+_CALLBACK_BLOCKED = ("enqueue", "_send", "_ack")
+_MISSING = object()
+
+
+def _guarded_policy(policy: Any) -> bool:
+    return bool(getattr(policy, "strict_callbacks", False) or getattr(policy, "enforce_capabilities", False))
+
+
+def _transport_mark(transport: Any) -> tuple:
+    """콜백 전후 비교용 전송 상태 지문(제출 장부 길이, 전송 ACK 순번, 사건 일련번호, 생성 바이트). 막는 경로를 우회한 제출의
+    사후 검출용이다(1차 차단은 ``_policy_phase``가 부작용 전에 한다)."""
+    return (len(transport._sizes), int(transport._ack_seq), int(getattr(transport, "_serial", 0)),
+            int(getattr(transport, "_generated", 0)))
+
+
+def submission_allowed(caps: np.ndarray, message: Any) -> bool:
+    """계약 C4의 공통 능력 규칙. 지도(``MAP_DELTA``)는 공급자(송신자)의 끝점과 내보내기, 수신자의 끝점. 그 밖의 정책 메시지
+    (제어)는 양 끝점. 발행과 수신이 같은 규칙을 쓴다."""
+    s, r = int(message.sender), int(message.receiver)
+    if message.kind == _comm.MessageKind.MAP_DELTA:
+        return bool(caps[s, _CAP_ENDPOINT] and caps[s, _CAP_EXPORT] and caps[r, _CAP_ENDPOINT])
+    return bool(caps[s, _CAP_ENDPOINT] and caps[r, _CAP_ENDPOINT])
+
+
+class _PolicyPhase:
+    """기준선 정책 호출 한 번의 집행 범위(계약 C1, C4). 들어갈 때 ``env``에 단계 이름과 능력 표를 적고 전송 인스턴스의 제출
+    경로를 덮는다. 나갈 때 덮기 전 속성(인스턴스 속성이면 그 값, 아니면 없음)으로 되돌린다.
+
+    * ``enqueue`` 단계: 공개 ``enqueue``와 내부 ``_send``는 전송 ACK 종류를 거부하고, ``enforce_capabilities``면 공개
+      ``enqueue``가 능력 규칙(:func:`submission_allowed`)을 어긴 제출을 거부한다. 내부 ``_ack``는 막는다. 거부는 전송에 아무것도
+      넣기 전에 한다. 나갈 때 전송 ACK 순번(``_ack_seq``)이 바뀌었으면(막은 경로를 우회한 ACK 생성) 오류를 낸다. 이 단계의
+      전송 내부 경로는 ACK를 만들지 않는다(ACK는 도착 처리 ``advance``에서만 생긴다. 기준선은 ``dds_reliable_like``와 쓰지
+      않는다, ``levels.check_share_protocol``).
+    * 콜백 단계(``CALLBACK_PHASES``): ``strict_callbacks``면 ``enqueue``, ``_send``, ``_ack``를 모두 막고, 나갈 때 전송 지문이
+      바뀌었으면(막은 경로를 우회한 제출) 오류를 낸다.
+    """
+
+    def __init__(self, env: Any, phase: str, caps: np.ndarray) -> None:
+        self.env, self.phase, self.caps = env, phase, caps
+        self.policy = env._gen3_share
+        self.transport = env._ensure_transport()
+        self.saved: Dict[str, Any] = {}
+        self.mark: Optional[tuple] = None
+        self.ack_mark: Optional[int] = None
+
+    def _install(self, name: str, fn: Callable) -> None:
+        self.saved[name] = self.transport.__dict__.get(name, _MISSING)
+        self.transport.__dict__[name] = fn
+
+    def _blocked(self, name: str) -> Callable:
+        phase, policy = self.phase, self.policy
+
+        def refuse(*_args: Any, **_kwargs: Any):
+            if phase == "enqueue":
+                raise ShareContractError(f"share policy {policy.name!r} must not create transport ACKs "
+                                         f"(transport.{name}, spec 4.3 and contract C1)")
+            raise ShareContractError(f"share policy {policy.name!r} sent a message from {phase} (contract C1): "
+                                     f"callbacks only record intents, enqueue sends them")
+        return refuse
+
+    def __enter__(self) -> "_PolicyPhase":
+        env, policy, transport = self.env, self.policy, self.transport
+        if self.phase == "enqueue":
+            inner = transport.enqueue
+            caps, enforce = self.caps, bool(getattr(policy, "enforce_capabilities", False))
+
+            def checked(message: Any, *args: Any, **kwargs: Any):
+                if message.kind == _comm.MessageKind.ACK:
+                    raise ShareContractError(f"share policy {policy.name!r} must not create transport ACKs "
+                                             "(spec 4.3 and contract C1)")
+                if enforce and not submission_allowed(caps, message):
+                    raise ShareContractError(
+                        f"share policy {policy.name!r} sent {message.kind.name} {int(message.sender)}->"
+                        f"{int(message.receiver)} without the capabilities (contract C4: map supplier endpoint and "
+                        "export, map receiver endpoint, control both endpoints)")
+                return inner(message, *args, **kwargs)
+            inner_send = transport._send
+
+            def send_checked(message: Any, *args: Any, **kwargs: Any):
+                if message.kind == _comm.MessageKind.ACK:
+                    raise ShareContractError(f"share policy {policy.name!r} must not create transport ACKs "
+                                             "(transport._send, spec 4.3 and contract C1)")
+                return inner_send(message, *args, **kwargs)
+            self._install("enqueue", checked)
+            self._install("_send", send_checked)
+            self._install("_ack", self._blocked("_ack"))
+            self.ack_mark = int(transport._ack_seq)
+        elif getattr(policy, "strict_callbacks", False):
+            self.mark = _transport_mark(transport)
+            for name in _CALLBACK_BLOCKED:
+                self._install(name, self._blocked(name))
+        env.__dict__["_gen3_share_phase"] = self.phase
+        env.__dict__["_gen3_share_caps"] = self.caps
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> bool:
+        for name, value in self.saved.items():
+            if value is _MISSING:
+                self.transport.__dict__.pop(name, None)
+            else:
+                self.transport.__dict__[name] = value
+        self.env.__dict__["_gen3_share_phase"] = None
+        self.env.__dict__["_gen3_share_caps"] = None
+        if exc_type is None and self.mark is not None and _transport_mark(self.transport) != self.mark:
+            raise ShareContractError(f"share policy {self.policy.name!r} changed the transport from {self.phase} "
+                                     "(contract C1): callbacks only record intents, enqueue sends them")
+        if exc_type is None and self.ack_mark is not None and int(self.transport._ack_seq) != self.ack_mark:
+            raise ShareContractError(f"share policy {self.policy.name!r} created a transport ACK from enqueue "
+                                     "(spec 4.3 and contract C1)")
+        return False
 
 
 class Gen3Env(CoordinatedEnv):
@@ -247,7 +361,9 @@ class Gen3Env(CoordinatedEnv):
         self._gen3_map_drops = 0
         self._gen3_share = make_policy(self.share_policy, n, **self.share_options)     # [Gen.3.6] 공유 정책 상태(에피소드마다 새로)
         self._gen3_last_map_rx = np.zeros(n, dtype=np.float64)   # [I1] 수신 측 마지막 새 지도 칸 반영 시각(초)
-        self._gen3_accept = {"merged": 0, "rejected": 0, "rejected_bytes": 0}   # [Gen.3.7] 수용 장부(명세 4.3절)
+        # [Gen.3.7] 수용 장부(명세 4.3절): 전달된 지도 = merged + rejected + cap_blocked + 환경 드롭. 능력으로 막은 제어는 따로.
+        self._gen3_accept = {"merged": 0, "rejected": 0, "rejected_bytes": 0, "cap_blocked": 0, "cap_blocked_bytes": 0,
+                             "control_cap_blocked": 0, "control_cap_blocked_bytes": 0}
         self._gen3_checkpoints: Dict[str, Dict[str, Any]] = {}                  # [Gen.3.7] 시점 기록(C11)
         self._gen3_raw_seen: Optional[np.ndarray] = None                         # [Gen.3.7] 원시 관측(4.2절)
         self.raw_log: List[List[tuple]] = [[] for _ in range(n)]
@@ -365,26 +481,68 @@ class Gen3Env(CoordinatedEnv):
     def _gen3_enqueue(self, comm_state: _comm.CommState, t_s: float) -> None:
         """Hand the new map cells to the transport. [Gen.3.6] the pairing rule lives in ``sim2d_gen3.share``;
         ``all_pairs`` (default) is the original rule: every in-component ordered pair of radio endpoints, own-sensed
-        cells not yet handed over. [gen3 변경] components come from the link, creation time is seconds."""
-        self._gen3_share.enqueue(self, comm_state, float(t_s))
+        cells not yet handed over. [gen3 변경] components come from the link, creation time is seconds.
+
+        [Gen.3.7] 기준선 정책(``strict_callbacks`` 또는 ``enforce_capabilities``)은 ``_PolicyPhase('enqueue')`` 안에서 부른다:
+        전송 ACK 생성과 능력 밖 제출을 부작용 전에 거부한다(C1, C4). 능력 표는 이 호출의 시작에서 한 번 읽는다(아래
+        ``_gen3_apply_delivered``의 능력 시점 설명). 기존 정책은 이전과 같은 직접 호출이다."""
+        policy = self._gen3_share
+        if not _guarded_policy(policy):
+            policy.enqueue(self, comm_state, float(t_s))
+            return
+        with _PolicyPhase(self, "enqueue", self._capability_table()):
+            policy.enqueue(self, comm_state, float(t_s))
+
+    def _gen3_policy_callback(self, phase: str, caps: np.ndarray, fn: Callable, *args: Any) -> Any:
+        """[Gen.3.7] 기준선 정책 콜백 한 번(계약 C1). 콜백 동안 전송 제출을 부작용 전에 막는다."""
+        with _PolicyPhase(self, phase, caps):
+            return fn(self, *args)
 
     def _gen3_apply_delivered(self) -> None:
+        """도착 반영. [Gen.3.7] 기준선 정책의 순서와 집행(계약 C1, C3, C4, 명세 4.3절 수용 장부):
+
+        * 지도: 환경 드롭(``map_drop_prob``, 기본 0) → **수신 능력**(공급자 = 송신자의 끝점과 내보내기, 수신자의 끝점. 어기면
+          ``cap_blocked``와 바이트를 수용 장부에 적고 믿음·정책 모두 건드리지 않음) → ``accept_map``(False면 ``rejected``) →
+          믿음 병합(``merged``) → ``on_delivered``.
+        * 제어(지도 아닌 종류): 양 끝점 능력(어기면 ``control_cap_blocked``) → ``on_other``.
+        * 세 콜백 동안 전송 제출은 부작용 전에 막힌다(``ShareContractError``).
+
+        **능력 시점(고정).** 능력 표는 이 반영의 시작에서 한 번 읽는다. 닫기 시각 t의 상태(이번 마이크로스텝의 이동과 결정 시작의
+        고장이 반영된 상태)이며, 같은 닫기 안에서 뒤따르는 링크 갱신(``_gen3_set_wire``)과 발행(``_gen3_enqueue``)이 쓰는 표와
+        같다(닫기 안에서는 상태가 바뀌지 않는다). 전송 진행(``transport.advance``)은 직전 닫기의 표로 만든 링크 상태를 쓴다.
+        그래서 직전 링크로 도착했지만 지금 능력이 닫힌 끝점의 메시지는 수신에서 막혀 수용 장부에 남는다. 기존 정책은 이 집행
+        없이 이전과 같다."""
         transport = self._ensure_transport()
         policy = self._gen3_share
-        # [Gen.3.7] 계약 C1: 엄격 콜백 정책(기준선)은 콜백에서 메시지를 보내면 안 된다(의도만 기록, 발행은 enqueue).
         strict = bool(getattr(policy, "strict_callbacks", False))
+        enforce = bool(getattr(policy, "enforce_capabilities", False))
+        caps = self._capability_table() if (strict or enforce) else None
         accept = self.__dict__.get("_gen3_accept")
         for message in transport.apply_delivered():
             if message.kind != _comm.MessageKind.MAP_DELTA:
-                before = transport.message_count() if strict else 0
-                policy.on_other(self, message)   # [Gen.3.6] 요약 교환 정책만 쓴다(그 밖의 정책은 무시)
-                if strict and transport.message_count() != before:
-                    raise RuntimeError(f"share policy {policy.name!r} sent a message from on_other (contract C1)")
+                if enforce and not submission_allowed(caps, message):      # [Gen.3.7] C4 수신: 제어 양 끝점
+                    if accept is not None:
+                        accept["control_cap_blocked"] = accept.get("control_cap_blocked", 0) + 1
+                        accept["control_cap_blocked_bytes"] = accept.get("control_cap_blocked_bytes", 0) + int(
+                            transport._sizes.get(transport._key(message), 0))
+                    continue
+                if strict:
+                    self._gen3_policy_callback("on_other", caps, policy.on_other, message)
+                else:
+                    policy.on_other(self, message)   # [Gen.3.6] 요약 교환 정책만 쓴다(그 밖의 정책은 무시)
                 continue
             if self._gen3_drop_rng is not None and self._gen3_drop_rng.random() < self._gen3_map_drop_prob:
                 self._gen3_map_drops += 1           # [gen3 추가] 수신 측 지도 메시지 드롭(학습 분포용, 기본 0)
                 continue
-            if not policy.accept_map(self, message):        # [Gen.3.7] 병합 전 수용 단계(C3). 기본 True
+            if enforce and not submission_allowed(caps, message):          # [Gen.3.7] C4 수신: 지도 능력
+                if accept is not None:
+                    accept["cap_blocked"] = accept.get("cap_blocked", 0) + 1
+                    accept["cap_blocked_bytes"] = accept.get("cap_blocked_bytes", 0) + int(
+                        transport._sizes.get(transport._key(message), 0))
+                continue
+            ok = (self._gen3_policy_callback("accept_map", caps, policy.accept_map, message) if strict
+                  else policy.accept_map(self, message))     # [Gen.3.7] 병합 전 수용 단계(C3). 기본 True
+            if not ok:
                 if accept is not None:
                     accept["rejected"] += 1
                     accept["rejected_bytes"] += int(transport._sizes.get(transport._key(message), 0))
@@ -398,10 +556,10 @@ class Gen3Env(CoordinatedEnv):
                     new_cells.append((x, y, value))
             if accept is not None:
                 accept["merged"] += 1
-            before = transport.message_count() if strict else 0
-            policy.on_delivered(self, message, new_cells)   # [Gen.3.6] 공유 정책 기록(믿음에는 영향 없음)
-            if strict and transport.message_count() != before:
-                raise RuntimeError(f"share policy {policy.name!r} sent a message from on_delivered (contract C1)")
+            if strict:
+                self._gen3_policy_callback("on_delivered", caps, policy.on_delivered, message, new_cells)
+            else:
+                policy.on_delivered(self, message, new_cells)   # [Gen.3.6] 공유 정책 기록(믿음에는 영향 없음)
             if new_cells:                                   # [I1] 읽기 전용 접근자 last_map_rx_s의 기록(동작 불변)
                 self._gen3_last_map_rx[int(message.receiver)] = self.transport_clock_s
         transport.clear_delivered_meta()                    # [Gen.3.7] 메타의 유효 수명은 이 반영까지(C5)

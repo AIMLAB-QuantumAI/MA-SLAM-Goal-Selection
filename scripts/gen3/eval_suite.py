@@ -507,6 +507,7 @@ def build_plan(args) -> Dict[str, Any]:
         for prof in profiles:
             make_protocol(args, name, prof)
     share, share_options = validate_share(args, protocols)       # [Gen.3.7] C2: 옵션과 가드는 실행 전(--dry-run 포함)
+    arms = plan_arms(args, share, share_options, profiles, protocols)   # [Gen.3.7] C9: 계획의 팔(기본 공유 정책이면 빈 사전)
     if not 1 <= args.agents <= 64:
         raise ValueError("agents must be in 1..64")
     if args.horizon < 1:
@@ -523,7 +524,9 @@ def build_plan(args) -> Dict[str, Any]:
             "max_decisions": episodes * args.horizon, "max_policy_calls": episodes * args.horizon,
             "max_robot_decisions": episodes * args.horizon * args.agents, "agents": args.agents,
             "out": str(Path(args.out).resolve()) if args.out else None, "_suite": suite,
-            "_share": (share, share_options)}
+            "_share": (share, share_options),
+            # [Gen.3.7] 기본 공유 정책이 아니면 정규화한 실제 적용 설정과 (프로필|규약)별 팔을 계획에 싣는다(기본은 키 없음)
+            **({"share": share, "share_options": dict(share_options), "arms": arms} if share != "all_pairs" else {})}
 
 
 def _gen3_spec(policy: str) -> Dict[str, Any]:
@@ -587,13 +590,15 @@ def run(args) -> List[Dict[str, Any]]:
     harness_sha = sha256_file(Path(__file__))
     rows: List[Dict[str, Any]] = []
     allow_mm = bool(getattr(args, "allow_manifest_mismatch", False))
-    share_policy, share_options = plan["_share"]                   # [Gen.3.7] build_plan에서 검증한 값
+    share_policy, share_options = plan["_share"]                   # [Gen.3.7] build_plan에서 검증·정규화한 값
+    arm_source = next(iter((plan.get("arms") or {}).values()), {}).get("identity", {}).get("source")   # 계획 시점 소스 해시
     checkpoints = parse_checkpoints(getattr(args, "checkpoints", None))
     setups = {p: policy_setup(p, allow_manifest_mismatch=allow_mm) for p in {c[0] for c in plan["conditions"]}}
     manifests: Dict[Tuple[str, str], Optional[str]] = {}
     eval_maps = {i: suite.records[i] for i in suite.ids}      # [F4] 이 실행이 쓰는 지도(평가 조건 해시의 지도 집합)
     if not getattr(args, "spawn_mode", None):
         args.spawn_mode = plan["spawn_mode"]          # [I1] 실행 전체에 한 배치(gen3 spec 또는 random)
+    args._gen37_arms = plan.get("arms") or {}         # [Gen.3.7] 평가 manifest가 팔을 담게 한다
     for policy_name, rules_name, profile_name, protocol_name in plan["conditions"]:
         setup = setups[policy_name]
         coord = CoordinationConfig(**RULES[rules_name])
@@ -612,9 +617,21 @@ def run(args) -> List[Dict[str, Any]]:
                           link_seed_salt=map_salt(map_id), share_policy=share_policy,
                           share_options=share_options, **kw)
             policy = policy_runtime(setup, env)
+            arm = None
+            if share_policy != "all_pairs":                  # [Gen.3.7] C9: 실제 환경의 팔이 계획의 팔과 같아야 실행한다
+                arm = env_arm(env, share_policy, share_options, profile_name, source=arm_source)
+                planned = plan["arms"][arm_key(profile_name, protocol_name)]
+                if arm["arm_id"] != planned["arm_id"] or dict(env.share_options) != dict(share_options):
+                    env.close()
+                    diff = sorted(k for k in arm["identity"] if arm["identity"][k] != planned["identity"][k])
+                    raise RuntimeError(f"arm of {label} on {map_id} is {arm['arm_id']} but the plan has "
+                                       f"{planned['arm_id']} (spec C9); differing fields: {diff}")
             try:
                 for seed in plan["seeds"]:
                     result = run_episode(env, policy, seed=seed, horizon=args.horizon)
+                    if arm is not None:                              # [Gen.3.7] 선언(direct)과 실제 송신 대조
+                        from sim2d_gen3.share_baselines.arm import check_arm_runtime
+                        check_arm_runtime(env, arm["identity"])
                     meta = loaded.metadata
                     row = {"schema": SCHEMA, "condition": label, "policy": policy_name, "rules": rules_name,
                            "link_profile": profile_name, "protocol": protocol_name,
@@ -630,11 +647,11 @@ def run(args) -> List[Dict[str, Any]]:
                                    "target_coverage": float(env.target_coverage), "suite_kind": suite.kind,
                                    "harness_sha256": harness_sha, "spawn_mode": str(env.spawn_mode)},
                            "policy_meta": setup["meta"], "unlock": plan["unlock"]}
-                    if share_policy != "all_pairs":                  # [Gen.3.6] 기본값이면 행에 키를 넣지 않는다
+                    if arm is not None:                              # [Gen.3.6] 기본값이면 행에 키를 넣지 않는다
                         row["share_policy"] = share_policy
-                        if share_options:
-                            row["share_options"] = dict(share_options)
-                        row["arm_id"] = arm_id_of(env, share_policy, share_options, profile_name)   # [Gen.3.7] C9
+                        row["share_options"] = dict(share_options)   # [Gen.3.7] 빈 옵션도 기록(B3)
+                        row["arm_id"] = arm["arm_id"]                # [Gen.3.7] C9, 계획의 팔과 대조됨
+                        row["arm_identity"] = arm["identity"]        # [Gen.3.7] 재계산용(arm.arm_id_of_identity)
                     if getattr(args, "protocol_params", None):       # [Gen.3.6] 기본이면 행에 키를 넣지 않는다
                         row["protocol_params"] = dict(json.loads(args.protocol_params))
                     row.update(row_meta(setup, result))     # [I1] arm 메타데이터
@@ -665,6 +682,9 @@ def eval_manifest_sha256(args, suite: "Suite", profile: str, protocol: str) -> O
     try:
         from sim2d_gen3.experiment.manifest import run_manifest
         name = f"eval_suite:{profile}|{protocol}|{args.encoding}"
+        arm = (getattr(args, "_gen37_arms", None) or {}).get(arm_key(profile, protocol))
+        if arm is not None:                             # [Gen.3.7] 기본 공유 정책이 아니면 팔(옵션, 방법 소스 해시)을 이름에 넣는다
+            name += f"|share={arm['identity']['share']}|arm={arm['arm_id']}|source={arm['identity']['source']}"
         spec = {"course": {"suite_dir": str(suite.root), "eval_sets": [args.split]},
                 "team": {"suite_team_profile": int(args.map_profile)},
                 "link": {"custom_conditions": {name: {"profile": profile, "protocol": protocol, "encoding": args.encoding,
@@ -695,9 +715,10 @@ def eval_condition_of(*, split: str, maps: Dict[str, Any], profile: str, protoco
 
 
 def parse_share_opts(share: str, text: str) -> Dict[str, Any]:
-    """[Gen.3.7] ``--share-opts k=v,k=v``. 기존 정책은 이전과 같은 형 변환(``cap``만 정수, 나머지 실수), 기준선 정책은 정책의
-    옵션 스키마로 형을 바꾸고 검사한다. 같은 키가 두 번 나오면 오류."""
-    from sim2d_gen3.share import BASELINE_SHARE_POLICIES, validate_options
+    """[Gen.3.7] ``--share-opts k=v,k=v``. 모든 정책이 정책 옵션 스키마 하나(``share.validate_options``)로 형을 바꾸고 검사한다:
+    불은 bool(true/false/1/0), 정수는 int, 실수는 유한 float, 열거는 정해진 문자열, 기존 정책의 None 허용 옵션은 none.
+    같은 키가 두 번 나오면 오류. 기본 ``all_pairs``는 옵션을 받지 않는다."""
+    from sim2d_gen3.share import validate_options
     pairs = []
     for kv in str(text or "").split(","):
         if not kv:
@@ -709,14 +730,31 @@ def parse_share_opts(share: str, text: str) -> Dict[str, Any]:
     keys = [k for k, _ in pairs]
     if len(set(keys)) != len(keys):
         raise ValueError(f"--share-opts repeats a key: {keys}")
-    if share in BASELINE_SHARE_POLICIES:
-        return validate_options(share, dict(pairs))
-    return {k: float(v) if k != "cap" else int(v) for k, v in pairs}
+    return validate_options(share, dict(pairs))
+
+
+def format_share_opts(options: Dict[str, Any]) -> str:
+    """[Gen.3.7] 정규화한 옵션을 ``--share-opts`` 문자열로(``parse_share_opts``가 같은 값으로 되읽는다)."""
+    parts = []
+    for k in sorted(options):
+        v = options[k]
+        if isinstance(v, bool):
+            text = "true" if v else "false"
+        elif v is None:
+            text = "none"
+        elif isinstance(v, float):
+            text = repr(v)
+        else:
+            text = str(v)
+        if any(c in text or c in str(k) for c in ",="):
+            raise ValueError(f"share option {k}={v!r} cannot be written as --share-opts")
+        parts.append(f"{k}={text}")
+    return ",".join(parts)
 
 
 def validate_share(args, protocols) -> Tuple[str, Dict[str, Any]]:
-    """[Gen.3.7] 공유 정책, 옵션, 규약·인코딩 가드를 실행 전에 검사한다(C2). 정책을 한 번 만들어 보아 등록만 된 정책
-    (구현 전 기준선)이나 잘못된 옵션은 여기서 실패한다."""
+    """[Gen.3.7] 공유 정책, 옵션, 규약·인코딩 가드를 실행 전에 검사하고 **정규화한 옵션**을 돌려준다(C2). 정책을 한 번 만들어
+    보아 등록만 된 정책(구현 전 기준선)이나 잘못된 옵션은 여기서 실패한다."""
     from sim2d_gen3.experiment.levels import check_share_protocol
     from sim2d_gen3.share import check_share, make_policy, validate_options
     share = check_share(getattr(args, "share", "all_pairs"))
@@ -724,11 +762,41 @@ def validate_share(args, protocols) -> Tuple[str, Dict[str, Any]]:
     for name in protocols:
         check_share_protocol(share, name, args.encoding)
     if share != "all_pairs":
-        validate_options(share, options)
+        options = validate_options(share, options)
         make_policy(share, int(args.agents), **options)
     elif options:
         raise ValueError("the default share policy all_pairs takes no options")
     return share, options
+
+
+def arm_key(profile: str, protocol: str) -> str:
+    return f"{profile}|{protocol}"
+
+
+def plan_arms(args, share: str, share_options: Dict[str, Any], profiles, protocols) -> Dict[str, Any]:
+    """[Gen.3.7] 계획의 팔: (프로필|규약)마다 유효 설정(정규화 옵션, 실제 규약 기록, 프로필 해시, 선언 소스 해시)에서 구한 팔
+    정체와 ``arm_id``(``share_baselines.arm``). 기본 공유 정책이면 빈 사전."""
+    if share == "all_pairs":
+        return {}
+    from sim2d_gen3.link_profiles import get_profile, profile_hash
+    from sim2d_gen3.share_baselines.arm import arm_identity, arm_source_sha256
+    from sim2d_gen3.transport import protocol_record
+    source = arm_source_sha256()
+    return {arm_key(prof, proto): arm_identity(share=share, share_options=share_options,
+                                               protocol_record=protocol_record(make_protocol(args, proto, prof)),
+                                               profile=prof, profile_hash=profile_hash(get_profile(prof)), info="I0",
+                                               source=source)
+            for prof in profiles for proto in protocols}
+
+
+def env_arm(env, share: str, share_options: Dict[str, Any], profile: str, source: Optional[str] = None) -> Dict[str, Any]:
+    """[Gen.3.7] 실제 환경의 팔(규약, 프로필, 정보 구조는 환경에서 읽는다)."""
+    from sim2d_gen3.link_profiles import profile_hash
+    from sim2d_gen3.share_baselines.arm import arm_identity
+    from sim2d_gen3.transport import protocol_record
+    return arm_identity(share=share, share_options=share_options, protocol_record=protocol_record(env.protocol),
+                        profile=profile, profile_hash=profile_hash(env.link_profile),
+                        info=str(env.information_structure), source=source)
 
 
 def parse_checkpoints(text) -> Tuple[int, ...]:
@@ -742,13 +810,8 @@ def parse_checkpoints(text) -> Tuple[int, ...]:
 
 
 def arm_id_of(env, share: str, share_options: Dict[str, Any], profile: str) -> str:
-    """[Gen.3.7] 행의 팔 식별자(명세 C9, ``sim2d_gen3.share_baselines.arm``)."""
-    from sim2d_gen3.link_profiles import profile_hash
-    from sim2d_gen3.share_baselines.arm import arm_identity
-    from sim2d_gen3.transport import protocol_record
-    return arm_identity(share=share, share_options=share_options, protocol_record=protocol_record(env.protocol),
-                        profile=profile, profile_hash=profile_hash(env.link_profile),
-                        info=str(env.information_structure))["arm_id"]
+    """[Gen.3.7] 실제 환경의 팔 식별자(명세 C9, 지금 소스 해시). 실행 행은 계획 시점 소스로 :func:`env_arm`을 쓴다."""
+    return env_arm(env, share, share_options, profile)["arm_id"]
 
 
 def make_parser() -> argparse.ArgumentParser:

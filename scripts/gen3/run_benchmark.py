@@ -93,8 +93,12 @@ def unit_args(h, plan: Dict[str, Any], unit: Dict[str, Any], out: Optional[Path]
             "--map-profile", str(int(plan.get("map_profile", 16))), "--horizon", str(int(plan["horizon"])),
             "--target-coverage", str(float(plan.get("target_coverage", 0.95))),
             "--spawn-mode", plan.get("spawn_mode", "random")]
-    if unit.get("share", "all_pairs") != "all_pairs":      # [Gen.3.6] 기본 공유 정책이면 인자를 넣지 않는다
-        argv += ["--share", str(unit["share"])]
+    share = str(unit.get("share", "all_pairs"))
+    if share != "all_pairs":                               # [Gen.3.6] 기본 공유 정책이면 인자를 넣지 않는다
+        argv += ["--share", share]
+    share_options = unit_share_options(plan, unit)
+    if share_options:                                      # [Gen.3.7] 정규화한 공유 옵션(없으면 인자를 넣지 않는다)
+        argv += ["--share-opts", h.format_share_opts(share_options)]
     if unit.get("protocol_params"):                        # [Gen.3.6] 기본이면 인자를 넣지 않는다
         argv += ["--protocol-params", json.dumps(unit["protocol_params"], sort_keys=True)]
     if plan.get("suite_dir"):
@@ -107,7 +111,25 @@ def unit_args(h, plan: Dict[str, Any], unit: Dict[str, Any], out: Optional[Path]
         argv += ["--out", str(out)]
     else:
         argv += ["--dry-run"]
-    return h.make_parser().parse_args(argv)
+    args = h.make_parser().parse_args(argv)
+    if share_options and h.parse_share_opts(share, args.share_opts) != share_options:     # [Gen.3.7] 되읽기 대조
+        raise ValueError(f"unit {unit.get('unit_id')}: --share-opts {args.share_opts!r} does not read back as {share_options}")
+    return args
+
+
+def unit_share_options(plan: Dict[str, Any], unit: Dict[str, Any]) -> Dict[str, Any]:
+    """[Gen.3.7] 단위의 공유 옵션(정책 옵션 스키마로 정규화). 단위에 ``share_options``가 있으면 그것, 없으면 계획의 같은 이름
+    조건(``conditions``의 ``share_options``)에서 가져온다. 둘 다 있으면 같아야 하고, 조건의 공유 정책도 단위와 같아야 한다."""
+    from sim2d_gen3.share import validate_options
+    share = str(unit.get("share", "all_pairs"))
+    cond = next((c for c in plan.get("conditions") or [] if c.get("name") == unit.get("condition")), None)
+    from_unit, from_cond = unit.get("share_options"), (cond or {}).get("share_options")
+    if cond is not None and str(cond.get("share", "all_pairs")) != share:
+        raise ValueError(f"unit {unit.get('unit_id')}: share {share!r} differs from its condition {cond.get('share')!r}")
+    options = validate_options(share, dict(from_unit or from_cond or {}))
+    if from_unit is not None and from_cond is not None and validate_options(share, dict(from_cond)) != options:
+        raise ValueError(f"unit {unit.get('unit_id')}: share_options differ between the unit and its condition")
+    return options
 
 
 def check_maps(h, plan: Dict[str, Any]) -> None:

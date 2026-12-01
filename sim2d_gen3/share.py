@@ -673,7 +673,12 @@ def option_schema(name: str) -> Dict[str, Any]:
 
 
 def validate_options(name: str, options: Dict[str, Any]) -> Dict[str, Any]:
-    """[Gen.3.7] 옵션을 스키마로 검사하고 정규화한 사전을 돌려준다(키 정렬). 모르는 키, 형이나 범위가 틀린 값은 ``ValueError``."""
+    """[Gen.3.7] 옵션을 스키마로 검사하고 정규화한 사전을 돌려준다(키 정렬). 모르는 키, 형이나 범위가 틀린 값은 ``ValueError``.
+
+    정책 옵션의 **유일한 정규화 경로**다(명세 C2, 감사 A-I1 B3). 평가 하니스의 ``--share-opts``(문자열), 조건(``levels``),
+    계획, 팔 식별자가 모두 이 함수의 반환값을 쓴다. 형 규칙: 불은 ``bool``(문자열은 true/false/1/0), 정수는 ``int``(정수인
+    실수와 문자열 허용, 불 거부), 실수는 유한 ``float``(불 거부), 열거는 정해진 문자열. 기존 정책의 ``None`` 허용 옵션은
+    ``None`` 또는 문자열 none."""
     schema = option_schema(name)
     if name in BASELINE_SHARE_POLICIES:
         from .share_baselines import normalize_options
@@ -685,18 +690,28 @@ def validate_options(name: str, options: Dict[str, Any]) -> Dict[str, Any]:
     for k in sorted(options):
         typ, nullable = schema[k]
         v = options[k]
-        if v is None and nullable:
+        if nullable and (v is None or (isinstance(v, str) and v.strip().lower() == "none")):
             out[k] = None
-        elif typ is bool:
-            if not isinstance(v, (bool, np.bool_)):
-                raise ValueError(f"option {k!r} of {name!r} must be a bool")
-            out[k] = bool(v)
-        elif typ is int:
-            if isinstance(v, bool) or not float(v).is_integer():
-                raise ValueError(f"option {k!r} of {name!r} must be an integer")
-            out[k] = int(v)
-        else:
-            if isinstance(v, bool):
-                raise ValueError(f"option {k!r} of {name!r} must be a number")
-            out[k] = float(v)
+            continue
+        try:
+            if typ is bool:
+                if isinstance(v, str) and v.strip().lower() in ("true", "false", "1", "0"):
+                    out[k] = v.strip().lower() in ("true", "1")
+                elif isinstance(v, (bool, np.bool_)):
+                    out[k] = bool(v)
+                else:
+                    raise ValueError
+            elif typ is int:
+                if isinstance(v, (bool, np.bool_)) or not float(v).is_integer():
+                    raise ValueError
+                out[k] = int(float(v))
+            else:
+                if isinstance(v, (bool, np.bool_)):
+                    raise ValueError
+                out[k] = float(v)
+                if not np.isfinite(out[k]):
+                    raise ValueError
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError(f"option {k!r} of {name!r} must be {typ.__name__}"
+                             f"{' or None' if nullable else ''}, got {v!r}") from None
     return out

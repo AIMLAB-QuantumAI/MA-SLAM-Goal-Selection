@@ -11,6 +11,8 @@ from .common import BaselinePolicy
 class NoMapPolicy(BaselinePolicy):
     IMPLEMENTED = True
     METHOD_TAG = "nm"
+    SENDS_MAPS = False                  # [Gen.3.7] 팔 선언(C9): 지도 메시지 없음(표현 'none'), direct 사용 없음
+    USES_DIRECT = False
 
     def enqueue(self, env: Any, comm_state: Any, t_s: float) -> None:
         return None

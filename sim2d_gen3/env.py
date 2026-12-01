@@ -79,7 +79,7 @@ from sim2d.faults import AgentStatus
 
 from .link_model import LinkModel, LinkState
 from .link_profiles import LinkProfile, get_profile
-from .share import CALLBACK_PHASES, DEFAULT_SHARE, ShareContractError, check_share, make_policy
+from .share import CALLBACK_PHASES, DEFAULT_SHARE, ShareContractError, check_share, make_policy, validate_options
 from .transport import ProtocolConfig, RealisticTransport, protocol_asdict
 
 _ACTIVE = int(AgentStatus.ACTIVE)
@@ -275,8 +275,10 @@ class Gen3Env(CoordinatedEnv):
                  share_options: Optional[Dict[str, Any]] = None,
                  checkpoint_decisions: Optional[Sequence[int]] = None, raw_obs: bool = False,
                  **kwargs: Any) -> None:
-        self.share_options = dict(share_options or {})        # [Gen.3.6] 정책 매개변수(기본값이면 비어 있음)
         self.share_policy = check_share(share_policy)        # [Gen.3.6] 지도 변화분 공유 정책(sim2d_gen3.share)
+        # [Gen.3.6] 정책 매개변수(기본값이면 비어 있음). [Gen.3.7] 정책 옵션 스키마로 정규화한 실제 적용 설정(감사 A-I1 B3:
+        # 하니스, 조건, 행과 같은 정규화 경로 ``share.validate_options``. 값이 같으면 정책 동작도 같다)
+        self.share_options = validate_options(self.share_policy, dict(share_options or {}))
         # [Gen.3.7] 선택 기록(명세 C11, 4.2절). 둘 다 기본 꺼짐이며 꺼져 있으면 아무것도 계산하지 않는다.
         cps = sorted({int(d) for d in (checkpoint_decisions or ())})
         if any(d < 1 for d in cps):

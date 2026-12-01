@@ -20,6 +20,10 @@
   읽어 식별자를 얻으면 안 된다(자기 송신 장부는 읽어도 된다).
 * C6 장부: 지도 메시지는 ``stats.sent``, 제어 메시지는 ``_send_control``이 ``pair_bytes``와 ``control_*``에 센다.
 * 난수: ``robot_rng(env, const, i)``(로봇별, 전송 난수와 분리).
+* C9 팔 선언: ``arm_traits(options)``가 유효 옵션에서 팔 식별자의 ``representation``(``COM3`` 표현 태그)과 ``direct``(정책의
+  direct 사용 여부)를 돌려준다. 기본은 옵션 ``representation``(없으면 'compact')의 표현 태그와 클래스 속성 ``USES_DIRECT``다.
+  지도를 보내지 않는 정책은 ``SENDS_MAPS = False``(표현 'none'). 선언과 다른 방식으로 보내는 정책은 이 메서드를 덮어쓴다.
+  평가 하니스는 에피소드 뒤 direct 사용을 선언과 대조한다(``arm.check_arm_runtime``).
 """
 from __future__ import annotations
 
@@ -170,6 +174,11 @@ class BaselinePolicy(SharePolicy):
     METHOD_TAG = ""
     #: 로봇별 난수 파생 상수.
     RNG_CONST = 0
+    #: [Gen.3.7] 팔 선언(명세 C9): 1홉 의미의 메시지에 direct를 쓰는가, 지도 메시지를 보내는가.
+    USES_DIRECT = True
+    SENDS_MAPS = True
+    #: 옵션 ``representation``의 이름 -> ``COM3`` 표현 태그(``transport.COM3_REPR_*``).
+    REPRESENTATION_TAGS: Dict[str, int] = {"compact": 0, "shi_r": 1, "raster_zlib": 2}
 
     def __init__(self, num_agents: int, **options: Any) -> None:
         super().__init__(num_agents)
@@ -179,6 +188,19 @@ class BaselinePolicy(SharePolicy):
         self.opt.update(given)
         self.control_messages = 0
         self.control_bytes = 0
+
+    @classmethod
+    def arm_traits(cls, options: Dict[str, Any]) -> Dict[str, Any]:
+        """[Gen.3.7] 유효 옵션(정규화, 준 옵션만)에서 팔 식별자의 ``representation``과 ``direct``(모듈 설명 C9)."""
+        if not cls.SENDS_MAPS:
+            return {"representation": "none", "direct": bool(cls.USES_DIRECT)}
+        opt = {k: spec.default for k, spec in cls.OPTION_SCHEMA.items()}
+        opt.update(options or {})
+        name = str(opt.get("representation", "compact"))
+        if name not in cls.REPRESENTATION_TAGS:
+            raise ValueError(f"unknown COM3 representation {name!r} of {cls.__name__}; known {sorted(cls.REPRESENTATION_TAGS)}")
+        tag = int(cls.REPRESENTATION_TAGS[name])
+        return {"representation": "compact" if tag == 0 else f"com3:{tag}", "direct": bool(cls.USES_DIRECT)}
 
     # ------------------------------------------------------------------ 환경 접근
     @staticmethod

@@ -56,11 +56,19 @@ enqueue 순서: (1) 삽입 → (2) 서버: 받은 요청을 도착 순으로 처
 옵션(OPTION_SCHEMA, 격자 키는 ``scripts/gen3/tune_select.py`` ``GRID_KEYS``): ``topic``, ``sync_s``(T_sync), ``insert_s``(T_ins).
 민감도와 진단: ``late``(S-LATE, 7.2절 MP14), ``deadline``('spec' 7.4절 식 / 'fixed_poll' 11.6절 원문 시간값 진단: 모든 대기 기한과
 T_poll을 5초 고정, 직렬화 항 없음), ``source``('own' 기본 / 'raw' 13.1절 S-OBS-O: 원시 관측 기록 ``env.raw_log``, 환경을
-``raw_obs=True``로 만들어야 한다).
+``raw_obs=True``로 만들어야 한다), ``representation``(아래 S-REP-MO). 민감도·진단 옵션은 조정 격자에 넣지 않는다(11.4절).
 
-구현하지 않은 것: 표현 민감도 S-REP-MO(13.1절, COM3 표현 태그 2 = 조밀 래스터 + zlib)는 ``transport.encode_com3``/``decode_com3``에
-표현 2를 더해야 하므로 이번에는 넣지 않았다. 표현 0(compact) 경로만 있다. 표현 2는 Shi형 작업에서 ``transport.py``에 표현을 추가한
-뒤 따로 구현한다. LZ4(MO3)와 RSSI 문턱 트리거(MO13), 원문 시뮬레이션 링크(MO17)는 재현하지 않는다(7.5절).
+표현 민감도 S-REP-MO(13.1절, 7.2절 MP9, 9.6절 해석 3): ``representation='raster_zlib'``이면 서버의 페이로드 지도 메시지만 COM3
+표현 태그 2(``transport`` ``COM3_REPR_RASTER_ZLIB``)로 싣는다. 칸 구역 = [x0 u16, y0 u16, x1 u16, y1 u16] [압축 길이 u32] [zlib 수준
+1]이고, 상자는 판 칸 목록의 AABB(한 타일 판의 칸이라 타일 안, 지도 전체 주제면 지도 안)이며 상자 안 칸을 행 우선(y 바깥, x
+안쪽)으로 훑은 3부호(자유 00, 점유 01, 미지 10, 목록에 없는 칸은 미지)다. 명세는 "타일 안 행 우선"과 부호, 압축 수준을 정하고
+상자 범위를 타일 전체로 정하지 않으며, 20.1절 칸 구역이 상자 좌표를 싣는 배치라서 칸 목록의 AABB로 둔다(해독 칸 목록은 타일
+전체 래스터와 같고 바이트만 같거나 작다). 해독은 자유와 점유 칸만 돌려주므로 미지 부호는 병합에 들어가지 않는다. 제어 메시지
+(목록, 요청, 종료)는 그대로 JSON이다. 공통 ``_send_map``에 표현 인자가 없어 Shi형과 같이 ``transport.enqueue``를 직접 부른다.
+기한의 S_max(페이로드)는 compact 기준 식을 그대로 쓴다(래스터는 칸당 2비트 이하라 보수적이다). 해석은 9.6절 3번대로 "조밀
+래스터 + zlib의 MOCHA형"으로만 하고 LZ4 효과로 부르지 않는다.
+
+재현하지 않는 것: LZ4(MO3)와 RSSI 문턱 트리거(MO13), 원문 시뮬레이션 링크(MO17)(7.5절).
 """
 from __future__ import annotations
 
@@ -73,7 +81,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from .common import BaselinePolicy, OptionSpec, pack_meta, unpack_meta
+from .common import BaselinePolicy, OptionSpec, canonical_cells, pack_meta, unpack_meta
 
 _EPS = 1e-9
 GOLDEN = 0.6180339887498949
@@ -86,6 +94,8 @@ PAYLOAD_FIXED_BYTES = 49 + 12
 TX_MAX = 65535
 HEADER = struct.Struct("!BBHH")        # RID, TID, 초, 밀리초(MO1)
 TOPIC_BLOCK = {"full": None, "tile32": 32, "tile16": 16}
+#: 페이로드 지도 메시지의 COM3 표현 태그(20.1절): compact(주 비교) 또는 조밀 래스터 + zlib 수준 1(민감도 S-REP-MO).
+REPRESENTATION_TAG = {"compact": 0, "raster_zlib": 2}
 IDLE, WAIT_LIST, WAIT_PAYLOAD, WAIT_ENDACK = "IDLE", "WAIT_LIST", "WAIT_PAYLOAD", "WAIT_ENDACK"
 ABORT_REASONS = ("server_abort", "exhausted", "long_outage", "deadline")
 _CLIENT_KINDS = ("hl", "endack", "abort")
@@ -175,12 +185,14 @@ class MochaPolicy(BaselinePolicy):
         "late": OptionSpec("bool", False),
         "deadline": OptionSpec("str", "spec", choices=("spec", "fixed_poll")),
         "source": OptionSpec("str", "own", choices=("own", "raw")),
+        "representation": OptionSpec("str", "compact", choices=tuple(REPRESENTATION_TAG)),
     }
 
     def __init__(self, num_agents: int, **options: Any) -> None:
         super().__init__(num_agents, **options)
         n = self.n
         self.block = TOPIC_BLOCK[self.opt["topic"]]
+        self.repr_tag = REPRESENTATION_TAG[self.opt["representation"]]
         tile_grid(self.block, 160, 240)                                  # 조정 지도 크기에서 TID 한도 검사(MP1)
         self.sync_s = float(self.opt["sync_s"])
         self.insert_s = float(self.opt["insert_s"])
@@ -428,8 +440,7 @@ class MochaPolicy(BaselinePolicy):
                     self.counts["bad_requests"] += 1
                     self._abort_reply(env, s, c, x, t_s)
                     continue
-                cells = entry[1][:entry[2]]
-                self._send_map(env, s, c, cells, t_s, pack_meta("mocha_payload", x, *hdr), direct=True)
+                self._send_payload(env, s, c, entry[1][:entry[2]], t_s, pack_meta("mocha_payload", x, *hdr))
                 self.counts["payloads_served"] += 1
             else:                                                        # end
                 if self.pins.pop(key, None) is None:
@@ -446,6 +457,21 @@ class MochaPolicy(BaselinePolicy):
                 del self.pins[key]
                 self.counts["pins_expired"] += 1
 
+    def _send_payload(self, env: Any, s: int, c: int, cells: List[Any], t_s: float, meta: bytes) -> None:
+        """판 하나를 지도 메시지로 보낸다(direct). compact는 공통 ``_send_map`` 그대로(기존 바이트). S-REP-MO는 공통 도우미에
+        표현 인자가 없어 Shi형과 같이 ``transport.enqueue(..., representation=2)``를 직접 부른다. C4 능력(서버 끝점과 내보내기,
+        클라이언트 끝점)은 호출 전에 ``_serve``가 같은 능력 표로 걸렀다."""
+        if self.repr_tag == 0:
+            self._send_map(env, s, c, cells, t_s, meta, direct=True)
+            return
+        from sim2d import comm as _comm
+        transport = env._ensure_transport()
+        payload = canonical_cells(cells)
+        env._msg_seq += 1
+        message = _comm.Message(_comm.MessageKind.MAP_DELTA, int(s), int(s), int(c), env._msg_seq, float(t_s), payload)
+        transport.enqueue(message, direct=True, meta=meta, representation=self.repr_tag)
+        self.stats.sent(transport, message, len(payload))
+
     def _abort_reply(self, env: Any, s: int, c: int, x: int, t_s: float) -> None:
         self._control(env, s, c, "abort", x, t_s)
         self.counts["aborts_sent"] += 1
@@ -461,7 +487,7 @@ class MochaPolicy(BaselinePolicy):
 
     def _client_send(self, env: Any, c: int, sess: _Session, kind: str, t_s: float, endpoint: np.ndarray,
                      z: Optional[str] = None) -> None:
-        if endpoint[c]:
+        if endpoint[c] and endpoint[sess.server]:                       # C4: 제어 메시지의 양 끝점
             sess.last_key = self._control(env, c, sess.server, kind, sess.tx, t_s, z=z)
         else:
             sess.last_key = None

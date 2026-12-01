@@ -532,3 +532,80 @@ def test_mocha_max_list_and_full_map_complete():
     end, = _ctl(g, "end", 0, 1)
     assert end.created_tick - rq.created_tick <= q.t_wait(q.s_payload(0))
     assert _ctl(g, "endack", 1, 0) and sum(q.aborts.values()) == 0 and len(g.known(0)) == 38_400
+
+
+# ------------------------------------------------------------------------------------------------ 13.1 S-REP-MO(민감도 팔)
+def _rep_run(rep, cells, occ):
+    f = _fake(2, topic="tile32", sync_s=100.0, representation=rep)
+    f.links([(0, 1)])
+    f.sense(1, [c for c in cells if c not in occ])
+    f.sense(1, sorted(occ), value=-1)
+    f.open()
+    _ticks(f, 8)
+    return f
+
+
+def test_mocha_rep_mo_raster_roundtrip():
+    import struct
+    import zlib
+
+    from sim2d_gen3.transport import COM3_REPR_RASTER_ZLIB, decode_com3, encode_com3
+    cells = [(x, y) for y in range(33, 45) for x in range(34, 50)] + [(60, 40)]   # one tile32 topic (x, y in 32..63)
+    occ = {(40, 40), (41, 40)}
+    g, c = _rep_run("raster_zlib", cells, occ), _rep_run("compact", cells, occ)
+    (mg, kwg), = _maps(g, 1, 0)
+    (mc, kwc), = _maps(c, 1, 0)
+    assert kwg["representation"] == COM3_REPR_RASTER_ZLIB and "representation" not in kwc
+    assert mg.payload == mc.payload and _meta_header(kwg) == _meta_header(kwc)
+    enc = encode_com3(mg, kwg["meta"], COM3_REPR_RASTER_ZLIB)
+    assert g.transport._sizes[g.transport._key(mg)] == len(enc) < c.transport._sizes[c.transport._key(mc)]
+    body = enc[45:]
+    assert body[0] == 2
+    x0, y0, x1, y1, zlen = struct.unpack("!HHHHI", body[1:13])
+    assert (x0, y0, x1, y1) == (34, 33, 60, 44)                   # AABB of the version's cells, inside its tile
+    codes = np.frombuffer(zlib.decompress(body[13:13 + zlen]), dtype=np.uint8)
+    unpacked = np.stack([(codes >> 6) & 3, (codes >> 4) & 3, (codes >> 2) & 3, codes & 3], axis=1).reshape(-1)
+    grid = unpacked[:(x1 - x0 + 1) * (y1 - y0 + 1)].reshape(y1 - y0 + 1, x1 - x0 + 1)   # row-major: y outer, x inner
+    assert grid[40 - y0, 40 - x0] == 1 and grid[33 - y0, 34 - x0] == 0 and grid[40 - y0, 55 - x0] == 2
+    assert not np.any(grid == 3)
+    decoded, meta = decode_com3(enc)
+    assert decoded.payload == mg.payload and meta == kwg["meta"]
+    assert g.known(0) == c.known(0) == set(cells)                 # unknown filler cells never reach the belief
+    for f in (g, c):
+        assert f.policy.counts["sessions_completed"] == 2 and sum(f.policy.aborts.values()) == 0
+
+
+def test_mocha_rep_mo_default_compact_and_not_tuned():
+    import importlib.util
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location("tune_select_mocha", root / "scripts" / "gen3" / "tune_select.py")
+    ts = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ts)
+    assert "representation" not in ts.GRID_KEYS["mocha_pull"]
+    assert mo.MochaPolicy.OPTION_SCHEMA["representation"].default == "compact"
+    with pytest.raises(ValueError):
+        _fake(2, representation="shi_r")
+    f = _fake(2, sync_s=100.0)
+    f.links([(0, 1)])
+    f.sense(1, A)
+    f.open()
+    _ticks(f, 6)
+    (m, kw), = _maps(f, 1, 0)
+    assert "representation" not in kw and f.policy.options == {"sync_s": 100.0}
+
+
+def test_mocha_client_send_needs_both_endpoints():
+    from sim2d.component_maps import _CAP_ENDPOINT
+    f = _fake(2, sync_s=100.0)
+    p = f.policy
+    f.links([(0, 1)])
+    f.sense(1, A)
+    f.open()
+    _ticks(f, 2)                                                  # client 0 sent its request
+    f.cap_override = {1: {_CAP_ENDPOINT: False}}                  # the server loses its radio endpoint
+    p.cli_events.append((0, 1, "payload", 1, p.active[0].want))   # next step would send end to that server
+    f.tick()
+    assert p.counts["sends_blocked"] == 1 and _ctl(f, "end", 0, 1) == []
+    _ticks(f, 7)
+    assert p.aborts["long_outage"] >= 1 and p.active[0] is None

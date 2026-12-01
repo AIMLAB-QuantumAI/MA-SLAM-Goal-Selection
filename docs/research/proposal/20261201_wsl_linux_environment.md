@@ -4,7 +4,7 @@
 
 ## 한 줄 요약
 
-Windows PC 안에 Ubuntu 22.04(WSL2)를 D 드라이브에 설치하고, 지연과 손실을 거는 가상 망(`netns`, `veth`, `netem`)이 동작함을 확인했다. 저장소 복제본도 만들었다. 시험 묶음(`tests/gen3`)은 Linux에서 900개 통과, 17개 실패이며, 실패는 환경 가정 2가지와 Windows 전용 시험 2개로 모인다. 코드 결함은 확인되지 않았다.
+Windows PC 안에 Ubuntu 22.04(WSL2)를 D 드라이브에 설치하고, 지연과 손실을 거는 가상 망(`netns`, `veth`, `netem`)이 동작함을 확인했다. 저장소 복제본도 만들었다. 시험 묶음(`tests/gen3`)은 Linux에서 지도 번들 줄바꿈과 `CLAUDE.md` 부재라는 환경 차이 두 가지를 맞추면 Windows 전용 시험 2건만 실패한다. 코드 결함은 확인되지 않았다.
 
 ## 환경
 
@@ -32,7 +32,8 @@ Windows PC 안에 Ubuntu 22.04(WSL2)를 D 드라이브에 설치하고, 지연�
 |---|---|
 | 첫 실행 | 수집 오류 10건: `gymnasium` 누락(`requirements.txt`에 있으나 설치 목록에서 빠짐) |
 | `gymnasium==1.3.0` 설치 후 | 82 실패, 52 오류, 783 통과 |
-| 지도 번들 줄바꿈 적용 후 | **17 실패, 900 통과, 9 건너뜀**(327초) |
+| 지도 번들 줄바꿈 적용 후 | 17 실패, 900 통과, 9 건너뜀(327초) |
+| `CLAUDE.md` 복사 후(실패가 있던 시험 파일 7개만 재실행) | **2 실패**, 157 통과, 8 건너뜀(44초). 전체 묶음은 다시 돌리지 않았다 |
 | 비교: Windows(`e1a4e1d`) | 11 실패, 906 통과 |
 
 ### 원인 1: 지도 번들 해시가 CRLF 기준 (약 130건 해소됨)
@@ -41,17 +42,13 @@ Windows PC 안에 Ubuntu 22.04(WSL2)를 D 드라이브에 설치하고, 지연�
 
 해결: Linux 복제본의 `.git/info/attributes`(저장소에 커밋되지 않는 로컬 규칙)에, Windows에서 CRLF인 `assets/map` 아래 42개 파일을 `text eol=crlf`로 적고 다시 체크아웃했다. 이후 해시가 Windows와 같아졌고(`9eb2c8a3…`) 작업 폴더는 깨끗하다(변경 0). 저장소와 기록은 바꾸지 않았다. 같은 방식으로 새로 복제할 때마다 적용해야 한다.
 
-### 원인 2: 코드가 가정하는 폴더 이름과 환경 이름 (15건, 미해소)
+### 원인 2: 프로젝트 루트 판정에 쓰는 `CLAUDE.md`가 git에 없음 (15건 해소됨)
 
-`sim2d_gen3/nbtools/common.py`가 프로젝트 폴더 이름 `MA-SLAM-Goal-Selection`(`PROJECT_DIRNAME`)과 환경 이름 `env_2dsimul`(`EXPECTED_ENV_NAME`, 파이썬 경로에 이 이름이 있어야 함)을 가정한다. Linux 복제본은 폴더가 `maslam`, 환경이 `maslam`이라 노트북 점검 시험이 실패한다.
+노트북 도구(`sim2d_gen3/nbtools/common.py`의 `is_project_root`)는 `sim2d_gen3/__init__.py`와 `CLAUDE.md`(또는 `pyproject.toml`)가 있는 폴더를 프로젝트 루트로 판정한다. `CLAUDE.md`는 `.gitignore` 49행에 들어 있어 복제본에 없었고, 그래서 `find_root`와 노트북 점검 시험 15건이 "프로젝트 루트를 찾지 못했다"로 실패했다(`test_nbtools_common` 2건, `test_notebook_10`~`13` 8건, `test_role_notebooks` 5건).
 
-- `test_nbtools_common`: `find_root` 2건
-- `test_notebook_10`, `11`, `12`, `13`: 8건(1, 2, 3, 2)
-- `test_role_notebooks`: 5건
+해결: Windows 메인 폴더의 `CLAUDE.md`를 Linux 복제본으로 복사했다. 이 파일은 계속 ignore 대상이므로 `git status`는 깨끗하다. 새로 복제할 때마다 복사해야 한다.
 
-오류 메시지는 "프로젝트 루트를 찾지 못했다"와 "커널: env_2dsimul이 아님"이다. 합계 15건은 이 분류가 실패 목록과 맞는지 메시지로만 확인했고, 건별 원인 확인은 하지 않았다.
-
-해결 계획: Linux 쪽 폴더를 `~/work/MA-SLAM-Goal-Selection`으로, conda 환경을 `env_2dsimul`로 맞춘다. 맞춘 뒤 이 시험들이 통과하는지는 아직 확인하지 않았다(**미확인**).
+정정: 처음에는 폴더 이름(`MA-SLAM-Goal-Selection`)과 환경 이름(`env_2dsimul`) 가정이 원인이라고 판단해 폴더와 conda 환경 이름을 Windows와 같게 바꿨다. 바꾼 뒤에도 같은 17건이 실패해서 오류 메시지를 다시 읽고 원인이 `CLAUDE.md` 부재임을 확인했다. 이름 변경이 필요했는지는 따로 검증하지 않았으며, Windows와 같은 이름이라 유지한다(루트 폴더 `~/work/MA-SLAM-Goal-Selection`, 환경 `env_2dsimul`).
 
 ### 원인 3: 환경과 무관하거나 Windows 전용인 시험 2건
 
@@ -62,7 +59,7 @@ Windows PC 안에 Ubuntu 22.04(WSL2)를 D 드라이브에 설치하고, 지연�
 
 ## 아직 하지 않은 것
 
-- 원인 2 해소 후 시험 재실행(목표: 실패가 원인 3의 2건만 남는지 확인).
+- 시험 묶음 전체 재실행(지금은 실패가 있던 파일 7개만 재실행했다).
 - Windows와 Linux의 평가 결과 동일성 대조: `eval_suite.py --split val_v2 --policy r1_local_window --link-profile rate1e4 --protocol e2e_message_arq --encoding compact --seeds 0 --max-maps 2`를 양쪽에서 실행해 `d95`, `steps`, `coverage`, `coord_stats`를 비교한다. 기대값(감사 A1): `n016_b210000` D95 79, `n016_b210001` D95 46.
 - 실제 프로토콜용 가상환경(`~/venvs/realproto`: aioquic, paho-mqtt, amqtt, cyclonedds, cryptography, numpy) 구성. `eclipse-zenoh`는 설치 승인 후.
 - 실제 프로토콜 폐루프 실험(CL-NSE) 설계 확정과 `.wslconfig`(메모리 한도, 스왑 위치) 결정.
@@ -70,6 +67,7 @@ Windows PC 안에 Ubuntu 22.04(WSL2)를 D 드라이브에 설치하고, 지연�
 
 ## 알려진 함정
 
+- `.gitignore`에 들어 있는 로컬 파일(`CLAUDE.md`, `AGENTS.md`, `docs/NOTE.md`, `assets/map/raw/` 등)은 복제본에 없다. 현재까지 시험이 요구한 것은 `CLAUDE.md`뿐이다.
 - PowerShell ISE는 대화형 입력을 받지 못한다. WSL 첫 실행은 일반 PowerShell이나 Windows Terminal에서 한다.
 - Windows `core.autocrlf=true`와 줄바꿈: 해시를 원시 바이트로 보는 파일(지도 번들)은 Linux에서 위 로컬 규칙이 필요하다. 소스 해시는 CRLF를 LF로 정규화해 계산하므로(`manifest.py`) 영향이 없다.
 - `benchmark_p1_matrix.py`의 메모리 점검은 Windows 전용 호출을 써서 Linux에서는 건너뛴다. 병렬 실행 시 `htop`으로 직접 본다.

@@ -31,12 +31,10 @@
   "w24_relaydedup",
   "w24_relayprio",
   "w24_relaysyncb",
+  "w5_relayprio",
   "w5_bcompact",
   "w5_tcp",
   "w5_ddsadj",
-  "w5_relaydedup",
-  "w5_relayprio",
-  "w5_relaysyncb",
   "legacy_ideal"
  ],
  "custom_conditions": {
@@ -160,6 +158,12 @@
    "encoding": "compact",
    "share": "neighbor_relay_syncb"
   },
+  "w5_relayprio": {
+   "profile": "wifi5_office",
+   "protocol": "e2e_message_arq",
+   "encoding": "compact",
+   "share": "neighbor_relay_prio"
+  },
   "w5_bcompact": {
    "profile": "wifi5_office",
    "protocol": "e2e_message_arq",
@@ -182,34 +186,116 @@
     "durability": "volatile"
    }
   },
-  "w5_relaydedup": {
-   "profile": "wifi5_office",
-   "protocol": "e2e_message_arq",
-   "encoding": "compact",
-   "share": "neighbor_relay_dedup"
-  },
-  "w5_relayprio": {
-   "profile": "wifi5_office",
-   "protocol": "e2e_message_arq",
-   "encoding": "compact",
-   "share": "neighbor_relay_prio"
-  },
-  "w5_relaysyncb": {
-   "profile": "wifi5_office",
-   "protocol": "e2e_message_arq",
-   "encoding": "compact",
-   "share": "neighbor_relay_syncb"
-  },
   "legacy_ideal": {
    "profile": "legacy_equivalent",
    "protocol": "e2e_message_arq",
    "encoding": "json"
   }
  },
+ "s1_maps": {
+  "split": "val_v2",
+  "ids": [
+   "synthetic_factory__n016_b210000",
+   "synthetic_factory__n016_b210001",
+   "synthetic_factory__n016_b210002",
+   "synthetic_factory__n016_b210003",
+   "synthetic_factory__n016_b210004",
+   "synthetic_factory__n016_b210005",
+   "synthetic_factory__n016_b210006",
+   "synthetic_factory__n016_b210007",
+   "synthetic_factory__n016_b210008",
+   "synthetic_factory__n016_b210009",
+   "synthetic_logistics__n016_b220000",
+   "synthetic_logistics__n016_b220001",
+   "synthetic_logistics__n016_b220002",
+   "synthetic_logistics__n016_b220003",
+   "synthetic_logistics__n016_b220004",
+   "synthetic_logistics__n016_b220005",
+   "synthetic_logistics__n016_b220006",
+   "synthetic_logistics__n016_b220007",
+   "synthetic_logistics__n016_b220008",
+   "synthetic_logistics__n016_b220009",
+   "synthetic_office__n016_b200000",
+   "synthetic_office__n016_b200001",
+   "synthetic_office__n016_b200002",
+   "synthetic_office__n016_b200003",
+   "synthetic_office__n016_b200004",
+   "synthetic_office__n016_b200005",
+   "synthetic_office__n016_b200006",
+   "synthetic_office__n016_b200007",
+   "synthetic_office__n016_b200008",
+   "synthetic_office__n016_b200009"
+  ],
+  "sha256": {
+   "synthetic_factory__n016_b210000": "c610d81fce4d017a7ed934163f24448463914d719edf11a7307d11c910341592",
+   "synthetic_factory__n016_b210001": "9df92c9d895070c176973071a76e3cec8a3823a1d16ccd8d7c13c212fc277656",
+   "synthetic_factory__n016_b210002": "88fd93fffcbfb28d520f03ba294774fa96312c33f388fb49e81cb4c8745ca0f4",
+   "synthetic_factory__n016_b210003": "5303c8c58b5d3c3c8bff2a42cd21d882923bf1aa61394f6675098d7f70792dc4",
+   "synthetic_factory__n016_b210004": "aa7855cf1ffa9e256d803c63aa7cea012e98ecb8f0984253ab0f2de62c2ade8d",
+   "synthetic_factory__n016_b210005": "419d806f886d4930b3201f16702405ed3c456e79b2a502d5d6c38804c7908e24",
+   "synthetic_factory__n016_b210006": "936c83b16d7172d19fd3b7ea9f0b0214cf0949dca3ca95d336672936e0ce8e58",
+   "synthetic_factory__n016_b210007": "0ebc099506eb90e09faa4557d252817d2b0b66fc3307e3473aa05bd19091c395",
+   "synthetic_factory__n016_b210008": "93f539a816cfee9205f9f8c740cbbb012722a354c4fd9cf33b22cd7ff85e9758",
+   "synthetic_factory__n016_b210009": "27ec71c0bc53f21034a1d355eb05445a464b854851f045c11b0eb95932ab2562",
+   "synthetic_logistics__n016_b220000": "35b0f25a580f2d8f11c860e22b83f5d510e9340f2280f80d46976024e9cb231b",
+   "synthetic_logistics__n016_b220001": "474bb28c84c73ce75e6ee6502abd0b8397e2626ea884758e3433e745b3d74810",
+   "synthetic_logistics__n016_b220002": "9023667bb7b595c2465965a05e38f9b5f6dc7f369759c7561025f4eaa3adc69b",
+   "synthetic_logistics__n016_b220003": "73a935b8975d6e5b96c847679bb3ed9dce6904e03f2dc9880b94e7a818de8038",
+   "synthetic_logistics__n016_b220004": "f23a228d33c38fd0c638ba35906890cf11a2f3297240a13aac749221b3a8c663",
+   "synthetic_logistics__n016_b220005": "995caca8d151a4481f700c646025b61a19d13f222a179b3272678a857ff1319c",
+   "synthetic_logistics__n016_b220006": "503c5b35213de13c39681782b143373c2b1409d6e64d3babcf84021138428e23",
+   "synthetic_logistics__n016_b220007": "7d106d037410d6f4880479273f7def9e524f949529248a1a7d50e3119d07541e",
+   "synthetic_logistics__n016_b220008": "dcfabac4256c61fb6785f978bb9abbc650f91be1383b291aebb9cf7c8fe56407",
+   "synthetic_logistics__n016_b220009": "bbe5c4ca457949cefb37019d6f874e91ff99a86526e0d68bffa2d1893265ac1e",
+   "synthetic_office__n016_b200000": "3b646012cd7bc3905ce547e13ec5a9386f2e322ed8eb299e4b2ffa64de641431",
+   "synthetic_office__n016_b200001": "728d28aff92b46d0e2e44f81c1cfb531954a1efaa2b46ef0564cff798ff437e4",
+   "synthetic_office__n016_b200002": "69320b1b79b3b13fc570b778dd2b47f44eaa9fd69cac7cf15faac172140b76cf",
+   "synthetic_office__n016_b200003": "717600dae179e2fac6d2c8455388919500871aa10039696b40dd4b20f99517b6",
+   "synthetic_office__n016_b200004": "a5c3bee1a80b51564de14b8bfb367c13f6343102e164d9cc86965b95b66a9bd5",
+   "synthetic_office__n016_b200005": "a6882fadaafb6e3da89ec282b07a3638da1e35e3a17ece8052cc85347c1ad070",
+   "synthetic_office__n016_b200006": "87c09b2a0ea0bd373c06df6e572f4d3aafc7dd2c3dd20e4f3859befa3c91e48c",
+   "synthetic_office__n016_b200007": "47dbcc7308b87233044b3b4b29eec0e24310a425241c09699fb59a9058a6ad04",
+   "synthetic_office__n016_b200008": "87847a86349336c0149297692393cb3e8db055e949c6af760ddb546b82ac8c4f",
+   "synthetic_office__n016_b200009": "f08aa648281caf5400689d5fd84a2d1959ee8b0942f8a73b037e8a0d09d3d04e"
+  },
+  "family": {
+   "synthetic_factory__n016_b210000": "factory",
+   "synthetic_factory__n016_b210001": "factory",
+   "synthetic_factory__n016_b210002": "factory",
+   "synthetic_factory__n016_b210003": "factory",
+   "synthetic_factory__n016_b210004": "factory",
+   "synthetic_factory__n016_b210005": "factory",
+   "synthetic_factory__n016_b210006": "factory",
+   "synthetic_factory__n016_b210007": "factory",
+   "synthetic_factory__n016_b210008": "factory",
+   "synthetic_factory__n016_b210009": "factory",
+   "synthetic_logistics__n016_b220000": "logistics",
+   "synthetic_logistics__n016_b220001": "logistics",
+   "synthetic_logistics__n016_b220002": "logistics",
+   "synthetic_logistics__n016_b220003": "logistics",
+   "synthetic_logistics__n016_b220004": "logistics",
+   "synthetic_logistics__n016_b220005": "logistics",
+   "synthetic_logistics__n016_b220006": "logistics",
+   "synthetic_logistics__n016_b220007": "logistics",
+   "synthetic_logistics__n016_b220008": "logistics",
+   "synthetic_logistics__n016_b220009": "logistics",
+   "synthetic_office__n016_b200000": "office",
+   "synthetic_office__n016_b200001": "office",
+   "synthetic_office__n016_b200002": "office",
+   "synthetic_office__n016_b200003": "office",
+   "synthetic_office__n016_b200004": "office",
+   "synthetic_office__n016_b200005": "office",
+   "synthetic_office__n016_b200006": "office",
+   "synthetic_office__n016_b200007": "office",
+   "synthetic_office__n016_b200008": "office",
+   "synthetic_office__n016_b200009": "office"
+  }
+ },
  "s1_queue": [
   {
    "shard": "s1a_sg_relayprio_s0_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "sg_relayprio"
    ],
@@ -218,11 +304,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "d3c8053c8733",
+   "units": {
+    "R1__sg_relayprio__s0__17a26fd9c210": {
+     "condition": "sg_relayprio",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.752
   },
   {
    "shard": "s1a_sg_relayprio_s0_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "sg_relayprio"
    ],
@@ -231,11 +327,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "d2df353d434d",
+   "units": {
+    "R1+AB__sg_relayprio__s0__a674ace43def": {
+     "condition": "sg_relayprio",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.752
   },
   {
    "shard": "s1a_cl_relayprio_s0_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "cl_relayprio"
    ],
@@ -244,11 +350,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "145918071ab4",
+   "units": {
+    "R1__cl_relayprio__s0__8e60f636fce6": {
+     "condition": "cl_relayprio",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 1.07
   },
   {
    "shard": "s1a_cl_relayprio_s0_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "cl_relayprio"
    ],
@@ -257,11 +373,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "ae6b3281c260",
+   "units": {
+    "R1+AB__cl_relayprio__s0__adfb14566159": {
+     "condition": "cl_relayprio",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 1.07
   },
   {
    "shard": "s1a_w24_relayprio_s0_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "w24_relayprio"
    ],
@@ -270,11 +396,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "c4fe7004bf4e",
+   "units": {
+    "R1__w24_relayprio__s0__5a69ab17cc9c": {
+     "condition": "w24_relayprio",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 2.022
   },
   {
    "shard": "s1a_w24_relayprio_s0_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "w24_relayprio"
    ],
@@ -283,11 +419,67 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "6117c58a07f0",
+   "units": {
+    "R1+AB__w24_relayprio__s0__22168e6c6e53": {
+     "condition": "w24_relayprio",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 2.022
+  },
+  {
+   "shard": "s1a_w5_relayprio_s0_r1",
+   "priority": 1,
+   "required": true,
+   "conditions": [
+    "w5_relayprio"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ],
+   "plan_id": "5c9a9711183d",
+   "units": {
+    "R1__w5_relayprio__s0__daf97f7ffef3": {
+     "condition": "w5_relayprio",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 2.073
+  },
+  {
+   "shard": "s1a_w5_relayprio_s0_r1ab",
+   "priority": 1,
+   "required": true,
+   "conditions": [
+    "w5_relayprio"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ],
+   "plan_id": "0241ab7aadc6",
+   "units": {
+    "R1+AB__w5_relayprio__s0__af1d9ab2618e": {
+     "condition": "w5_relayprio",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 2.073
   },
   {
    "shard": "s1a_sg_bcompact_s0_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "sg_bcompact"
    ],
@@ -296,11 +488,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "dc0d61161fed",
+   "units": {
+    "R1__sg_bcompact__s0__689bd3a558d5": {
+     "condition": "sg_bcompact",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 1.138
   },
   {
    "shard": "s1a_sg_bcompact_s0_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "sg_bcompact"
    ],
@@ -309,11 +511,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "e23e2e5a8bd0",
+   "units": {
+    "R1+AB__sg_bcompact__s0__33ce3619a89c": {
+     "condition": "sg_bcompact",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 1.138
   },
   {
    "shard": "s1a_cl_bcompact_s0_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "cl_bcompact"
    ],
@@ -322,11 +534,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "013877279b22",
+   "units": {
+    "R1__cl_bcompact__s0__c930bd0fecc3": {
+     "condition": "cl_bcompact",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.195
   },
   {
    "shard": "s1a_cl_bcompact_s0_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "cl_bcompact"
    ],
@@ -335,11 +557,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "275d67424bcc",
+   "units": {
+    "R1+AB__cl_bcompact__s0__879873c8acc8": {
+     "condition": "cl_bcompact",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.195
   },
   {
    "shard": "s1a_w24_bcompact_s0_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "w24_bcompact"
    ],
@@ -348,11 +580,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "5fc62fa0c5f0",
+   "units": {
+    "R1__w24_bcompact__s0__631af3ca253f": {
+     "condition": "w24_bcompact",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.624
   },
   {
    "shard": "s1a_w24_bcompact_s0_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "w24_bcompact"
    ],
@@ -361,11 +603,67 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "c0389f96fa21",
+   "units": {
+    "R1+AB__w24_bcompact__s0__adb7da1b8b7e": {
+     "condition": "w24_bcompact",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.624
+  },
+  {
+   "shard": "s1a_w5_bcompact_s0_r1",
+   "priority": 1,
+   "required": true,
+   "conditions": [
+    "w5_bcompact"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ],
+   "plan_id": "38a6b5f560a7",
+   "units": {
+    "R1__w5_bcompact__s0__5f8a8347d313": {
+     "condition": "w5_bcompact",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.384
+  },
+  {
+   "shard": "s1a_w5_bcompact_s0_r1ab",
+   "priority": 1,
+   "required": true,
+   "conditions": [
+    "w5_bcompact"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ],
+   "plan_id": "777d82dfcffa",
+   "units": {
+    "R1+AB__w5_bcompact__s0__d389a6657319": {
+     "condition": "w5_bcompact",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.384
   },
   {
    "shard": "s1a_sg_tcp_s0_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "sg_tcp"
    ],
@@ -374,11 +672,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "7a76e27b9359",
+   "units": {
+    "R1__sg_tcp__s0__b3dedda57943": {
+     "condition": "sg_tcp",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.812
   },
   {
    "shard": "s1a_sg_tcp_s0_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "sg_tcp"
    ],
@@ -387,11 +695,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "1bac31d07203",
+   "units": {
+    "R1+AB__sg_tcp__s0__27850b86beac": {
+     "condition": "sg_tcp",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.812
   },
   {
    "shard": "s1a_cl_tcp_s0_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "cl_tcp"
    ],
@@ -400,11 +718,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "b150e2042ce9",
+   "units": {
+    "R1__cl_tcp__s0__c105fe72eb41": {
+     "condition": "cl_tcp",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.229
   },
   {
    "shard": "s1a_cl_tcp_s0_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "cl_tcp"
    ],
@@ -413,11 +741,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "acec8509aa56",
+   "units": {
+    "R1+AB__cl_tcp__s0__e4c2b5870cf2": {
+     "condition": "cl_tcp",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.229
   },
   {
    "shard": "s1a_w24_tcp_s0_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "w24_tcp"
    ],
@@ -426,11 +764,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "691c1e1b7cd3",
+   "units": {
+    "R1__w24_tcp__s0__9962503bb215": {
+     "condition": "w24_tcp",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.544
   },
   {
    "shard": "s1a_w24_tcp_s0_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "w24_tcp"
    ],
@@ -439,11 +787,67 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "cd0bc7fa2f16",
+   "units": {
+    "R1+AB__w24_tcp__s0__ce7547a889e5": {
+     "condition": "w24_tcp",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.544
+  },
+  {
+   "shard": "s1a_w5_tcp_s0_r1",
+   "priority": 1,
+   "required": true,
+   "conditions": [
+    "w5_tcp"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ],
+   "plan_id": "7806507e4e16",
+   "units": {
+    "R1__w5_tcp__s0__ff9e9aaa8df2": {
+     "condition": "w5_tcp",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.367
+  },
+  {
+   "shard": "s1a_w5_tcp_s0_r1ab",
+   "priority": 1,
+   "required": true,
+   "conditions": [
+    "w5_tcp"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ],
+   "plan_id": "dd65da845c9b",
+   "units": {
+    "R1+AB__w5_tcp__s0__03859562d5b6": {
+     "condition": "w5_tcp",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.367
   },
   {
    "shard": "s1a_sg_ddsadj_s0_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "sg_ddsadj"
    ],
@@ -452,11 +856,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "f910d730ceef",
+   "units": {
+    "R1__sg_ddsadj__s0__76d3c91d5818": {
+     "condition": "sg_ddsadj",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.885
   },
   {
    "shard": "s1a_sg_ddsadj_s0_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "sg_ddsadj"
    ],
@@ -465,11 +879,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "d4894fbd50db",
+   "units": {
+    "R1+AB__sg_ddsadj__s0__ba9dc2618781": {
+     "condition": "sg_ddsadj",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.885
   },
   {
    "shard": "s1a_cl_ddsadj_s0_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "cl_ddsadj"
    ],
@@ -478,11 +902,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "35675376ee28",
+   "units": {
+    "R1__cl_ddsadj__s0__a29610005d57": {
+     "condition": "cl_ddsadj",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.21
   },
   {
    "shard": "s1a_cl_ddsadj_s0_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "cl_ddsadj"
    ],
@@ -491,11 +925,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "b82802c1664d",
+   "units": {
+    "R1+AB__cl_ddsadj__s0__5a74bec3565a": {
+     "condition": "cl_ddsadj",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.21
   },
   {
    "shard": "s1a_w24_ddsadj_s0_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "w24_ddsadj"
    ],
@@ -504,11 +948,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "686fcf9f8e80",
+   "units": {
+    "R1__w24_ddsadj__s0__18c2307da01d": {
+     "condition": "w24_ddsadj",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.502
   },
   {
    "shard": "s1a_w24_ddsadj_s0_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "w24_ddsadj"
    ],
@@ -517,11 +971,67 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "e5c5af3f0382",
+   "units": {
+    "R1+AB__w24_ddsadj__s0__4b3b890e67a0": {
+     "condition": "w24_ddsadj",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.502
+  },
+  {
+   "shard": "s1a_w5_ddsadj_s0_r1",
+   "priority": 1,
+   "required": true,
+   "conditions": [
+    "w5_ddsadj"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ],
+   "plan_id": "842478c310db",
+   "units": {
+    "R1__w5_ddsadj__s0__115bb715dfc2": {
+     "condition": "w5_ddsadj",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.409
+  },
+  {
+   "shard": "s1a_w5_ddsadj_s0_r1ab",
+   "priority": 1,
+   "required": true,
+   "conditions": [
+    "w5_ddsadj"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ],
+   "plan_id": "899054268dd2",
+   "units": {
+    "R1+AB__w5_ddsadj__s0__c15eaa17521d": {
+     "condition": "w5_ddsadj",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.409
   },
   {
    "shard": "s1a_legacy_ideal_s0_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "legacy_ideal"
    ],
@@ -530,11 +1040,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "97a8b8a88d2e",
+   "units": {
+    "R1__legacy_ideal__s0__ea46b98b527b": {
+     "condition": "legacy_ideal",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.208
   },
   {
    "shard": "s1a_legacy_ideal_s0_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "legacy_ideal"
    ],
@@ -543,11 +1063,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "56226315e5a0",
+   "units": {
+    "R1+AB__legacy_ideal__s0__e37a0d11a09f": {
+     "condition": "legacy_ideal",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.208
   },
   {
    "shard": "s1a_sg_relayprio_s1_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "sg_relayprio"
    ],
@@ -556,11 +1086,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "10699d49f591",
+   "units": {
+    "R1__sg_relayprio__s1__0af12b087d0c": {
+     "condition": "sg_relayprio",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.752
   },
   {
    "shard": "s1a_sg_relayprio_s1_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "sg_relayprio"
    ],
@@ -569,11 +1109,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "43e9c0c7298b",
+   "units": {
+    "R1+AB__sg_relayprio__s1__60ee6fc355db": {
+     "condition": "sg_relayprio",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.752
   },
   {
    "shard": "s1a_cl_relayprio_s1_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "cl_relayprio"
    ],
@@ -582,11 +1132,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "939c0f624490",
+   "units": {
+    "R1__cl_relayprio__s1__fadab12de74c": {
+     "condition": "cl_relayprio",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 1.07
   },
   {
    "shard": "s1a_cl_relayprio_s1_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "cl_relayprio"
    ],
@@ -595,11 +1155,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "0d0c361a3ad8",
+   "units": {
+    "R1+AB__cl_relayprio__s1__91c00a69ceba": {
+     "condition": "cl_relayprio",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 1.07
   },
   {
    "shard": "s1a_w24_relayprio_s1_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "w24_relayprio"
    ],
@@ -608,11 +1178,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "132bd6ee94fd",
+   "units": {
+    "R1__w24_relayprio__s1__f45bcfe9689e": {
+     "condition": "w24_relayprio",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 2.022
   },
   {
    "shard": "s1a_w24_relayprio_s1_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "w24_relayprio"
    ],
@@ -621,11 +1201,67 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "a565fd14c609",
+   "units": {
+    "R1+AB__w24_relayprio__s1__f1bdc23fb269": {
+     "condition": "w24_relayprio",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 2.022
+  },
+  {
+   "shard": "s1a_w5_relayprio_s1_r1",
+   "priority": 1,
+   "required": true,
+   "conditions": [
+    "w5_relayprio"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ],
+   "plan_id": "178001681774",
+   "units": {
+    "R1__w5_relayprio__s1__b705e3925eb9": {
+     "condition": "w5_relayprio",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 2.073
+  },
+  {
+   "shard": "s1a_w5_relayprio_s1_r1ab",
+   "priority": 1,
+   "required": true,
+   "conditions": [
+    "w5_relayprio"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ],
+   "plan_id": "2c227f63b3b1",
+   "units": {
+    "R1+AB__w5_relayprio__s1__08412d60dce9": {
+     "condition": "w5_relayprio",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 2.073
   },
   {
    "shard": "s1a_sg_bcompact_s1_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "sg_bcompact"
    ],
@@ -634,11 +1270,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "d3f5d833a1ab",
+   "units": {
+    "R1__sg_bcompact__s1__99416a1fb859": {
+     "condition": "sg_bcompact",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 1.138
   },
   {
    "shard": "s1a_sg_bcompact_s1_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "sg_bcompact"
    ],
@@ -647,11 +1293,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "aa924b16cb76",
+   "units": {
+    "R1+AB__sg_bcompact__s1__2e9d92d9fb07": {
+     "condition": "sg_bcompact",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 1.138
   },
   {
    "shard": "s1a_cl_bcompact_s1_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "cl_bcompact"
    ],
@@ -660,11 +1316,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "60fdf8bfb2cf",
+   "units": {
+    "R1__cl_bcompact__s1__ee477e5e4bf9": {
+     "condition": "cl_bcompact",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.195
   },
   {
    "shard": "s1a_cl_bcompact_s1_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "cl_bcompact"
    ],
@@ -673,11 +1339,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "242e2c93d28c",
+   "units": {
+    "R1+AB__cl_bcompact__s1__429ed75f9e55": {
+     "condition": "cl_bcompact",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.195
   },
   {
    "shard": "s1a_w24_bcompact_s1_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "w24_bcompact"
    ],
@@ -686,11 +1362,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "f100cfc423ab",
+   "units": {
+    "R1__w24_bcompact__s1__ccfafaac0725": {
+     "condition": "w24_bcompact",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.624
   },
   {
    "shard": "s1a_w24_bcompact_s1_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "w24_bcompact"
    ],
@@ -699,11 +1385,67 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "d4d1b44fa068",
+   "units": {
+    "R1+AB__w24_bcompact__s1__8240685dd91f": {
+     "condition": "w24_bcompact",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.624
+  },
+  {
+   "shard": "s1a_w5_bcompact_s1_r1",
+   "priority": 1,
+   "required": true,
+   "conditions": [
+    "w5_bcompact"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ],
+   "plan_id": "dc894bb27328",
+   "units": {
+    "R1__w5_bcompact__s1__fa85e2305a50": {
+     "condition": "w5_bcompact",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.384
+  },
+  {
+   "shard": "s1a_w5_bcompact_s1_r1ab",
+   "priority": 1,
+   "required": true,
+   "conditions": [
+    "w5_bcompact"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ],
+   "plan_id": "823521bd7cc9",
+   "units": {
+    "R1+AB__w5_bcompact__s1__22bb03bba333": {
+     "condition": "w5_bcompact",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.384
   },
   {
    "shard": "s1a_sg_tcp_s1_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "sg_tcp"
    ],
@@ -712,11 +1454,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "279f87242979",
+   "units": {
+    "R1__sg_tcp__s1__f57491f5406e": {
+     "condition": "sg_tcp",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.812
   },
   {
    "shard": "s1a_sg_tcp_s1_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "sg_tcp"
    ],
@@ -725,11 +1477,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "da51a0625fae",
+   "units": {
+    "R1+AB__sg_tcp__s1__77464da95938": {
+     "condition": "sg_tcp",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.812
   },
   {
    "shard": "s1a_cl_tcp_s1_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "cl_tcp"
    ],
@@ -738,11 +1500,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "02314712221e",
+   "units": {
+    "R1__cl_tcp__s1__25feb638bbda": {
+     "condition": "cl_tcp",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.229
   },
   {
    "shard": "s1a_cl_tcp_s1_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "cl_tcp"
    ],
@@ -751,11 +1523,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "3d6e61c0cfd0",
+   "units": {
+    "R1+AB__cl_tcp__s1__584cc32db592": {
+     "condition": "cl_tcp",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.229
   },
   {
    "shard": "s1a_w24_tcp_s1_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "w24_tcp"
    ],
@@ -764,11 +1546,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "7dc701aa549a",
+   "units": {
+    "R1__w24_tcp__s1__0c52d9aeb06d": {
+     "condition": "w24_tcp",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.544
   },
   {
    "shard": "s1a_w24_tcp_s1_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "w24_tcp"
    ],
@@ -777,11 +1569,67 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "30e881cf5e21",
+   "units": {
+    "R1+AB__w24_tcp__s1__e70b7061045f": {
+     "condition": "w24_tcp",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.544
+  },
+  {
+   "shard": "s1a_w5_tcp_s1_r1",
+   "priority": 1,
+   "required": true,
+   "conditions": [
+    "w5_tcp"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ],
+   "plan_id": "e38c5a1f2b01",
+   "units": {
+    "R1__w5_tcp__s1__b5cca07a0d0c": {
+     "condition": "w5_tcp",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.367
+  },
+  {
+   "shard": "s1a_w5_tcp_s1_r1ab",
+   "priority": 1,
+   "required": true,
+   "conditions": [
+    "w5_tcp"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ],
+   "plan_id": "a4fa6850d100",
+   "units": {
+    "R1+AB__w5_tcp__s1__a212620eab3e": {
+     "condition": "w5_tcp",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.367
   },
   {
    "shard": "s1a_sg_ddsadj_s1_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "sg_ddsadj"
    ],
@@ -790,11 +1638,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "e2575e667a56",
+   "units": {
+    "R1__sg_ddsadj__s1__fda0c4e93131": {
+     "condition": "sg_ddsadj",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.885
   },
   {
    "shard": "s1a_sg_ddsadj_s1_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "sg_ddsadj"
    ],
@@ -803,11 +1661,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "9c7c2cfccfac",
+   "units": {
+    "R1+AB__sg_ddsadj__s1__6e26c59d902f": {
+     "condition": "sg_ddsadj",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.885
   },
   {
    "shard": "s1a_cl_ddsadj_s1_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "cl_ddsadj"
    ],
@@ -816,11 +1684,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "ba1260326b05",
+   "units": {
+    "R1__cl_ddsadj__s1__35322d3b73f8": {
+     "condition": "cl_ddsadj",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.21
   },
   {
    "shard": "s1a_cl_ddsadj_s1_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "cl_ddsadj"
    ],
@@ -829,11 +1707,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "ef7bfc094ada",
+   "units": {
+    "R1+AB__cl_ddsadj__s1__5e4d77a15511": {
+     "condition": "cl_ddsadj",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.21
   },
   {
    "shard": "s1a_w24_ddsadj_s1_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "w24_ddsadj"
    ],
@@ -842,11 +1730,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "9828400501b8",
+   "units": {
+    "R1__w24_ddsadj__s1__89725e143292": {
+     "condition": "w24_ddsadj",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.502
   },
   {
    "shard": "s1a_w24_ddsadj_s1_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "w24_ddsadj"
    ],
@@ -855,11 +1753,67 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "10cde8f02681",
+   "units": {
+    "R1+AB__w24_ddsadj__s1__b13ca02ec8b2": {
+     "condition": "w24_ddsadj",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.502
+  },
+  {
+   "shard": "s1a_w5_ddsadj_s1_r1",
+   "priority": 1,
+   "required": true,
+   "conditions": [
+    "w5_ddsadj"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ],
+   "plan_id": "981ba3da6a64",
+   "units": {
+    "R1__w5_ddsadj__s1__a70cfbd1746b": {
+     "condition": "w5_ddsadj",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.409
+  },
+  {
+   "shard": "s1a_w5_ddsadj_s1_r1ab",
+   "priority": 1,
+   "required": true,
+   "conditions": [
+    "w5_ddsadj"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ],
+   "plan_id": "b54961ef4141",
+   "units": {
+    "R1+AB__w5_ddsadj__s1__5478a50a328b": {
+     "condition": "w5_ddsadj",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.409
   },
   {
    "shard": "s1a_legacy_ideal_s1_r1",
    "priority": 1,
+   "required": true,
    "conditions": [
     "legacy_ideal"
    ],
@@ -868,11 +1822,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "6d360c147b17",
+   "units": {
+    "R1__legacy_ideal__s1__de34ed84a563": {
+     "condition": "legacy_ideal",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.208
   },
   {
    "shard": "s1a_legacy_ideal_s1_r1ab",
    "priority": 1,
+   "required": true,
    "conditions": [
     "legacy_ideal"
    ],
@@ -881,11 +1845,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "fc630699f9ed",
+   "units": {
+    "R1+AB__legacy_ideal__s1__c411d1303197": {
+     "condition": "legacy_ideal",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.208
   },
   {
    "shard": "s1a_sg_relaydedup_s0_r1",
-   "priority": 3,
+   "priority": 2,
+   "required": false,
    "conditions": [
     "sg_relaydedup"
    ],
@@ -894,11 +1868,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "a562720f33dd",
+   "units": {
+    "R1__sg_relaydedup__s0__819f10dbac10": {
+     "condition": "sg_relaydedup",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 1.085
   },
   {
    "shard": "s1a_sg_relaydedup_s0_r1ab",
-   "priority": 3,
+   "priority": 2,
+   "required": false,
    "conditions": [
     "sg_relaydedup"
    ],
@@ -907,11 +1891,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "849620d6e6b7",
+   "units": {
+    "R1+AB__sg_relaydedup__s0__3cd7c7ccfa73": {
+     "condition": "sg_relaydedup",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 1.085
   },
   {
    "shard": "s1a_cl_relaydedup_s0_r1",
-   "priority": 3,
+   "priority": 2,
+   "required": false,
    "conditions": [
     "cl_relaydedup"
    ],
@@ -920,11 +1914,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "f0a150d07b67",
+   "units": {
+    "R1__cl_relaydedup__s0__f0c593ae5662": {
+     "condition": "cl_relaydedup",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 1.674
   },
   {
    "shard": "s1a_cl_relaydedup_s0_r1ab",
-   "priority": 3,
+   "priority": 2,
+   "required": false,
    "conditions": [
     "cl_relaydedup"
    ],
@@ -933,11 +1937,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "b703de93dd62",
+   "units": {
+    "R1+AB__cl_relaydedup__s0__5cdec1409a79": {
+     "condition": "cl_relaydedup",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 1.674
   },
   {
    "shard": "s1a_w24_relaydedup_s0_r1",
-   "priority": 3,
+   "priority": 2,
+   "required": false,
    "conditions": [
     "w24_relaydedup"
    ],
@@ -946,11 +1960,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "9d37d96f53a5",
+   "units": {
+    "R1__w24_relaydedup__s0__cbc2f2edcb1b": {
+     "condition": "w24_relaydedup",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 1.514
   },
   {
    "shard": "s1a_w24_relaydedup_s0_r1ab",
-   "priority": 3,
+   "priority": 2,
+   "required": false,
    "conditions": [
     "w24_relaydedup"
    ],
@@ -959,11 +1983,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "e8be97a051e0",
+   "units": {
+    "R1+AB__w24_relaydedup__s0__32c25ff715e4": {
+     "condition": "w24_relaydedup",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 1.514
   },
   {
    "shard": "s1a_sg_relaysyncb_s0_r1",
-   "priority": 3,
+   "priority": 2,
+   "required": false,
    "conditions": [
     "sg_relaysyncb"
    ],
@@ -972,11 +2006,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "6f90ba00a9ea",
+   "units": {
+    "R1__sg_relaysyncb__s0__510a973c5a72": {
+     "condition": "sg_relaysyncb",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 1.081
   },
   {
    "shard": "s1a_sg_relaysyncb_s0_r1ab",
-   "priority": 3,
+   "priority": 2,
+   "required": false,
    "conditions": [
     "sg_relaysyncb"
    ],
@@ -985,11 +2029,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "bb01a848df56",
+   "units": {
+    "R1+AB__sg_relaysyncb__s0__c880fa6c2b7a": {
+     "condition": "sg_relaysyncb",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 1.081
   },
   {
    "shard": "s1a_cl_relaysyncb_s0_r1",
-   "priority": 3,
+   "priority": 2,
+   "required": false,
    "conditions": [
     "cl_relaysyncb"
    ],
@@ -998,11 +2052,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "0c0e8b31a5fb",
+   "units": {
+    "R1__cl_relaysyncb__s0__cdcb14d05c23": {
+     "condition": "cl_relaysyncb",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.851
   },
   {
    "shard": "s1a_cl_relaysyncb_s0_r1ab",
-   "priority": 3,
+   "priority": 2,
+   "required": false,
    "conditions": [
     "cl_relaysyncb"
    ],
@@ -1011,11 +2075,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "30d81661f3a8",
+   "units": {
+    "R1+AB__cl_relaysyncb__s0__b1ed4839d3a4": {
+     "condition": "cl_relaysyncb",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 0.851
   },
   {
    "shard": "s1a_w24_relaysyncb_s0_r1",
-   "priority": 3,
+   "priority": 2,
+   "required": false,
    "conditions": [
     "w24_relaysyncb"
    ],
@@ -1024,11 +2098,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "7f755c4e24cc",
+   "units": {
+    "R1__w24_relaysyncb__s0__6f5155902c9e": {
+     "condition": "w24_relaysyncb",
+     "model": "R1",
+     "seed": 0
+    }
+   },
+   "est_hours": 1.814
   },
   {
    "shard": "s1a_w24_relaysyncb_s0_r1ab",
-   "priority": 3,
+   "priority": 2,
+   "required": false,
    "conditions": [
     "w24_relaysyncb"
    ],
@@ -1037,11 +2121,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "927556b4343f",
+   "units": {
+    "R1+AB__w24_relaysyncb__s0__14a36ac0f5b1": {
+     "condition": "w24_relaysyncb",
+     "model": "R1+AB",
+     "seed": 0
+    }
+   },
+   "est_hours": 1.814
   },
   {
    "shard": "s1a_sg_relayprio_s2_r1",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "sg_relayprio"
    ],
@@ -1050,11 +2144,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "0a85be047a57",
+   "units": {
+    "R1__sg_relayprio__s2__930d25d4d18d": {
+     "condition": "sg_relayprio",
+     "model": "R1",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.752
   },
   {
    "shard": "s1a_sg_relayprio_s2_r1ab",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "sg_relayprio"
    ],
@@ -1063,11 +2167,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "8042d3735f1a",
+   "units": {
+    "R1+AB__sg_relayprio__s2__b04cc0dff279": {
+     "condition": "sg_relayprio",
+     "model": "R1+AB",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.752
   },
   {
    "shard": "s1a_cl_relayprio_s2_r1",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "cl_relayprio"
    ],
@@ -1076,11 +2190,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "5d2f5193285e",
+   "units": {
+    "R1__cl_relayprio__s2__007a85c7f29b": {
+     "condition": "cl_relayprio",
+     "model": "R1",
+     "seed": 2
+    }
+   },
+   "est_hours": 1.07
   },
   {
    "shard": "s1a_cl_relayprio_s2_r1ab",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "cl_relayprio"
    ],
@@ -1089,11 +2213,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "64476a68f876",
+   "units": {
+    "R1+AB__cl_relayprio__s2__23371820ef84": {
+     "condition": "cl_relayprio",
+     "model": "R1+AB",
+     "seed": 2
+    }
+   },
+   "est_hours": 1.07
   },
   {
    "shard": "s1a_w24_relayprio_s2_r1",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "w24_relayprio"
    ],
@@ -1102,11 +2236,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "f23db519015e",
+   "units": {
+    "R1__w24_relayprio__s2__5c0ff39895b1": {
+     "condition": "w24_relayprio",
+     "model": "R1",
+     "seed": 2
+    }
+   },
+   "est_hours": 2.022
   },
   {
    "shard": "s1a_w24_relayprio_s2_r1ab",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "w24_relayprio"
    ],
@@ -1115,11 +2259,67 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "a92b60034bbc",
+   "units": {
+    "R1+AB__w24_relayprio__s2__50596484f58e": {
+     "condition": "w24_relayprio",
+     "model": "R1+AB",
+     "seed": 2
+    }
+   },
+   "est_hours": 2.022
+  },
+  {
+   "shard": "s1a_w5_relayprio_s2_r1",
+   "priority": 3,
+   "required": false,
+   "conditions": [
+    "w5_relayprio"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1"
+   ],
+   "plan_id": "d4d7cb0e1f24",
+   "units": {
+    "R1__w5_relayprio__s2__03858e4f2848": {
+     "condition": "w5_relayprio",
+     "model": "R1",
+     "seed": 2
+    }
+   },
+   "est_hours": 2.073
+  },
+  {
+   "shard": "s1a_w5_relayprio_s2_r1ab",
+   "priority": 3,
+   "required": false,
+   "conditions": [
+    "w5_relayprio"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1+AB"
+   ],
+   "plan_id": "f2e2c0945964",
+   "units": {
+    "R1+AB__w5_relayprio__s2__91e07153031d": {
+     "condition": "w5_relayprio",
+     "model": "R1+AB",
+     "seed": 2
+    }
+   },
+   "est_hours": 2.073
   },
   {
    "shard": "s1a_sg_bcompact_s2_r1",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "sg_bcompact"
    ],
@@ -1128,11 +2328,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "d08402c31537",
+   "units": {
+    "R1__sg_bcompact__s2__579afbab435f": {
+     "condition": "sg_bcompact",
+     "model": "R1",
+     "seed": 2
+    }
+   },
+   "est_hours": 1.138
   },
   {
    "shard": "s1a_sg_bcompact_s2_r1ab",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "sg_bcompact"
    ],
@@ -1141,11 +2351,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "db9796777f00",
+   "units": {
+    "R1+AB__sg_bcompact__s2__f9033dcdcee7": {
+     "condition": "sg_bcompact",
+     "model": "R1+AB",
+     "seed": 2
+    }
+   },
+   "est_hours": 1.138
   },
   {
    "shard": "s1a_cl_bcompact_s2_r1",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "cl_bcompact"
    ],
@@ -1154,11 +2374,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "42a98efe7ec7",
+   "units": {
+    "R1__cl_bcompact__s2__7389083ac972": {
+     "condition": "cl_bcompact",
+     "model": "R1",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.195
   },
   {
    "shard": "s1a_cl_bcompact_s2_r1ab",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "cl_bcompact"
    ],
@@ -1167,11 +2397,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "a7c00c982aff",
+   "units": {
+    "R1+AB__cl_bcompact__s2__0eb6b37672e7": {
+     "condition": "cl_bcompact",
+     "model": "R1+AB",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.195
   },
   {
    "shard": "s1a_w24_bcompact_s2_r1",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "w24_bcompact"
    ],
@@ -1180,11 +2420,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "8411fcb4c262",
+   "units": {
+    "R1__w24_bcompact__s2__42db58d1ff08": {
+     "condition": "w24_bcompact",
+     "model": "R1",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.624
   },
   {
    "shard": "s1a_w24_bcompact_s2_r1ab",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "w24_bcompact"
    ],
@@ -1193,11 +2443,67 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "d0ab1efbd388",
+   "units": {
+    "R1+AB__w24_bcompact__s2__d3b1b643c937": {
+     "condition": "w24_bcompact",
+     "model": "R1+AB",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.624
+  },
+  {
+   "shard": "s1a_w5_bcompact_s2_r1",
+   "priority": 3,
+   "required": false,
+   "conditions": [
+    "w5_bcompact"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1"
+   ],
+   "plan_id": "748daa5060ce",
+   "units": {
+    "R1__w5_bcompact__s2__393ab787fc3c": {
+     "condition": "w5_bcompact",
+     "model": "R1",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.384
+  },
+  {
+   "shard": "s1a_w5_bcompact_s2_r1ab",
+   "priority": 3,
+   "required": false,
+   "conditions": [
+    "w5_bcompact"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1+AB"
+   ],
+   "plan_id": "28791a2d8ab5",
+   "units": {
+    "R1+AB__w5_bcompact__s2__9ec3a3ccc107": {
+     "condition": "w5_bcompact",
+     "model": "R1+AB",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.384
   },
   {
    "shard": "s1a_sg_tcp_s2_r1",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "sg_tcp"
    ],
@@ -1206,11 +2512,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "717ed16b878c",
+   "units": {
+    "R1__sg_tcp__s2__1b60db5e0cbd": {
+     "condition": "sg_tcp",
+     "model": "R1",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.812
   },
   {
    "shard": "s1a_sg_tcp_s2_r1ab",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "sg_tcp"
    ],
@@ -1219,11 +2535,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "2235d8a3c8e9",
+   "units": {
+    "R1+AB__sg_tcp__s2__93fd3563ee73": {
+     "condition": "sg_tcp",
+     "model": "R1+AB",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.812
   },
   {
    "shard": "s1a_cl_tcp_s2_r1",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "cl_tcp"
    ],
@@ -1232,11 +2558,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "11b6741b8cfa",
+   "units": {
+    "R1__cl_tcp__s2__3ad64f8c6c13": {
+     "condition": "cl_tcp",
+     "model": "R1",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.229
   },
   {
    "shard": "s1a_cl_tcp_s2_r1ab",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "cl_tcp"
    ],
@@ -1245,11 +2581,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "a202d7759289",
+   "units": {
+    "R1+AB__cl_tcp__s2__8c9971adf4c2": {
+     "condition": "cl_tcp",
+     "model": "R1+AB",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.229
   },
   {
    "shard": "s1a_w24_tcp_s2_r1",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "w24_tcp"
    ],
@@ -1258,11 +2604,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "ff32b3b1cc72",
+   "units": {
+    "R1__w24_tcp__s2__33d68f78d7b1": {
+     "condition": "w24_tcp",
+     "model": "R1",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.544
   },
   {
    "shard": "s1a_w24_tcp_s2_r1ab",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "w24_tcp"
    ],
@@ -1271,11 +2627,67 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "59146c583895",
+   "units": {
+    "R1+AB__w24_tcp__s2__8fa4df24d887": {
+     "condition": "w24_tcp",
+     "model": "R1+AB",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.544
+  },
+  {
+   "shard": "s1a_w5_tcp_s2_r1",
+   "priority": 3,
+   "required": false,
+   "conditions": [
+    "w5_tcp"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1"
+   ],
+   "plan_id": "366b69b4466d",
+   "units": {
+    "R1__w5_tcp__s2__c529206d868d": {
+     "condition": "w5_tcp",
+     "model": "R1",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.367
+  },
+  {
+   "shard": "s1a_w5_tcp_s2_r1ab",
+   "priority": 3,
+   "required": false,
+   "conditions": [
+    "w5_tcp"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1+AB"
+   ],
+   "plan_id": "6f28e9244389",
+   "units": {
+    "R1+AB__w5_tcp__s2__2bc3c866f1cb": {
+     "condition": "w5_tcp",
+     "model": "R1+AB",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.367
   },
   {
    "shard": "s1a_sg_ddsadj_s2_r1",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "sg_ddsadj"
    ],
@@ -1284,11 +2696,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "562a691a0c2b",
+   "units": {
+    "R1__sg_ddsadj__s2__96b5b4f48964": {
+     "condition": "sg_ddsadj",
+     "model": "R1",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.885
   },
   {
    "shard": "s1a_sg_ddsadj_s2_r1ab",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "sg_ddsadj"
    ],
@@ -1297,11 +2719,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "726570d19dd1",
+   "units": {
+    "R1+AB__sg_ddsadj__s2__2fa47d6e453c": {
+     "condition": "sg_ddsadj",
+     "model": "R1+AB",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.885
   },
   {
    "shard": "s1a_cl_ddsadj_s2_r1",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "cl_ddsadj"
    ],
@@ -1310,11 +2742,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "a286e996ae86",
+   "units": {
+    "R1__cl_ddsadj__s2__0be9269c85e2": {
+     "condition": "cl_ddsadj",
+     "model": "R1",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.21
   },
   {
    "shard": "s1a_cl_ddsadj_s2_r1ab",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "cl_ddsadj"
    ],
@@ -1323,11 +2765,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "6d657ce8b193",
+   "units": {
+    "R1+AB__cl_ddsadj__s2__a03b616d0d02": {
+     "condition": "cl_ddsadj",
+     "model": "R1+AB",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.21
   },
   {
    "shard": "s1a_w24_ddsadj_s2_r1",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "w24_ddsadj"
    ],
@@ -1336,11 +2788,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "527bd3710304",
+   "units": {
+    "R1__w24_ddsadj__s2__b82f0eb4d7d2": {
+     "condition": "w24_ddsadj",
+     "model": "R1",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.502
   },
   {
    "shard": "s1a_w24_ddsadj_s2_r1ab",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "w24_ddsadj"
    ],
@@ -1349,11 +2811,67 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "0a044d7868e6",
+   "units": {
+    "R1+AB__w24_ddsadj__s2__6a164c91afa2": {
+     "condition": "w24_ddsadj",
+     "model": "R1+AB",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.502
+  },
+  {
+   "shard": "s1a_w5_ddsadj_s2_r1",
+   "priority": 3,
+   "required": false,
+   "conditions": [
+    "w5_ddsadj"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1"
+   ],
+   "plan_id": "1c26654484db",
+   "units": {
+    "R1__w5_ddsadj__s2__16a48c8e9fa3": {
+     "condition": "w5_ddsadj",
+     "model": "R1",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.409
+  },
+  {
+   "shard": "s1a_w5_ddsadj_s2_r1ab",
+   "priority": 3,
+   "required": false,
+   "conditions": [
+    "w5_ddsadj"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1+AB"
+   ],
+   "plan_id": "bf39be3c5816",
+   "units": {
+    "R1+AB__w5_ddsadj__s2__4e2312c5ab61": {
+     "condition": "w5_ddsadj",
+     "model": "R1+AB",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.409
   },
   {
    "shard": "s1a_legacy_ideal_s2_r1",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "legacy_ideal"
    ],
@@ -1362,11 +2880,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "04476d95787f",
+   "units": {
+    "R1__legacy_ideal__s2__d0a2eea9ea77": {
+     "condition": "legacy_ideal",
+     "model": "R1",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.208
   },
   {
    "shard": "s1a_legacy_ideal_s2_r1ab",
-   "priority": 4,
+   "priority": 3,
+   "required": false,
    "conditions": [
     "legacy_ideal"
    ],
@@ -1375,219 +2903,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
-  },
-  {
-   "shard": "s1a_w5_relayprio_s0_r1",
-   "priority": 5,
-   "conditions": [
-    "w5_relayprio"
    ],
-   "seeds": [
-    0
-   ],
-   "baselines": [
-    "R1"
-   ]
-  },
-  {
-   "shard": "s1a_w5_relayprio_s0_r1ab",
-   "priority": 5,
-   "conditions": [
-    "w5_relayprio"
-   ],
-   "seeds": [
-    0
-   ],
-   "baselines": [
-    "R1+AB"
-   ]
-  },
-  {
-   "shard": "s1a_w5_bcompact_s0_r1",
-   "priority": 5,
-   "conditions": [
-    "w5_bcompact"
-   ],
-   "seeds": [
-    0
-   ],
-   "baselines": [
-    "R1"
-   ]
-  },
-  {
-   "shard": "s1a_w5_bcompact_s0_r1ab",
-   "priority": 5,
-   "conditions": [
-    "w5_bcompact"
-   ],
-   "seeds": [
-    0
-   ],
-   "baselines": [
-    "R1+AB"
-   ]
-  },
-  {
-   "shard": "s1a_w5_tcp_s0_r1",
-   "priority": 5,
-   "conditions": [
-    "w5_tcp"
-   ],
-   "seeds": [
-    0
-   ],
-   "baselines": [
-    "R1"
-   ]
-  },
-  {
-   "shard": "s1a_w5_tcp_s0_r1ab",
-   "priority": 5,
-   "conditions": [
-    "w5_tcp"
-   ],
-   "seeds": [
-    0
-   ],
-   "baselines": [
-    "R1+AB"
-   ]
-  },
-  {
-   "shard": "s1a_w5_ddsadj_s0_r1",
-   "priority": 5,
-   "conditions": [
-    "w5_ddsadj"
-   ],
-   "seeds": [
-    0
-   ],
-   "baselines": [
-    "R1"
-   ]
-  },
-  {
-   "shard": "s1a_w5_ddsadj_s0_r1ab",
-   "priority": 5,
-   "conditions": [
-    "w5_ddsadj"
-   ],
-   "seeds": [
-    0
-   ],
-   "baselines": [
-    "R1+AB"
-   ]
-  },
-  {
-   "shard": "s1a_w5_relayprio_s1_r1",
-   "priority": 5,
-   "conditions": [
-    "w5_relayprio"
-   ],
-   "seeds": [
-    1
-   ],
-   "baselines": [
-    "R1"
-   ]
-  },
-  {
-   "shard": "s1a_w5_relayprio_s1_r1ab",
-   "priority": 5,
-   "conditions": [
-    "w5_relayprio"
-   ],
-   "seeds": [
-    1
-   ],
-   "baselines": [
-    "R1+AB"
-   ]
-  },
-  {
-   "shard": "s1a_w5_bcompact_s1_r1",
-   "priority": 5,
-   "conditions": [
-    "w5_bcompact"
-   ],
-   "seeds": [
-    1
-   ],
-   "baselines": [
-    "R1"
-   ]
-  },
-  {
-   "shard": "s1a_w5_bcompact_s1_r1ab",
-   "priority": 5,
-   "conditions": [
-    "w5_bcompact"
-   ],
-   "seeds": [
-    1
-   ],
-   "baselines": [
-    "R1+AB"
-   ]
-  },
-  {
-   "shard": "s1a_w5_tcp_s1_r1",
-   "priority": 5,
-   "conditions": [
-    "w5_tcp"
-   ],
-   "seeds": [
-    1
-   ],
-   "baselines": [
-    "R1"
-   ]
-  },
-  {
-   "shard": "s1a_w5_tcp_s1_r1ab",
-   "priority": 5,
-   "conditions": [
-    "w5_tcp"
-   ],
-   "seeds": [
-    1
-   ],
-   "baselines": [
-    "R1+AB"
-   ]
-  },
-  {
-   "shard": "s1a_w5_ddsadj_s1_r1",
-   "priority": 5,
-   "conditions": [
-    "w5_ddsadj"
-   ],
-   "seeds": [
-    1
-   ],
-   "baselines": [
-    "R1"
-   ]
-  },
-  {
-   "shard": "s1a_w5_ddsadj_s1_r1ab",
-   "priority": 5,
-   "conditions": [
-    "w5_ddsadj"
-   ],
-   "seeds": [
-    1
-   ],
-   "baselines": [
-    "R1+AB"
-   ]
+   "plan_id": "ca7077424140",
+   "units": {
+    "R1+AB__legacy_ideal__s2__86cf1a20ee34": {
+     "condition": "legacy_ideal",
+     "model": "R1+AB",
+     "seed": 2
+    }
+   },
+   "est_hours": 0.208
   },
   {
    "shard": "s1a_sg_relaydedup_s1_r1",
-   "priority": 6,
+   "priority": 4,
+   "required": false,
    "conditions": [
     "sg_relaydedup"
    ],
@@ -1596,11 +2926,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "75015381ae6e",
+   "units": {
+    "R1__sg_relaydedup__s1__6bf2c6b3c2e2": {
+     "condition": "sg_relaydedup",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 1.085
   },
   {
    "shard": "s1a_sg_relaydedup_s1_r1ab",
-   "priority": 6,
+   "priority": 4,
+   "required": false,
    "conditions": [
     "sg_relaydedup"
    ],
@@ -1609,11 +2949,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "3b962702a2f0",
+   "units": {
+    "R1+AB__sg_relaydedup__s1__2d67d3a899bf": {
+     "condition": "sg_relaydedup",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 1.085
   },
   {
    "shard": "s1a_cl_relaydedup_s1_r1",
-   "priority": 6,
+   "priority": 4,
+   "required": false,
    "conditions": [
     "cl_relaydedup"
    ],
@@ -1622,11 +2972,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "1d9d8e2b8162",
+   "units": {
+    "R1__cl_relaydedup__s1__2fda22d5873b": {
+     "condition": "cl_relaydedup",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 1.674
   },
   {
    "shard": "s1a_cl_relaydedup_s1_r1ab",
-   "priority": 6,
+   "priority": 4,
+   "required": false,
    "conditions": [
     "cl_relaydedup"
    ],
@@ -1635,11 +2995,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "4498fecfe6c8",
+   "units": {
+    "R1+AB__cl_relaydedup__s1__ecef0bdd343b": {
+     "condition": "cl_relaydedup",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 1.674
   },
   {
    "shard": "s1a_w24_relaydedup_s1_r1",
-   "priority": 6,
+   "priority": 4,
+   "required": false,
    "conditions": [
     "w24_relaydedup"
    ],
@@ -1648,11 +3018,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "19d17fcac86f",
+   "units": {
+    "R1__w24_relaydedup__s1__73293ccba2ae": {
+     "condition": "w24_relaydedup",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 1.514
   },
   {
    "shard": "s1a_w24_relaydedup_s1_r1ab",
-   "priority": 6,
+   "priority": 4,
+   "required": false,
    "conditions": [
     "w24_relaydedup"
    ],
@@ -1661,11 +3041,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "93ae562d9b55",
+   "units": {
+    "R1+AB__w24_relaydedup__s1__97c5256e6dae": {
+     "condition": "w24_relaydedup",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 1.514
   },
   {
    "shard": "s1a_sg_relaysyncb_s1_r1",
-   "priority": 6,
+   "priority": 4,
+   "required": false,
    "conditions": [
     "sg_relaysyncb"
    ],
@@ -1674,11 +3064,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "a4933c3b23ef",
+   "units": {
+    "R1__sg_relaysyncb__s1__bed6353a6b03": {
+     "condition": "sg_relaysyncb",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 1.081
   },
   {
    "shard": "s1a_sg_relaysyncb_s1_r1ab",
-   "priority": 6,
+   "priority": 4,
+   "required": false,
    "conditions": [
     "sg_relaysyncb"
    ],
@@ -1687,11 +3087,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "cd1c0b422274",
+   "units": {
+    "R1+AB__sg_relaysyncb__s1__760adafd15c5": {
+     "condition": "sg_relaysyncb",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 1.081
   },
   {
    "shard": "s1a_cl_relaysyncb_s1_r1",
-   "priority": 6,
+   "priority": 4,
+   "required": false,
    "conditions": [
     "cl_relaysyncb"
    ],
@@ -1700,11 +3110,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "32bb6694aa10",
+   "units": {
+    "R1__cl_relaysyncb__s1__d6377d5f4a62": {
+     "condition": "cl_relaysyncb",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.851
   },
   {
    "shard": "s1a_cl_relaysyncb_s1_r1ab",
-   "priority": 6,
+   "priority": 4,
+   "required": false,
    "conditions": [
     "cl_relaysyncb"
    ],
@@ -1713,11 +3133,21 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "a83e77b24e1c",
+   "units": {
+    "R1+AB__cl_relaysyncb__s1__2f812b2cd4c7": {
+     "condition": "cl_relaysyncb",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 0.851
   },
   {
    "shard": "s1a_w24_relaysyncb_s1_r1",
-   "priority": 6,
+   "priority": 4,
+   "required": false,
    "conditions": [
     "w24_relaysyncb"
    ],
@@ -1726,11 +3156,21 @@
    ],
    "baselines": [
     "R1"
-   ]
+   ],
+   "plan_id": "e87a4074bc04",
+   "units": {
+    "R1__w24_relaysyncb__s1__3d6085346bbb": {
+     "condition": "w24_relaysyncb",
+     "model": "R1",
+     "seed": 1
+    }
+   },
+   "est_hours": 1.814
   },
   {
    "shard": "s1a_w24_relaysyncb_s1_r1ab",
-   "priority": 6,
+   "priority": 4,
+   "required": false,
    "conditions": [
     "w24_relaysyncb"
    ],
@@ -1739,7 +3179,16 @@
    ],
    "baselines": [
     "R1+AB"
-   ]
+   ],
+   "plan_id": "fc52caeef4c6",
+   "units": {
+    "R1+AB__w24_relaysyncb__s1__1d6b6742a3ec": {
+     "condition": "w24_relaysyncb",
+     "model": "R1+AB",
+     "seed": 1
+    }
+   },
+   "est_hours": 1.814
   }
  ],
  "s1_analysis": {
@@ -1749,14 +3198,87 @@
    "wifi24_office": "w24",
    "wifi5_office": "w5"
   },
-  "primary": [
+  "primary_profiles": [
    "sub_ghz_lowrate",
    "cluttered_degraded",
    "wifi24_office"
   ],
-  "control": [
+  "control_profiles": [
    "wifi5_office"
   ],
+  "g1n_profiles": [
+   "sub_ghz_lowrate",
+   "cluttered_degraded",
+   "wifi24_office",
+   "wifi5_office"
+  ],
+  "designation": {
+   "sub_ghz_lowrate": {
+    "rho_lo": 1.44,
+    "rho_hi": 2.88,
+    "msg_bytes": 75,
+    "ack_bytes": 60,
+    "n_domain": 16,
+    "designated": true,
+    "demand_bps_per_robot": 16200.0,
+    "rate_min_bps": 150000.0,
+    "rate_max_bps": 300000.0,
+    "mac_efficiency": 0.6,
+    "cs_range_m": 7000.0,
+    "domain_rule": "감지 범위 >= 지도 대각선(모두 한 채널)"
+   },
+   "cluttered_degraded": {
+    "rho_lo": 0.008861538461538462,
+    "rho_hi": 0.08861538461538461,
+    "msg_bytes": 75,
+    "ack_bytes": 60,
+    "n_domain": 16,
+    "designated": false,
+    "demand_bps_per_robot": 16200.0,
+    "rate_min_bps": 6500000.0,
+    "rate_max_bps": 65000000.0,
+    "mac_efficiency": 0.45,
+    "cs_range_m": 55.0,
+    "domain_rule": "감지 범위 < 지도 대각선(상한으로 전원)"
+   },
+   "wifi24_office": {
+    "rho_lo": 0.0072503496503496506,
+    "rho_hi": 0.0725034965034965,
+    "msg_bytes": 75,
+    "ack_bytes": 60,
+    "n_domain": 16,
+    "designated": false,
+    "demand_bps_per_robot": 16200.0,
+    "rate_min_bps": 6500000.0,
+    "rate_max_bps": 65000000.0,
+    "mac_efficiency": 0.55,
+    "cs_range_m": 730.0,
+    "domain_rule": "감지 범위 >= 지도 대각선(모두 한 채널)"
+   },
+   "wifi5_office": {
+    "rho_lo": 0.0072503496503496506,
+    "rho_hi": 0.0725034965034965,
+    "msg_bytes": 75,
+    "ack_bytes": 60,
+    "n_domain": 16,
+    "designated": false,
+    "demand_bps_per_robot": 16200.0,
+    "rate_min_bps": 6500000.0,
+    "rate_max_bps": 65000000.0,
+    "mac_efficiency": 0.55,
+    "cs_range_m": 343.0,
+    "domain_rule": "감지 범위 >= 지도 대각선(모두 한 채널)"
+   }
+  },
+  "load_model": {
+   "n_robots": 16,
+   "lidar_radius_cells": 5,
+   "cells_per_step": 1,
+   "step_s": 1.0,
+   "map_w_m": 96.0,
+   "map_h_m": 64.0
+  },
+  "rho_designate": 0.5,
   "core_arms": [
    "relayprio",
    "bcompact",
@@ -1767,19 +3289,27 @@
    "relaydedup",
    "relaysyncb"
   ],
+  "secondary_profiles": [
+   "sub_ghz_lowrate",
+   "cluttered_degraded",
+   "wifi24_office"
+  ],
   "ideal_condition": "legacy_ideal",
-  "required_seeds": [
+  "primary_seeds": [
    0,
    1
   ],
-  "optional_seeds": [
+  "supplementary_seeds": [
    2
   ],
-  "models": {
-   "r1": "R1",
-   "r1ab": "R1+AB"
-  },
-  "n_boot": 5000,
-  "boot_seed": 20261201
+  "thresholds": {
+   "gain_hi": 0.95,
+   "ni_hi": 1.05,
+   "dir_hi": 1.0,
+   "cens_excess_max": 1,
+   "n_boot": 5000,
+   "boot_seed": 20261201,
+   "sens_min_maps": 24
+  }
  }
 }

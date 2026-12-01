@@ -17,6 +17,15 @@
 * 범위(MD4): ``hop1``은 현재 1홉 이웃에게 direct, ``component``는 같은 성분 전체에 ETT 경로(수신자마다 단일 사본).
 * 호출 순서(명세 6.4절): 기한 정리 → diff 생성 → 광고 → 요청 → 응답. 콜백(광고·요청·diff 수신)은 기록만 한다(C1).
 
+팔 선언(C9)
+-----------
+어느 송신이 direct인지는 ``DIRECT_KINDS``[범위] 한 표가 정하고, 송신 지점과 ``arm_traits``가 모두 이 표를 읽는다.
+``hop1``은 주기 광고, 새 간선 광고, 요청, 응답, 밀기가 모두 direct다. ``component``는 새 1홉 간선 광고만 direct(1홉 의미의
+메시지, C4)이고 주기 광고, 요청, 응답, 밀기는 성분 경로다. 공통 선언의 ``direct``는 "이 팔이 direct 메시지를 낸다(일부라도)"는
+불 값이라(``arm.check_arm_runtime``은 False 선언 팔의 direct 송신을 오류로 본다) 두 범위 모두 True로 선언한다. 부분 사용의
+범위는 팔 정체의 ``share_options``에 든 ``scope``로 정해지므로 같은 팔 식별자는 같은 direct 사용을 뜻한다. 실제 사용은
+``sends``(종류마다 [경로, direct] 수)와 요약의 ``direct_sends``, ``routed_sends``에 남는다.
+
 해석 선택(명세에 없는 세부)
 ---------------------------
 * 공급자 후보는 지금 범위 안(1홉 또는 같은 성분)이고 끝점 + 내보내기 능력이 있는 광고 송신자로 한정한다(MD6 (c)의 범위 이탈 규칙과
@@ -178,10 +187,25 @@ class MarblePolicy(BaselinePolicy):
         "push": OptionSpec("bool", False),
         "source": OptionSpec("str", "own", choices=("own", "raw")),
     }
+    #: 송신 종류(주기 광고, 새 1홉 간선 광고, 요청, 응답, S-PUSH 밀기).
+    SEND_KINDS = ("advert", "advert_edge", "request", "response", "push")
+    #: [Gen.3.7] 팔 선언(C9)의 근거: 범위마다 direct로 보내는 송신 종류(모듈 설명 "팔 선언"). 나머지는 성분 경로.
+    DIRECT_KINDS = {"hop1": SEND_KINDS, "component": ("advert_edge",)}
+
+    @classmethod
+    def arm_traits(cls, options: Dict[str, Any]) -> Dict[str, Any]:
+        """표현은 공통 규칙(compact), ``direct``는 그 범위의 ``DIRECT_KINDS``가 비어 있지 않은가(두 범위 모두 True)."""
+        traits = dict(super().arm_traits(options))
+        opt = {k: spec.default for k, spec in cls.OPTION_SCHEMA.items()}
+        opt.update(options or {})
+        traits["direct"] = bool(cls.DIRECT_KINDS[str(opt["scope"])])
+        return traits
 
     def __init__(self, num_agents: int, **options: Any) -> None:
         super().__init__(num_agents, **options)
         n = self.n
+        self._direct_kinds = frozenset(self.DIRECT_KINDS[str(self.opt["scope"])])
+        self.sends: Dict[str, List[int]] = {k: [0, 0] for k in self.SEND_KINDS}            # 종류 -> [경로, direct]
         self.diffs: List[Dict[int, Dict[int, List[List[int]]]]] = [{} for _ in range(n)]   # [i][출처][순번] = 칸
         self.held: List[Dict[int, List[List[int]]]] = [{} for _ in range(n)]               # [i][출처] = 보유 구간
         self.own_seq = [0] * n
@@ -332,11 +356,20 @@ class MarblePolicy(BaselinePolicy):
             return None
         return {"b": self.METHOD_TAG, "t": "bc", "z": encode_advert(entries)}
 
-    def _send_advert(self, env: Any, i: int, j: int, t_s: float, direct: bool) -> bool:
+    def _direct(self, kind: str) -> bool:
+        """이 범위에서 ``kind`` 송신이 direct인가(``DIRECT_KINDS``)."""
+        return kind in self._direct_kinds
+
+    def _sent(self, kind: str, direct: bool) -> None:
+        self.sends[kind][int(bool(direct))] += 1
+
+    def _send_advert(self, env: Any, i: int, j: int, t_s: float, kind: str) -> bool:
         payload = self._advert_payload(i, j)
         if payload is None:
             return False
+        direct = self._direct(kind)
         self._send_control(env, i, j, payload, t_s, direct=direct)
+        self._sent(kind, direct)
         self.counts["adverts"] += 1
         return True
 
@@ -355,7 +388,8 @@ class MarblePolicy(BaselinePolicy):
                 out.setdefault(s, []).extend((a, b, t_rx, j) for (a, b), (t_rx, _p) in book.items())
         return out
 
-    def _requests(self, env: Any, i: int, t_s: float, suppliers: set, direct: bool) -> None:
+    def _requests(self, env: Any, i: int, t_s: float, suppliers: set) -> None:
+        direct = self._direct("request")
         best: Dict[Tuple[int, int], Tuple[float, int]] = {}
         for s, rows in self._valid_entries(i, t_s, suppliers).items():
             held = self.held[i].get(s, [])
@@ -384,6 +418,7 @@ class MarblePolicy(BaselinePolicy):
                 self.dirty[i] = True
             key = self._send_control(env, i, j, {"b": self.METHOD_TAG, "t": "rq", "z": encode_request(entries)}, t_s,
                                      direct=direct)
+            self._sent("request", direct)
             deadline = t_s + self.t_wait(env, len(seqs))
             for sk in seqs:
                 if sk in self.requested_once[i]:
@@ -415,7 +450,6 @@ class MarblePolicy(BaselinePolicy):
         endpoint, export = self.endpoint_export(env)
         endpoint = np.asarray(endpoint, dtype=bool)
         provider = endpoint & np.asarray(export, dtype=bool)
-        hop1 = self.opt["scope"] == "hop1"
         members = [set(int(v) for v in m) for m in self._scope_members(env, comm_state, endpoint)]
         # 1. 기한 정리
         self._cleanup(env, t_s, members, provider)
@@ -426,8 +460,10 @@ class MarblePolicy(BaselinePolicy):
                 if not provider[i]:
                     continue
                 k = self.own_seq[i]
+                direct = self._direct("push")
                 for j in sorted(members[i]):
-                    self._send_map(env, i, j, self.diffs[i][i][k], t_s, pack_meta("marble_diff", i, k), direct=hop1)
+                    self._send_map(env, i, j, self.diffs[i][i][k], t_s, pack_meta("marble_diff", i, k), direct=direct)
+                    self._sent("push", direct)
                     self.counts["push_sends"] += 1
         # 3. 광고(주기 + 새 1홉 간선)
         slot = int(math.floor((t_s + _EPS) / float(self.opt["advert_s"])))
@@ -443,8 +479,9 @@ class MarblePolicy(BaselinePolicy):
                 targets = sorted(members[i])
             else:
                 targets = sorted(fresh)
+            kind = "advert" if periodic else "advert_edge"
             for j in targets:
-                if self._send_advert(env, i, j, t_s, direct=hop1 or (not periodic)) and not periodic:
+                if self._send_advert(env, i, j, t_s, kind) and not periodic:
                     self.counts["advert_edge"] += 1
         # 4. 요청
         for i in range(self.n):
@@ -456,9 +493,10 @@ class MarblePolicy(BaselinePolicy):
                 self.scope_sig[i] = sig
                 self.dirty[i] = True
             if self.dirty[i]:
-                self._requests(env, i, t_s, suppliers, direct=hop1)
+                self._requests(env, i, t_s, suppliers)
         # 5. 응답
         pending, self.responses = self.responses, {}
+        direct = self._direct("response")
         for (j, r, s, k) in pending:
             cells = self.diffs[j].get(s, {}).get(k)
             if cells is None:
@@ -467,7 +505,8 @@ class MarblePolicy(BaselinePolicy):
             if not provider[j] or r not in members[j]:
                 self.counts["responses_unreachable"] += 1
                 continue
-            self._send_map(env, j, r, cells, t_s, pack_meta("marble_diff", s, k), direct=hop1)
+            self._send_map(env, j, r, cells, t_s, pack_meta("marble_diff", s, k), direct=direct)
+            self._sent("response", direct)
             self.counts["diffs_served"] += 1
 
     # ------------------------------------------------------------------ 기록
@@ -475,6 +514,8 @@ class MarblePolicy(BaselinePolicy):
         out = {k: int(v) for k, v in self.counts.items()}
         out["peak_store_diffs"] = int(self.peak_store_diffs)
         out["peak_store_cells"] = int(self.peak_store_cells)
+        out["direct_sends"] = int(sum(v[1] for v in self.sends.values()))
+        out["routed_sends"] = int(sum(v[0] for v in self.sends.values()))
         done = sum(1 for i, seqs in self.request_log
                    if all(k in self.diffs[i].get(s, {}) for s, k in seqs))
         out["exchange_completion"] = (int(done), int(len(self.request_log)))

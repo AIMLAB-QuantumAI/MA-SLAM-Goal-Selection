@@ -354,13 +354,61 @@ def test_marble_push_sensitivity_only(push):
         assert _requested(f, 1, 0) == []       # nothing left to ask for
 
 
-def test_marble_real_env_runs():
-    """작은 실제 환경 몇 결정: 콜백 계약(C1), 장부, 요약 키."""
+def _arm_identity(share_options, protocol, profile="rate1e4", profile_hash=None):
+    from sim2d_gen3.share_baselines.arm import arm_identity
+    from sim2d_gen3.transport import protocol_record
+    return arm_identity(share=POLICY, share_options=share_options, protocol_record=protocol_record(protocol),
+                        profile=profile, profile_hash=profile_hash)["identity"]
+
+
+@pytest.mark.parametrize("scope", ["hop1", "component"])
+def test_marble_arm_direct_matches_declaration(scope):
+    """C9 팔 선언: 범위마다 direct로 보낸 송신 종류가 ``DIRECT_KINDS``와 같고(hop1 전부, component는 새 1홉 간선 광고만),
+    전송의 direct 키가 정책의 direct 송신과 같으며, 선언(direct=True)으로 에피소드 뒤 대조를 통과한다. 부분 사용도 사용이라
+    direct=False로 선언하면 대조가 잡아낸다."""
+    from sim2d_gen3.share_baselines.arm import arm_traits, check_arm_runtime
+    f = _fake(3, scope=scope, advert_s=2.0, diff_s=2.0)
+    f.links([(0, 1), (1, 2)])
+    f.sense(0, _block(1, 1, 6))
+    f.open()
+    for _ in range(6):
+        f.tick()
+    f.links([(0, 1), (1, 2), (0, 2)])           # t = 6 -> 7: a new 1-hop edge 0-2 off the advert period
+    for _ in range(6):
+        f.tick()
+    p = f.policy
+    direct = {k for k, (_r, d) in p.sends.items() if d}
+    routed = {k for k, (r, _d) in p.sends.items() if r}
+    if scope == "hop1":
+        assert direct == {"advert", "advert_edge", "request", "response"} and routed == set()
+    else:
+        assert direct == {"advert_edge"} and routed == {"advert", "request", "response"}
+    assert direct <= set(mb.MarblePolicy.DIRECT_KINDS[scope])
+    t = f.transport
+    sent_direct = {t._key(m) for m, kw in f.sent if kw.get("direct")}
+    assert {k for k in t._direct if k[2] != int(_comm.MessageKind.ACK)} == sent_direct
+    assert len(sent_direct) == sum(d for _r, d in p.sends.values()) == p.method_summary()["direct_sends"]
+    assert 1 in p.diffs[2].get(0, {})            # the diff reached robot 2
+    traits = arm_traits(POLICY, {"scope": scope}, "compact")
+    assert traits == {"representation": "compact", "direct": True} == mb.MarblePolicy.arm_traits({"scope": scope})
+    ident = _arm_identity({"scope": scope}, f.protocol)
+    assert ident["direct"] is True and ident["share_options"] == {"scope": scope}
+    check_arm_runtime(f, ident)                 # the declaration describes the run
+    with pytest.raises(RuntimeError, match="direct=False"):
+        check_arm_runtime(f, {**ident, "direct": False})
+
+
+@pytest.mark.parametrize("scope", ["hop1", "component"])
+def test_marble_real_env_runs(scope):
+    """작은 실제 환경 몇 결정: 콜백 계약(C1), 장부, 요약 키, 에피소드 뒤 팔 대조(C9)."""
     from sim2d_gen3.baselines import FrontierBaseline
     from sim2d_gen3.env import Gen3Env
+    from sim2d_gen3.link_profiles import profile_hash
+    from sim2d_gen3.share_baselines.arm import check_arm_runtime
     from sim2d_gen3.transport import ProtocolConfig
+    options = {"advert_s": 5.0, "diff_s": 5.0, "scope": scope}
     env = Gen3Env(num_agents=4, link_profile="wifi24_office", share_policy=POLICY,
-                  share_options={"advert_s": 5.0, "diff_s": 5.0}, obs_mode="local", local_window=15,
+                  share_options=options, obs_mode="local", local_window=15,
                   neighbor_obs="knn", knn_k=2, aux_obs=True, protocol=ProtocolConfig("e2e_message_arq", encoding="compact"))
     env.reset(seed=3)
     pol = FrontierBaseline("r0_nearest")
@@ -371,9 +419,22 @@ def test_marble_real_env_runs():
     share = s["share"]
     assert share["accept"]["rejected"] == 0
     for key in ("control_messages", "control_bytes", "diffs_created", "adverts", "requests", "rerequests",
-                "stale_requests", "diffs_served", "peak_store_diffs", "peak_store_cells", "exchange_completion"):
+                "stale_requests", "diffs_served", "peak_store_diffs", "peak_store_cells", "exchange_completion",
+                "direct_sends", "routed_sends"):
         assert key in share, key
     assert share["diffs_created"] >= 4 and share["adverts"] > 0
+    p = env._gen3_share
+    used = {k for k, (_r, d) in p.sends.items() if d}
+    assert used <= set(mb.MarblePolicy.DIRECT_KINDS[scope])
+    if scope == "hop1":
+        assert share["routed_sends"] == 0 and share["direct_sends"] > 0
+    else:
+        assert share["routed_sends"] > 0
+    t = env._ensure_transport()
+    assert len({k for k in t._direct if k[2] != int(_comm.MessageKind.ACK)}) == share["direct_sends"]
+    ident = _arm_identity(options, env.protocol, "wifi24_office", profile_hash(env.link_profile))
+    check_arm_runtime(env, ident)
+    env.close()
 
 
 def test_marble_control_sizes_match_table():

@@ -14,7 +14,8 @@
 | `exp_real_replay_quic.py`, `_tcp`, `_mqtt`, `_dds` | 실제 스택 재생 | 가상환경(aioquic, paho-mqtt, amqtt, cyclonedds, numpy) |
 | `exp_real_report.py` | 결과 JSON을 모아 조건별 비교표를 만든다 | 어느 쪽이든 |
 
-실제 스택 쪽 가상환경은 저장소 밖에 둔다(`C:\AIMLAB\.tmp-overnight\handoff\real\venv`). 저장소와 메인 환경에는 의존성을 더하지 않는다.
+실제 스택 쪽 가상환경은 저장소와 메인 환경 밖에 따로 만든다(예: Ubuntu의 `~/venvs/realproto`). 저장소와 메인 환경에는 의존성을 더하지 않는다.
+시험(`tests/gen3/test_real_protocol.py`)은 환경변수 `MA_SLAM_REAL_VENV_PYTHON`에 그 가상환경의 python 경로가 있을 때만 실제 스택 스모크를 돌린다.
 모든 모사기는 `127.0.0.1`(DDS는 같은 호스트의 `127.0.0.x`와 호스트 주소)에서만 동작하고 외부로 패킷을 보내지 않는다.
 
 ## 링크 모사기

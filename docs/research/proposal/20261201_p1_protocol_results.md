@@ -71,5 +71,5 @@ Relay+prio의 시드 1은 R1의 한 에피소드(`synthetic_logistics__n016_b220
 ## 산출물 위치
 
 - 원고: `publications/TMC_INIT_MA_SLAM_Goal_Selection__Heonseong_Lee_/`(TMC_INIT_main.tex/pdf, 보충 자료, ref.bib, 결과 장부와 생성 도구, VERSION.md; 이전 v0.2는 Backup/20261201_v02_before_protocol_draft).
-- 평가 결과(원시 행, 계획, 분석): `projects/MA-SLAM-Goal-Selection/outputs/gen3/p1_protocol_20261201/`(복사본, 원본은 `.tmp-overnight/eval_out`).
-- 작업자 산출물(문헌 카드 82편과 검증 로그, 지시서, 감사 보고, 실제 스택 보고): 같은 폴더의 `handoff/`.
+- 평가 결과(원시 행, 계획, 분석): `projects/MA-SLAM-Goal-Selection/outputs/gen3/p1_protocol_20261201/`(정본, 같은 폴더의 `eval_out/`).
+- 작업자 산출물(문헌 카드 82편과 검증 로그, 지시서, 감사 보고, 실제 스택 보고): 같은 폴더의 `handoff/`, 작업자 완료 기록은 `receipts/`. 규약 상수 대조표(`sim2d_gen3/transport.py`의 `ProtocolConfig` 설명이 가리키는 `protocol_constants.md`)는 `handoff/lit/protocol_constants.md`.

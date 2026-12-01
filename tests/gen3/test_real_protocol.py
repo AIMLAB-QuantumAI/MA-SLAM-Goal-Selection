@@ -102,8 +102,8 @@ def test_sim_compare_loss30_arq_recovers_what_unreliable_loses():
 
 
 def _venv_python():
-    p = os.environ.get("MA_SLAM_REAL_VENV_PYTHON", r"C:\AIMLAB\.tmp-overnight\handoff\real\venv\Scripts\python.exe")
-    return p if Path(p).exists() else None
+    p = os.environ.get("MA_SLAM_REAL_VENV_PYTHON")
+    return p if p and Path(p).exists() else None
 
 
 @pytest.mark.skipif(_venv_python() is None, reason="real-stack virtualenv (aioquic, paho, amqtt, cyclonedds) not present")

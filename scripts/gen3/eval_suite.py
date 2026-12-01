@@ -506,6 +506,7 @@ def build_plan(args) -> Dict[str, Any]:
     for name in protocols:
         for prof in profiles:
             make_protocol(args, name, prof)
+    share, share_options = validate_share(args, protocols)       # [Gen.3.7] C2: 옵션과 가드는 실행 전(--dry-run 포함)
     if not 1 <= args.agents <= 64:
         raise ValueError("agents must be in 1..64")
     if args.horizon < 1:
@@ -521,7 +522,8 @@ def build_plan(args) -> Dict[str, Any]:
             "num_conditions": len(conditions), "episodes": episodes, "horizon": args.horizon,
             "max_decisions": episodes * args.horizon, "max_policy_calls": episodes * args.horizon,
             "max_robot_decisions": episodes * args.horizon * args.agents, "agents": args.agents,
-            "out": str(Path(args.out).resolve()) if args.out else None, "_suite": suite}
+            "out": str(Path(args.out).resolve()) if args.out else None, "_suite": suite,
+            "_share": (share, share_options)}
 
 
 def _gen3_spec(policy: str) -> Dict[str, Any]:
@@ -585,9 +587,8 @@ def run(args) -> List[Dict[str, Any]]:
     harness_sha = sha256_file(Path(__file__))
     rows: List[Dict[str, Any]] = []
     allow_mm = bool(getattr(args, "allow_manifest_mismatch", False))
-    share_policy = getattr(args, "share", "all_pairs")
-    share_options = {k: float(v) if k != "cap" else int(v) for k, v in
-                     (kv.split("=") for kv in str(getattr(args, "share_opts", "") or "").split(",") if kv)}
+    share_policy, share_options = plan["_share"]                   # [Gen.3.7] build_plan에서 검증한 값
+    checkpoints = parse_checkpoints(getattr(args, "checkpoints", None))
     setups = {p: policy_setup(p, allow_manifest_mismatch=allow_mm) for p in {c[0] for c in plan["conditions"]}}
     manifests: Dict[Tuple[str, str], Optional[str]] = {}
     eval_maps = {i: suite.records[i] for i in suite.ids}      # [F4] 이 실행이 쓰는 지도(평가 조건 해시의 지도 집합)
@@ -605,6 +606,8 @@ def run(args) -> List[Dict[str, Any]]:
         for map_id in suite.ids:
             loaded = suite.load(map_id)
             kw = env_kwargs(args, setup, loaded.metadata)
+            if checkpoints:                                   # [Gen.3.7] C11 시점 기록(지정할 때만)
+                kw = dict(kw, checkpoint_decisions=checkpoints)
             env = Gen3Env(map_source=loaded, coordination=coord, link_profile=profile_name, protocol=protocol,
                           link_seed_salt=map_salt(map_id), share_policy=share_policy,
                           share_options=share_options, **kw)
@@ -631,6 +634,7 @@ def run(args) -> List[Dict[str, Any]]:
                         row["share_policy"] = share_policy
                         if share_options:
                             row["share_options"] = dict(share_options)
+                        row["arm_id"] = arm_id_of(env, share_policy, share_options, profile_name)   # [Gen.3.7] C9
                     if getattr(args, "protocol_params", None):       # [Gen.3.6] 기본이면 행에 키를 넣지 않는다
                         row["protocol_params"] = dict(json.loads(args.protocol_params))
                     row.update(row_meta(setup, result))     # [I1] arm 메타데이터
@@ -690,6 +694,63 @@ def eval_condition_of(*, split: str, maps: Dict[str, Any], profile: str, protoco
         return None
 
 
+def parse_share_opts(share: str, text: str) -> Dict[str, Any]:
+    """[Gen.3.7] ``--share-opts k=v,k=v``. 기존 정책은 이전과 같은 형 변환(``cap``만 정수, 나머지 실수), 기준선 정책은 정책의
+    옵션 스키마로 형을 바꾸고 검사한다. 같은 키가 두 번 나오면 오류."""
+    from sim2d_gen3.share import BASELINE_SHARE_POLICIES, validate_options
+    pairs = []
+    for kv in str(text or "").split(","):
+        if not kv:
+            continue
+        if "=" not in kv:
+            raise ValueError(f"--share-opts entries must be k=v: {kv!r}")
+        k, v = kv.split("=", 1)
+        pairs.append((k.strip(), v.strip()))
+    keys = [k for k, _ in pairs]
+    if len(set(keys)) != len(keys):
+        raise ValueError(f"--share-opts repeats a key: {keys}")
+    if share in BASELINE_SHARE_POLICIES:
+        return validate_options(share, dict(pairs))
+    return {k: float(v) if k != "cap" else int(v) for k, v in pairs}
+
+
+def validate_share(args, protocols) -> Tuple[str, Dict[str, Any]]:
+    """[Gen.3.7] 공유 정책, 옵션, 규약·인코딩 가드를 실행 전에 검사한다(C2). 정책을 한 번 만들어 보아 등록만 된 정책
+    (구현 전 기준선)이나 잘못된 옵션은 여기서 실패한다."""
+    from sim2d_gen3.experiment.levels import check_share_protocol
+    from sim2d_gen3.share import check_share, make_policy, validate_options
+    share = check_share(getattr(args, "share", "all_pairs"))
+    options = parse_share_opts(share, getattr(args, "share_opts", ""))
+    for name in protocols:
+        check_share_protocol(share, name, args.encoding)
+    if share != "all_pairs":
+        validate_options(share, options)
+        make_policy(share, int(args.agents), **options)
+    elif options:
+        raise ValueError("the default share policy all_pairs takes no options")
+    return share, options
+
+
+def parse_checkpoints(text) -> Tuple[int, ...]:
+    """[Gen.3.7] ``--checkpoints 25`` 같은 결정 번호 목록(비우면 기록 끔)."""
+    if not text:
+        return ()
+    values = tuple(sorted({int(v) for v in str(text).split(",") if v.strip()}))
+    if any(v < 1 for v in values):
+        raise ValueError("--checkpoints takes positive decision numbers")
+    return values
+
+
+def arm_id_of(env, share: str, share_options: Dict[str, Any], profile: str) -> str:
+    """[Gen.3.7] 행의 팔 식별자(명세 C9, ``sim2d_gen3.share_baselines.arm``)."""
+    from sim2d_gen3.link_profiles import profile_hash
+    from sim2d_gen3.share_baselines.arm import arm_identity
+    from sim2d_gen3.transport import protocol_record
+    return arm_identity(share=share, share_options=share_options, protocol_record=protocol_record(env.protocol),
+                        profile=profile, profile_hash=profile_hash(env.link_profile),
+                        info=str(env.information_structure))["arm_id"]
+
+
 def make_parser() -> argparse.ArgumentParser:
     from sim2d_gen3.share import SHARE_POLICIES
     ap = argparse.ArgumentParser(description="gen3 evaluation harness (plan section 5)")
@@ -705,7 +766,11 @@ def make_parser() -> argparse.ArgumentParser:
                     help="map-delta sharing policy (sim2d_gen3.share); the default leaves rows and hashes unchanged")
     ap.add_argument("--protocol-params", default=None,
                     help="JSON object of ProtocolConfig constants (levels.PROTOCOL_PARAM_KEYS); the default leaves rows unchanged")
-    ap.add_argument("--share-opts", default="", help="policy options as k=v,k=v (cap, near_cells, hold_s); empty = defaults")
+    ap.add_argument("--share-opts", default="", help="policy options as k=v,k=v (cap, near_cells, hold_s, or the baseline "
+                                                     "policy schema); empty = defaults")
+    ap.add_argument("--checkpoints", default=None,
+                    help="[Gen.3.7] comma list of decision numbers to record knowledge and bytes at (e.g. 25); "
+                         "the default records nothing and leaves rows unchanged")
     ap.add_argument("--seeds", required=True, help="comma list and/or a-b ranges of episode seeds")
     ap.add_argument("--max-maps", type=int, default=None)
     ap.add_argument("--agents", type=int, default=16, help="robots per episode")

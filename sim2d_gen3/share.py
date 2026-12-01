@@ -41,8 +41,10 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
+#: [Gen.3.7] 기존 다중 로봇 지도 공유 방법 기준선(``sim2d_gen3.share_baselines``). 이름만 여기 두고 구현은 지연 임포트한다.
+BASELINE_SHARE_POLICIES = ("delta_crdt", "no_map", "marble_diff", "mocha_pull", "shi_ogm_sync")
 SHARE_POLICIES = ("all_pairs", "neighbor_relay", "neighbor_relay_cap", "neighbor_relay_dedup", "neighbor_relay_prio",
-                  "neighbor_relay_sync", "neighbor_relay_syncb")
+                  "neighbor_relay_sync", "neighbor_relay_syncb") + BASELINE_SHARE_POLICIES
 DEFAULT_SHARE = "all_pairs"
 
 #: 종단 확인 응답이 있어 ``message_state``가 전달 여부를 알려 주는 규약.
@@ -95,6 +97,10 @@ class ShareStats:
 
 class SharePolicy:
     name = ""
+    #: [Gen.3.7] 계약 C1: True면 콜백(``on_delivered``, ``on_other``)에서 메시지를 보내면 환경이 오류를 낸다(기준선 정책).
+    strict_callbacks = False
+    #: [Gen.3.7] True면 환경이 에피소드 요약의 ``share.accept``에 수용 장부를 적는다(기준선 정책).
+    report_accept = False
 
     def __init__(self, num_agents: int, **options: Any) -> None:
         if options:
@@ -105,6 +111,11 @@ class SharePolicy:
 
     def enqueue(self, env: Any, comm_state: Any, t_s: float) -> None:       # pragma: no cover - interface
         raise NotImplementedError
+
+    def accept_map(self, env: Any, message: Any) -> bool:
+        """[Gen.3.7] 계약 C3: 도착한 지도 메시지를 믿음에 병합하기 **전에** 부른다. False면 병합하지 않고 ``on_delivered``도
+        부르지 않는다(수용 장부에 거부로 남는다). 기본은 True(기존 동작)."""
+        return True
 
     def on_other(self, env: Any, message: Any) -> None:
         """지도 변화분이 아닌 메시지가 도착했을 때(요약 교환 정책만 쓴다). 기본은 무시."""
@@ -252,11 +263,29 @@ class RelayVariantPolicy(NeighborRelayPolicy):
     """
 
     def __init__(self, num_agents: int, cap: Optional[int] = DEFAULT_CAP, dedup: bool = False, prio: bool = False,
-                 near_cells: float = DEFAULT_NEAR_CELLS, hold_s: Optional[float] = None) -> None:
+                 near_cells: float = DEFAULT_NEAR_CELLS, hold_s: Optional[float] = None,
+                 i0_positions: bool = True, position_receive_prob: float = 1.0, sort_cells: bool = False) -> None:
         super().__init__(num_agents)
         self.cap, self.dedup, self.prio = (None if cap is None else int(cap)), bool(dedup), bool(prio)
         self.near_cells, self.hold_s = float(near_cells), hold_s
         self.options = {"cap": self.cap, "near_cells": self.near_cells, "hold_s": hold_s}
+        # [Gen.3.7] 민감도 스위치(명세 13.1절). 기본값이면 기존 동작과 같고 options 기록에도 나타나지 않는다.
+        #   i0_positions=False: S-I0, 삼각 억제와 이웃 근처 우선을 끈다(근처 우선 대신 최근 칸 먼저).
+        #   position_receive_prob<1: S-I0b, 다른 로봇 위치를 로봇별 복사본으로 읽고 마이크로스텝마다 이 확률로만 갱신한다.
+        #   sort_cells=True: S-ORD, 선택된 메시지 칸을 (y, x) 정렬해 싣는다(선택은 그대로).
+        self.i0_positions = bool(i0_positions)
+        self.position_receive_prob = float(position_receive_prob)
+        if not 0.0 < self.position_receive_prob <= 1.0:
+            raise ValueError("position_receive_prob must be in (0, 1]")
+        self.sort_cells = bool(sort_cells)
+        if not self.i0_positions:
+            self.options["i0_positions"] = False
+        if self.position_receive_prob < 1.0:
+            self.options["position_receive_prob"] = self.position_receive_prob
+        if self.sort_cells:
+            self.options["sort_cells"] = True
+        self._pos_view: Optional[np.ndarray] = None     # [Gen.3.7] S-I0b: [i, k, 2] 로봇 i가 아는 로봇 k의 위치(NaN = 미상)
+        self._pos_rngs: Optional[List[np.random.Generator]] = None
         self.seen: Dict[Tuple[int, int], int] = {}                 # (i, j) -> log entries already queued for j
         self.pending: Dict[Tuple[int, int], List[int]] = {}        # (i, j) -> log positions not yet acknowledged
         self.has: Dict[Tuple[int, int], set] = {}                  # (i, j) -> cells j is known to have
@@ -312,10 +341,33 @@ class RelayVariantPolicy(NeighborRelayPolicy):
             self.pending.setdefault(pair, []).extend(p for p in range(start, len(know)) if know[p][3] != j)
             self.seen[pair] = len(know)
 
+    def _update_position_view(self, env: Any, comm_state: Any) -> None:
+        """[Gen.3.7] S-I0b: 같은 성분의 다른 로봇 위치를 마이크로스텝마다 확률 ``position_receive_prob``로만 복사한다. 첫 표본 전은
+        NaN(위치 미상)이며 정답 위치를 대신 읽지 않는다. 난수는 로봇별 독립 생성기(전송 난수와 분리)."""
+        n = self.n
+        if self._pos_view is None:
+            self._pos_view = np.full((n, n, 2), np.nan)
+            seed = int(getattr(env, "_gen3_transport_seed", 0))
+            self._pos_rngs = [np.random.default_rng([seed, 0x10, i]) for i in range(n)]
+        pos = np.asarray(env.agent_positions, dtype=np.float64)
+        if comm_state is not None:
+            comp = np.asarray(comm_state.component_id)
+        else:
+            from sim2d_gen3.share_baselines.common import components_of
+            comp = components_of(np.asarray(env.wire_state.adjacency, dtype=bool))
+        for i in range(n):
+            draws = self._pos_rngs[i].random(n)
+            for k in range(n):
+                if k == i:
+                    self._pos_view[i, k] = pos[i]
+                elif comp[i] >= 0 and comp[k] == comp[i] and draws[k] < self.position_receive_prob:
+                    self._pos_view[i, k] = pos[k]
+
     @staticmethod
-    def _near_estimate(env: Any, i: int, nbrs: np.ndarray):
-        """Estimated neighbour relation among i's neighbours (I0 information only, see the class docstring)."""
-        pos = np.asarray(env.agent_positions, dtype=np.float64)[nbrs]
+    def _near_estimate(env: Any, i: int, nbrs: np.ndarray, positions: Optional[np.ndarray] = None):
+        """Estimated neighbour relation among i's neighbours (I0 information only, see the class docstring).
+        [Gen.3.7] ``positions``(S-I0b의 로봇 i 복사본)를 주면 그 위치를 쓴다(NaN 위치의 쌍은 이웃이 아닌 것으로 본다)."""
+        pos = (np.asarray(env.agent_positions, dtype=np.float64) if positions is None else positions)[nbrs]
         cell = float(env.link_profile.cell_size_m)
         reach = float(np.max(env.wire_state.dist_m[i, nbrs]))      # i's own measured link distances
         d = np.hypot(pos[:, None, 0] - pos[None, :, 0], pos[:, None, 1] - pos[None, :, 1]) * cell
@@ -333,13 +385,17 @@ class RelayVariantPolicy(NeighborRelayPolicy):
         self._absorb_own(env)
         self._settle(transport)
         pos = np.asarray(env.agent_positions)
+        lossy = self.position_receive_prob < 1.0                   # [Gen.3.7] S-I0b(기본 꺼짐)
+        if lossy:
+            self._update_position_view(env, comm_state)
         for i in range(self.n):
             if not (endpoint[i] and export[i]):
                 continue
             nbrs = np.flatnonzero(wire.adjacency[i] & endpoint)
             if nbrs.size == 0:
                 continue
-            index, near = self._near_estimate(env, i, nbrs) if self.dedup else (None, None)
+            index, near = (self._near_estimate(env, i, nbrs, self._pos_view[i] if lossy else None)
+                           if (self.dedup and self.i0_positions) else (None, None))
             know, stamp = self.know[i], self.stamp[i]
             for j in nbrs:
                 j = int(j)
@@ -357,7 +413,7 @@ class RelayVariantPolicy(NeighborRelayPolicy):
                     if has is not None and ((x << 16) | y) in has:
                         drop.append(p)                           # j already has it
                         continue
-                    if (self.dedup and src != i and src in index and near[index[src], index[j]]
+                    if (index is not None and src != i and src in index and near[index[src], index[j]]
                             and t_s - stamp[p] < hold):
                         continue                                  # triangle: src is expected to tell j itself
                     cand.append(p)
@@ -369,11 +425,17 @@ class RelayVariantPolicy(NeighborRelayPolicy):
                     continue
                 if self.cap is not None and len(cand) > self.cap:
                     if self.prio:
-                        px, py = float(pos[j][0]), float(pos[j][1])
-                        r2 = self.near_cells ** 2
-                        cand.sort(key=lambda p: ((know[p][0] - px) ** 2 + (know[p][1] - py) ** 2 > r2, -p))
+                        pj = self._pos_view[i, j] if lossy else pos[j]
+                        px, py = float(pj[0]), float(pj[1])
+                        if not self.i0_positions or (lossy and not (np.isfinite(px) and np.isfinite(py))):
+                            cand.sort(key=lambda p: -p)          # [Gen.3.7] S-I0, 위치 미상: 최근 칸 먼저
+                        else:
+                            r2 = self.near_cells ** 2
+                            cand.sort(key=lambda p: ((know[p][0] - px) ** 2 + (know[p][1] - py) ** 2 > r2, -p))
                     cand = cand[: self.cap]
                 payload = [[know[p][0], know[p][1], know[p][2]] for p in cand]
+                if self.sort_cells:                                  # [Gen.3.7] S-ORD: 선택 뒤 칸 순서만 바꾼다
+                    payload.sort(key=lambda c: (c[1], c[0]))
                 env._msg_seq += 1
                 message = _comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, env._msg_seq, float(t_s), payload)
                 transport.enqueue(message)
@@ -563,6 +625,65 @@ _POLICIES = {"all_pairs": AllPairsPolicy, "neighbor_relay": NeighborRelayPolicy,
 
 
 def make_policy(name: str, num_agents: int, **options: Any) -> SharePolicy:
-    policy = _POLICIES[check_share(name)](num_agents, **options)
+    if check_share(name) in BASELINE_SHARE_POLICIES:     # [Gen.3.7] 기준선은 지연 임포트(순환 의존 방지)
+        from .share_baselines import make_baseline
+        return make_baseline(name, num_agents, **options)
+    policy = _POLICIES[name](num_agents, **options)
     policy.name = name
     return policy
+
+
+#: [Gen.3.7] 기존 정책의 옵션 형(명세 C2). 값은 (형, 허용 None 여부). 평가 하니스는 기존 정책에 대해 이전과 같은 형 변환
+#: (``cap``만 정수, 나머지는 실수)을 쓰므로 이 표는 검증에만 쓴다.
+_LEGACY_OPTION_TYPES: Dict[str, Dict[str, tuple]] = {
+    "neighbor_relay_cap": {"cap": (int, True), "near_cells": (float, False), "hold_s": (float, True)},
+    "neighbor_relay_dedup": {"cap": (int, True), "near_cells": (float, False), "hold_s": (float, True)},
+    "neighbor_relay_prio": {"cap": (int, True), "near_cells": (float, False), "hold_s": (float, True)},
+    "neighbor_relay_sync": {"cap": (int, True), "near_cells": (float, False), "hold_s": (float, True),
+                            "sync_period": (float, False)},
+    "neighbor_relay_syncb": {"cap": (int, True), "near_cells": (float, False), "hold_s": (float, True),
+                             "sync_period": (float, False), "block": (int, False)},
+}
+for _n in _LEGACY_OPTION_TYPES:
+    _LEGACY_OPTION_TYPES[_n].update({"i0_positions": (bool, False), "position_receive_prob": (float, False),
+                                     "sort_cells": (bool, False)})
+
+
+def option_schema(name: str) -> Dict[str, Any]:
+    """[Gen.3.7] 정책 ``name``의 옵션 스키마. 기준선은 정책 클래스의 ``OPTION_SCHEMA``(이름 -> ``OptionSpec``), 기존 정책은
+    ``_LEGACY_OPTION_TYPES``. 옵션이 없는 정책은 빈 사전."""
+    check_share(name)
+    if name in BASELINE_SHARE_POLICIES:
+        from .share_baselines import policy_class
+        return dict(policy_class(name).OPTION_SCHEMA)
+    return dict(_LEGACY_OPTION_TYPES.get(name, {}))
+
+
+def validate_options(name: str, options: Dict[str, Any]) -> Dict[str, Any]:
+    """[Gen.3.7] 옵션을 스키마로 검사하고 정규화한 사전을 돌려준다(키 정렬). 모르는 키, 형이나 범위가 틀린 값은 ``ValueError``."""
+    schema = option_schema(name)
+    if name in BASELINE_SHARE_POLICIES:
+        from .share_baselines import normalize_options
+        return normalize_options(name, schema, options)
+    unknown = sorted(set(options) - set(schema))
+    if unknown:
+        raise ValueError(f"policy {name!r} does not take options {unknown}; known: {sorted(schema)}")
+    out = {}
+    for k in sorted(options):
+        typ, nullable = schema[k]
+        v = options[k]
+        if v is None and nullable:
+            out[k] = None
+        elif typ is bool:
+            if not isinstance(v, (bool, np.bool_)):
+                raise ValueError(f"option {k!r} of {name!r} must be a bool")
+            out[k] = bool(v)
+        elif typ is int:
+            if isinstance(v, bool) or not float(v).is_integer():
+                raise ValueError(f"option {k!r} of {name!r} must be an integer")
+            out[k] = int(v)
+        else:
+            if isinstance(v, bool):
+                raise ValueError(f"option {k!r} of {name!r} must be a number")
+            out[k] = float(v)
+    return out

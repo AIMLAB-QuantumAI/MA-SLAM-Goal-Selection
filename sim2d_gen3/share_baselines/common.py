@@ -1,0 +1,227 @@
+"""[Gen.3.7] 기준선 공유 정책의 공통 기반(명세 5절 C1~C11, 20절 스키마).
+
+``BaselinePolicy`` 계약
+----------------------
+* C1 호출 순서: 정책은 에피소드마다 새로 만들어진다. 환경은 t = 0에 ``enqueue``를 한 번 부르고, 매 마이크로스텝 끝에 전송 진행 →
+  도착 반영(``accept_map`` → 믿음 병합 → ``on_delivered``, 또는 ``on_other``) → 링크·능력 갱신 → ``enqueue`` 순서로 부른다.
+  **콜백은 메시지를 보내지 않는다**(``strict_callbacks = True``라 환경이 오류를 낸다). 응답, 확인, 요청은 의도만 기록하고
+  같은 마이크로스텝의 ``enqueue``가 새 링크 상태로 보낸다. 생성 시각은 ``enqueue``의 ``t_s``.
+* C3 병합 전 수용: ``accept_map(env, message)``가 False면 환경이 믿음에 넣지 않고 수용 장부에 거부로 센다.
+* C4 능력과 경로: 지도 제공은 끝점 + 내보내기, 제어는 끝점 능력(``endpoint_export``). 1홉 의미의 메시지는 ``direct=True``.
+* C5 메타데이터: 업무 식별자는 ``pack_meta``로 만든 바이트를 ``_send_map(..., meta=...)``에 넘겨 ``COM3`` 꼬리로 싣고, 받는 쪽은
+  ``env.transport.delivered_meta(key)``(이번 도착 반영 동안만 유효)를 ``unpack_meta``로 푼다. 다른 로봇의 정책 내부 사전을
+  읽어 식별자를 얻으면 안 된다(자기 송신 장부는 읽어도 된다).
+* C6 장부: 지도 메시지는 ``stats.sent``, 제어 메시지는 ``_send_control``이 ``pair_bytes``와 ``control_*``에 센다.
+* 난수: ``robot_rng(env, const, i)``(로봇별, 전송 난수와 분리).
+"""
+from __future__ import annotations
+
+import struct
+from dataclasses import dataclass
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+
+import numpy as np
+
+from ..share import SharePolicy
+
+#: 메타 태그(명세 20.1절). 형식 문자열은 태그 뒤 필드(큰 엔디언).
+META_TAGS: Dict[str, Tuple[int, str]] = {
+    "marble_diff": (1, "!BH"),          # 원출처 u8, 원순번 u16
+    "mocha_payload": (2, "!HBBHH"),      # 거래 u16, RID u8, TID u8, 초 u16, 밀리초 u16
+    "dcrdt_delta": (3, "!I"),            # n u32
+    "dcrdt_full": (4, "!I"),             # n u32
+    "shi_package": (5, "!BH"),           # 출처 u8, 번호 u16
+    "shi_snapshot": (6, None),           # 가변: 출처 수 u8, 출처마다 [출처 u8, n u8, n x (시작 u16, 끝 u16)]
+}
+_TAG_NAMES = {tag: name for name, (tag, _fmt) in META_TAGS.items()}
+
+
+def pack_meta(kind: str, *values: int) -> bytes:
+    tag, fmt = META_TAGS[kind]
+    if fmt is None:
+        raise ValueError(f"meta {kind!r} has a variable layout; build it with its own packer")
+    return bytes([tag]) + struct.pack(fmt, *values)
+
+
+def unpack_meta(meta: Optional[bytes]):
+    """(이름, 값 튜플). 형식 오류나 모르는 태그면 (None, ())."""
+    if not meta:
+        return None, ()
+    name = _TAG_NAMES.get(meta[0])
+    if name is None:
+        return None, ()
+    fmt = META_TAGS[name][1]
+    if fmt is None:
+        return name, (bytes(meta[1:]),)
+    try:
+        return name, struct.unpack(fmt, bytes(meta[1:]))
+    except struct.error:
+        return None, ()
+
+
+@dataclass(frozen=True)
+class OptionSpec:
+    """옵션 하나의 형과 범위(명세 C2). ``kind``: 'int', 'float', 'str', 'bool'."""
+    kind: str
+    default: Any
+    choices: Optional[Tuple[Any, ...]] = None
+    lo: Optional[float] = None
+    hi: Optional[float] = None
+    lo_open: bool = False
+
+    def convert(self, policy: str, key: str, value: Any) -> Any:
+        try:
+            if self.kind == "bool":
+                if isinstance(value, str):
+                    if value.lower() not in ("true", "false", "1", "0"):
+                        raise ValueError
+                    out: Any = value.lower() in ("true", "1")
+                elif isinstance(value, (bool, np.bool_)):
+                    out = bool(value)
+                else:
+                    raise ValueError
+            elif self.kind == "int":
+                if isinstance(value, bool) or not float(value).is_integer():
+                    raise ValueError
+                out = int(float(value))
+            elif self.kind == "float":
+                if isinstance(value, bool):
+                    raise ValueError
+                out = float(value)
+                if not np.isfinite(out):
+                    raise ValueError
+            elif self.kind == "str":
+                if not isinstance(value, str):
+                    raise ValueError
+                out = value
+            else:
+                raise ValueError
+        except (TypeError, ValueError):
+            raise ValueError(f"option {key!r} of {policy!r} must be {self.kind}, got {value!r}") from None
+        if self.choices is not None and out not in self.choices:
+            raise ValueError(f"option {key!r} of {policy!r} must be one of {self.choices}, got {out!r}")
+        if self.lo is not None and (out < self.lo or (self.lo_open and out == self.lo)):
+            raise ValueError(f"option {key!r} of {policy!r} is below its range: {out!r}")
+        if self.hi is not None and out > self.hi:
+            raise ValueError(f"option {key!r} of {policy!r} is above its range: {out!r}")
+        return out
+
+
+def normalize_option_values(policy: str, schema: Dict[str, OptionSpec], options: Dict[str, Any]) -> Dict[str, Any]:
+    """주어진 옵션만 형을 바꾸고 검사해 키 정렬 사전으로 돌려준다. 모르는 키는 ``ValueError``."""
+    unknown = sorted(set(options) - set(schema))
+    if unknown:
+        raise ValueError(f"policy {policy!r} does not take options {unknown}; known: {sorted(schema)}")
+    return {k: schema[k].convert(policy, k, options[k]) for k in sorted(options)}
+
+
+def components_of(adjacency: np.ndarray) -> np.ndarray:
+    """인접 행렬의 연결 성분 번호(이웃이 없는 노드도 자기 성분)."""
+    n = len(adjacency)
+    comp = np.full(n, -1, dtype=np.int64)
+    label = 0
+    for s in range(n):
+        if comp[s] >= 0:
+            continue
+        comp[s] = label
+        stack = [s]
+        while stack:
+            u = stack.pop()
+            for v in np.flatnonzero(adjacency[u]):
+                if comp[v] < 0:
+                    comp[v] = label
+                    stack.append(int(v))
+        label += 1
+    return comp
+
+
+def robot_rng(env: Any, const: int, i: int) -> np.random.Generator:
+    """로봇별 독립 생성기(에피소드 전송 시드에서 파생, 전송 난수와 분리)."""
+    return np.random.default_rng([int(getattr(env, "_gen3_transport_seed", 0)), int(const), int(i)])
+
+
+def canonical_cells(cells: Iterable[Sequence[int]]) -> List[List[int]]:
+    """같은 (x, y)는 첫 항목만 남기고 (y, x) 오름차순으로 정렬한다(명세 4.2절)."""
+    seen = {}
+    for x, y, v in cells:
+        key = (int(y), int(x))
+        if key not in seen:
+            seen[key] = int(v)
+    return [[x, y, seen[(y, x)]] for (y, x) in sorted(seen)]
+
+
+class BaselinePolicy(SharePolicy):
+    """기준선 정책의 공통 부모. 계약은 모듈 설명을 본다."""
+
+    strict_callbacks = True
+    report_accept = True
+    IMPLEMENTED = True
+    #: 옵션 스키마(이름 -> OptionSpec). 하위 클래스가 덮어쓴다.
+    OPTION_SCHEMA: Dict[str, OptionSpec] = {}
+    #: 제어 메시지 JSON의 방법 태그("b" 필드, 명세 20.2절).
+    METHOD_TAG = ""
+    #: 로봇별 난수 파생 상수.
+    RNG_CONST = 0
+
+    def __init__(self, num_agents: int, **options: Any) -> None:
+        super().__init__(num_agents)
+        given = normalize_option_values(type(self).__name__, self.OPTION_SCHEMA, options)
+        self.options = dict(given)                           # 기록에는 바꾼 옵션만(기본값은 넣지 않는다)
+        self.opt = {k: spec.default for k, spec in self.OPTION_SCHEMA.items()}
+        self.opt.update(given)
+        self.control_messages = 0
+        self.control_bytes = 0
+
+    # ------------------------------------------------------------------ 환경 접근
+    @staticmethod
+    def endpoint_export(env: Any) -> Tuple[np.ndarray, np.ndarray]:
+        from sim2d.component_maps import _CAP_ENDPOINT, _CAP_EXPORT
+        caps = env._capability_table()
+        return caps[:, _CAP_ENDPOINT], caps[:, _CAP_EXPORT]
+
+    @staticmethod
+    def neighbors(env: Any, i: int, endpoint: np.ndarray) -> np.ndarray:
+        nb = np.flatnonzero(np.asarray(env.wire_state.adjacency[i], dtype=bool) & endpoint)
+        return nb[nb != i]
+
+    @staticmethod
+    def require_compact(env: Any) -> None:
+        if env.protocol.encoding != "compact":
+            raise ValueError("baseline share policies need the compact encoding (COM3 map metadata, spec 5 C5)")
+
+    # ------------------------------------------------------------------발행
+    def _send_map(self, env: Any, i: int, j: int, cells: Iterable[Sequence[int]], t_s: float,
+                  meta: Optional[bytes], direct: bool = True):
+        """지도 메시지(칸은 중복 제거 후 (y, x) 정렬). 전송 키를 돌려준다."""
+        from sim2d import comm as _comm
+        payload = canonical_cells(cells)
+        transport = env._ensure_transport()
+        env._msg_seq += 1
+        message = _comm.Message(_comm.MessageKind.MAP_DELTA, int(i), int(i), int(j), env._msg_seq, float(t_s), payload)
+        transport.enqueue(message, direct=direct, meta=meta)
+        self.stats.sent(transport, message, len(payload))
+        return transport._key(message)
+
+    def _send_control(self, env: Any, i: int, j: int, payload: Dict[str, Any], t_s: float, direct: bool = True):
+        """정책 제어 메시지(``PLAN`` 종류, JSON). 전송 키를 돌려준다."""
+        from sim2d import comm as _comm
+        transport = env._ensure_transport()
+        env._msg_seq += 1
+        message = _comm.Message(_comm.MessageKind.PLAN, int(i), int(i), int(j), env._msg_seq, float(t_s), payload)
+        transport.enqueue(message, direct=direct)
+        key = transport._key(message)
+        size = int(transport._sizes.get(key, 0))
+        self.control_messages += 1
+        self.control_bytes += size
+        self.stats.pair_bytes[(int(i), int(j))] = self.stats.pair_bytes.get((int(i), int(j)), 0) + size
+        return key
+
+    # ------------------------------------------------------------------ 기록
+    def method_summary(self) -> Dict[str, Any]:
+        """하위 클래스의 고유 기록."""
+        return {}
+
+    def extra_summary(self) -> Dict[str, Any]:
+        out = {"control_messages": int(self.control_messages), "control_bytes": int(self.control_bytes)}
+        out.update(self.method_summary())
+        return out

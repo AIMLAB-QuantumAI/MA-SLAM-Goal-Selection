@@ -33,7 +33,7 @@ PER, 링크 재시도 상한, 경합은 경로 비용에 넣지 않는다(F1, X3
 ``ValueError``다.
 """
 from collections import Counter, deque
-from dataclasses import dataclass, fields, replace
+from dataclasses import asdict, dataclass, fields, replace
 import heapq
 from typing import Optional
 import math
@@ -142,6 +142,85 @@ def decode_compact(data: bytes) -> Message:
     return Message(MessageKind(h[1]), *h[2:7], rows, *h[7:11])
 
 
+#: [Gen.3.7] 노드 큐 규칙(명세 C7).
+QUEUE_DISCIPLINES = ('fifo', 'strict_priority')
+
+#: [Gen.3.7] 메타데이터 봉투(명세 20.1절). 표현 태그: 0 = compact 칸 구역. 1(Shi-R), 2(조밀 래스터 + zlib)는 해당 기준선 단계에서
+#: 추가한다(지금은 해독 오류).
+COM3_MAGIC = b'COM3'
+COM3_REPR_COMPACT = 0
+COM3_META_MAX = 65535
+
+
+class Com3DecodeError(ValueError):
+    """``COM3`` 봉투의 형식 오류(표식, 표현, 길이). 전송 계층은 메시지를 폐기하고 ``decode_error``로 센다."""
+
+
+def encode_com3(message: Message, meta: bytes, representation: int = COM3_REPR_COMPACT) -> bytes:
+    """``COM2``(compact) 봉투의 본문 앞에 표현 태그 1 B, 뒤에 메타 길이 u16과 메타 바이트를 붙인 ``COM3`` 봉투.
+
+    머리 45 B는 ``COM2``와 같고 표식만 ``COM3``, 마지막 길이 필드는 새 본문 길이다. 모든 정수는 큰 엔디언."""
+    if message.kind != MessageKind.MAP_DELTA:
+        raise ValueError('COM3 carries map messages only')
+    if representation != COM3_REPR_COMPACT:
+        raise NotImplementedError('COM3 representation tags 1 and 2 belong to the Shi-type and MOCHA-type stages')
+    meta = bytes(meta)
+    if not 1 <= len(meta) <= COM3_META_MAX:
+        raise ValueError('COM3 metadata must be 1..65535 bytes')
+    com2 = encode_compact(message)
+    body2 = com2[_MESSAGE_HEADER.size:]
+    body = bytes([representation]) + body2 + struct.pack('!H', len(meta)) + meta
+    header = list(_MESSAGE_HEADER.unpack(com2[:_MESSAGE_HEADER.size]))
+    header[0], header[-1] = COM3_MAGIC, len(body)
+    return _MESSAGE_HEADER.pack(*header) + body
+
+
+def decode_com3(data: bytes):
+    """``COM3`` 봉투를 (메시지, 메타 바이트)로 푼다. 형식이 틀리면 ``Com3DecodeError``."""
+    if data[:4] != COM3_MAGIC or len(data) < _MESSAGE_HEADER.size + 1:
+        raise Com3DecodeError('not a COM3 envelope')
+    h = _MESSAGE_HEADER.unpack(data[:_MESSAGE_HEADER.size])
+    body = data[_MESSAGE_HEADER.size:]
+    if h[1] != MessageKind.MAP_DELTA or len(body) != h[-1]:
+        raise Com3DecodeError('COM3 kind or length mismatch')
+    if body[0] != COM3_REPR_COMPACT:
+        raise Com3DecodeError(f'COM3 representation {body[0]} is not supported')
+    if len(body) < 1 + 4 + 2:
+        raise Com3DecodeError('COM3 body too short')
+    count = struct.unpack('!I', body[1:5])[0]
+    offset, x, y, rows = 5, 0, 0, []
+    if count > len(body):
+        raise Com3DecodeError('COM3 cell count')
+    for _ in range(count):
+        ds = []
+        for _ in range(2):
+            value = shift = 0
+            while True:
+                if offset >= len(body) or shift > 63:
+                    raise Com3DecodeError('COM3 varint')
+                b = body[offset]
+                offset += 1
+                value |= (b & 127) << shift
+                if b < 128:
+                    break
+                shift += 7
+            ds.append(value//2 if value % 2 == 0 else -(value//2)-1)
+        x, y = x+ds[0], y+ds[1]
+        rows.append([x, y, 0])
+    nvals = (count+3)//4
+    if offset + nvals + 2 > len(body):
+        raise Com3DecodeError('COM3 values')
+    for i, row in enumerate(rows):
+        row[2] = ((body[offset+i//4] >> (2*(i % 4))) & 3)-1
+    offset += nvals
+    mlen = struct.unpack('!H', body[offset:offset+2])[0]
+    offset += 2
+    if mlen < 1 or offset + mlen != len(body):
+        raise Com3DecodeError('COM3 metadata length')
+    meta = bytes(body[offset:offset+mlen])
+    return Message(MessageKind(h[1]), *h[2:7], rows, *h[7:11]), meta
+
+
 CLASSIC_PROTOCOLS = ('e2e_message_arq', 'fragment_selective_repeat', 'hop_arq_only', 'unreliable')
 LIKE_PROTOCOLS = ('tcp_like', 'dds_reliable_like')
 PROTOCOL_NAMES = CLASSIC_PROTOCOLS + LIKE_PROTOCOLS
@@ -194,6 +273,9 @@ class ProtocolConfig:
     # [임의] 'transient_local': 합류와 회복 때 이력을 다시 보낸다(지도 공유 설정). 'volatile': 다시 보내지 않는다
     # (ROS 2 기본 durability가 volatile이므로 기본 설정 변형은 'volatile'로 평가한다).
     durability: str = 'transient_local'
+    # ---- [Gen.3.7] 노드 큐 규칙(명세 C7). 'fifo'(기본, 기존 동작) 또는 'strict_priority'(전송 ACK > 정책 제어 > 지도, 등급 안 FIFO,
+    # 비선점, 입장은 용량 검사 먼저, 같은 홉 재시도 프레임은 등급과 무관하게 큐 맨 앞). 기본값은 기록과 해시에서 뺀다.
+    queue_discipline: str = 'fifo'
 
     def __post_init__(self):
         if self.name not in PROTOCOL_NAMES:
@@ -217,6 +299,8 @@ class ProtocolConfig:
             raise ValueError('durability')
         if self.tcp_min_rto_s > self.tcp_max_rto_s:
             raise ValueError('tcp_min_rto_s exceeds tcp_max_rto_s')
+        if self.queue_discipline not in QUEUE_DISCIPLINES:
+            raise ValueError(f'queue_discipline must be one of {QUEUE_DISCIPLINES}')
 
 
 def protocol_record(protocol: ProtocolConfig) -> dict:
@@ -225,6 +309,16 @@ def protocol_record(protocol: ProtocolConfig) -> dict:
     if protocol.name in CLASSIC_PROTOCOLS:
         for k in LIKE_FIELDS:
             data.pop(k, None)
+    if data.get('queue_discipline') == 'fifo':        # [Gen.3.7] 기본 큐 규칙은 기록하지 않는다(기존 해시 보존)
+        data.pop('queue_discipline')
+    return data
+
+
+def protocol_asdict(protocol: ProtocolConfig) -> dict:
+    """[Gen.3.7] 에피소드 요약용 ``asdict``. 기본 큐 규칙('fifo')은 빼서 기존 요약과 같게 둔다."""
+    data = asdict(protocol)
+    if data.get('queue_discipline') == 'fifo':
+        data.pop('queue_discipline')
     return data
 
 
@@ -308,6 +402,10 @@ class RealisticTransport(CommTransport):
         self._dds_hb_on, self._dds_resend_set = set(), set()
         self._dds_comp = self._dds_ever = None
         self._dds_stats = Counter()
+        # [Gen.3.7] 공통 기반(명세 5절 C4, C5, C7). 기본 설정에서는 모두 비어 있거나 꺼져 기존 경로와 같다.
+        self._direct = set()                     # 직접 1홉 경로로 고정한 메시지 키(재전송과 ACK 포함)
+        self._meta_in = {}                       # 이번 도착 반영 동안 유효한 수신 메타데이터(키 -> 바이트)
+        self._strict = protocol.queue_discipline == 'strict_priority'
 
     def set_link_state(self, state: LinkState) -> None:
         n = len(self.adjacency)
@@ -325,6 +423,12 @@ class RealisticTransport(CommTransport):
         self.adjacency = state.adjacency.copy()
         if self._dds and self.protocol.durability == 'transient_local':
             self._dds_on_link()
+
+    def _direct_route(self, source, target):
+        """[Gen.3.7] 직접 간선이 있고 속도가 0보다 크면 (출발, 도착), 아니면 빈 경로."""
+        if self.adjacency[source, target] and self._state is not None and self._state.rate_bps[source, target] > 0:
+            return (source, target)
+        return ()
 
     def _route(self, source, target):
         heap, best = [(0., (source,))], {source: 0.}
@@ -412,8 +516,31 @@ class RealisticTransport(CommTransport):
     def _encode(self, message):
         return encode_compact(message) if self.protocol.encoding == 'compact' else encode_message(message)
 
-    def enqueue(self, message: Message) -> bool:
-        encoded = self._encode(message)
+    # ------------------------------------------------------------------ [Gen.3.7] 메타데이터 접근자(명세 C5)
+    def delivered_meta(self, key):
+        """이번 도착 반영에서 받은 ``COM3`` 지도 메시지의 메타 바이트(없으면 None). 받은 바이트에서 해독한 값이다."""
+        return self._meta_in.get(tuple(key))
+
+    def clear_delivered_meta(self) -> None:
+        """환경이 한 마이크로스텝의 도착 반영을 끝내면 부른다(메타의 유효 수명 끝)."""
+        if self._meta_in:
+            self._meta_in.clear()
+
+    def is_direct(self, key) -> bool:
+        return tuple(key) in self._direct
+
+    def enqueue(self, message: Message, direct: bool = False, meta: Optional[bytes] = None) -> bool:
+        """메시지를 제출한다. [Gen.3.7] ``direct=True``면 경로를 직접 간선 (송신자, 수신자)로 고정하고(재전송, TCP 대기창,
+        전송 ACK 포함, 간선이 없으면 ``no_route``) ``meta``가 있으면 지도 메시지를 ``COM3`` 봉투(compact 인코딩 전용)로 싣는다.
+        두 인자가 기본값이면 기존 동작과 같다."""
+        if meta is not None:
+            if self.protocol.encoding != 'compact':
+                raise ValueError('map metadata (COM3) requires the compact encoding')
+            encoded = encode_com3(message, meta)
+        else:
+            encoded = self._encode(message)
+        if direct:
+            self._direct.add(self._key(message))
         if message.fragment_index != 0 or message.fragment_count != 1:
             raise ValueError('enqueue requires complete message')
         if message.created_tick > self.now or message.sender == message.receiver:
@@ -448,7 +575,10 @@ class RealisticTransport(CommTransport):
             self._generated += sum(map(len, frames))
         indices = [i for i in range(len(frames)) if not (
             self.protocol.name == 'fragment_selective_repeat' and i in self._acked.get(key, set()))]
-        route = self._route(message.sender, message.receiver)
+        if self._direct and key in self._direct:             # [Gen.3.7] 직접 간선만(우회 금지)
+            route = self._direct_route(message.sender, message.receiver)
+        else:
+            route = self._route(message.sender, message.receiver)
         if not route or len(route)-1 > message.ttl:
             self._drops['no_route' if not route else 'ttl'] += 1
             self._schedule_timeout(message, attempt)
@@ -489,7 +619,14 @@ class RealisticTransport(CommTransport):
             self._source_done(p)
             self._end_packet(p)
             return False
-        self._queues[node].append((self.now, p))
+        if self._strict:                                     # [Gen.3.7] 엄격 우선: 같은 등급 이하 항목 뒤, 더 낮은 등급 앞
+            queue, cls = self._queues[node], self._queue_class(p[0])
+            pos = len(queue)
+            while pos > 0 and queue[pos-1][0] is not None and self._queue_class(queue[pos-1][1][0]) > cls:
+                pos -= 1
+            queue.insert(pos, (self.now, p))
+        else:
+            self._queues[node].append((self.now, p))
         self._queued_bytes[node] += size
         self._start(node)
         return True
@@ -594,11 +731,20 @@ class RealisticTransport(CommTransport):
             self._start(node)
         self.now = float(now_s)
 
+    @staticmethod
+    def _queue_class(message) -> int:
+        """[Gen.3.7] 엄격 우선 큐 등급: 0 전송 ACK, 1 정책 제어(지도 아닌 종류), 2 지도."""
+        if message.kind == MessageKind.ACK:
+            return 0
+        return 2 if message.kind == MessageKind.MAP_DELTA else 1
+
     def _ack(self, message, payload):
         # Fragment ACKs must never share reassembly identities across indices.
         self._ack_seq += 1
         ack = Message(MessageKind.ACK, message.receiver, message.receiver, message.sender,
                       self._ack_seq, self.now, payload, message.payload_version, message.ttl)
+        if self._direct and self._key(message) in self._direct:   # [Gen.3.7] direct 메시지의 ACK도 역방향 직접 간선
+            self._direct.add(self._key(ack))
         self._send(ack, encode_message(ack), 0, True)
 
     def _arrive(self, p):
@@ -614,7 +760,15 @@ class RealisticTransport(CommTransport):
             return
         encoded = b''.join(parts[i] for i in range(count))
         del self._parts[partkey]
-        decoded = decode_compact(encoded)
+        meta = None
+        if encoded[:4] == COM3_MAGIC:                        # [Gen.3.7] 메타데이터 봉투(명세 20.1절)
+            try:
+                decoded, meta = decode_com3(encoded)
+            except Com3DecodeError:
+                self._drops['decode_error'] += 1
+                return
+        else:
+            decoded = decode_compact(encoded)
         if decoded.kind == MessageKind.ACK:
             payload = decoded.payload
             if isinstance(payload, dict) and 'dds' in payload:
@@ -641,6 +795,8 @@ class RealisticTransport(CommTransport):
             self._goodput += len(encoded)
             self._latencies.append(self.now-decoded.created_tick)
             self._delivered.append(decoded)
+            if meta is not None:
+                self._meta_in[key] = meta
         if self.protocol.name in ('e2e_message_arq', 'tcp_like'):
             self._ack(message, list(key))
 

@@ -55,6 +55,8 @@ def protocol_overrides(condition, protocol: Optional[str] = None) -> Dict[str, f
 PROTOCOL_PARAM_KEYS = ("ack_timeout_s", "max_retries", "tcp_initial_rto_s", "tcp_min_rto_s", "tcp_max_rto_s",
                        "tcp_clock_granularity_s", "tcp_mss_bytes", "tcp_initial_cwnd_mss", "tcp_give_up_s", "durability",
                        "heartbeat_s", "nack_response_delay_s", "history_depth", "lifespan_s", "replay_depth")
+#: [Gen.3.7] 규약 상수가 아닌 전송 설정 중 조건에 쓸 수 있는 것(명세 C7, 우선 큐). 기본 'fifo'는 기록에 나타나지 않는다.
+TRANSPORT_PARAM_KEYS = ("queue_discipline",)
 
 
 def normalize_protocol_params(params) -> Tuple[Tuple[str, object], ...]:
@@ -63,9 +65,10 @@ def normalize_protocol_params(params) -> Tuple[Tuple[str, object], ...]:
     if not params:
         return ()
     items = dict(params)
-    bad = sorted(k for k in items if k not in PROTOCOL_PARAM_KEYS)
+    allowed = PROTOCOL_PARAM_KEYS + TRANSPORT_PARAM_KEYS
+    bad = sorted(k for k in items if k not in allowed)
     if bad:
-        raise ValueError(f"protocol_params의 알 수 없는 키 {bad}.{_close(bad[0], PROTOCOL_PARAM_KEYS)}")
+        raise ValueError(f"protocol_params의 알 수 없는 키 {bad}.{_close(bad[0], allowed)}")
     for k, v in items.items():
         if v is not None and not isinstance(v, (bool, int, float, str)):
             raise ValueError(f"protocol_params[{k!r}]는 숫자, 문자열, None만 받는다: {v!r}")
@@ -173,6 +176,19 @@ def check_protocol(name: str, encoding: str = "json", deep: bool = False) -> Non
             raise ValueError(f"transport.ProtocolConfig가 규약 {name!r}/{encoding!r}을 거부했다: {exc}") from None
 
 
+def check_share_protocol(share: str, protocol: str, encoding: str) -> None:
+    """[Gen.3.7] 공유 정책과 규약·인코딩의 조합 가드(명세 C2). ``_validate``와 평가 하니스의 CLI 경로가 이 함수 하나를 쓴다.
+
+    * 기본 공유 정책이 아니면 ``dds_reliable_like``와 함께 쓸 수 없다([Gen.3.6 감사 A1] 이웃 단위 전파는 종단 확인 응답을
+      ``message_state``로 읽는다. TCP형은 e2e와 같은 장부에 남아 허용하지만 DDS형은 확인을 내부 상태로 처리한다).
+    * 기준선 정책(``BASELINE_SHARE_POLICIES``)은 지도 메타데이터(``COM3``)를 싣기 때문에 compact 인코딩이 필요하다."""
+    from sim2d_gen3.share import BASELINE_SHARE_POLICIES
+    if share != DEFAULT_SHARE and protocol == "dds_reliable_like":
+        raise ValueError(f"공유 정책 {share!r}은 규약 {protocol!r}과 함께 쓸 수 없다(검증 범위: e2e_message_arq, fragment_selective_repeat, tcp_like).")
+    if share in BASELINE_SHARE_POLICIES and encoding != "compact":
+        raise ValueError(f"기준선 공유 정책 {share!r}은 compact 인코딩이 필요하다(지도 메타데이터 COM3, 명세 C5): {encoding!r}")
+
+
 def _validate(cond: LinkCondition, deep: bool) -> None:
     check_profile(cond.profile)
     check_protocol(cond.protocol, cond.encoding, deep=deep)
@@ -180,11 +196,7 @@ def _validate(cond: LinkCondition, deep: bool) -> None:
         raise ValueError(f"정보 구조 {cond.info_structure!r}은 없다.{_close(cond.info_structure, INFO_STRUCTURES)}")
     if cond.share not in SHARE_POLICIES:
         raise ValueError(f"공유 정책 {cond.share!r}은 없다.{_close(cond.share, SHARE_POLICIES)}")
-    if cond.share != DEFAULT_SHARE and cond.protocol == "dds_reliable_like":
-        # [Gen.3.6 감사 A1] 이웃 단위 전파는 종단 확인 응답을 ``message_state``로 읽는다. TCP형은 제출 즉시 미결 상태이고
-        # 확인 응답과 소진이 e2e와 같은 장부(``_pending``, ``_unack_exhausted``)에 남아 허용한다. DDS형은 확인을 내부 상태로
-        # 처리해 되감기 판정이 맞지 않으므로 허용하지 않는다.
-        raise ValueError(f"공유 정책 {cond.share!r}은 규약 {cond.protocol!r}과 함께 쓸 수 없다(검증 범위: e2e_message_arq, fragment_selective_repeat, tcp_like).")
+    check_share_protocol(cond.share, cond.protocol, cond.encoding)
     if cond.protocol_params and deep:
         protocol_config(cond)        # 값까지 ProtocolConfig가 받아들이는지 확인한다
 

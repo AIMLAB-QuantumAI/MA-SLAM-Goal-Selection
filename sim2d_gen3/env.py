@@ -80,7 +80,7 @@ from sim2d.faults import AgentStatus
 from .link_model import LinkModel, LinkState
 from .link_profiles import LinkProfile, get_profile
 from .share import DEFAULT_SHARE, check_share, make_policy
-from .transport import ProtocolConfig, RealisticTransport
+from .transport import ProtocolConfig, RealisticTransport, protocol_asdict
 
 _ACTIVE = int(AgentStatus.ACTIVE)
 _ACTUATOR_FAILED = int(AgentStatus.ACTUATOR_FAILED)
@@ -158,9 +158,17 @@ class Gen3Env(CoordinatedEnv):
                  protocol: Union[None, str, ProtocolConfig] = None, micro_step_s: Optional[float] = None,
                  coordination: Optional[CoordinationConfig] = None, link_seed_salt: int = 0,
                  information_structure: str = "I0", share_policy: str = DEFAULT_SHARE,
-                 share_options: Optional[Dict[str, Any]] = None, **kwargs: Any) -> None:
+                 share_options: Optional[Dict[str, Any]] = None,
+                 checkpoint_decisions: Optional[Sequence[int]] = None, raw_obs: bool = False,
+                 **kwargs: Any) -> None:
         self.share_options = dict(share_options or {})        # [Gen.3.6] 정책 매개변수(기본값이면 비어 있음)
         self.share_policy = check_share(share_policy)        # [Gen.3.6] 지도 변화분 공유 정책(sim2d_gen3.share)
+        # [Gen.3.7] 선택 기록(명세 C11, 4.2절). 둘 다 기본 꺼짐이며 꺼져 있으면 아무것도 계산하지 않는다.
+        cps = sorted({int(d) for d in (checkpoint_decisions or ())})
+        if any(d < 1 for d in cps):
+            raise ValueError("checkpoint_decisions must be positive decision numbers")
+        self._gen3_checkpoint_at = tuple(cps)
+        self._gen3_raw_obs = bool(raw_obs)
         if information_structure not in INFORMATION_STRUCTURES:
             raise NotImplementedError(f"information_structure {information_structure!r} is not implemented; "
                                       f"supported: {INFORMATION_STRUCTURES}")
@@ -239,6 +247,10 @@ class Gen3Env(CoordinatedEnv):
         self._gen3_map_drops = 0
         self._gen3_share = make_policy(self.share_policy, n, **self.share_options)     # [Gen.3.6] 공유 정책 상태(에피소드마다 새로)
         self._gen3_last_map_rx = np.zeros(n, dtype=np.float64)   # [I1] 수신 측 마지막 새 지도 칸 반영 시각(초)
+        self._gen3_accept = {"merged": 0, "rejected": 0, "rejected_bytes": 0}   # [Gen.3.7] 수용 장부(명세 4.3절)
+        self._gen3_checkpoints: Dict[str, Dict[str, Any]] = {}                  # [Gen.3.7] 시점 기록(C11)
+        self._gen3_raw_seen: Optional[np.ndarray] = None                         # [Gen.3.7] 원시 관측(4.2절)
+        self.raw_log: List[List[tuple]] = [[] for _ in range(n)]
         p = float(self.__dict__.get("_gen3_map_drop_prob", 0.0))
         self._gen3_drop_rng = np.random.default_rng(seq.spawn(1)[0]) if p > 0 else None
 
@@ -357,12 +369,25 @@ class Gen3Env(CoordinatedEnv):
         self._gen3_share.enqueue(self, comm_state, float(t_s))
 
     def _gen3_apply_delivered(self) -> None:
-        for message in self._ensure_transport().apply_delivered():
+        transport = self._ensure_transport()
+        policy = self._gen3_share
+        # [Gen.3.7] 계약 C1: 엄격 콜백 정책(기준선)은 콜백에서 메시지를 보내면 안 된다(의도만 기록, 발행은 enqueue).
+        strict = bool(getattr(policy, "strict_callbacks", False))
+        accept = self.__dict__.get("_gen3_accept")
+        for message in transport.apply_delivered():
             if message.kind != _comm.MessageKind.MAP_DELTA:
-                self._gen3_share.on_other(self, message)   # [Gen.3.6] 요약 교환 정책만 쓴다(그 밖의 정책은 무시)
+                before = transport.message_count() if strict else 0
+                policy.on_other(self, message)   # [Gen.3.6] 요약 교환 정책만 쓴다(그 밖의 정책은 무시)
+                if strict and transport.message_count() != before:
+                    raise RuntimeError(f"share policy {policy.name!r} sent a message from on_other (contract C1)")
                 continue
             if self._gen3_drop_rng is not None and self._gen3_drop_rng.random() < self._gen3_map_drop_prob:
                 self._gen3_map_drops += 1           # [gen3 추가] 수신 측 지도 메시지 드롭(학습 분포용, 기본 0)
+                continue
+            if not policy.accept_map(self, message):        # [Gen.3.7] 병합 전 수용 단계(C3). 기본 True
+                if accept is not None:
+                    accept["rejected"] += 1
+                    accept["rejected_bytes"] += int(transport._sizes.get(transport._key(message), 0))
                 continue
             belief = self.beliefs[int(message.receiver)]
             new_cells = []
@@ -371,9 +396,15 @@ class Gen3Env(CoordinatedEnv):
                     belief[y, x] = value
                     self._belief_dirty = True
                     new_cells.append((x, y, value))
-            self._gen3_share.on_delivered(self, message, new_cells)   # [Gen.3.6] 공유 정책 기록(믿음에는 영향 없음)
+            if accept is not None:
+                accept["merged"] += 1
+            before = transport.message_count() if strict else 0
+            policy.on_delivered(self, message, new_cells)   # [Gen.3.6] 공유 정책 기록(믿음에는 영향 없음)
+            if strict and transport.message_count() != before:
+                raise RuntimeError(f"share policy {policy.name!r} sent a message from on_delivered (contract C1)")
             if new_cells:                                   # [I1] 읽기 전용 접근자 last_map_rx_s의 기록(동작 불변)
                 self._gen3_last_map_rx[int(message.receiver)] = self.transport_clock_s
+        transport.clear_delivered_meta()                    # [Gen.3.7] 메타의 유효 수명은 이 반영까지(C5)
 
     def _gen3_open(self, status: np.ndarray) -> None:
         """t = 0 of the episode: first link phase, wire state and the initial sweeps on the wire."""
@@ -383,6 +414,41 @@ class Gen3Env(CoordinatedEnv):
         self._gen3_enqueue(components_from_adjacency(state.adjacency, alive, status), 0.0)
         self._gen3_prev_pos = self.agent_positions.copy()
         self._gen3_opened = True
+        if self._gen3_raw_obs:                              # [Gen.3.7] 원시 관측 초기화(t = 0 초기 센싱)
+            self._gen3_raw_update()
+
+    # ------------------------------------------------------------------ [Gen.3.7] 원시 관측(명세 4.2절, S-OBS 전용)
+    def observe_footprint(self, i: int) -> np.ndarray:
+        """로봇 ``i``의 현재 위치에서 보이는 칸 전체 ``int[k, 2]``(x, y). 기존 센서와 같은 커널을 **모든 칸이 미지인 빈 배열**에
+        적용한다. 믿음, 난수, 전송을 바꾸지 않는 순수 함수다."""
+        from sim2d import kernels as _kernels
+        empty = np.zeros_like(self.gt_map)
+        pos = np.ascontiguousarray(np.asarray(self.agent_positions)[int(i):int(i) + 1])
+        _offsets, cells = _kernels.batch_lidar_new_cells(pos, empty, self.gt_map, self.lidar_radius, self.lidar_rays)
+        return np.asarray(cells[:, :2], dtype=np.int64)
+
+    def _gen3_raw_update(self) -> None:
+        from sim2d.component_maps import _CAP_SENSE
+        n = self.num_agents
+        if self._gen3_raw_seen is None:
+            self._gen3_raw_seen = np.zeros((n, self.map_height, self.map_width), dtype=bool)
+            self.raw_log = [[] for _ in range(n)]
+        status = np.asarray(self._status_array())
+        can_sense = self._capability_table()[:, _CAP_SENSE]
+        for i in range(n):
+            if not can_sense[i] or status[i] == _SHUTDOWN:
+                continue
+            cells = self.observe_footprint(i)
+            if cells.shape[0] == 0:
+                continue
+            seen = self._gen3_raw_seen[i]
+            fresh = ~seen[cells[:, 1], cells[:, 0]]
+            if not fresh.any():
+                continue
+            new = np.unique(cells[fresh], axis=0)
+            seen[new[:, 1], new[:, 0]] = True
+            values = np.where(self.gt_map[new[:, 1], new[:, 0]] != self.OCCUPIED, self.FREE, self.OCCUPIED)
+            self.raw_log[i].extend((int(x), int(y), int(v)) for (x, y), v in zip(new, values))
 
     def _gen3_close_micro(self) -> None:
         """End of one micro-step: the fixed order of the module docstring."""
@@ -404,6 +470,23 @@ class Gen3Env(CoordinatedEnv):
         self._gen3_set_wire(state, status)
         alive = status != _SHUTDOWN
         self._gen3_enqueue(components_from_adjacency(state.adjacency, alive, status), t)
+        if self._gen3_raw_obs:                              # [Gen.3.7] 이 마이크로스텝의 센싱 뒤 위치에서 원시 관측
+            self._gen3_raw_update()
+
+    # ------------------------------------------------------------------ [Gen.3.7] 시점 기록(명세 C11)
+    def _gen3_checkpoint_values(self, decision: int, carried: bool) -> Dict[str, Any]:
+        from .metrics import robot_knowledge
+        alive = np.asarray(self._status_array()) != _SHUTDOWN
+        know = robot_knowledge(self.beliefs, self.gt_map, alive, free=int(self.FREE), occupied=int(self.OCCUPIED))
+        tr = self.__dict__.get("_transport")
+        sizes = tr._sizes if tr is not None else {}
+        map_kind = int(_comm.MessageKind.MAP_DELTA)
+        return {"decision": int(decision), "carried": bool(carried),
+                "min_robot_knowledge": float(know.min()) if know.size else 0.0,
+                "robot_knowledge": [float(k) for k in know],
+                "app_bytes_generated": int(sum(sizes.values())),
+                "control_app_bytes": int(sum(v for k, v in sizes.items() if int(k[2]) != map_kind)),
+                "bytes_attempted": int(tr._attempted) if tr is not None else 0}
 
     # ------------------------------------------------------------------ overrides of the original
     def _ensure_transport(self) -> RealisticTransport:
@@ -522,6 +605,8 @@ class Gen3Env(CoordinatedEnv):
         self._gen3_mark = end
         link = self._gen3_link_summary()
         self._gen3_decisions += 1
+        if self._gen3_decisions in self._gen3_checkpoint_at:     # [Gen.3.7] 그 결정의 마이크로스텝이 모두 닫힌 뒤
+            self._gen3_checkpoints[str(self._gen3_decisions)] = self._gen3_checkpoint_values(self._gen3_decisions, False)
         self._gen3_sum["components"] += link["components"]
         self._gen3_sum["connected_pairs"] += link["connected_pairs"]
         distance = end["distance"] - start["distance"]
@@ -592,8 +677,16 @@ class Gen3Env(CoordinatedEnv):
             "share": self._gen3_share_summary(robot_knowledge),
             "transport": {k: transport[k] for k in keep if k in transport},
             "profile_provenance": dict(self.link_profile.provenance),
-            "protocol_config": asdict(self.protocol),
+            "protocol_config": protocol_asdict(self.protocol),
         })
+        if self._gen3_checkpoint_at:                        # [Gen.3.7] 선택 기록이 켜졌을 때만 키를 넣는다
+            cps = dict(self._gen3_checkpoints)
+            for d in self._gen3_checkpoint_at:
+                if str(d) not in cps:                       # 그 결정 전에 끝난 에피소드: 마지막 값 유지
+                    cps[str(d)] = self._gen3_checkpoint_values(d, True)
+            out["checkpoints"] = cps
+        if getattr(self._gen3_share, "report_accept", False):    # [Gen.3.7] 기준선 정책만 수용 장부를 보고
+            out["share"]["accept"] = dict(self._gen3_accept)
         return out
 
 

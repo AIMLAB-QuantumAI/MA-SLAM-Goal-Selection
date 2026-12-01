@@ -64,6 +64,6 @@
   }
  },
  "note": "tests/gen3/test_g2_decide.py _rows(), B=10000, PCG64(20261201)",
- "resample_sha256": "5289c40e2d0e89a0",
+ "resample_sha256": "5289c40e2d0e89a098b7094425f7ee45ccd92f56643c1659936fb547df9b041d",
  "schema": "g2_synthetic_expected_v1"
 }

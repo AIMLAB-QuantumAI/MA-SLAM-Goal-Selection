@@ -34,6 +34,7 @@ PER, 링크 재시도 상한, 경합은 경로 비용에 넣지 않는다(F1, X3
 """
 from collections import Counter, deque
 from dataclasses import asdict, dataclass, fields, replace
+from functools import lru_cache
 import heapq
 from typing import Optional
 import math
@@ -145,11 +146,31 @@ def decode_compact(data: bytes) -> Message:
 #: [Gen.3.7] 노드 큐 규칙(명세 C7).
 QUEUE_DISCIPLINES = ('fifo', 'strict_priority')
 
-#: [Gen.3.7] 메타데이터 봉투(명세 20.1절). 표현 태그: 0 = compact 칸 구역. 1(Shi-R), 2(조밀 래스터 + zlib)는 해당 기준선 단계에서
-#: 추가한다(지금은 해독 오류).
+#: [Gen.3.7] 메타데이터 봉투(명세 20.1절). 표현 태그(본문 첫 바이트):
+#:
+#: * 0 = compact 칸 구역(기존 ``COM2`` 본문과 같음). 주 비교의 모든 팔.
+#: * 1 = Shi-R(명세 9.4절): 칸 구역 = [x0 u16, y0 u16, x1 u16, y1 u16] [압축 길이 u32] [zlib 수준 6 바이트]. 상자는 칸 목록의
+#:   AABB, 상자를 덮는 2의 거듭제곱 정사각형 위 Hilbert 순서로 **상자 안 칸만** 훑은 2비트 부호(자유 00, 점유 01, 미지 10,
+#:   변화 없음 11)를 바이트마다 4개씩 앞(상위 비트)부터 묶는다. 목록에 없는 상자 안 칸은 변화 없음(11)이고, Shi 스냅샷
+#:   메타(태그 6)를 단 메시지만 변화 없음 부호를 쓰지 않고 미지(10)로 채운다(3부호 스냅샷).
+#: * 2 = 조밀 래스터 + zlib(민감도 S-REP-MO, 명세 13.1절): 칸 구역 배치는 1과 같고, 상자(칸 목록의 AABB, 한 타일의 칸이면 그
+#:   타일 안) 안 칸을 행 우선(y 바깥, x 안쪽)으로 훑은 3부호(자유 00, 점유 01, 미지 10, 목록에 없는 칸은 미지), zlib 수준 1.
+#:
+#: 해독(1, 2): 자유와 점유 부호의 칸만 (y, x) 오름차순 칸 목록 ``[[x, y, v], ...]``로 돌려준다(자유 = 1, 점유 = -1). 미지와 변화
+#: 없음은 병합에서 뺀다. 1, 2는 칸 값 {1, -1, 0}(0은 미지 부호)과 좌표 0~65535만 받는다. 정책은 ``RealisticTransport.enqueue``의
+#: 키워드 전용 인자 ``representation``으로 고른다(메타가 있을 때만, 기본 0은 기존 바이트와 같다).
 COM3_MAGIC = b'COM3'
 COM3_REPR_COMPACT = 0
+COM3_REPR_SHI_R = 1
+COM3_REPR_RASTER_ZLIB = 2
+COM3_REPRESENTATIONS = (COM3_REPR_COMPACT, COM3_REPR_SHI_R, COM3_REPR_RASTER_ZLIB)
 COM3_META_MAX = 65535
+#: 표현 1, 2 상자의 한 변 상한(칸). 넘으면 부호기는 ``ValueError``, 해독기는 ``Com3DecodeError``.
+COM3_BOX_SIDE_MAX = 4096
+_BOX_AREA = struct.Struct('!HHHHI')
+_ZLIB_LEVEL = {COM3_REPR_SHI_R: 6, COM3_REPR_RASTER_ZLIB: 1}
+_CODE_FREE, _CODE_OCC, _CODE_UNKNOWN, _CODE_UNCHANGED = 0, 1, 2, 3
+_VALUE_CODE = {1: _CODE_FREE, -1: _CODE_OCC, 0: _CODE_UNKNOWN}
 #: [Gen.3.7] 메타 태그별 배치(명세 20.1절 표, 감사 A-I1 B1). 값은 태그 바이트 뒤의 고정 길이이고, None은 태그 6(Shi 스냅샷)의
 #: 가변 배치 [출처 수 u8, 출처마다 (출처 u8, 구간 수 u8(≤ 8), 구간마다 (시작 u16, 끝 u16))]다. 등록되지 않은 태그와 길이가
 #: 맞지 않는 메타는 해독 오류다. ``sim2d_gen3.share_baselines.common.META_TAGS``와 같은 표다(시험이 대조한다).
@@ -191,21 +212,138 @@ def check_com3_meta(meta: bytes) -> None:
         raise Com3DecodeError('COM3 snapshot metadata length')
 
 
+@lru_cache(maxsize=16)
+def _hilbert_square(side: int):
+    """한 변 ``side``(2의 거듭제곱) 정사각형의 Hilbert 순서 (x, y) 배열(표준 d2xy)."""
+    d = np.arange(side * side, dtype=np.int64)
+    x, y, t, s = np.zeros_like(d), np.zeros_like(d), d.copy(), 1
+    while s < side:
+        rx = 1 & (t // 2)
+        ry = 1 & (t ^ rx)
+        flip = (ry == 0) & (rx == 1)
+        x = np.where(flip, s - 1 - x, x)
+        y = np.where(flip, s - 1 - y, y)
+        swap = ry == 0
+        x, y = np.where(swap, y, x), np.where(swap, x, y)
+        x, y, t, s = x + s * rx, y + s * ry, t // 4, s * 2
+    x.setflags(write=False)
+    y.setflags(write=False)
+    return x, y
+
+
+@lru_cache(maxsize=256)
+def _box_order(width: int, height: int, representation: int):
+    """상자 안 칸을 훑는 순서 (상자 기준 x, y). 표현 1은 Hilbert, 2는 행 우선."""
+    if representation == COM3_REPR_SHI_R:
+        side = 1 << max(0, (max(width, height) - 1).bit_length())
+        hx, hy = _hilbert_square(side)
+        keep = (hx < width) & (hy < height)
+        ox, oy = hx[keep], hy[keep]
+    else:
+        oy, ox = np.divmod(np.arange(width * height, dtype=np.int64), width)
+    ox.setflags(write=False)
+    oy.setflags(write=False)
+    return ox, oy
+
+
+def _encode_box_area(payload, representation: int, meta: bytes) -> bytes:
+    """표현 1, 2의 칸 구역(``COM3_REPR_*`` 설명의 배치)."""
+    import zlib
+    if not isinstance(payload, (list, tuple)):
+        raise ValueError('COM3 box payload must be a list of [x, y, value] cells')
+    rows = []
+    for row in payload:
+        if (not isinstance(row, (list, tuple, np.ndarray)) or len(row) != 3
+                or any(isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)) for v in row)):
+            raise ValueError('COM3 box cells must be integer triples')
+        x, y, v = (int(c) for c in row)
+        if not (0 <= x <= 0xFFFF and 0 <= y <= 0xFFFF) or v not in _VALUE_CODE:
+            raise ValueError('COM3 box cell outside u16 coordinates or values {1, -1, 0}')
+        rows.append((x, y, _VALUE_CODE[v]))
+    if rows:
+        arr = np.asarray(rows, dtype=np.int64)
+        x0, y0 = int(arr[:, 0].min()), int(arr[:, 1].min())
+        x1, y1 = int(arr[:, 0].max()), int(arr[:, 1].max())
+    else:
+        arr = np.zeros((0, 3), dtype=np.int64)
+        x0 = y0 = x1 = y1 = 0
+    width, height = x1 - x0 + 1, y1 - y0 + 1
+    if max(width, height) > COM3_BOX_SIDE_MAX:
+        raise ValueError('COM3 box side above COM3_BOX_SIDE_MAX')
+    flat = (arr[:, 1] - y0) * width + (arr[:, 0] - x0)
+    if np.unique(flat).size != flat.size:
+        raise ValueError('COM3 box cells repeat a coordinate')
+    fill = _CODE_UNCHANGED
+    if representation == COM3_REPR_RASTER_ZLIB or meta[:1] == bytes([COM3_SNAPSHOT_TAG]):
+        fill = _CODE_UNKNOWN
+    grid = np.full(width * height, fill, dtype=np.uint8)
+    grid[flat] = arr[:, 2].astype(np.uint8)
+    ox, oy = _box_order(width, height, representation)
+    codes = grid[oy * width + ox]
+    pad = (-codes.size) % 4
+    if pad:
+        codes = np.concatenate([codes, np.zeros(pad, dtype=np.uint8)])
+    quads = codes.reshape(-1, 4)
+    packed = (quads[:, 0] << 6) | (quads[:, 1] << 4) | (quads[:, 2] << 2) | quads[:, 3]
+    z = zlib.compress(packed.astype(np.uint8).tobytes(), _ZLIB_LEVEL[representation])
+    return _BOX_AREA.pack(x0, y0, x1, y1, len(z)) + z
+
+
+def _decode_box_area(body: bytes, representation: int):
+    """표현 1, 2의 칸 구역을 (칸 목록, 칸 구역 끝 위치)로 푼다. ``body``는 표현 바이트를 뺀 본문."""
+    import zlib
+    if len(body) < _BOX_AREA.size + 2:
+        raise Com3DecodeError('COM3 box area too short')
+    x0, y0, x1, y1, zlen = _BOX_AREA.unpack(body[:_BOX_AREA.size])
+    if x1 < x0 or y1 < y0 or max(x1 - x0, y1 - y0) + 1 > COM3_BOX_SIDE_MAX:
+        raise Com3DecodeError('COM3 box bounds')
+    end = _BOX_AREA.size + zlen
+    if end + 2 > len(body):
+        raise Com3DecodeError('COM3 box compressed length')
+    width, height = x1 - x0 + 1, y1 - y0 + 1
+    expected = (width * height + 3) // 4
+    try:
+        inflater = zlib.decompressobj()
+        packed = inflater.decompress(bytes(body[_BOX_AREA.size:end]), expected + 1)
+        complete = inflater.eof and not inflater.unconsumed_tail and not inflater.unused_data
+    except zlib.error:
+        raise Com3DecodeError('COM3 box zlib') from None
+    if not complete or len(packed) != expected:
+        raise Com3DecodeError('COM3 box code count')
+    raw = np.frombuffer(packed, dtype=np.uint8)
+    codes = np.stack([(raw >> 6) & 3, (raw >> 4) & 3, (raw >> 2) & 3, raw & 3], axis=1).reshape(-1)[:width * height]
+    if representation == COM3_REPR_RASTER_ZLIB and np.any(codes == _CODE_UNCHANGED):
+        raise Com3DecodeError('COM3 raster uses the unchanged code')
+    ox, oy = _box_order(width, height, representation)
+    keep = codes <= _CODE_OCC
+    xs, ys = ox[keep] + x0, oy[keep] + y0
+    vs = np.where(codes[keep] == _CODE_FREE, 1, -1)
+    order = np.lexsort((xs, ys))
+    rows = [[int(x), int(y), int(v)] for x, y, v in zip(xs[order], ys[order], vs[order])]
+    return rows, end
+
+
 def encode_com3(message: Message, meta: bytes, representation: int = COM3_REPR_COMPACT) -> bytes:
     """``COM2``(compact) 봉투의 본문 앞에 표현 태그 1 B, 뒤에 메타 길이 u16과 메타 바이트를 붙인 ``COM3`` 봉투.
 
-    머리 45 B는 ``COM2``와 같고 표식만 ``COM3``, 마지막 길이 필드는 새 본문 길이다. 모든 정수는 큰 엔디언."""
+    머리 45 B는 ``COM2``와 같고 표식만 ``COM3``, 마지막 길이 필드는 새 본문 길이다. 모든 정수는 큰 엔디언. 표현 1, 2의 칸
+    구역은 모듈의 ``COM3_REPR_*`` 설명을 따른다(모르는 표현은 ``ValueError``)."""
     if message.kind != MessageKind.MAP_DELTA:
         raise ValueError('COM3 carries map messages only')
-    if representation != COM3_REPR_COMPACT:
-        raise NotImplementedError('COM3 representation tags 1 and 2 belong to the Shi-type and MOCHA-type stages')
+    if representation not in COM3_REPRESENTATIONS or isinstance(representation, bool):
+        raise ValueError(f'unknown COM3 representation {representation!r}')
     meta = bytes(meta)
     if not 1 <= len(meta) <= COM3_META_MAX:
         raise ValueError('COM3 metadata must be 1..65535 bytes')
-    com2 = encode_compact(message)
-    body2 = com2[_MESSAGE_HEADER.size:]
+    if representation == COM3_REPR_COMPACT:
+        com2 = encode_compact(message)
+        body2 = com2[_MESSAGE_HEADER.size:]
+        head = com2[:_MESSAGE_HEADER.size]
+    else:
+        body2 = _encode_box_area(message.payload, int(representation), meta)
+        head = encode_message(replace(message, payload=[]))[:_MESSAGE_HEADER.size]
     body = bytes([representation]) + body2 + struct.pack('!H', len(meta)) + meta
-    header = list(_MESSAGE_HEADER.unpack(com2[:_MESSAGE_HEADER.size]))
+    header = list(_MESSAGE_HEADER.unpack(head))
     header[0], header[-1] = COM3_MAGIC, len(body)
     return _MESSAGE_HEADER.pack(*header) + body
 
@@ -219,6 +357,16 @@ def decode_com3(data: bytes):
     body = data[_MESSAGE_HEADER.size:]
     if h[1] != MessageKind.MAP_DELTA or len(body) != h[-1]:
         raise Com3DecodeError('COM3 kind or length mismatch')
+    if body[0] in (COM3_REPR_SHI_R, COM3_REPR_RASTER_ZLIB):
+        rows, offset = _decode_box_area(body[1:], body[0])
+        offset += 1
+        mlen = struct.unpack('!H', body[offset:offset+2])[0]
+        offset += 2
+        if mlen < 1 or offset + mlen != len(body):
+            raise Com3DecodeError('COM3 metadata length')
+        meta = bytes(body[offset:offset+mlen])
+        check_com3_meta(meta)
+        return Message(MessageKind(h[1]), *h[2:7], rows, *h[7:11]), meta
     if body[0] != COM3_REPR_COMPACT:
         raise Com3DecodeError(f'COM3 representation {body[0]} is not supported')
     if len(body) < 1 + 4 + 2:
@@ -566,14 +714,20 @@ class RealisticTransport(CommTransport):
     def is_direct(self, key) -> bool:
         return tuple(key) in self._direct
 
-    def enqueue(self, message: Message, direct: bool = False, meta: Optional[bytes] = None) -> bool:
+    def enqueue(self, message: Message, direct: bool = False, meta: Optional[bytes] = None, *,
+                representation: int = COM3_REPR_COMPACT) -> bool:
         """메시지를 제출한다. [Gen.3.7] ``direct=True``면 경로를 직접 간선 (송신자, 수신자)로 고정하고(재전송, TCP 대기창,
         전송 ACK 포함, 간선이 없으면 ``no_route``) ``meta``가 있으면 지도 메시지를 ``COM3`` 봉투(compact 인코딩 전용)로 싣는다.
-        두 인자가 기본값이면 기존 동작과 같다."""
+        키워드 전용 ``representation``은 ``COM3`` 칸 구역의 표현 태그(0 compact, 1 Shi-R, 2 조밀 래스터 + zlib, 모듈의
+        ``COM3_REPR_*`` 설명)이며 메타가 있을 때만 0이 아닐 수 있다. 세 인자가 기본값이면 기존 동작과 같다."""
+        if representation not in COM3_REPRESENTATIONS or isinstance(representation, bool):
+            raise ValueError(f'unknown COM3 representation {representation!r}')
+        if representation != COM3_REPR_COMPACT and meta is None:
+            raise ValueError('COM3 representations 1 and 2 need map metadata')
         if meta is not None:
             if self.protocol.encoding != 'compact':
                 raise ValueError('map metadata (COM3) requires the compact encoding')
-            encoded = encode_com3(message, meta)
+            encoded = encode_com3(message, meta, representation)
         else:
             encoded = self._encode(message)
         if direct:

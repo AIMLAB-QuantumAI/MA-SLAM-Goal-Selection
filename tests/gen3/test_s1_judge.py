@@ -54,7 +54,25 @@ def _maps(prefix, fams, n_per):
     return {"ids": ids, "sha256": {i: f"h{abs(hash(i)) % 10**12}" for i in ids}, "family": {i: i.split("_")[1] for i in ids}}
 
 
-def make_masters():
+HARNESS = "h" * 64
+
+
+def _expect(conds: dict) -> dict:
+    """합성 실효 설정 기대값(실제 마스터의 ``s1_expect``와 같은 구조)."""
+    return {"harness_sha256": HARNESS,
+            "env": {"lidar_radius": 15, "max_travel_per_decision": 5, "local_window": 33, "aux_obs": True,
+                    "target_coverage": 0.95, "suite_kind": "v2", "spawn_mode": "random"},
+            "conditions_common": {"schema": "gen2_conditions_v1", "lidar_radius_cells": 15, "spawn_mode": "random",
+                                  "target_coverage": 0.95, "horizon": 1200, "num_agents": 16},
+            "by_condition": {c: {"conditions": {"protocol_config_sha256": f"pc_{c}"},
+                                 "protocol_config": {"name": v["protocol"], "mtu": 1500, **(v.get("protocol_params") or {})}}
+                             for c, v in conds.items()},
+            "by_model": {"R1": {"policy": "r1_local_window", "rules": "off", "conditions": {"rules_config": {"goal_yield": False}}},
+                         "R1+AB": {"policy": "r1_local_window", "rules": "ab",
+                                   "conditions": {"rules_config": {"goal_yield": True}}}}}
+
+
+def make_masters(e0_maps: int = 6):
     s1a_conds = {f"{px}_{a}": _cond(p, a) for p, px in PROFILES.items() for a in CORE}
     s1a_conds["legacy_ideal"] = {"profile": "legacy_equivalent", "protocol": "e2e_message_arq", "encoding": "json"}
     s1a = {"split": "val_v2", "horizon": 1200, "n_robots": 16, "custom_conditions": s1a_conds,
@@ -63,20 +81,21 @@ def make_masters():
         for s in (0, 1):
             for m in MODELS:
                 s1a["s1_queue"].append({"shard": f"s1a_{c}_s{s}_{m}", "priority": 1, "required": True, "conditions": [c],
-                                        "seeds": [s], "baselines": [m],
+                                        "seeds": [s], "baselines": [m], "plan_id": f"P_s1a_{c}_s{s}_{m}",
                                         "units": {f"{m}__{c}__s{s}": {"condition": c, "model": m, "seed": s}}})
     s1a["s1_analysis"] = {"profiles": PROFILES, "g1n_profiles": list(PROFILES), "core_arms": list(CORE),
                           "secondary_arms": [], "secondary_profiles": [], "ideal_condition": "legacy_ideal",
                           "primary_seeds": [0, 1], "supplementary_seeds": [2],
                           "designation": {p: {k: v for k, v in J.load_ratio(p).items()} for p in PROFILES}}
+    s1a["s1_expect"] = _expect(s1a_conds)
     e0c = _e0_conds()
     e0 = {"split": "train_v2", "horizon": 1200, "n_robots": 16, "custom_conditions": e0c,
-          "s1_maps": dict(_maps("t", ("factory",), 6), split="train_v2"), "s1_queue": [],
-          "s1_analysis": {"primary_seeds": [0, 1]}}
+          "s1_maps": dict(_maps("t", ("factory",), e0_maps), split="train_v2"), "s1_queue": [],
+          "s1_analysis": {"primary_seeds": [0, 1]}, "s1_expect": _expect(e0c)}
     for c in e0c:
         for s in (0, 1):
             e0["s1_queue"].append({"shard": f"{c}_s{s}", "priority": 1, "required": True, "conditions": [c], "seeds": [s],
-                                   "baselines": list(MODELS),
+                                   "baselines": list(MODELS), "plan_id": f"P_{c}_s{s}",
                                    "units": {f"{m}__{c}__s{s}": {"condition": c, "model": m, "seed": s} for m in MODELS}})
     return {"s1a": s1a, "e0": e0}
 
@@ -96,12 +115,15 @@ def default_d95(cond, model, seed, mp, k):
 
 def _row(master, cond, model, seed, mp, d95, censored=False):
     c = master["custom_conditions"][cond]
+    ex = J.expected_unit(master, cond, model)
     return {"split": master["split"], "seed": seed, "map_id": mp, "map_sha256": master["s1_maps"]["sha256"][mp],
             "map_family": master["s1_maps"]["family"][mp], "link_profile": c["profile"], "protocol": c["protocol"],
-            "policy": "r1_local_window", "rules": "ab" if model == "R1+AB" else "off", "horizon": 1200, "num_agents": 16,
+            "policy": ex["policy"], "rules": ex["rules"], "horizon": 1200, "num_agents": 16,
             "d95": d95, "censored": censored,
+            "conditions": dict(ex["conditions"], map_sha256=master["s1_maps"]["sha256"][mp], map_content_sha256="c"),
+            "env": dict(ex["env"]),
             "gen2": {"encoding": c.get("encoding", "json"), "share": {"policy": c.get("share", "all_pairs")},
-                     "protocol_config": dict(c.get("protocol_params") or {}), "clock_s": 300.0, "mean_components": 4.0,
+                     "protocol_config": dict(ex["protocol_config"]), "clock_s": 300.0, "mean_components": 4.0,
                      "transport": {"radio_active_ticks": 480.0, "latency_mean_s": 1.0, "app_bytes_generated": 1000,
                                    "app_bytes_delivered": 900}}}
 
@@ -113,15 +135,19 @@ def write_tree(root: Path, masters, d95_fn=default_d95, reverse=False, finished=
             ud.mkdir(parents=True, exist_ok=True)
             for uid, u in q["units"].items():
                 c = m["custom_conditions"][u["condition"]]
-                meta = {"unit": {"unit_id": uid, "condition": u["condition"], "model": u["model"], "seed": u["seed"],
-                                 "policy": "r1_local_window", "rules": "ab" if u["model"] == "R1+AB" else "off",
+                ex = J.expected_unit(m, u["condition"], u["model"])
+                meta = {"plan_id": q["plan_id"], "harness_sha256": ex["harness_sha256"], "maps": list(m["s1_maps"]["ids"]),
+                        "unit": {"unit_id": uid, "condition": u["condition"], "model": u["model"], "seed": u["seed"],
+                                 "policy": ex["policy"], "rules": ex["rules"],
                                  "profile": c["profile"], "protocol": c["protocol"], "encoding": c.get("encoding", "json"),
                                  **({"share": c["share"]} if c.get("share", "all_pairs") != "all_pairs" else {}),
                                  **({"protocol_params": c["protocol_params"]} if c.get("protocol_params") else {})}}
                 (ud / f"{uid}.meta.json").write_text(json.dumps(meta), encoding="utf-8")
                 maps = list(m["s1_maps"]["ids"])
-                rows = [_row(m, u["condition"], u["model"], u["seed"], mp,
-                             d95_fn(u["condition"], u["model"], u["seed"], mp, k)) for k, mp in enumerate(maps)]
+                rows = []
+                for k, mp in enumerate(maps):
+                    d = d95_fn(u["condition"], u["model"], u["seed"], mp, k)
+                    rows.append(_row(m, u["condition"], u["model"], u["seed"], mp, d, censored=(d == 1200)))
                 if reverse:
                     rows = rows[::-1]
                 (ud / f"{uid}.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
@@ -325,6 +351,9 @@ def test_frozen_designation_matches_code():
     assert J.verify_designation(masters["s1a"]) == []
     des = {p: v["designated"] for p, v in masters["s1a"]["s1_analysis"]["designation"].items()}
     assert des == {"sub_ghz_lowrate": True, "cluttered_degraded": False, "wifi24_office": False, "wifi5_office": False}
+    sg = masters["s1a"]["s1_analysis"]["designation"]["sub_ghz_lowrate"]
+    assert (sg["cells_per_s"], sg["msg_bytes"], sg["ack_bytes"]) == (31, 120, 60)       # 센서 반경 15칸(재확인 3절)
+    assert round(sg["rho_lo"], 2) == 1.92 and round(sg["rho_hi"], 2) == 3.84
 
 
 def test_frozen_queue_is_consistent():
@@ -338,6 +367,163 @@ def test_frozen_queue_is_consistent():
     assert len(req) == len(set(req)) == 17 * 2 * 2
     req_e0 = [(u["condition"], u["model"], u["seed"]) for q in e0["s1_queue"] for u in q["units"].values()]
     assert len(req_e0) == len(set(req_e0)) == 15 * 2 * 2
+    import hashlib
+    harness = hashlib.sha256((ROOT / "scripts/gen3/eval_suite.py").read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    for m in (s1a, e0):
+        assert m["s1_expect"]["harness_sha256"] == harness                # 하네스가 바뀌면 동결을 다시 해야 한다
+        assert all(len(q["plan_sha256"]) == 64 for q in m["s1_queue"])
+        for q in m["s1_queue"]:
+            for u in q["units"].values():
+                J.expected_unit(m, u["condition"], u["model"])            # 모든 단위에 기대값이 있다
+
+
+# ------------------------------------------------------------------------------------------ v3 회귀 시험(재확인 반례)
+def _small_masters():
+    m = J.load_masters()
+    out = {}
+    for name in ("s1a", "e0"):
+        mm = copy.deepcopy(m[name])
+        mm["s1_queue"] = [q for q in mm["s1_queue"] if q["required"]][:1]
+        out[name] = mm
+    return out
+
+
+def test_reused_plan_file_with_changed_settings_is_refused(tmp_path, monkeypatch):
+    """재확인 BLOCKER 1 반례 1: 같은 이름의 기존 계획 파일이 계획 id와 단위 이름은 같고 실효 설정(목표 탐색률 0.10,
+    배치 clustered, R1 규칙 ab)만 다르면 plan과 run이 거부하고 실행기를 띄우지 않는다."""
+    out = tmp_path / "out"
+    monkeypatch.setenv("MA_SLAM_GEN3_OUT", str(out))
+    masters = _small_masters()
+    queue = Q.plan_shards(masters, out)
+    assert Q.verify_queue(masters, out) == queue
+    q = next(x for x in queue if x["set"] == "e0")
+    plan = json.loads(Path(q["plan"]).read_text(encoding="utf-8"))
+    plan["target_coverage"], plan["spawn_mode"] = 0.10, "clustered"
+    for u in plan["units"]:
+        if u["model"] == "R1":
+            u["rules"] = "ab"
+    Path(q["plan"]).write_text(json.dumps(plan), encoding="utf-8")
+    frozen = next(x for x in masters["e0"]["s1_queue"] if x["shard"] == q["shard"])
+    assert Q.plan_matches(masters["e0"], frozen, plan) == []           # id와 단위 이름만 보던 v2 검사는 통과했다
+    with pytest.raises(Q.QueueError, match="동결 내용과 다르다"):
+        Q.plan_shards(masters, out)
+    with pytest.raises(Q.QueueError):
+        Q.verify_queue(masters, out)
+    launched = []
+
+    def no_launch(*a, **k):
+        launched.append(a)
+        raise AssertionError("실행기를 띄우면 안 된다")
+    monkeypatch.setattr(Q, "load_masters", lambda *a, **k: masters)
+    monkeypatch.setattr(Q.subprocess, "Popen", no_launch)
+    assert Q.main(["run"]) == 3
+    assert launched == []
+
+
+def _mutate_unit(root, masters, meta_fn=None, row_fn=None, cond="sg_relayprio", model="R1+AB", seed=0):
+    p = _unit_path(root, masters, cond, model, seed)
+    if meta_fn:
+        mp = p.with_name(p.name[:-len(".jsonl")] + ".meta.json")
+        meta = json.loads(mp.read_text(encoding="utf-8"))
+        meta_fn(meta)
+        mp.write_text(json.dumps(meta), encoding="utf-8")
+    if row_fn:
+        def mut(rows):
+            for r in rows:
+                row_fn(r)
+            return rows
+        _rewrite(p, mut)
+
+
+def test_foreign_ids_and_consistent_rule_changes_are_refused(tree):
+    """재확인 BLOCKER 1 반례 2: 메타의 계획 ID와 하네스 해시를 외부 값으로, R1+AB 단위의 메타와 행 규칙을 모두 off로,
+    행의 배치, 목표 탐색률, MTU를 바꾼 입력은 메타와 행이 서로 일치해도 판정 보류다."""
+    root, masters = tree
+
+    def meta_fn(meta):
+        meta["plan_id"], meta["harness_sha256"] = "external", "x" * 64
+        meta["unit"]["rules"] = "off"
+
+    def row_fn(r):
+        r["rules"] = "off"
+        r["conditions"]["spawn_mode"], r["conditions"]["target_coverage"] = "clustered", 0.10
+        r["env"]["spawn_mode"], r["env"]["target_coverage"] = "clustered", 0.10
+        r["gen2"]["protocol_config"]["mtu"] = 576
+    _mutate_unit(root, masters, meta_fn, row_fn)
+    rep = J.run(root, masters)
+    assert rep["status"].startswith("판정 보류")
+    assert "s1a" not in rep and "e0" not in rep
+
+
+@pytest.mark.parametrize("meta_fn,row_fn,needle", [
+    (lambda m: m.update(plan_id="external"), None, "계획 ID"),
+    (lambda m: m.update(harness_sha256="x" * 64), None, "하네스 해시"),
+    (lambda m: m.update(maps=m["maps"][:-1]), None, "지도 목록"),
+    (lambda m: m["unit"].update(rules="off"), lambda r: r.update(rules="off"), "메타의 단위 정의"),
+    (None, lambda r: r.update(rules="off"), "정책 또는 규칙"),
+    (None, lambda r: r["conditions"].update(spawn_mode="clustered"), "실효 설정(conditions)"),
+    (None, lambda r: r["conditions"].update(target_coverage=0.10), "실효 설정(conditions)"),
+    (None, lambda r: r["env"].update(target_coverage=0.10), "실행 기록(env)"),
+    (None, lambda r: r["env"].update(harness_sha256="x" * 64), "실행 기록(env)"),
+    (None, lambda r: r["gen2"]["protocol_config"].update(mtu=576), "규약 설정"),
+])
+def test_identity_and_effective_setting_checks(tree, meta_fn, row_fn, needle):
+    root, masters = tree
+    _mutate_unit(root, masters, meta_fn, row_fn)
+    rep = J.run(root, masters)
+    assert rep["status"].startswith("판정 보류")
+    assert any(needle in x for x in rep["problems"]), rep["problems"][:5]
+
+
+def _h4_fn(censor_b3: bool):
+    def fn(cond, model, seed, mp, k):
+        if cond == "e0_b1":
+            return 750
+        if cond == "e0_b2":
+            return 500
+        if cond == "e0_b3":
+            return 1200 if (censor_b3 and k < 5) else 520
+        if cond.startswith("e0_"):
+            return E0_LEVEL[cond] + (k % 3) + seed
+        return default_d95(cond, model, seed, mp, k)
+    return fn
+
+
+def test_h4_with_censored_b3_does_not_choose_design_a(tmp_path):
+    """재확인 BLOCKER 4 반례: 지도 18장, b1 750, b2 500, b3은 13장 520이고 5장 1,200 검열. 세 팔 공통 비검열 지도가
+    13장(< 14)이라 H4는 미결이고 S3의 설계 A 구현 결정을 내리지 않는다."""
+    masters = make_masters(e0_maps=18)
+    root = tmp_path / "out"
+    write_tree(root, masters, d95_fn=_h4_fn(True))
+    rep = J.run(root, masters)
+    assert rep["status"] == "판정 완료", rep.get("problems")
+    e0 = rep["e0"]
+    assert e0["h4_detail"]["censored_maps"] == 5
+    assert e0["hypotheses"]["H4 포기 시간(중계)"] == "미결(검열로 계산 불가)"
+    assert e0["s3_actions"]["H4 포기 시간(중계)"] == J.S3_RULES["H4 포기 시간(중계)"]["*"]
+    assert e0["s3_actions"]["H4 포기 시간(중계)"] != J.S3_RULES["H4 포기 시간(중계)"]["지지(짧을수록 빠름)"]
+
+
+def test_h4_without_censoring_still_supports(tmp_path):
+    masters = make_masters(e0_maps=18)
+    root = tmp_path / "out"
+    write_tree(root, masters, d95_fn=_h4_fn(False))
+    rep = J.run(root, masters)
+    assert rep["e0"]["hypotheses"]["H4 포기 시간(중계)"] == "지지(짧을수록 빠름)"
+
+
+def test_h4_censoring_dependence_is_unresolved(tmp_path):
+    """공통 비검열 지도가 충분해도(14장 이상) 전체 지도와 판정이 다르면 미결(검열 의존)이다."""
+    masters = make_masters(e0_maps=18)
+
+    def fn(cond, model, seed, mp, k):
+        if cond == "e0_b3":
+            return 1200 if k < 2 else 740                   # 검열 2장 때문에 전체 평균에서는 b3 > b1이 되어 단조가 깨진다
+        return _h4_fn(False)(cond, model, seed, mp, k)
+    root = tmp_path / "out"
+    write_tree(root, masters, d95_fn=fn)
+    rep = J.run(root, masters)
+    assert rep["e0"]["hypotheses"]["H4 포기 시간(중계)"] == "미결(검열 의존)"
 
 
 P1 = ROOT / "outputs" / "gen3" / "p1_protocol_20261201" / "eval_out"

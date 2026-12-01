@@ -313,7 +313,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.752
+   "est_hours": 0.752,
+   "plan_sha256": "c9aad2034775e0fc2a7f1fab28f7acf55083a7cc1606cbd49a316c8a6f4e9e17"
   },
   {
    "shard": "s1a_sg_relayprio_s0_r1ab",
@@ -336,7 +337,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.752
+   "est_hours": 0.752,
+   "plan_sha256": "82f2c66cf6fd52ca26f98d85349bc5a9327aea8a749db1a221ee906aba6f6e3c"
   },
   {
    "shard": "s1a_cl_relayprio_s0_r1",
@@ -359,7 +361,8 @@
      "seed": 0
     }
    },
-   "est_hours": 1.07
+   "est_hours": 1.07,
+   "plan_sha256": "57307cbb614e9628aad93e2d9c465a6f70cb5a40198fec3aa3765beac5c673dd"
   },
   {
    "shard": "s1a_cl_relayprio_s0_r1ab",
@@ -382,7 +385,8 @@
      "seed": 0
     }
    },
-   "est_hours": 1.07
+   "est_hours": 1.07,
+   "plan_sha256": "4cd8acea52b3c35c10ad88db8aec7a275b84772b8150bbce47897e4fd9b6dc7e"
   },
   {
    "shard": "s1a_w24_relayprio_s0_r1",
@@ -405,7 +409,8 @@
      "seed": 0
     }
    },
-   "est_hours": 2.022
+   "est_hours": 2.022,
+   "plan_sha256": "28b9bc84ea3e7bbdbaadae9afc7728fde20a244e771386ac047c68fe854b7978"
   },
   {
    "shard": "s1a_w24_relayprio_s0_r1ab",
@@ -428,7 +433,8 @@
      "seed": 0
     }
    },
-   "est_hours": 2.022
+   "est_hours": 2.022,
+   "plan_sha256": "120bc1f2eaa2ceffb2f5ef88d27bfa0cab1689c747cf2b113377d3f4d65bf7fe"
   },
   {
    "shard": "s1a_w5_relayprio_s0_r1",
@@ -451,7 +457,8 @@
      "seed": 0
     }
    },
-   "est_hours": 2.073
+   "est_hours": 2.073,
+   "plan_sha256": "605f009dcc79343ba363d461d8e3251fa4ed56e9c67f43d113facd783550cc5e"
   },
   {
    "shard": "s1a_w5_relayprio_s0_r1ab",
@@ -474,7 +481,8 @@
      "seed": 0
     }
    },
-   "est_hours": 2.073
+   "est_hours": 2.073,
+   "plan_sha256": "db5c8b6bae010531d15ff943f1ae44032a9d35b3a171b51b8f33c3dd3bd11ab3"
   },
   {
    "shard": "s1a_sg_bcompact_s0_r1",
@@ -497,7 +505,8 @@
      "seed": 0
     }
    },
-   "est_hours": 1.138
+   "est_hours": 1.138,
+   "plan_sha256": "891d60997de6fc07b3084488669fc572ee1a812604caa052f85e89706b3b7e7a"
   },
   {
    "shard": "s1a_sg_bcompact_s0_r1ab",
@@ -520,7 +529,8 @@
      "seed": 0
     }
    },
-   "est_hours": 1.138
+   "est_hours": 1.138,
+   "plan_sha256": "3889c932de26216626de52c67222ae5f50450bec6fe1aa51183b3abeaf467a6c"
   },
   {
    "shard": "s1a_cl_bcompact_s0_r1",
@@ -543,7 +553,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.195
+   "est_hours": 0.195,
+   "plan_sha256": "91f566834ec75ee6bcccec4bb2c43bbfe383e3a1be0282ba61d8efc4b0202b45"
   },
   {
    "shard": "s1a_cl_bcompact_s0_r1ab",
@@ -566,7 +577,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.195
+   "est_hours": 0.195,
+   "plan_sha256": "6470f84e3411c5e46faed35a3f767fc431892274cf0f928746c6bc025c8bf9ea"
   },
   {
    "shard": "s1a_w24_bcompact_s0_r1",
@@ -589,7 +601,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.624
+   "est_hours": 0.624,
+   "plan_sha256": "05e2280c8fe339b63ad00585735e6505be339a09adcabcde59243ac09eafafc9"
   },
   {
    "shard": "s1a_w24_bcompact_s0_r1ab",
@@ -612,7 +625,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.624
+   "est_hours": 0.624,
+   "plan_sha256": "81f7fcd5a12ee5468d0a1a302d50423cf6393057f137b1c55e596caa5b298ba5"
   },
   {
    "shard": "s1a_w5_bcompact_s0_r1",
@@ -635,7 +649,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.384
+   "est_hours": 0.384,
+   "plan_sha256": "21738ef55858d294b98e8c8e2d7bcaf3722c32fddd307d6f28981f563759ead6"
   },
   {
    "shard": "s1a_w5_bcompact_s0_r1ab",
@@ -658,7 +673,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.384
+   "est_hours": 0.384,
+   "plan_sha256": "90cc073fddcac280a3bd9476ee2b1d314da53ec9e9646475d4accad2adda230b"
   },
   {
    "shard": "s1a_sg_tcp_s0_r1",
@@ -681,7 +697,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.812
+   "est_hours": 0.812,
+   "plan_sha256": "023f5207012af19523ebacbf9aab24625e68c82421ed5e9a620e828eff76a3fd"
   },
   {
    "shard": "s1a_sg_tcp_s0_r1ab",
@@ -704,7 +721,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.812
+   "est_hours": 0.812,
+   "plan_sha256": "3a8b060872d4625c2106617634a5d936a7b2bfc9895ec0e2735b70b79c0e635d"
   },
   {
    "shard": "s1a_cl_tcp_s0_r1",
@@ -727,7 +745,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.229
+   "est_hours": 0.229,
+   "plan_sha256": "94bd5a39f60c836d6004e29a1137fc8eb1078f7afb7b572b45960a8a185371af"
   },
   {
    "shard": "s1a_cl_tcp_s0_r1ab",
@@ -750,7 +769,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.229
+   "est_hours": 0.229,
+   "plan_sha256": "540c8cd9bee815cd2bec1c57ed2fbed3949ecb4809cf6998a00a949ca078fae9"
   },
   {
    "shard": "s1a_w24_tcp_s0_r1",
@@ -773,7 +793,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.544
+   "est_hours": 0.544,
+   "plan_sha256": "a6068aaba201bb1a407df7323663ab259f309f73576aacb402afcf86273a09f8"
   },
   {
    "shard": "s1a_w24_tcp_s0_r1ab",
@@ -796,7 +817,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.544
+   "est_hours": 0.544,
+   "plan_sha256": "44196293837fdf1fbd755c916b89817a3dc2efe9b232d2277cdcdea4a6da754e"
   },
   {
    "shard": "s1a_w5_tcp_s0_r1",
@@ -819,7 +841,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.367
+   "est_hours": 0.367,
+   "plan_sha256": "f47d03f5804605a5c8e136b81f4a2ef8617f68196b0a0369be02b5c63c4145d9"
   },
   {
    "shard": "s1a_w5_tcp_s0_r1ab",
@@ -842,7 +865,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.367
+   "est_hours": 0.367,
+   "plan_sha256": "e3ff577089988327cd7db8f743929a99edfe4cad0f6fb2891a7fd7dc408b32c2"
   },
   {
    "shard": "s1a_sg_ddsadj_s0_r1",
@@ -865,7 +889,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.885
+   "est_hours": 0.885,
+   "plan_sha256": "dabbebe623423457e0ef84162d53614b293b230bae6e497751e34d1ed8fa1179"
   },
   {
    "shard": "s1a_sg_ddsadj_s0_r1ab",
@@ -888,7 +913,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.885
+   "est_hours": 0.885,
+   "plan_sha256": "77523324d71cdf001f2f1998292f7fc133fc8644b407f2685099a426d21f5f98"
   },
   {
    "shard": "s1a_cl_ddsadj_s0_r1",
@@ -911,7 +937,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.21
+   "est_hours": 0.21,
+   "plan_sha256": "e7282f6d94c7b33bd6fd29ab827e4e1f62cf05bac04d5129a705907752b03504"
   },
   {
    "shard": "s1a_cl_ddsadj_s0_r1ab",
@@ -934,7 +961,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.21
+   "est_hours": 0.21,
+   "plan_sha256": "b7988fe613e0854bea708d769dc946621c7818196a17f9a2a7bbdf3d3565f788"
   },
   {
    "shard": "s1a_w24_ddsadj_s0_r1",
@@ -957,7 +985,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.502
+   "est_hours": 0.502,
+   "plan_sha256": "8fce78d471eb170effe6bb74979f7bfb49e61c8648b1c7a17119b062ae7bd085"
   },
   {
    "shard": "s1a_w24_ddsadj_s0_r1ab",
@@ -980,7 +1009,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.502
+   "est_hours": 0.502,
+   "plan_sha256": "f281720aed475894dc84aabaa16b60e4344e15e385ea0c3c7dd68d0af149de4c"
   },
   {
    "shard": "s1a_w5_ddsadj_s0_r1",
@@ -1003,7 +1033,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.409
+   "est_hours": 0.409,
+   "plan_sha256": "33cc5c64a7c3d62a779f884e28a45b7b761ba112a2dac714b86a77bce6d6cc09"
   },
   {
    "shard": "s1a_w5_ddsadj_s0_r1ab",
@@ -1026,7 +1057,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.409
+   "est_hours": 0.409,
+   "plan_sha256": "0f538f725540c33c94492386aaed16b9669e021b1fccf2146d3b5ad623957423"
   },
   {
    "shard": "s1a_legacy_ideal_s0_r1",
@@ -1049,7 +1081,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.208
+   "est_hours": 0.208,
+   "plan_sha256": "77dc7c063e6a09c55811f952e09a757adabb073fee53681a74d7ac25ebf522c8"
   },
   {
    "shard": "s1a_legacy_ideal_s0_r1ab",
@@ -1072,7 +1105,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.208
+   "est_hours": 0.208,
+   "plan_sha256": "7bdaebdd4d83de6b78b67fc883ede182377b9dbf980b7378b6c34680b9b20aaa"
   },
   {
    "shard": "s1a_sg_relayprio_s1_r1",
@@ -1095,7 +1129,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.752
+   "est_hours": 0.752,
+   "plan_sha256": "3e0e5eb7980fd4ed8ea1e24886d0e048cbc91bb98a3a30c60af72e9bb6b23618"
   },
   {
    "shard": "s1a_sg_relayprio_s1_r1ab",
@@ -1118,7 +1153,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.752
+   "est_hours": 0.752,
+   "plan_sha256": "dbbb2abe0304ce6cb5c6041b3e22b5d465798352c5454820985b03794ab5076e"
   },
   {
    "shard": "s1a_cl_relayprio_s1_r1",
@@ -1141,7 +1177,8 @@
      "seed": 1
     }
    },
-   "est_hours": 1.07
+   "est_hours": 1.07,
+   "plan_sha256": "9484640b29e2478eff899d2b16f64046b80b8caa62a6ec32fd626b457cae0c7e"
   },
   {
    "shard": "s1a_cl_relayprio_s1_r1ab",
@@ -1164,7 +1201,8 @@
      "seed": 1
     }
    },
-   "est_hours": 1.07
+   "est_hours": 1.07,
+   "plan_sha256": "c4316b8f1d20711663dc7897a415113ccf125a906c41336806575e355b364e5a"
   },
   {
    "shard": "s1a_w24_relayprio_s1_r1",
@@ -1187,7 +1225,8 @@
      "seed": 1
     }
    },
-   "est_hours": 2.022
+   "est_hours": 2.022,
+   "plan_sha256": "b7c9d41d8c076fd1a014eb89408c18119cbe5ea04c5761df7b2b232341964fff"
   },
   {
    "shard": "s1a_w24_relayprio_s1_r1ab",
@@ -1210,7 +1249,8 @@
      "seed": 1
     }
    },
-   "est_hours": 2.022
+   "est_hours": 2.022,
+   "plan_sha256": "0274474eebdb165e1dbd3e2b2c87f8f38eff14df90c8eed9ff087735cd3232d6"
   },
   {
    "shard": "s1a_w5_relayprio_s1_r1",
@@ -1233,7 +1273,8 @@
      "seed": 1
     }
    },
-   "est_hours": 2.073
+   "est_hours": 2.073,
+   "plan_sha256": "d8a716de7077bebf619ee86386026a45ab0a8c0d5a216329415e8e90a78534c9"
   },
   {
    "shard": "s1a_w5_relayprio_s1_r1ab",
@@ -1256,7 +1297,8 @@
      "seed": 1
     }
    },
-   "est_hours": 2.073
+   "est_hours": 2.073,
+   "plan_sha256": "e43be1340503d7bc65ff83af3827d8cb93560d5b9fa8c27f735fe97c4ab749f7"
   },
   {
    "shard": "s1a_sg_bcompact_s1_r1",
@@ -1279,7 +1321,8 @@
      "seed": 1
     }
    },
-   "est_hours": 1.138
+   "est_hours": 1.138,
+   "plan_sha256": "31e02351d0ad09c60c4729c144f2747978ea8c39df2e0f02badd02e08df8ac52"
   },
   {
    "shard": "s1a_sg_bcompact_s1_r1ab",
@@ -1302,7 +1345,8 @@
      "seed": 1
     }
    },
-   "est_hours": 1.138
+   "est_hours": 1.138,
+   "plan_sha256": "31e4c0ba730ac789c72b42dbf85378772b1765f3e709c6c79f66b7e90513eb88"
   },
   {
    "shard": "s1a_cl_bcompact_s1_r1",
@@ -1325,7 +1369,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.195
+   "est_hours": 0.195,
+   "plan_sha256": "5ce09da8e2e93d46232ee9be9d2f9ae22a9ad1c0ce6b72890a96c8a7b5f8f201"
   },
   {
    "shard": "s1a_cl_bcompact_s1_r1ab",
@@ -1348,7 +1393,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.195
+   "est_hours": 0.195,
+   "plan_sha256": "9755a7c408f6db2f4bd8a77ae32768ea2d59ad9caea32e9fea0472d53c73422e"
   },
   {
    "shard": "s1a_w24_bcompact_s1_r1",
@@ -1371,7 +1417,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.624
+   "est_hours": 0.624,
+   "plan_sha256": "c878b7c34456bf9a48cdb62aae32f1f513667df220f368d36ceb6ab288590269"
   },
   {
    "shard": "s1a_w24_bcompact_s1_r1ab",
@@ -1394,7 +1441,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.624
+   "est_hours": 0.624,
+   "plan_sha256": "7b88b2a9f885e1873f296d71d9d12350d4d2eaf3920b86ab94ec4e6d7258802b"
   },
   {
    "shard": "s1a_w5_bcompact_s1_r1",
@@ -1417,7 +1465,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.384
+   "est_hours": 0.384,
+   "plan_sha256": "054f2cc0cc797ba27045a80d48f77be0aeefede3f2ad93691142fd1b8f920fe8"
   },
   {
    "shard": "s1a_w5_bcompact_s1_r1ab",
@@ -1440,7 +1489,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.384
+   "est_hours": 0.384,
+   "plan_sha256": "a7793776f9a2c971c03762d1eb09fce85463498b9b6aba4b61d0eac4d770d3e7"
   },
   {
    "shard": "s1a_sg_tcp_s1_r1",
@@ -1463,7 +1513,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.812
+   "est_hours": 0.812,
+   "plan_sha256": "f8667cffa0b0f44dbb382a2fcdbf18ac1f3d2e02ed12d8b04125a3dd518f51c6"
   },
   {
    "shard": "s1a_sg_tcp_s1_r1ab",
@@ -1486,7 +1537,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.812
+   "est_hours": 0.812,
+   "plan_sha256": "93e67ed6aad778d41c2beff422615e038a91dd24b5feea3df8819beebf814118"
   },
   {
    "shard": "s1a_cl_tcp_s1_r1",
@@ -1509,7 +1561,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.229
+   "est_hours": 0.229,
+   "plan_sha256": "9bac817675eca7da731a261bd0c4e5468ee88918b75dc407ba2fda18aa57ae96"
   },
   {
    "shard": "s1a_cl_tcp_s1_r1ab",
@@ -1532,7 +1585,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.229
+   "est_hours": 0.229,
+   "plan_sha256": "860832ef0ca5419a1e1fd541b38c2d3ec9f2bd115ae0185114aa2bd27354761b"
   },
   {
    "shard": "s1a_w24_tcp_s1_r1",
@@ -1555,7 +1609,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.544
+   "est_hours": 0.544,
+   "plan_sha256": "08dfa8c12d18e6e28710aad57921317e8d3e367280b5ffa3eaf3f1287c25e178"
   },
   {
    "shard": "s1a_w24_tcp_s1_r1ab",
@@ -1578,7 +1633,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.544
+   "est_hours": 0.544,
+   "plan_sha256": "50342f5506a01454b68421f6c5e6fea33ccb2dfcd18df972f8c97ee2e8875f1d"
   },
   {
    "shard": "s1a_w5_tcp_s1_r1",
@@ -1601,7 +1657,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.367
+   "est_hours": 0.367,
+   "plan_sha256": "bd9aba011a682ad8d6b97f12788eb2be6cd34a2b861450e771cb731e2203974a"
   },
   {
    "shard": "s1a_w5_tcp_s1_r1ab",
@@ -1624,7 +1681,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.367
+   "est_hours": 0.367,
+   "plan_sha256": "9cf58a924a7349c1dd54720f689e508ea0df402ccb31c2fd9c654562534fe6aa"
   },
   {
    "shard": "s1a_sg_ddsadj_s1_r1",
@@ -1647,7 +1705,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.885
+   "est_hours": 0.885,
+   "plan_sha256": "314376e1dfe0a1d45a5afe14e83324a40c72bcf6d7f7ec6bb8cceb75fa9bac3c"
   },
   {
    "shard": "s1a_sg_ddsadj_s1_r1ab",
@@ -1670,7 +1729,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.885
+   "est_hours": 0.885,
+   "plan_sha256": "d3344cf83efc059e6850f9ff1bf328a3781d38a56ecf61753fe5eefd32a2026c"
   },
   {
    "shard": "s1a_cl_ddsadj_s1_r1",
@@ -1693,7 +1753,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.21
+   "est_hours": 0.21,
+   "plan_sha256": "cc8c6f8b85f3e472b5a415bd3575fc5a0acbc8e3025b3671af78986b5aadd96f"
   },
   {
    "shard": "s1a_cl_ddsadj_s1_r1ab",
@@ -1716,7 +1777,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.21
+   "est_hours": 0.21,
+   "plan_sha256": "e953b039b2b3a2170b0cd9f4a0f25684d5f932404d2a78bd8afae1d966da0f81"
   },
   {
    "shard": "s1a_w24_ddsadj_s1_r1",
@@ -1739,7 +1801,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.502
+   "est_hours": 0.502,
+   "plan_sha256": "7e167193e5e9cf9cf69d2853a4dfec98077f1fcc08ff5675d651da2c8f77b067"
   },
   {
    "shard": "s1a_w24_ddsadj_s1_r1ab",
@@ -1762,7 +1825,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.502
+   "est_hours": 0.502,
+   "plan_sha256": "80e7e2ca18640568451412df42240b32015858df5c500fe745f657726c374335"
   },
   {
    "shard": "s1a_w5_ddsadj_s1_r1",
@@ -1785,7 +1849,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.409
+   "est_hours": 0.409,
+   "plan_sha256": "bec9710205cd281733d9b08297c08b2438a1c4a01f149da76166c6b93eeeb3ea"
   },
   {
    "shard": "s1a_w5_ddsadj_s1_r1ab",
@@ -1808,7 +1873,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.409
+   "est_hours": 0.409,
+   "plan_sha256": "5453a1689d145866e25a8e6d83ffdb65c21c5a3eab5a4a71bfae5e81eaa7b0f0"
   },
   {
    "shard": "s1a_legacy_ideal_s1_r1",
@@ -1831,7 +1897,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.208
+   "est_hours": 0.208,
+   "plan_sha256": "8ec53b233982180a9b0bfcfe30c26a162b8cfeb66cb9a551f6d511380a17211a"
   },
   {
    "shard": "s1a_legacy_ideal_s1_r1ab",
@@ -1854,7 +1921,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.208
+   "est_hours": 0.208,
+   "plan_sha256": "df837f18344a9e2f140cc6215a0493476d7d9b78693dc78b93c47eaae5a5c0ac"
   },
   {
    "shard": "s1a_sg_relaydedup_s0_r1",
@@ -1877,7 +1945,8 @@
      "seed": 0
     }
    },
-   "est_hours": 1.085
+   "est_hours": 1.085,
+   "plan_sha256": "dc4e978a5939ddf1e68b62b36a40c2e9bd6c9f6df49ef3c2acc365c248b1cead"
   },
   {
    "shard": "s1a_sg_relaydedup_s0_r1ab",
@@ -1900,7 +1969,8 @@
      "seed": 0
     }
    },
-   "est_hours": 1.085
+   "est_hours": 1.085,
+   "plan_sha256": "0df2e6fc92449b66a93992f9a0f1b0e17150fd8ffe9ea0213d6cef3a34cb9db7"
   },
   {
    "shard": "s1a_cl_relaydedup_s0_r1",
@@ -1923,7 +1993,8 @@
      "seed": 0
     }
    },
-   "est_hours": 1.674
+   "est_hours": 1.674,
+   "plan_sha256": "45810304d345e6f33ccb848598b4c25650d368b35d7ea53fdb1aa06855b261a2"
   },
   {
    "shard": "s1a_cl_relaydedup_s0_r1ab",
@@ -1946,7 +2017,8 @@
      "seed": 0
     }
    },
-   "est_hours": 1.674
+   "est_hours": 1.674,
+   "plan_sha256": "ec422367570df0c682083c2067a11df40c60bfab3599b94bb0ecfa8e75bfe26e"
   },
   {
    "shard": "s1a_w24_relaydedup_s0_r1",
@@ -1969,7 +2041,8 @@
      "seed": 0
     }
    },
-   "est_hours": 1.514
+   "est_hours": 1.514,
+   "plan_sha256": "3d7775e3593d5790edc71e000c4a0f7f5136f9ed459ad747a3a16e2b0e60a7ed"
   },
   {
    "shard": "s1a_w24_relaydedup_s0_r1ab",
@@ -1992,7 +2065,8 @@
      "seed": 0
     }
    },
-   "est_hours": 1.514
+   "est_hours": 1.514,
+   "plan_sha256": "501c34c3b5386297989414427301455d6a0c3b5bf32bd517bbe14095ceab92c2"
   },
   {
    "shard": "s1a_sg_relaysyncb_s0_r1",
@@ -2015,7 +2089,8 @@
      "seed": 0
     }
    },
-   "est_hours": 1.081
+   "est_hours": 1.081,
+   "plan_sha256": "46f665cc93a71a446ba52e4adeadff392f0ef210a6c28136d320a279fefc3776"
   },
   {
    "shard": "s1a_sg_relaysyncb_s0_r1ab",
@@ -2038,7 +2113,8 @@
      "seed": 0
     }
    },
-   "est_hours": 1.081
+   "est_hours": 1.081,
+   "plan_sha256": "d128834d241335bb28cf055641d292df4a121f44323cfe4d77a1d42eddfb10da"
   },
   {
    "shard": "s1a_cl_relaysyncb_s0_r1",
@@ -2061,7 +2137,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.851
+   "est_hours": 0.851,
+   "plan_sha256": "1d901ac87c8570fb162535144e4bb2f33f6eb4479b804b3c02fc29f275dfbb16"
   },
   {
    "shard": "s1a_cl_relaysyncb_s0_r1ab",
@@ -2084,7 +2161,8 @@
      "seed": 0
     }
    },
-   "est_hours": 0.851
+   "est_hours": 0.851,
+   "plan_sha256": "e4058f25207b04d63f286231a6c3ec0f319ff30c0f7d3de08e96f33420052d37"
   },
   {
    "shard": "s1a_w24_relaysyncb_s0_r1",
@@ -2107,7 +2185,8 @@
      "seed": 0
     }
    },
-   "est_hours": 1.814
+   "est_hours": 1.814,
+   "plan_sha256": "4bb6df0cc117e1fd9afe7b7e8d001a3548f337de7ed9d99398c288140ba89f45"
   },
   {
    "shard": "s1a_w24_relaysyncb_s0_r1ab",
@@ -2130,7 +2209,8 @@
      "seed": 0
     }
    },
-   "est_hours": 1.814
+   "est_hours": 1.814,
+   "plan_sha256": "1f4bbd05b350d099c223db55c40f54c54e1576ad25b2b4e67970ab8511a08ec3"
   },
   {
    "shard": "s1a_sg_relayprio_s2_r1",
@@ -2153,7 +2233,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.752
+   "est_hours": 0.752,
+   "plan_sha256": "987be2685c04d08dcf6ab6634aaaed1ec269aacefbf01845a62492f347078a5a"
   },
   {
    "shard": "s1a_sg_relayprio_s2_r1ab",
@@ -2176,7 +2257,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.752
+   "est_hours": 0.752,
+   "plan_sha256": "e0bea799ba90165747b862b564e5e2e65c4ad2cc3aeba080fc5ad0a1781c2a3e"
   },
   {
    "shard": "s1a_cl_relayprio_s2_r1",
@@ -2199,7 +2281,8 @@
      "seed": 2
     }
    },
-   "est_hours": 1.07
+   "est_hours": 1.07,
+   "plan_sha256": "8ce5978362e63dc23e1aa5d2ad17c5597756ff9425bbf410c653d5fd46c80f8f"
   },
   {
    "shard": "s1a_cl_relayprio_s2_r1ab",
@@ -2222,7 +2305,8 @@
      "seed": 2
     }
    },
-   "est_hours": 1.07
+   "est_hours": 1.07,
+   "plan_sha256": "7adb02b551e846a1a20ef9908708852504c1f3f79bbc57ca9f19557cb4954374"
   },
   {
    "shard": "s1a_w24_relayprio_s2_r1",
@@ -2245,7 +2329,8 @@
      "seed": 2
     }
    },
-   "est_hours": 2.022
+   "est_hours": 2.022,
+   "plan_sha256": "4d9f7a96b238be22cc9914c24ca2f3dd87bdc7c6c92e5dd7ab61fac931b3d199"
   },
   {
    "shard": "s1a_w24_relayprio_s2_r1ab",
@@ -2268,7 +2353,8 @@
      "seed": 2
     }
    },
-   "est_hours": 2.022
+   "est_hours": 2.022,
+   "plan_sha256": "58320d8fa5318c82466f14525c6863a2c5419536e0c57b798798c5c82f07fe84"
   },
   {
    "shard": "s1a_w5_relayprio_s2_r1",
@@ -2291,7 +2377,8 @@
      "seed": 2
     }
    },
-   "est_hours": 2.073
+   "est_hours": 2.073,
+   "plan_sha256": "824886f75b79cf6ea575411e953b0c348c7598e0be9e1145c88ee735f4d7378b"
   },
   {
    "shard": "s1a_w5_relayprio_s2_r1ab",
@@ -2314,7 +2401,8 @@
      "seed": 2
     }
    },
-   "est_hours": 2.073
+   "est_hours": 2.073,
+   "plan_sha256": "bb097cafac544531982619234c0a4d5d66dd60f4fc9fca190bc9bacd31399801"
   },
   {
    "shard": "s1a_sg_bcompact_s2_r1",
@@ -2337,7 +2425,8 @@
      "seed": 2
     }
    },
-   "est_hours": 1.138
+   "est_hours": 1.138,
+   "plan_sha256": "1022d983876fef54325b44a708f6f78cfd48d32d8b7e5de787fce72a6182cab1"
   },
   {
    "shard": "s1a_sg_bcompact_s2_r1ab",
@@ -2360,7 +2449,8 @@
      "seed": 2
     }
    },
-   "est_hours": 1.138
+   "est_hours": 1.138,
+   "plan_sha256": "a936b459158337533a66f5f08c36268af258f2984e53a28354d373e52ced18b7"
   },
   {
    "shard": "s1a_cl_bcompact_s2_r1",
@@ -2383,7 +2473,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.195
+   "est_hours": 0.195,
+   "plan_sha256": "967d70c0cb1b32f83609858b2a0bfc4adf9beab7e5cbfd41166592394fb4519a"
   },
   {
    "shard": "s1a_cl_bcompact_s2_r1ab",
@@ -2406,7 +2497,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.195
+   "est_hours": 0.195,
+   "plan_sha256": "37f6aa1fac9f489a173b3c1216b85fa36a286b606aefc04f936d17a38a6cf5a8"
   },
   {
    "shard": "s1a_w24_bcompact_s2_r1",
@@ -2429,7 +2521,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.624
+   "est_hours": 0.624,
+   "plan_sha256": "0dec0309ae2d495a3d5679abefea29060a341c4669fde3987cdee92f78937495"
   },
   {
    "shard": "s1a_w24_bcompact_s2_r1ab",
@@ -2452,7 +2545,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.624
+   "est_hours": 0.624,
+   "plan_sha256": "b3e24f56f36e4c916b2e6970cc5c1f1c6900bb6be7dcaf9f69dd4e3cf1406a62"
   },
   {
    "shard": "s1a_w5_bcompact_s2_r1",
@@ -2475,7 +2569,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.384
+   "est_hours": 0.384,
+   "plan_sha256": "2b13617e1263bac35868a4ad5205bd50d472ca2086c73c09f6b8a169816013c9"
   },
   {
    "shard": "s1a_w5_bcompact_s2_r1ab",
@@ -2498,7 +2593,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.384
+   "est_hours": 0.384,
+   "plan_sha256": "0dfdf7050493c56cff0a757032d2fa3af2c2c20fc5418c0d78d858954b47e2fd"
   },
   {
    "shard": "s1a_sg_tcp_s2_r1",
@@ -2521,7 +2617,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.812
+   "est_hours": 0.812,
+   "plan_sha256": "c6c0a503eee4e873d37e69af3162b0eaa37e140ee6be0c309522049fc284fb53"
   },
   {
    "shard": "s1a_sg_tcp_s2_r1ab",
@@ -2544,7 +2641,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.812
+   "est_hours": 0.812,
+   "plan_sha256": "fe41e767362e003d985586c303e28cbe69484de9a11b04b813eb2c7f165da194"
   },
   {
    "shard": "s1a_cl_tcp_s2_r1",
@@ -2567,7 +2665,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.229
+   "est_hours": 0.229,
+   "plan_sha256": "984034b53f803e28bfcaa0052975037b5a90e931042862333b2089a8175379b3"
   },
   {
    "shard": "s1a_cl_tcp_s2_r1ab",
@@ -2590,7 +2689,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.229
+   "est_hours": 0.229,
+   "plan_sha256": "afda5cf10e6fba9db7d9ff0c35712080863aa22b282ae366eeb50d11a3340418"
   },
   {
    "shard": "s1a_w24_tcp_s2_r1",
@@ -2613,7 +2713,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.544
+   "est_hours": 0.544,
+   "plan_sha256": "e57aa50da3adc9074ce155366017d339004af6300fcfea7e2e44714c4e557ced"
   },
   {
    "shard": "s1a_w24_tcp_s2_r1ab",
@@ -2636,7 +2737,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.544
+   "est_hours": 0.544,
+   "plan_sha256": "61c6af2de92eee7bc4ff9b85efc8749805785d84c45aea86925e1723c95e3f48"
   },
   {
    "shard": "s1a_w5_tcp_s2_r1",
@@ -2659,7 +2761,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.367
+   "est_hours": 0.367,
+   "plan_sha256": "c2984f3cc6d879b8813394815ad0f2088a81ead675993b36eb35be4fc2720080"
   },
   {
    "shard": "s1a_w5_tcp_s2_r1ab",
@@ -2682,7 +2785,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.367
+   "est_hours": 0.367,
+   "plan_sha256": "7ac557e7f4c423dbe4cf2a6abb3961d680d3afcfa92d554b1745bac290c5f52c"
   },
   {
    "shard": "s1a_sg_ddsadj_s2_r1",
@@ -2705,7 +2809,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.885
+   "est_hours": 0.885,
+   "plan_sha256": "36a7769f243da10ba53a8b06ff07cd3c597f65c7c555ebf92f3cac57cf31bf44"
   },
   {
    "shard": "s1a_sg_ddsadj_s2_r1ab",
@@ -2728,7 +2833,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.885
+   "est_hours": 0.885,
+   "plan_sha256": "bbb4662c1092d1399327c2a101a81d8f2447a0f3ea7ef7b5bea30f878e2b418f"
   },
   {
    "shard": "s1a_cl_ddsadj_s2_r1",
@@ -2751,7 +2857,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.21
+   "est_hours": 0.21,
+   "plan_sha256": "cc41d82b13ca51f06d8286b9bd413b222c21d6cb60980036f5c93b14fcbb897d"
   },
   {
    "shard": "s1a_cl_ddsadj_s2_r1ab",
@@ -2774,7 +2881,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.21
+   "est_hours": 0.21,
+   "plan_sha256": "b0e39c168f427181be7f137b971096c90f7a081cbfe3d4d2f9a5598963779a9d"
   },
   {
    "shard": "s1a_w24_ddsadj_s2_r1",
@@ -2797,7 +2905,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.502
+   "est_hours": 0.502,
+   "plan_sha256": "ef27715bdd53ff005cf147d04cded939b0f93327971b74c62a787e7edc5cdf1d"
   },
   {
    "shard": "s1a_w24_ddsadj_s2_r1ab",
@@ -2820,7 +2929,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.502
+   "est_hours": 0.502,
+   "plan_sha256": "a9557712ae1c0bfbff870850e314355e23cfb50eca47e68d008a9dbdacfdc0c2"
   },
   {
    "shard": "s1a_w5_ddsadj_s2_r1",
@@ -2843,7 +2953,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.409
+   "est_hours": 0.409,
+   "plan_sha256": "ed33bd6c32d53eb50cde24973e9a7c7e1a54233b8b30bad5e10ecc24f972af14"
   },
   {
    "shard": "s1a_w5_ddsadj_s2_r1ab",
@@ -2866,7 +2977,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.409
+   "est_hours": 0.409,
+   "plan_sha256": "0a0d942ecb0ef53844d6d3d640b17c430a6ace302dd34d2f82d92b3f02dafff2"
   },
   {
    "shard": "s1a_legacy_ideal_s2_r1",
@@ -2889,7 +3001,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.208
+   "est_hours": 0.208,
+   "plan_sha256": "4c618d38b4a5ff6517c935b39901e4794d85b459432d6b5d099ab58fe9d923eb"
   },
   {
    "shard": "s1a_legacy_ideal_s2_r1ab",
@@ -2912,7 +3025,8 @@
      "seed": 2
     }
    },
-   "est_hours": 0.208
+   "est_hours": 0.208,
+   "plan_sha256": "322929ded601eb4bfaa17f5f853506130d14de5fa5120500a0e5bf68e004bd5a"
   },
   {
    "shard": "s1a_sg_relaydedup_s1_r1",
@@ -2935,7 +3049,8 @@
      "seed": 1
     }
    },
-   "est_hours": 1.085
+   "est_hours": 1.085,
+   "plan_sha256": "3656f69515c44171206afede38cf6f64bbde7bf54c6cf6bdb4e41e65b2a037ae"
   },
   {
    "shard": "s1a_sg_relaydedup_s1_r1ab",
@@ -2958,7 +3073,8 @@
      "seed": 1
     }
    },
-   "est_hours": 1.085
+   "est_hours": 1.085,
+   "plan_sha256": "a05c525513656d41c810b1b5ba87c2d67eed559d14911b62408a63fc976aa886"
   },
   {
    "shard": "s1a_cl_relaydedup_s1_r1",
@@ -2981,7 +3097,8 @@
      "seed": 1
     }
    },
-   "est_hours": 1.674
+   "est_hours": 1.674,
+   "plan_sha256": "753cf189e3ec8dca9bf623ea8534ef6e4702043bc42ba1bec8ca996e31aeb5d2"
   },
   {
    "shard": "s1a_cl_relaydedup_s1_r1ab",
@@ -3004,7 +3121,8 @@
      "seed": 1
     }
    },
-   "est_hours": 1.674
+   "est_hours": 1.674,
+   "plan_sha256": "e8803d058a32eaf0d53db0226bad3a5b1eff766562335e5199fe2ee875f5df18"
   },
   {
    "shard": "s1a_w24_relaydedup_s1_r1",
@@ -3027,7 +3145,8 @@
      "seed": 1
     }
    },
-   "est_hours": 1.514
+   "est_hours": 1.514,
+   "plan_sha256": "558de2f6a836c0aba31f4d823b602c79df00a2a39b55d2396d6ab5f594487235"
   },
   {
    "shard": "s1a_w24_relaydedup_s1_r1ab",
@@ -3050,7 +3169,8 @@
      "seed": 1
     }
    },
-   "est_hours": 1.514
+   "est_hours": 1.514,
+   "plan_sha256": "393dcf31f24c49e9b6524e8aeecb4c5075d1af27f1ad3005250dc994f35eeae5"
   },
   {
    "shard": "s1a_sg_relaysyncb_s1_r1",
@@ -3073,7 +3193,8 @@
      "seed": 1
     }
    },
-   "est_hours": 1.081
+   "est_hours": 1.081,
+   "plan_sha256": "1d4da46f48aa807c1d76ef2ce99c8ed4dbfab7427ddbb6219ceafe8ca29a4d47"
   },
   {
    "shard": "s1a_sg_relaysyncb_s1_r1ab",
@@ -3096,7 +3217,8 @@
      "seed": 1
     }
    },
-   "est_hours": 1.081
+   "est_hours": 1.081,
+   "plan_sha256": "1af2f9e068a59b331d6e85f24183dd2ef94983b13e2b5bc692fb658d613919b5"
   },
   {
    "shard": "s1a_cl_relaysyncb_s1_r1",
@@ -3119,7 +3241,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.851
+   "est_hours": 0.851,
+   "plan_sha256": "ff9d3ab22bc5effa1f7845f3bf39a7ce66767d9e72b3c6d8494d55c72b57d714"
   },
   {
    "shard": "s1a_cl_relaysyncb_s1_r1ab",
@@ -3142,7 +3265,8 @@
      "seed": 1
     }
    },
-   "est_hours": 0.851
+   "est_hours": 0.851,
+   "plan_sha256": "b346870db7e6506628cac402eab36d94963616671c0f92a2125a4adaca84e0e5"
   },
   {
    "shard": "s1a_w24_relaysyncb_s1_r1",
@@ -3165,7 +3289,8 @@
      "seed": 1
     }
    },
-   "est_hours": 1.814
+   "est_hours": 1.814,
+   "plan_sha256": "8940f4d2ecdd29a0e2ba727091c5a910923cad4033301a32abacca8147bb8be4"
   },
   {
    "shard": "s1a_w24_relaysyncb_s1_r1ab",
@@ -3188,7 +3313,8 @@
      "seed": 1
     }
    },
-   "est_hours": 1.814
+   "est_hours": 1.814,
+   "plan_sha256": "718848929c96de6cd9869566a16be7c57c8ab0591443ebbd12677316fe8f415d"
   }
  ],
  "s1_analysis": {
@@ -3214,65 +3340,73 @@
   ],
   "designation": {
    "sub_ghz_lowrate": {
-    "rho_lo": 1.44,
-    "rho_hi": 2.88,
-    "msg_bytes": 75,
+    "rho_lo": 1.92,
+    "rho_hi": 3.84,
+    "msg_bytes": 120,
     "ack_bytes": 60,
     "n_domain": 16,
     "designated": true,
-    "demand_bps_per_robot": 16200.0,
+    "demand_bps_per_robot": 21600.0,
     "rate_min_bps": 150000.0,
     "rate_max_bps": 300000.0,
     "mac_efficiency": 0.6,
     "cs_range_m": 7000.0,
-    "domain_rule": "감지 범위 >= 지도 대각선(모두 한 채널)"
+    "domain_rule": "감지 범위 >= 지도 대각선(모두 한 채널)",
+    "cells_per_s": 31,
+    "fanout": 15
    },
    "cluttered_degraded": {
-    "rho_lo": 0.008861538461538462,
-    "rho_hi": 0.08861538461538461,
-    "msg_bytes": 75,
+    "rho_lo": 0.011815384615384615,
+    "rho_hi": 0.11815384615384615,
+    "msg_bytes": 120,
     "ack_bytes": 60,
     "n_domain": 16,
     "designated": false,
-    "demand_bps_per_robot": 16200.0,
+    "demand_bps_per_robot": 21600.0,
     "rate_min_bps": 6500000.0,
     "rate_max_bps": 65000000.0,
     "mac_efficiency": 0.45,
     "cs_range_m": 55.0,
-    "domain_rule": "감지 범위 < 지도 대각선(상한으로 전원)"
+    "domain_rule": "감지 범위 < 지도 대각선(상한으로 전원)",
+    "cells_per_s": 31,
+    "fanout": 15
    },
    "wifi24_office": {
-    "rho_lo": 0.0072503496503496506,
-    "rho_hi": 0.0725034965034965,
-    "msg_bytes": 75,
+    "rho_lo": 0.009667132867132867,
+    "rho_hi": 0.09667132867132866,
+    "msg_bytes": 120,
     "ack_bytes": 60,
     "n_domain": 16,
     "designated": false,
-    "demand_bps_per_robot": 16200.0,
+    "demand_bps_per_robot": 21600.0,
     "rate_min_bps": 6500000.0,
     "rate_max_bps": 65000000.0,
     "mac_efficiency": 0.55,
     "cs_range_m": 730.0,
-    "domain_rule": "감지 범위 >= 지도 대각선(모두 한 채널)"
+    "domain_rule": "감지 범위 >= 지도 대각선(모두 한 채널)",
+    "cells_per_s": 31,
+    "fanout": 15
    },
    "wifi5_office": {
-    "rho_lo": 0.0072503496503496506,
-    "rho_hi": 0.0725034965034965,
-    "msg_bytes": 75,
+    "rho_lo": 0.009667132867132867,
+    "rho_hi": 0.09667132867132866,
+    "msg_bytes": 120,
     "ack_bytes": 60,
     "n_domain": 16,
     "designated": false,
-    "demand_bps_per_robot": 16200.0,
+    "demand_bps_per_robot": 21600.0,
     "rate_min_bps": 6500000.0,
     "rate_max_bps": 65000000.0,
     "mac_efficiency": 0.55,
     "cs_range_m": 343.0,
-    "domain_rule": "감지 범위 >= 지도 대각선(모두 한 채널)"
+    "domain_rule": "감지 범위 >= 지도 대각선(모두 한 채널)",
+    "cells_per_s": 31,
+    "fanout": 15
    }
   },
   "load_model": {
    "n_robots": 16,
-   "lidar_radius_cells": 5,
+   "lidar_radius_cells": 15,
    "cells_per_step": 1,
    "step_s": 1.0,
    "map_w_m": 96.0,
@@ -3310,6 +3444,733 @@
    "n_boot": 5000,
    "boot_seed": 20261201,
    "sens_min_maps": 24
+  }
+ },
+ "s1_expect": {
+  "note": "하네스와 같은 경로로 (조건, 정책)마다 환경만 만들어 얻은 실효 설정(에피소드 실행 없음). 판정기가 결과 행과 메타를 이 값에 대조한다",
+  "harness_sha256": "bfbdf979e5a43f8b563524070197818208c2a69e15a2fbc5bf132721e172f90e",
+  "env": {
+   "aux_obs": true,
+   "lidar_radius": 15,
+   "local_window": 33,
+   "max_travel_per_decision": 5,
+   "spawn_mode": "random",
+   "suite_kind": "v2",
+   "target_coverage": 0.95
+  },
+  "conditions_common": {
+   "aux_obs": true,
+   "fault_config_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+   "horizon": 1200,
+   "information_structure": "I0",
+   "knn_k": 8,
+   "knn_radius": 30.0,
+   "lidar_radius_cells": 15,
+   "lidar_rays": 48,
+   "local_window": 33,
+   "max_travel_per_decision": 5,
+   "micro_step_s": 1.0,
+   "neighbor_obs": "knn",
+   "num_agents": 16,
+   "obs_mode": "local",
+   "reward_config_sha256": "a53455fa311c598a53faf1aec7a6a3c21d8466bdc18d991be5dd6490e6d04d37",
+   "schema": "gen2_conditions_v1",
+   "spawn_mode": "random",
+   "target_coverage": 0.95
+  },
+  "by_condition": {
+   "cl_bcompact": {
+    "conditions": {
+     "link_profile_hash": "3941e9750e07a557",
+     "protocol_config_sha256": "607f29c74487dd365be72410da2f94756a0f86b7e8ccd7349eac02340dba7005"
+    },
+    "protocol_config": {
+     "name": "e2e_message_arq",
+     "mtu": 1500,
+     "ack_timeout_s": 2.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "compact",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 1.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "transient_local"
+    }
+   },
+   "cl_ddsadj": {
+    "conditions": {
+     "link_profile_hash": "3941e9750e07a557",
+     "protocol_config_sha256": "9d3367fd301d9b4270e5f6a7368487088aee71b3ca86889fa03339e9731a7cc0"
+    },
+    "protocol_config": {
+     "name": "dds_reliable_like",
+     "mtu": 1500,
+     "ack_timeout_s": 2.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "compact",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 3.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "volatile"
+    }
+   },
+   "cl_relaydedup": {
+    "conditions": {
+     "link_profile_hash": "3941e9750e07a557",
+     "protocol_config_sha256": "607f29c74487dd365be72410da2f94756a0f86b7e8ccd7349eac02340dba7005",
+     "share_policy": "neighbor_relay_dedup"
+    },
+    "protocol_config": {
+     "name": "e2e_message_arq",
+     "mtu": 1500,
+     "ack_timeout_s": 2.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "compact",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 1.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "transient_local"
+    }
+   },
+   "cl_relayprio": {
+    "conditions": {
+     "link_profile_hash": "3941e9750e07a557",
+     "protocol_config_sha256": "607f29c74487dd365be72410da2f94756a0f86b7e8ccd7349eac02340dba7005",
+     "share_policy": "neighbor_relay_prio"
+    },
+    "protocol_config": {
+     "name": "e2e_message_arq",
+     "mtu": 1500,
+     "ack_timeout_s": 2.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "compact",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 1.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "transient_local"
+    }
+   },
+   "cl_relaysyncb": {
+    "conditions": {
+     "link_profile_hash": "3941e9750e07a557",
+     "protocol_config_sha256": "607f29c74487dd365be72410da2f94756a0f86b7e8ccd7349eac02340dba7005",
+     "share_policy": "neighbor_relay_syncb"
+    },
+    "protocol_config": {
+     "name": "e2e_message_arq",
+     "mtu": 1500,
+     "ack_timeout_s": 2.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "compact",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 1.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "transient_local"
+    }
+   },
+   "cl_tcp": {
+    "conditions": {
+     "link_profile_hash": "3941e9750e07a557",
+     "protocol_config_sha256": "6e57f864ddca1d1bf46c1eb34579725b0ff833cc031b50d4e9d0fd406d51b77f"
+    },
+    "protocol_config": {
+     "name": "tcp_like",
+     "mtu": 1500,
+     "ack_timeout_s": 2.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "compact",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 1.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "transient_local"
+    }
+   },
+   "legacy_ideal": {
+    "conditions": {
+     "link_profile_hash": "146e62c265979fcb",
+     "protocol_config_sha256": "2b8457e5810e8e77b02a8743afca69aa3dbc5b61252f5921ba6a229a60065908"
+    },
+    "protocol_config": {
+     "name": "e2e_message_arq",
+     "mtu": 1500,
+     "ack_timeout_s": 10.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "json",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 1.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "transient_local"
+    }
+   },
+   "sg_bcompact": {
+    "conditions": {
+     "link_profile_hash": "8bbddc5649976bc8",
+     "protocol_config_sha256": "607f29c74487dd365be72410da2f94756a0f86b7e8ccd7349eac02340dba7005"
+    },
+    "protocol_config": {
+     "name": "e2e_message_arq",
+     "mtu": 1500,
+     "ack_timeout_s": 2.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "compact",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 1.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "transient_local"
+    }
+   },
+   "sg_ddsadj": {
+    "conditions": {
+     "link_profile_hash": "8bbddc5649976bc8",
+     "protocol_config_sha256": "9d3367fd301d9b4270e5f6a7368487088aee71b3ca86889fa03339e9731a7cc0"
+    },
+    "protocol_config": {
+     "name": "dds_reliable_like",
+     "mtu": 1500,
+     "ack_timeout_s": 2.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "compact",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 3.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "volatile"
+    }
+   },
+   "sg_relaydedup": {
+    "conditions": {
+     "link_profile_hash": "8bbddc5649976bc8",
+     "protocol_config_sha256": "607f29c74487dd365be72410da2f94756a0f86b7e8ccd7349eac02340dba7005",
+     "share_policy": "neighbor_relay_dedup"
+    },
+    "protocol_config": {
+     "name": "e2e_message_arq",
+     "mtu": 1500,
+     "ack_timeout_s": 2.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "compact",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 1.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "transient_local"
+    }
+   },
+   "sg_relayprio": {
+    "conditions": {
+     "link_profile_hash": "8bbddc5649976bc8",
+     "protocol_config_sha256": "607f29c74487dd365be72410da2f94756a0f86b7e8ccd7349eac02340dba7005",
+     "share_policy": "neighbor_relay_prio"
+    },
+    "protocol_config": {
+     "name": "e2e_message_arq",
+     "mtu": 1500,
+     "ack_timeout_s": 2.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "compact",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 1.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "transient_local"
+    }
+   },
+   "sg_relaysyncb": {
+    "conditions": {
+     "link_profile_hash": "8bbddc5649976bc8",
+     "protocol_config_sha256": "607f29c74487dd365be72410da2f94756a0f86b7e8ccd7349eac02340dba7005",
+     "share_policy": "neighbor_relay_syncb"
+    },
+    "protocol_config": {
+     "name": "e2e_message_arq",
+     "mtu": 1500,
+     "ack_timeout_s": 2.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "compact",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 1.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "transient_local"
+    }
+   },
+   "sg_tcp": {
+    "conditions": {
+     "link_profile_hash": "8bbddc5649976bc8",
+     "protocol_config_sha256": "6e57f864ddca1d1bf46c1eb34579725b0ff833cc031b50d4e9d0fd406d51b77f"
+    },
+    "protocol_config": {
+     "name": "tcp_like",
+     "mtu": 1500,
+     "ack_timeout_s": 2.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "compact",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 1.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "transient_local"
+    }
+   },
+   "w24_bcompact": {
+    "conditions": {
+     "link_profile_hash": "a11036a0063e817b",
+     "protocol_config_sha256": "607f29c74487dd365be72410da2f94756a0f86b7e8ccd7349eac02340dba7005"
+    },
+    "protocol_config": {
+     "name": "e2e_message_arq",
+     "mtu": 1500,
+     "ack_timeout_s": 2.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "compact",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 1.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "transient_local"
+    }
+   },
+   "w24_ddsadj": {
+    "conditions": {
+     "link_profile_hash": "a11036a0063e817b",
+     "protocol_config_sha256": "9d3367fd301d9b4270e5f6a7368487088aee71b3ca86889fa03339e9731a7cc0"
+    },
+    "protocol_config": {
+     "name": "dds_reliable_like",
+     "mtu": 1500,
+     "ack_timeout_s": 2.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "compact",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 3.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "volatile"
+    }
+   },
+   "w24_relaydedup": {
+    "conditions": {
+     "link_profile_hash": "a11036a0063e817b",
+     "protocol_config_sha256": "607f29c74487dd365be72410da2f94756a0f86b7e8ccd7349eac02340dba7005",
+     "share_policy": "neighbor_relay_dedup"
+    },
+    "protocol_config": {
+     "name": "e2e_message_arq",
+     "mtu": 1500,
+     "ack_timeout_s": 2.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "compact",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 1.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "transient_local"
+    }
+   },
+   "w24_relayprio": {
+    "conditions": {
+     "link_profile_hash": "a11036a0063e817b",
+     "protocol_config_sha256": "607f29c74487dd365be72410da2f94756a0f86b7e8ccd7349eac02340dba7005",
+     "share_policy": "neighbor_relay_prio"
+    },
+    "protocol_config": {
+     "name": "e2e_message_arq",
+     "mtu": 1500,
+     "ack_timeout_s": 2.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "compact",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 1.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "transient_local"
+    }
+   },
+   "w24_relaysyncb": {
+    "conditions": {
+     "link_profile_hash": "a11036a0063e817b",
+     "protocol_config_sha256": "607f29c74487dd365be72410da2f94756a0f86b7e8ccd7349eac02340dba7005",
+     "share_policy": "neighbor_relay_syncb"
+    },
+    "protocol_config": {
+     "name": "e2e_message_arq",
+     "mtu": 1500,
+     "ack_timeout_s": 2.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "compact",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 1.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "transient_local"
+    }
+   },
+   "w24_tcp": {
+    "conditions": {
+     "link_profile_hash": "a11036a0063e817b",
+     "protocol_config_sha256": "6e57f864ddca1d1bf46c1eb34579725b0ff833cc031b50d4e9d0fd406d51b77f"
+    },
+    "protocol_config": {
+     "name": "tcp_like",
+     "mtu": 1500,
+     "ack_timeout_s": 2.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "compact",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 1.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "transient_local"
+    }
+   },
+   "w5_bcompact": {
+    "conditions": {
+     "link_profile_hash": "ec0d7e2665b4585c",
+     "protocol_config_sha256": "607f29c74487dd365be72410da2f94756a0f86b7e8ccd7349eac02340dba7005"
+    },
+    "protocol_config": {
+     "name": "e2e_message_arq",
+     "mtu": 1500,
+     "ack_timeout_s": 2.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "compact",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 1.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "transient_local"
+    }
+   },
+   "w5_ddsadj": {
+    "conditions": {
+     "link_profile_hash": "ec0d7e2665b4585c",
+     "protocol_config_sha256": "9d3367fd301d9b4270e5f6a7368487088aee71b3ca86889fa03339e9731a7cc0"
+    },
+    "protocol_config": {
+     "name": "dds_reliable_like",
+     "mtu": 1500,
+     "ack_timeout_s": 2.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "compact",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 3.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "volatile"
+    }
+   },
+   "w5_relayprio": {
+    "conditions": {
+     "link_profile_hash": "ec0d7e2665b4585c",
+     "protocol_config_sha256": "607f29c74487dd365be72410da2f94756a0f86b7e8ccd7349eac02340dba7005",
+     "share_policy": "neighbor_relay_prio"
+    },
+    "protocol_config": {
+     "name": "e2e_message_arq",
+     "mtu": 1500,
+     "ack_timeout_s": 2.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "compact",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 1.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "transient_local"
+    }
+   },
+   "w5_tcp": {
+    "conditions": {
+     "link_profile_hash": "ec0d7e2665b4585c",
+     "protocol_config_sha256": "6e57f864ddca1d1bf46c1eb34579725b0ff833cc031b50d4e9d0fd406d51b77f"
+    },
+    "protocol_config": {
+     "name": "tcp_like",
+     "mtu": 1500,
+     "ack_timeout_s": 2.0,
+     "max_retries": 3,
+     "queue_capacity_bytes": 1000000,
+     "routing": "etx",
+     "encoding": "compact",
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 1.0,
+     "tcp_max_rto_s": 60.0,
+     "tcp_clock_granularity_s": 0.1,
+     "tcp_mss_bytes": 1460,
+     "tcp_initial_cwnd_mss": 10,
+     "tcp_give_up_s": 100.0,
+     "heartbeat_s": 1.0,
+     "nack_response_delay_s": 0.2,
+     "history_depth": 32,
+     "lifespan_s": 60.0,
+     "replay_depth": 4,
+     "durability": "transient_local"
+    }
+   }
+  },
+  "by_model": {
+   "R1": {
+    "policy": "r1_local_window",
+    "rules": "off",
+    "conditions": {
+     "rules_config": {
+      "goal_yield": false,
+      "passage_priority": false,
+      "yield_radius": 5.0,
+      "lookahead": 3,
+      "corridor_horizon": 15,
+      "max_reselect": 2,
+      "safety_distance": 0,
+      "legacy_motion": false,
+      "tiebreak_only": false,
+      "goal_oracle": false
+     }
+    }
+   },
+   "R1+AB": {
+    "policy": "r1_local_window",
+    "rules": "ab",
+    "conditions": {
+     "rules_config": {
+      "goal_yield": true,
+      "passage_priority": true,
+      "yield_radius": 5.0,
+      "lookahead": 3,
+      "corridor_horizon": 15,
+      "max_reselect": 2,
+      "safety_distance": 0,
+      "legacy_motion": false,
+      "tiebreak_only": false,
+      "goal_oracle": false
+     }
+    }
+   }
   }
  }
 }

@@ -56,8 +56,10 @@ T975 = {2: 4.302653, 3: 3.182446, 4: 2.776445, 5: 2.570582, 6: 2.446912, 7: 2.36
         17: 2.109816, 18: 2.100922, 19: 2.093024, 20: 2.085963, 21: 2.079614, 22: 2.073873, 23: 2.068658,
         24: 2.063899, 25: 2.059539, 26: 2.055529, 27: 2.051831, 28: 2.048407, 29: 2.045230}
 
-#: 사전 산술 부하 모형(4.4절). 값은 시뮬레이터 기본값이며 결과에서 오지 않는다.
-LOAD_MODEL = {"n_robots": 16, "lidar_radius_cells": 5, "cells_per_step": 1, "step_s": 1.0,
+#: 사전 산술 부하 모형(4.4절). 값은 하네스가 실제로 쓰는 설정이며 결과에서 오지 않는다. 센서 반경은 하네스 기본 센서 거리
+#: 6 m를 칸 0.4 m로 나눈 15칸(``scripts/gen3/eval_suite.py``의 ``DEFAULT_METRES``와 ``map_environment_kwargs``, 결과 행
+#: ``conditions.lidar_radius_cells``와 같다). v2는 환경 기본값 5칸을 잘못 썼다(재확인 3절).
+LOAD_MODEL = {"n_robots": 16, "lidar_radius_cells": 15, "cells_per_step": 1, "step_s": 1.0,
               "map_w_m": 96.0, "map_h_m": 64.0}
 
 
@@ -135,8 +137,27 @@ def _row_record(r: dict) -> dict:
             "lat": num(t.get("latency_mean_s")), "comp": num(g.get("mean_components"))}
 
 
-def check_row(r: dict, unit: dict, spec: dict, master: dict, meta_unit: dict) -> List[str]:
-    """한 행이 계획과 맞는지. 어긋난 항목 목록."""
+def expected_unit(master: dict, cond: str, model: str) -> dict:
+    """마스터에 동결한 실효 설정 기대값(정책, 규칙, ``conditions``, ``env``, 규약 설정 전체, 하네스 해시).
+
+    ``s1_expect``는 하네스와 같은 경로로 환경만 만들어 얻은 값이다(에피소드는 돌리지 않았다). 결과 행과 메타를 서로가 아니라
+    이 독립 기대값에 대조한다(재확인 BLOCKER 1)."""
+    ex = master["s1_expect"]
+    bc, bm = ex["by_condition"][cond], ex["by_model"][model]
+    return {"policy": bm["policy"], "rules": bm["rules"],
+            "conditions": {**ex["conditions_common"], **bc["conditions"], **bm["conditions"]},
+            "env": {**ex["env"], "harness_sha256": ex["harness_sha256"]},
+            "protocol_config": bc["protocol_config"], "harness_sha256": ex["harness_sha256"]}
+
+
+def _diff_keys(got: Any, want: dict) -> List[str]:
+    if not isinstance(got, dict):
+        return ["(없음)"]
+    return sorted(k for k in set(got) | set(want) if got.get(k) != want.get(k))
+
+
+def check_row(r: dict, unit: dict, spec: dict, master: dict, expect: dict) -> List[str]:
+    """한 행이 계획과 동결 기대값에 맞는지. 어긋난 항목 목록."""
     errs = []
     mp = master["s1_maps"]
 
@@ -163,8 +184,17 @@ def check_row(r: dict, unit: dict, spec: dict, master: dict, meta_unit: dict) ->
     for k, v in spec["protocol_params"].items():
         if pc.get(k) != v:
             bad(f"규약 상수 {k}={pc.get(k)!r}, 계획 {v!r}")
-    if r.get("policy") != meta_unit.get("policy") or r.get("rules") != meta_unit.get("rules"):
-        bad("정책 또는 규칙 불일치")
+    if pc != expect["protocol_config"]:
+        bad(f"규약 설정이 동결 기대값과 다르다: {_diff_keys(pc, expect['protocol_config'])}")
+    if r.get("policy") != expect["policy"] or r.get("rules") != expect["rules"]:
+        bad(f"정책 또는 규칙이 동결 기대값과 다르다: {r.get('policy')}/{r.get('rules')}")
+    cond = {k: v for k, v in (r.get("conditions") or {}).items() if k not in ("map_sha256", "map_content_sha256")}
+    if cond != expect["conditions"]:
+        bad(f"실효 설정(conditions)이 동결 기대값과 다르다: {_diff_keys(cond, expect['conditions'])}")
+    elif (r.get("conditions") or {}).get("map_sha256") != mp["sha256"].get(r.get("map_id")):
+        bad("conditions의 지도 해시 불일치")
+    if r.get("env") != expect["env"]:
+        bad(f"실행 기록(env)이 동결 기대값과 다르다: {_diff_keys(r.get('env'), expect['env'])}")
     if int(r.get("horizon", -1)) != int(master["horizon"]) or int(r.get("num_agents", -1)) != int(master["n_robots"]):
         bad("지평 또는 팀 크기")
     d = r.get("d95")
@@ -242,18 +272,30 @@ def load_validated(out_root: Path, masters: Dict[str, dict], which: str = "requi
                 problems.append(f"메타 없음: {sname}/{uid}")
                 continue
             try:
-                meta_unit = json.loads(meta_path.read_text(encoding="utf-8"))["unit"]
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                meta_unit = meta["unit"]
             except (ValueError, KeyError) as exc:
                 problems.append(f"메타 읽기 실패: {sname}/{uid}: {exc}")
                 continue
             spec = _cond_spec(master, unit["condition"])
+            expect = expected_unit(master, unit["condition"], unit["model"])
             mu_params = dict(meta_unit.get("protocol_params") or {})
             if (meta_unit.get("unit_id") != uid or meta_unit.get("condition") != unit["condition"]
                     or meta_unit.get("model") != unit["model"] or int(meta_unit.get("seed", -1)) != int(unit["seed"])
                     or meta_unit.get("profile") != spec["profile"] or meta_unit.get("protocol") != spec["protocol"]
                     or meta_unit.get("encoding") != spec["encoding"]
-                    or meta_unit.get("share", "all_pairs") != spec["share"] or mu_params != spec["protocol_params"]):
-                problems.append(f"메타의 단위 정의가 계획과 다르다: {sname}/{uid}")
+                    or meta_unit.get("share", "all_pairs") != spec["share"] or mu_params != spec["protocol_params"]
+                    or meta_unit.get("policy") != expect["policy"] or meta_unit.get("rules") != expect["rules"]):
+                problems.append(f"메타의 단위 정의가 동결 계획과 다르다: {sname}/{uid}")
+                continue
+            if meta.get("plan_id") != q["plan_id"]:
+                problems.append(f"메타의 계획 ID {meta.get('plan_id')!r}가 동결 {q['plan_id']!r}와 다르다: {sname}/{uid}")
+                continue
+            if meta.get("harness_sha256") != expect["harness_sha256"]:
+                problems.append(f"메타의 하네스 해시가 동결 값과 다르다: {sname}/{uid}")
+                continue
+            if list(meta.get("maps") or []) != list(master["s1_maps"]["ids"]):
+                problems.append(f"메타의 지도 목록이 동결 값과 다르다: {sname}/{uid}")
                 continue
             lines = [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
             maps = list(master["s1_maps"]["ids"])
@@ -269,7 +311,7 @@ def load_validated(out_root: Path, masters: Dict[str, dict], which: str = "requi
                 except ValueError:
                     unit_errs.append(f"{uid}: JSON 해석 실패")
                     continue
-                e = check_row(r, unit, spec, master, meta_unit)
+                e = check_row(r, unit, spec, master, expect)
                 if r.get("map_id") in seen:
                     e.append(f"{uid} {r.get('map_id')}: 같은 지도 중복")
                 seen.add(r.get("map_id"))
@@ -432,12 +474,15 @@ def evaluate_s1a(tab: Dict[tuple, dict], design: dict) -> dict:
                 r["cens_excess_ok"] = r["cens_excess"] <= CENS_EXCESS_MAX
                 r["censoring_dependent"] = _changes(r, r.get("excl_censored"), label_ni)
                 r["point_degraded"] = r["ratio"] > 1.0
+                # 하한 > 1.00이면 열화 방향의 근거다. 상한 < 1.05와 함께 나오면 5% 한계 안의 작은 열화(통과는 유지)
+                r["degradation_evidence"] = r["ci_lo"] > DIR_HI
+                r["label_final"] = "검열 증가" if not r["cens_excess_ok"] else r["label"]
                 vs[b] = r
                 cells.append((prof, model, b, r))
             out["g1n"][prof][model] = vs
     fail = [{"profile": p, "model": m, "baseline": b, "label": r["label"], "ratio": r["ratio"], "ci_hi": r["ci_hi"],
-             "cens_excess": r["cens_excess"]}
-            for p, m, b, r in cells if r["label"] != "비열등(5% 한계)" or not r["cens_excess_ok"]]
+             "cens_excess": r["cens_excess"], "label_final": r["label_final"]}
+            for p, m, b, r in cells if r["label_final"] != "비열등(5% 한계)"]
     out["g1n_fail_cells"] = fail
     out["g1n_status"] = "G1-N 통과" if (cells and not fail) else "G1-N 미통과"
     out["summary"] = f"{out['g1s_status']} / {out['g1n_status']}"
@@ -528,6 +573,41 @@ def _with_sens(tab, coefs, models, seeds, maps, labeler) -> dict:
     return s
 
 
+def _h4_from(tab, models, seeds, maps) -> Tuple[str, dict]:
+    """주어진 지도에서 H4 표시: b2 - b1이 "앞이 빠름"이고 점추정이 b2 <= b3 <= b1이면 지지."""
+    s21 = t_summary(contrast(tab, {"e0_b2": 1.0, "e0_b1": -1.0}, models, seeds, maps))
+    s23 = t_summary(contrast(tab, {"e0_b2": 1.0, "e0_b3": -1.0}, models, seeds, maps))
+    s31 = t_summary(contrast(tab, {"e0_b3": 1.0, "e0_b1": -1.0}, models, seeds, maps))
+    lab = diff_label(s21)
+    mono = s23["mean"] <= 0 and s31["mean"] <= 0
+    status = ("지지(짧을수록 빠름)" if lab == "앞이 빠름" and mono else
+              "동등" if lab == "동등(5결정 이내)" else
+              "반대(짧을수록 느림)" if lab == "앞이 느림" else "미결")
+    return status, {"b2-b1": dict(s21, label=lab), "b2-b3": s23, "b3-b1": s31, "monotone": mono, "n_maps": len(maps)}
+
+
+def h4_status(tab, models, seeds, maps) -> Tuple[str, dict]:
+    """H4는 b1, b2, b3 세 팔을 함께 쓰므로 검열 처리도 세 팔 공통으로 한다(재확인 BLOCKER 4).
+
+    세 팔 중 어느 에피소드든 검열된 지도가 있으면 그 지도를 뺀 공통 비검열 지도에서 같은 판정을 다시 한다. 남은 지도가
+    ``E0_SENS_MIN_MAPS`` 미만이면 "미결(검열로 계산 불가)", 전체 지도와 공통 비검열 지도의 판정(단조 조건 포함)이 다르면
+    "미결(검열 의존)"이다. 두 경우 모두 S3의 설계 A 결정을 내리지 않는다."""
+    full, d_full = _h4_from(tab, models, seeds, maps)
+    cm = censored_maps(tab, ("e0_b1", "e0_b2", "e0_b3"), models, seeds, maps)
+    detail = {"all_maps": d_full, "censored_maps": len(cm)}
+    if not cm:
+        return full, detail
+    keep = [mp for mp in maps if mp not in cm]
+    if len(keep) < E0_SENS_MIN_MAPS:
+        detail["common_uncensored"] = f"계산 불가(남은 지도 {len(keep)}장 < {E0_SENS_MIN_MAPS})"
+        return "미결(검열로 계산 불가)", detail
+    sub, d_sub = _h4_from(tab, models, seeds, keep)
+    detail["common_uncensored"] = d_sub
+    if sub != full:
+        return "미결(검열 의존)", detail
+    return full, detail
+
+
 def evaluate_e0(tab: Dict[tuple, dict], design: dict) -> dict:
     """``design``: models, seeds, maps(18장). 조건 이름은 e0_a0 ~ e0_b6."""
     M, S, P = list(design["models"]), list(design["seeds"]), list(design["maps"])
@@ -583,13 +663,8 @@ def evaluate_e0(tab: Dict[tuple, dict], design: dict) -> dict:
     inter = C["interaction a3-a2-a1+a0"]["label_final"]
     H["상호작용(a3-a2-a1+a0)"] = {"앞이 빠름": "상승 작용(결합이 합보다 빠름)", "앞이 느림": "상쇄(결합이 합보다 느림)",
                                  "동등(5결정 이내)": "가산", "미결": "미결", "검열 의존": "검열 의존"}[inter]
-    b21, b31, b23 = C["b2-b1"], C["b3-b1"], C["b2-b3"]
-    mono = b23["mean"] <= 0 and b31["mean"] <= 0
-    lab = b21["label_final"]
-    H["H4 포기 시간(중계)"] = ("지지(짧을수록 빠름)" if lab == "앞이 빠름" and mono else
-                          "동등" if lab == "동등(5결정 이내)" else
-                          "반대(짧을수록 느림)" if lab == "앞이 느림" else
-                          "검열 의존" if lab == "검열 의존" else "미결")
+    h4, out["h4_detail"] = h4_status(tab, M, S, P)
+    H["H4 포기 시간(중계)"] = h4
     lab = C["b1-b6"]["label_final"]
     H["H5 억제 대기"] = {"앞이 느림": "지지(대기 10초가 2초보다 느림)", "앞이 빠름": "지지(대기 10초가 2초보다 빠름)",
                      "동등(5결정 이내)": "동등", "미결": "미결", "검열 의존": "검열 의존"}[lab]
@@ -732,12 +807,14 @@ def write_report(out_root: Path, report: dict) -> None:
                 lines.append(f"| {p} | {b} | {r['ratio']:.3f} | [{r['ci_lo']:.3f}, {r['ci_hi']:.3f}] | {r['label']} | "
                              f"{r.get('censoring_dependent')} |")
         lines += ["", "## G1-N (모든 프로필 x 정책 x 기준선, 5% 한계)", "",
-                  "| 프로필 | 정책 | 기준선 | 비 | 95% 구간 | 판정 | 제안만 검열 쌍 |", "|---|---|---|---|---|---|---|"]
+                  "| 프로필 | 정책 | 기준선 | 비 | 95% 구간 | 비 표시 | 제안만 검열 쌍 | 칸 판정(보호 지표 포함) | 열화 방향 근거 |",
+                  "|---|---|---|---|---|---|---|---|---|"]
         for p, v in s["g1n"].items():
             for m, vv in v.items():
                 for b, r in vv.items():
                     lines.append(f"| {p} | {m} | {b} | {r['ratio']:.3f} | [{r['ci_lo']:.3f}, {r['ci_hi']:.3f}] | "
-                                 f"{r['label']} | {r['cens_excess']} |")
+                                 f"{r['label']} | {r['cens_excess']} | {r['label_final']} | "
+                                 f"{'하한 > 1.00' if r['degradation_evidence'] else '-'} |")
     if "e0" in report:
         lines += ["", "## E0 (train_v2 앞 18장, 지도 단위, 탐색적)", "",
                   "| 대비 | 평균(결정) | 95% 구간 | 판정 |", "|---|---|---|---|"]

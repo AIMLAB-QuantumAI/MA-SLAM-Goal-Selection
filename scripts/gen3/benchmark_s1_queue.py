@@ -103,29 +103,95 @@ def plan_matches(master: dict, q: dict, plan: dict) -> List[str]:
     return errs
 
 
-def cmd_plan(_a) -> int:
-    from sim2d_gen3.nbtools import benchmark as nbb, common as nbc
-    out = out_root()
-    (out / "specs").mkdir(parents=True, exist_ok=True)
+def plan_digest(plan: dict) -> str:
+    """계획 내용 전체(생성 시각 ``created_at`` 제외)의 정규 JSON SHA-256. 실효 설정(목표 탐색률, 배치, 단위의 정책 규칙,
+    규약 상수 등)이 모두 들어간다."""
+    import hashlib
+    body = {k: v for k, v in plan.items() if k != "created_at"}
+    blob = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
+def plan_file_problems(q: dict, path: Path) -> List[str]:
+    """계획 파일이 동결 내용과 같은지(파일을 다시 읽는다). 다른 점의 목록."""
+    try:
+        plan = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return [f"{q['shard']}: 계획 파일을 읽지 못했다({exc})"]
+    errs = []
+    if plan.get("plan_id") != q["plan_id"]:
+        errs.append(f"{q['shard']}: 계획 파일의 plan_id {plan.get('plan_id')!r} != 동결 {q['plan_id']!r}")
+    if plan_digest(plan) != q["plan_sha256"]:
+        errs.append(f"{q['shard']}: 계획 파일 내용이 동결 내용과 다르다({path}). 같은 이름의 기존 파일이면 지우고 plan을 다시 한다")
+    if plan.get("unlock_record") is not None or plan.get("suite_dir") is not None:
+        errs.append(f"{q['shard']}: 계획 파일에 해제 기록이나 다른 지도 위치가 있다")
+    return errs
+
+
+def expected_queue(masters: Dict[str, dict]) -> List[dict]:
+    """마스터에서 다시 만든 대기열 항목(계획 경로와 출력 폴더 포함). 순서: 우선순위, 예상 시간이 긴 조각 먼저."""
+    from sim2d_gen3.nbtools import common as nbc
     queue = []
-    for name, m in load_masters().items():
+    for name, m in masters.items():
+        check_split(name, m["split"])
+        for q in m["s1_queue"]:
+            od = nbc.output_dir(q["shard"], root=ROOT)
+            queue.append({"shard": q["shard"], "set": name, "priority": int(q["priority"]), "required": bool(q["required"]),
+                          "est_hours": float(q["est_hours"]), "plan": str(od / "plans" / f"{q['plan_id']}.json"),
+                          "out_dir": str(od), "plan_id": q["plan_id"], "plan_sha256": q["plan_sha256"],
+                          "units": sorted(q["units"])})
+    queue.sort(key=lambda r: (r["priority"], -r["est_hours"]))
+    return queue
+
+
+def plan_shards(masters: Dict[str, dict], out: Path) -> List[dict]:
+    """조각 계획을 동결 마스터에서 만들고, 쓴 파일을 다시 읽어 내용 전체를 대조한다.
+
+    공용 ``write_plan``은 같은 이름의 파일이 이미 있으면 그 파일을 그대로 쓴다. 그래서 새로 만든 계획만이 아니라 디스크의
+    파일 내용을 동결 값(``plan_sha256``)과 비교한다(재확인 BLOCKER 1의 반례)."""
+    from sim2d_gen3.nbtools import benchmark as nbb, common as nbc
+    (out / "specs").mkdir(parents=True, exist_ok=True)
+    for name, m in masters.items():
         check_split(name, m["split"])
         for q in m["s1_queue"]:
             spec = shard_spec(m, q)
             plan = build_plan(spec)
             errs = plan_matches(m, q, plan)
+            if plan_digest(plan) != q["plan_sha256"]:
+                errs.append("새로 만든 계획의 내용이 동결 내용과 다르다(코드나 지도 변경)")
             if errs:
                 raise QueueError(f"{q['shard']}: " + "; ".join(errs))
             od = nbc.output_dir(q["shard"], root=ROOT)
             path = nbb.write_plan(plan, od)
+            errs = plan_file_problems(q, path)
+            if errs:
+                raise QueueError("; ".join(errs))
             (out / "specs" / f"{q['shard']}.json").write_text(json.dumps(spec, ensure_ascii=False, indent=1), encoding="utf-8")
-            queue.append({"shard": q["shard"], "set": name, "priority": int(q["priority"]), "required": bool(q["required"]),
-                          "est_hours": float(q["est_hours"]), "plan": str(path), "out_dir": str(od),
-                          "units": sorted(q["units"])})
-    queue.sort(key=lambda r: (r["priority"], -r["est_hours"]))     # 같은 우선순위 안에서는 긴 조각 먼저
+    queue = expected_queue(masters)
     (out / "queue.json").write_text(json.dumps(queue, ensure_ascii=False, indent=1), encoding="utf-8")
+    return queue
+
+
+def verify_queue(masters: Dict[str, dict], out: Path) -> List[dict]:
+    """실행과 재시작 직전: ``queue.json``이 마스터에서 다시 만든 대기열과 같고, 모든 계획 파일 내용이 동결 값과 같은지."""
+    want = expected_queue(masters)
+    try:
+        got = json.loads((out / "queue.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise QueueError(f"queue.json을 읽지 못했다({exc}). plan을 먼저 한다")
+    if got != want:
+        raise QueueError("queue.json이 동결 마스터에서 만든 대기열과 다르다. plan을 다시 한다")
+    errs = [e for q in want for e in plan_file_problems(q, Path(q["plan"]))]
+    if errs:
+        raise QueueError("; ".join(errs[:10]) + (f" 외 {len(errs) - 10}건" if len(errs) > 10 else ""))
+    return want
+
+
+def cmd_plan(_a) -> int:
+    out = out_root()
+    queue = plan_shards(load_masters(), out)
     event(out, "plan", shards=len(queue))
-    print(f"조각 {len(queue)}개 계획 생성, 동결 값과 모두 같다. {out / 'queue.json'}")
+    print(f"조각 {len(queue)}개 계획 생성, 계획 id와 단위 이름과 내용 전체가 동결 값과 모두 같다. {out / 'queue.json'}")
     return 0
 
 
@@ -173,7 +239,7 @@ def write_state(out: Path, **kw: Any) -> None:
 
 def cmd_run(a) -> int:
     out = out_root()
-    queue = json.loads((out / "queue.json").read_text(encoding="utf-8"))
+    queue = verify_queue(load_masters(), out)          # 실행과 재시작 전에 대기열과 계획 내용 전체를 대조한다
     (out / "logs").mkdir(exist_ok=True)
     start_path = out / "queue_start.txt"                 # 마감 시계는 처음 시작한 시각부터 센다
     if start_path.is_file():
@@ -226,6 +292,10 @@ def cmd_run(a) -> int:
             avail = mem_available_gb()
             if 0 <= avail < a.min_avail_gb:
                 break
+            errs = plan_file_problems(q, Path(q["plan"]))       # 시작 직전에 계획 파일을 다시 대조한다
+            if errs:
+                event(out, "refuse_plan", shard=q["shard"], problems=errs)
+                raise QueueError("; ".join(errs))
             pending.pop(0)
             attempts[q["shard"]] = attempts.get(q["shard"], 0) + 1
             errf = open(out / "logs" / f"{q['shard']}.err", "ab")

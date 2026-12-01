@@ -1,0 +1,1785 @@
+{
+ "out_subdir": "s1a_all",
+ "split": "val_v2",
+ "baselines": [
+  "R1",
+  "R1+AB"
+ ],
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "horizon": 1200,
+ "n_robots": 16,
+ "conditions": [
+  "sg_bcompact",
+  "sg_tcp",
+  "sg_ddsadj",
+  "sg_relaydedup",
+  "sg_relayprio",
+  "sg_relaysyncb",
+  "cl_bcompact",
+  "cl_tcp",
+  "cl_ddsadj",
+  "cl_relaydedup",
+  "cl_relayprio",
+  "cl_relaysyncb",
+  "w24_bcompact",
+  "w24_tcp",
+  "w24_ddsadj",
+  "w24_relaydedup",
+  "w24_relayprio",
+  "w24_relaysyncb",
+  "w5_bcompact",
+  "w5_tcp",
+  "w5_ddsadj",
+  "w5_relaydedup",
+  "w5_relayprio",
+  "w5_relaysyncb",
+  "legacy_ideal"
+ ],
+ "custom_conditions": {
+  "sg_bcompact": {
+   "profile": "sub_ghz_lowrate",
+   "protocol": "e2e_message_arq",
+   "encoding": "compact"
+  },
+  "sg_tcp": {
+   "profile": "sub_ghz_lowrate",
+   "protocol": "tcp_like",
+   "encoding": "compact",
+   "protocol_params": {
+    "tcp_initial_rto_s": 1.0
+   }
+  },
+  "sg_ddsadj": {
+   "profile": "sub_ghz_lowrate",
+   "protocol": "dds_reliable_like",
+   "encoding": "compact",
+   "protocol_params": {
+    "heartbeat_s": 3.0,
+    "durability": "volatile"
+   }
+  },
+  "sg_relaydedup": {
+   "profile": "sub_ghz_lowrate",
+   "protocol": "e2e_message_arq",
+   "encoding": "compact",
+   "share": "neighbor_relay_dedup"
+  },
+  "sg_relayprio": {
+   "profile": "sub_ghz_lowrate",
+   "protocol": "e2e_message_arq",
+   "encoding": "compact",
+   "share": "neighbor_relay_prio"
+  },
+  "sg_relaysyncb": {
+   "profile": "sub_ghz_lowrate",
+   "protocol": "e2e_message_arq",
+   "encoding": "compact",
+   "share": "neighbor_relay_syncb"
+  },
+  "cl_bcompact": {
+   "profile": "cluttered_degraded",
+   "protocol": "e2e_message_arq",
+   "encoding": "compact"
+  },
+  "cl_tcp": {
+   "profile": "cluttered_degraded",
+   "protocol": "tcp_like",
+   "encoding": "compact",
+   "protocol_params": {
+    "tcp_initial_rto_s": 1.0
+   }
+  },
+  "cl_ddsadj": {
+   "profile": "cluttered_degraded",
+   "protocol": "dds_reliable_like",
+   "encoding": "compact",
+   "protocol_params": {
+    "heartbeat_s": 3.0,
+    "durability": "volatile"
+   }
+  },
+  "cl_relaydedup": {
+   "profile": "cluttered_degraded",
+   "protocol": "e2e_message_arq",
+   "encoding": "compact",
+   "share": "neighbor_relay_dedup"
+  },
+  "cl_relayprio": {
+   "profile": "cluttered_degraded",
+   "protocol": "e2e_message_arq",
+   "encoding": "compact",
+   "share": "neighbor_relay_prio"
+  },
+  "cl_relaysyncb": {
+   "profile": "cluttered_degraded",
+   "protocol": "e2e_message_arq",
+   "encoding": "compact",
+   "share": "neighbor_relay_syncb"
+  },
+  "w24_bcompact": {
+   "profile": "wifi24_office",
+   "protocol": "e2e_message_arq",
+   "encoding": "compact"
+  },
+  "w24_tcp": {
+   "profile": "wifi24_office",
+   "protocol": "tcp_like",
+   "encoding": "compact",
+   "protocol_params": {
+    "tcp_initial_rto_s": 1.0
+   }
+  },
+  "w24_ddsadj": {
+   "profile": "wifi24_office",
+   "protocol": "dds_reliable_like",
+   "encoding": "compact",
+   "protocol_params": {
+    "heartbeat_s": 3.0,
+    "durability": "volatile"
+   }
+  },
+  "w24_relaydedup": {
+   "profile": "wifi24_office",
+   "protocol": "e2e_message_arq",
+   "encoding": "compact",
+   "share": "neighbor_relay_dedup"
+  },
+  "w24_relayprio": {
+   "profile": "wifi24_office",
+   "protocol": "e2e_message_arq",
+   "encoding": "compact",
+   "share": "neighbor_relay_prio"
+  },
+  "w24_relaysyncb": {
+   "profile": "wifi24_office",
+   "protocol": "e2e_message_arq",
+   "encoding": "compact",
+   "share": "neighbor_relay_syncb"
+  },
+  "w5_bcompact": {
+   "profile": "wifi5_office",
+   "protocol": "e2e_message_arq",
+   "encoding": "compact"
+  },
+  "w5_tcp": {
+   "profile": "wifi5_office",
+   "protocol": "tcp_like",
+   "encoding": "compact",
+   "protocol_params": {
+    "tcp_initial_rto_s": 1.0
+   }
+  },
+  "w5_ddsadj": {
+   "profile": "wifi5_office",
+   "protocol": "dds_reliable_like",
+   "encoding": "compact",
+   "protocol_params": {
+    "heartbeat_s": 3.0,
+    "durability": "volatile"
+   }
+  },
+  "w5_relaydedup": {
+   "profile": "wifi5_office",
+   "protocol": "e2e_message_arq",
+   "encoding": "compact",
+   "share": "neighbor_relay_dedup"
+  },
+  "w5_relayprio": {
+   "profile": "wifi5_office",
+   "protocol": "e2e_message_arq",
+   "encoding": "compact",
+   "share": "neighbor_relay_prio"
+  },
+  "w5_relaysyncb": {
+   "profile": "wifi5_office",
+   "protocol": "e2e_message_arq",
+   "encoding": "compact",
+   "share": "neighbor_relay_syncb"
+  },
+  "legacy_ideal": {
+   "profile": "legacy_equivalent",
+   "protocol": "e2e_message_arq",
+   "encoding": "json"
+  }
+ },
+ "s1_queue": [
+  {
+   "shard": "s1a_sg_relayprio_s0_r1",
+   "priority": 1,
+   "conditions": [
+    "sg_relayprio"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_sg_relayprio_s0_r1ab",
+   "priority": 1,
+   "conditions": [
+    "sg_relayprio"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_cl_relayprio_s0_r1",
+   "priority": 1,
+   "conditions": [
+    "cl_relayprio"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_cl_relayprio_s0_r1ab",
+   "priority": 1,
+   "conditions": [
+    "cl_relayprio"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w24_relayprio_s0_r1",
+   "priority": 1,
+   "conditions": [
+    "w24_relayprio"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w24_relayprio_s0_r1ab",
+   "priority": 1,
+   "conditions": [
+    "w24_relayprio"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_sg_bcompact_s0_r1",
+   "priority": 1,
+   "conditions": [
+    "sg_bcompact"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_sg_bcompact_s0_r1ab",
+   "priority": 1,
+   "conditions": [
+    "sg_bcompact"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_cl_bcompact_s0_r1",
+   "priority": 1,
+   "conditions": [
+    "cl_bcompact"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_cl_bcompact_s0_r1ab",
+   "priority": 1,
+   "conditions": [
+    "cl_bcompact"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w24_bcompact_s0_r1",
+   "priority": 1,
+   "conditions": [
+    "w24_bcompact"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w24_bcompact_s0_r1ab",
+   "priority": 1,
+   "conditions": [
+    "w24_bcompact"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_sg_tcp_s0_r1",
+   "priority": 1,
+   "conditions": [
+    "sg_tcp"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_sg_tcp_s0_r1ab",
+   "priority": 1,
+   "conditions": [
+    "sg_tcp"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_cl_tcp_s0_r1",
+   "priority": 1,
+   "conditions": [
+    "cl_tcp"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_cl_tcp_s0_r1ab",
+   "priority": 1,
+   "conditions": [
+    "cl_tcp"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w24_tcp_s0_r1",
+   "priority": 1,
+   "conditions": [
+    "w24_tcp"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w24_tcp_s0_r1ab",
+   "priority": 1,
+   "conditions": [
+    "w24_tcp"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_sg_ddsadj_s0_r1",
+   "priority": 1,
+   "conditions": [
+    "sg_ddsadj"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_sg_ddsadj_s0_r1ab",
+   "priority": 1,
+   "conditions": [
+    "sg_ddsadj"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_cl_ddsadj_s0_r1",
+   "priority": 1,
+   "conditions": [
+    "cl_ddsadj"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_cl_ddsadj_s0_r1ab",
+   "priority": 1,
+   "conditions": [
+    "cl_ddsadj"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w24_ddsadj_s0_r1",
+   "priority": 1,
+   "conditions": [
+    "w24_ddsadj"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w24_ddsadj_s0_r1ab",
+   "priority": 1,
+   "conditions": [
+    "w24_ddsadj"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_legacy_ideal_s0_r1",
+   "priority": 1,
+   "conditions": [
+    "legacy_ideal"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_legacy_ideal_s0_r1ab",
+   "priority": 1,
+   "conditions": [
+    "legacy_ideal"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_sg_relayprio_s1_r1",
+   "priority": 1,
+   "conditions": [
+    "sg_relayprio"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_sg_relayprio_s1_r1ab",
+   "priority": 1,
+   "conditions": [
+    "sg_relayprio"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_cl_relayprio_s1_r1",
+   "priority": 1,
+   "conditions": [
+    "cl_relayprio"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_cl_relayprio_s1_r1ab",
+   "priority": 1,
+   "conditions": [
+    "cl_relayprio"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w24_relayprio_s1_r1",
+   "priority": 1,
+   "conditions": [
+    "w24_relayprio"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w24_relayprio_s1_r1ab",
+   "priority": 1,
+   "conditions": [
+    "w24_relayprio"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_sg_bcompact_s1_r1",
+   "priority": 1,
+   "conditions": [
+    "sg_bcompact"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_sg_bcompact_s1_r1ab",
+   "priority": 1,
+   "conditions": [
+    "sg_bcompact"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_cl_bcompact_s1_r1",
+   "priority": 1,
+   "conditions": [
+    "cl_bcompact"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_cl_bcompact_s1_r1ab",
+   "priority": 1,
+   "conditions": [
+    "cl_bcompact"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w24_bcompact_s1_r1",
+   "priority": 1,
+   "conditions": [
+    "w24_bcompact"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w24_bcompact_s1_r1ab",
+   "priority": 1,
+   "conditions": [
+    "w24_bcompact"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_sg_tcp_s1_r1",
+   "priority": 1,
+   "conditions": [
+    "sg_tcp"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_sg_tcp_s1_r1ab",
+   "priority": 1,
+   "conditions": [
+    "sg_tcp"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_cl_tcp_s1_r1",
+   "priority": 1,
+   "conditions": [
+    "cl_tcp"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_cl_tcp_s1_r1ab",
+   "priority": 1,
+   "conditions": [
+    "cl_tcp"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w24_tcp_s1_r1",
+   "priority": 1,
+   "conditions": [
+    "w24_tcp"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w24_tcp_s1_r1ab",
+   "priority": 1,
+   "conditions": [
+    "w24_tcp"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_sg_ddsadj_s1_r1",
+   "priority": 1,
+   "conditions": [
+    "sg_ddsadj"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_sg_ddsadj_s1_r1ab",
+   "priority": 1,
+   "conditions": [
+    "sg_ddsadj"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_cl_ddsadj_s1_r1",
+   "priority": 1,
+   "conditions": [
+    "cl_ddsadj"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_cl_ddsadj_s1_r1ab",
+   "priority": 1,
+   "conditions": [
+    "cl_ddsadj"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w24_ddsadj_s1_r1",
+   "priority": 1,
+   "conditions": [
+    "w24_ddsadj"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w24_ddsadj_s1_r1ab",
+   "priority": 1,
+   "conditions": [
+    "w24_ddsadj"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_legacy_ideal_s1_r1",
+   "priority": 1,
+   "conditions": [
+    "legacy_ideal"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_legacy_ideal_s1_r1ab",
+   "priority": 1,
+   "conditions": [
+    "legacy_ideal"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_sg_relaydedup_s0_r1",
+   "priority": 3,
+   "conditions": [
+    "sg_relaydedup"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_sg_relaydedup_s0_r1ab",
+   "priority": 3,
+   "conditions": [
+    "sg_relaydedup"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_cl_relaydedup_s0_r1",
+   "priority": 3,
+   "conditions": [
+    "cl_relaydedup"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_cl_relaydedup_s0_r1ab",
+   "priority": 3,
+   "conditions": [
+    "cl_relaydedup"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w24_relaydedup_s0_r1",
+   "priority": 3,
+   "conditions": [
+    "w24_relaydedup"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w24_relaydedup_s0_r1ab",
+   "priority": 3,
+   "conditions": [
+    "w24_relaydedup"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_sg_relaysyncb_s0_r1",
+   "priority": 3,
+   "conditions": [
+    "sg_relaysyncb"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_sg_relaysyncb_s0_r1ab",
+   "priority": 3,
+   "conditions": [
+    "sg_relaysyncb"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_cl_relaysyncb_s0_r1",
+   "priority": 3,
+   "conditions": [
+    "cl_relaysyncb"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_cl_relaysyncb_s0_r1ab",
+   "priority": 3,
+   "conditions": [
+    "cl_relaysyncb"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w24_relaysyncb_s0_r1",
+   "priority": 3,
+   "conditions": [
+    "w24_relaysyncb"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w24_relaysyncb_s0_r1ab",
+   "priority": 3,
+   "conditions": [
+    "w24_relaysyncb"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_sg_relayprio_s2_r1",
+   "priority": 4,
+   "conditions": [
+    "sg_relayprio"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_sg_relayprio_s2_r1ab",
+   "priority": 4,
+   "conditions": [
+    "sg_relayprio"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_cl_relayprio_s2_r1",
+   "priority": 4,
+   "conditions": [
+    "cl_relayprio"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_cl_relayprio_s2_r1ab",
+   "priority": 4,
+   "conditions": [
+    "cl_relayprio"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w24_relayprio_s2_r1",
+   "priority": 4,
+   "conditions": [
+    "w24_relayprio"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w24_relayprio_s2_r1ab",
+   "priority": 4,
+   "conditions": [
+    "w24_relayprio"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_sg_bcompact_s2_r1",
+   "priority": 4,
+   "conditions": [
+    "sg_bcompact"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_sg_bcompact_s2_r1ab",
+   "priority": 4,
+   "conditions": [
+    "sg_bcompact"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_cl_bcompact_s2_r1",
+   "priority": 4,
+   "conditions": [
+    "cl_bcompact"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_cl_bcompact_s2_r1ab",
+   "priority": 4,
+   "conditions": [
+    "cl_bcompact"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w24_bcompact_s2_r1",
+   "priority": 4,
+   "conditions": [
+    "w24_bcompact"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w24_bcompact_s2_r1ab",
+   "priority": 4,
+   "conditions": [
+    "w24_bcompact"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_sg_tcp_s2_r1",
+   "priority": 4,
+   "conditions": [
+    "sg_tcp"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_sg_tcp_s2_r1ab",
+   "priority": 4,
+   "conditions": [
+    "sg_tcp"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_cl_tcp_s2_r1",
+   "priority": 4,
+   "conditions": [
+    "cl_tcp"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_cl_tcp_s2_r1ab",
+   "priority": 4,
+   "conditions": [
+    "cl_tcp"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w24_tcp_s2_r1",
+   "priority": 4,
+   "conditions": [
+    "w24_tcp"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w24_tcp_s2_r1ab",
+   "priority": 4,
+   "conditions": [
+    "w24_tcp"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_sg_ddsadj_s2_r1",
+   "priority": 4,
+   "conditions": [
+    "sg_ddsadj"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_sg_ddsadj_s2_r1ab",
+   "priority": 4,
+   "conditions": [
+    "sg_ddsadj"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_cl_ddsadj_s2_r1",
+   "priority": 4,
+   "conditions": [
+    "cl_ddsadj"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_cl_ddsadj_s2_r1ab",
+   "priority": 4,
+   "conditions": [
+    "cl_ddsadj"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w24_ddsadj_s2_r1",
+   "priority": 4,
+   "conditions": [
+    "w24_ddsadj"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w24_ddsadj_s2_r1ab",
+   "priority": 4,
+   "conditions": [
+    "w24_ddsadj"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_legacy_ideal_s2_r1",
+   "priority": 4,
+   "conditions": [
+    "legacy_ideal"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_legacy_ideal_s2_r1ab",
+   "priority": 4,
+   "conditions": [
+    "legacy_ideal"
+   ],
+   "seeds": [
+    2
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w5_relayprio_s0_r1",
+   "priority": 5,
+   "conditions": [
+    "w5_relayprio"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w5_relayprio_s0_r1ab",
+   "priority": 5,
+   "conditions": [
+    "w5_relayprio"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w5_bcompact_s0_r1",
+   "priority": 5,
+   "conditions": [
+    "w5_bcompact"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w5_bcompact_s0_r1ab",
+   "priority": 5,
+   "conditions": [
+    "w5_bcompact"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w5_tcp_s0_r1",
+   "priority": 5,
+   "conditions": [
+    "w5_tcp"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w5_tcp_s0_r1ab",
+   "priority": 5,
+   "conditions": [
+    "w5_tcp"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w5_ddsadj_s0_r1",
+   "priority": 5,
+   "conditions": [
+    "w5_ddsadj"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w5_ddsadj_s0_r1ab",
+   "priority": 5,
+   "conditions": [
+    "w5_ddsadj"
+   ],
+   "seeds": [
+    0
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w5_relayprio_s1_r1",
+   "priority": 5,
+   "conditions": [
+    "w5_relayprio"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w5_relayprio_s1_r1ab",
+   "priority": 5,
+   "conditions": [
+    "w5_relayprio"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w5_bcompact_s1_r1",
+   "priority": 5,
+   "conditions": [
+    "w5_bcompact"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w5_bcompact_s1_r1ab",
+   "priority": 5,
+   "conditions": [
+    "w5_bcompact"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w5_tcp_s1_r1",
+   "priority": 5,
+   "conditions": [
+    "w5_tcp"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w5_tcp_s1_r1ab",
+   "priority": 5,
+   "conditions": [
+    "w5_tcp"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w5_ddsadj_s1_r1",
+   "priority": 5,
+   "conditions": [
+    "w5_ddsadj"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w5_ddsadj_s1_r1ab",
+   "priority": 5,
+   "conditions": [
+    "w5_ddsadj"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_sg_relaydedup_s1_r1",
+   "priority": 6,
+   "conditions": [
+    "sg_relaydedup"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_sg_relaydedup_s1_r1ab",
+   "priority": 6,
+   "conditions": [
+    "sg_relaydedup"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_cl_relaydedup_s1_r1",
+   "priority": 6,
+   "conditions": [
+    "cl_relaydedup"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_cl_relaydedup_s1_r1ab",
+   "priority": 6,
+   "conditions": [
+    "cl_relaydedup"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w24_relaydedup_s1_r1",
+   "priority": 6,
+   "conditions": [
+    "w24_relaydedup"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w24_relaydedup_s1_r1ab",
+   "priority": 6,
+   "conditions": [
+    "w24_relaydedup"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_sg_relaysyncb_s1_r1",
+   "priority": 6,
+   "conditions": [
+    "sg_relaysyncb"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_sg_relaysyncb_s1_r1ab",
+   "priority": 6,
+   "conditions": [
+    "sg_relaysyncb"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_cl_relaysyncb_s1_r1",
+   "priority": 6,
+   "conditions": [
+    "cl_relaysyncb"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_cl_relaysyncb_s1_r1ab",
+   "priority": 6,
+   "conditions": [
+    "cl_relaysyncb"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  },
+  {
+   "shard": "s1a_w24_relaysyncb_s1_r1",
+   "priority": 6,
+   "conditions": [
+    "w24_relaysyncb"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1"
+   ]
+  },
+  {
+   "shard": "s1a_w24_relaysyncb_s1_r1ab",
+   "priority": 6,
+   "conditions": [
+    "w24_relaysyncb"
+   ],
+   "seeds": [
+    1
+   ],
+   "baselines": [
+    "R1+AB"
+   ]
+  }
+ ],
+ "s1_analysis": {
+  "profiles": {
+   "sub_ghz_lowrate": "sg",
+   "cluttered_degraded": "cl",
+   "wifi24_office": "w24",
+   "wifi5_office": "w5"
+  },
+  "primary": [
+   "sub_ghz_lowrate",
+   "cluttered_degraded",
+   "wifi24_office"
+  ],
+  "control": [
+   "wifi5_office"
+  ],
+  "core_arms": [
+   "relayprio",
+   "bcompact",
+   "tcp",
+   "ddsadj"
+  ],
+  "secondary_arms": [
+   "relaydedup",
+   "relaysyncb"
+  ],
+  "ideal_condition": "legacy_ideal",
+  "required_seeds": [
+   0,
+   1
+  ],
+  "optional_seeds": [
+   2
+  ],
+  "models": {
+   "r1": "R1",
+   "r1ab": "R1+AB"
+  },
+  "n_boot": 5000,
+  "boot_seed": 20261201
+ }
+}

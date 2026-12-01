@@ -150,10 +150,45 @@ QUEUE_DISCIPLINES = ('fifo', 'strict_priority')
 COM3_MAGIC = b'COM3'
 COM3_REPR_COMPACT = 0
 COM3_META_MAX = 65535
+#: [Gen.3.7] 메타 태그별 배치(명세 20.1절 표, 감사 A-I1 B1). 값은 태그 바이트 뒤의 고정 길이이고, None은 태그 6(Shi 스냅샷)의
+#: 가변 배치 [출처 수 u8, 출처마다 (출처 u8, 구간 수 u8(≤ 8), 구간마다 (시작 u16, 끝 u16))]다. 등록되지 않은 태그와 길이가
+#: 맞지 않는 메타는 해독 오류다. ``sim2d_gen3.share_baselines.common.META_TAGS``와 같은 표다(시험이 대조한다).
+COM3_META_LAYOUT = {1: 3, 2: 8, 3: 4, 4: 4, 5: 3, 6: None}
+COM3_SNAPSHOT_TAG = 6
+COM3_SNAPSHOT_MAX_RANGES = 8
 
 
 class Com3DecodeError(ValueError):
-    """``COM3`` 봉투의 형식 오류(표식, 표현, 길이). 전송 계층은 메시지를 폐기하고 ``decode_error``로 센다."""
+    """``COM3`` 봉투의 형식 오류(표식, 표현, 메타 태그, 길이). 전송 계층은 재조립 직후 메시지를 폐기하고 ``decode_error``로
+    센다(유일 전달 장부와 메타 장부에 올리지 않는다)."""
+
+
+def check_com3_meta(meta: bytes) -> None:
+    """메타 바이트의 태그와 태그별 길이를 검사한다(명세 20.1절). 틀리면 ``Com3DecodeError``."""
+    if not meta:
+        raise Com3DecodeError('COM3 metadata is empty')
+    tag = meta[0]
+    if tag not in COM3_META_LAYOUT:
+        raise Com3DecodeError(f'COM3 metadata tag {tag} is not registered')
+    size = COM3_META_LAYOUT[tag]
+    if size is not None:
+        if len(meta) != 1 + size:
+            raise Com3DecodeError(f'COM3 metadata tag {tag} needs {size} bytes after the tag')
+        return
+    if len(meta) < 2:
+        raise Com3DecodeError('COM3 snapshot metadata without a source count')
+    count, offset = meta[1], 2
+    for _ in range(count):
+        if offset + 2 > len(meta):
+            raise Com3DecodeError('COM3 snapshot metadata truncated in a source entry')
+        ranges = meta[offset + 1]
+        if ranges > COM3_SNAPSHOT_MAX_RANGES:
+            raise Com3DecodeError('COM3 snapshot metadata has more than 8 ranges for a source')
+        offset += 2 + 4 * ranges
+        if offset > len(meta):
+            raise Com3DecodeError('COM3 snapshot metadata truncated in a range list')
+    if offset != len(meta):
+        raise Com3DecodeError('COM3 snapshot metadata length')
 
 
 def encode_com3(message: Message, meta: bytes, representation: int = COM3_REPR_COMPACT) -> bytes:
@@ -176,7 +211,8 @@ def encode_com3(message: Message, meta: bytes, representation: int = COM3_REPR_C
 
 
 def decode_com3(data: bytes):
-    """``COM3`` 봉투를 (메시지, 메타 바이트)로 푼다. 형식이 틀리면 ``Com3DecodeError``."""
+    """``COM3`` 봉투를 (메시지, 메타 바이트)로 푼다. 표식, 표현, 칸 구역, 메타 길이, 메타 태그와 태그별 길이(``check_com3_meta``)
+    중 하나라도 틀리면 ``Com3DecodeError``."""
     if data[:4] != COM3_MAGIC or len(data) < _MESSAGE_HEADER.size + 1:
         raise Com3DecodeError('not a COM3 envelope')
     h = _MESSAGE_HEADER.unpack(data[:_MESSAGE_HEADER.size])
@@ -218,6 +254,7 @@ def decode_com3(data: bytes):
     if mlen < 1 or offset + mlen != len(body):
         raise Com3DecodeError('COM3 metadata length')
     meta = bytes(body[offset:offset+mlen])
+    check_com3_meta(meta)
     return Message(MessageKind(h[1]), *h[2:7], rows, *h[7:11]), meta
 
 
@@ -761,14 +798,16 @@ class RealisticTransport(CommTransport):
         encoded = b''.join(parts[i] for i in range(count))
         del self._parts[partkey]
         meta = None
-        if encoded[:4] == COM3_MAGIC:                        # [Gen.3.7] 메타데이터 봉투(명세 20.1절)
-            try:
+        # [Gen.3.7] 공통 디코더(감사 A-I1 B1): 재조립 직후 표식, 표현, 메타 태그와 길이를 확인하고, 틀린 메시지는 유일 전달
+        # 장부(_seen, _delivered)와 메타 장부에 올리기 전에 폐기해 decode_error로 센다. 정상 봉투의 경로와 바이트는 그대로다.
+        try:
+            if encoded[:4] == COM3_MAGIC:                    # 메타데이터 봉투(명세 20.1절)
                 decoded, meta = decode_com3(encoded)
-            except Com3DecodeError:
-                self._drops['decode_error'] += 1
-                return
-        else:
-            decoded = decode_compact(encoded)
+            else:
+                decoded = decode_compact(encoded)
+        except (ValueError, struct.error):
+            self._drops['decode_error'] += 1
+            return
         if decoded.kind == MessageKind.ACK:
             payload = decoded.payload
             if isinstance(payload, dict) and 'dds' in payload:

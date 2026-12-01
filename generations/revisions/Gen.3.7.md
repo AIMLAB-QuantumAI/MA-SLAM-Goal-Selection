@@ -14,6 +14,7 @@ files:
   - sim2d_gen3/experiment/levels.py
   - sim2d_gen3/experiment/manifest.py
   - scripts/gen3/eval_suite.py
+  - scripts/gen3/run_benchmark.py
   - scripts/gen3/regress_gen37.py
   - scripts/gen3/tune_select.py
   - scripts/gen3/analysis/**
@@ -33,6 +34,17 @@ files:
   - 기준선 정책: `sim2d_gen3/share_baselines/` 꾸러미. δ-CRDT형(`delta_crdt`)과 무지도 대조군(`no_map`)을 구현하고, MARBLE형(`marble_diff`), MOCHA형(`mocha_pull`), Shi형(`shi_ogm_sync`)은 등록부에 자리만 만든다(호출 시 명확한 예외). 이후 단계에서 각 모듈 파일만 채운다.
 - 바꾸지 않는 것: 다른 세대, 봉인 공유 라이브러리 `sim2d`, 학습기 코어, 역할 노트북과 그 생성 파일, 기존 공유 정책과 규약의 기본 동작.
 - 결과 재현성에 미치는 영향: 기본 설정(공유 정책 `all_pairs`와 기존 Relay 계열 기본값, `fifo`, direct 미사용, 메타 꼬리 없음, 수용 훅 기본 True, 시점 기록과 원시 관측 꺼짐)에서 결과는 Gen.3.6과 비트 단위로 같아야 한다(명세 15.2~15.3절, `scripts/gen3/regress_gen37.py`). 평가 조건 해시(`eval_condition_sha256`)와 실행 매니페스트 해시는 소스 해시를 포함하므로 바뀌는 것이 정상이다. 규약 설정 기록(`protocol_record`)과 그 해시는 기본값에서 바뀌지 않는다.
+
+## 팔 식별자의 소스 동결 절차 (감사 A-I1 B3)
+
+팔 식별자(명세 C9)의 `source`는 선언 소스 집합 `sim2d_gen3.share_baselines.arm.ARM_SOURCE_FILES`(공유 정책, 기준선 다섯 모듈과 `shi_codec.py`, `arm.py`, `transport.py`, `env.py`)의 줄바꿈 정규화 내용 해시다. 팔의 나머지 값은 유효 설정에서 구한다. 옵션은 정책 옵션 스키마(`share.validate_options`)로 정규화하고, 표현과 direct 사용은 정책 클래스의 선언(`BaselinePolicy.arm_traits`, 기존 정책은 규약 인코딩과 direct 없음)에서, 큐는 규약 기록에서, 프로필은 이름과 매개변수 해시에서 구한다.
+
+1. 세 기준선 구현과 그 감사가 끝난 커밋을 동결 커밋으로 정한다.
+2. 그 커밋에서 `python -m sim2d_gen3.share_baselines.arm --source-only`를 실행해 `source`와 파일별 해시를 이 절 아래 "동결 기록"에 덧붙인다(이 문서의 다른 줄은 고치지 않는다).
+3. 조정과 G2 실행 계획의 모든 팔(`eval_suite --dry-run`의 `arms`, 결과 행의 `arm_identity.source`)이 기록한 `source`와 같은지 대조한다. 다르면 실행하지 않고 원인을 기록한다.
+4. 결과 행의 `arm_id`는 `arm.arm_id_of_identity(row["arm_identity"])`로, 설정에서는 `arm.arm_id_from_setting(setting, profile)` 또는 `python -m sim2d_gen3.share_baselines.arm --share ... --options ...`로 다시 계산해 같아야 한다. 평가 하니스는 실행 전에 실제 환경의 팔과 계획의 팔을 대조하고, 에피소드 뒤 direct 사용을 선언과 대조한다.
+
+동결 기록: 아직 없다(세 기준선 구현 진행 중, 2026-12-01).
 
 ## 레지스트리
 

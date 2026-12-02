@@ -357,7 +357,7 @@
       "code_name": null,
       "code_name_note": "Gen.3.1에서 코드명 gen2(= Generation 3)를 gen3로 바꿨다. 패키지 sim2d_gen3, 디렉터리 scripts/gen3와 tests/gen3, 클래스 Gen3Env, 결과 폴더 outputs/gen3, 환경변수 MA_SLAM_GEN3_*이다. 옛 이름은 호환 안내 패키지 sim2d_gen2, 별칭 Gen2Env와 train_gen2, 환경변수 MA_SLAM_GEN2_*로만 남는다. 결과 파일에 기록된 형식 이름(gen2_*_v1, 행의 gen2 키, gen2: 정책 접두사)은 바꾸지 않았다(docs/governance/RENAME_PLAN_gen2_to_gen3.md).",
       "status": "active",
-      "revision": "Gen.3.5",
+      "revision": "Gen.3.7",
       "contract": "합성 링크와 패킷 전송, 새 환경 Gen3Env, ExperimentSpec, 스위트 v2, 노트북 10~13",
       "notebooks": [
         "notebooks/backup/10_gen2_experiment_design.ipynb",

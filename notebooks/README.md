@@ -1,6 +1,6 @@
 # notebooks
 
-## 현재 구조 (2026-11-19, Gen.1.3, Gen.2.2, Gen.3.5)
+## 현재 구조 (2026-12-02, Gen.1.3, Gen.2.2, Gen.3.7)
 
 이 폴더에는 **역할 노트북 여섯 개만** 둔다. 각 노트북은 Generation 3, 2, 1의 절을 차례로 담은 조립 산출물이다(손으로 고치지 않고 `scripts/assembly/build_role_notebooks.py`로 다시 만든다).
 

@@ -101,6 +101,8 @@ def unit_args(h, plan: Dict[str, Any], unit: Dict[str, Any], out: Optional[Path]
         argv += ["--share-opts", h.format_share_opts(share_options)]
     if unit.get("protocol_params"):                        # [Gen.3.6] 기본이면 인자를 넣지 않는다
         argv += ["--protocol-params", json.dumps(unit["protocol_params"], sort_keys=True)]
+    if plan.get("checkpoints"):                            # [Gen.3.7] C11 시점 기록(계획에 있을 때만, S3 실행기)
+        argv += ["--checkpoints", ",".join(str(int(d)) for d in plan["checkpoints"])]
     if plan.get("suite_dir"):
         argv += ["--suite-dir", str(plan["suite_dir"])]
     if plan.get("unlock_record"):

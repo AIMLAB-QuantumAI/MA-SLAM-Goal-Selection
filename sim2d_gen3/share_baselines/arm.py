@@ -144,6 +144,34 @@ def arm_id_from_setting(setting: Mapping[str, Any], profile: str) -> str:
     return arm_identity_from_setting(setting, profile)["arm_id"]
 
 
+def protocol_record_of_config(config: Mapping[str, Any]) -> Dict[str, Any]:
+    """[S3] 결과 행의 ``gen2.protocol_config``(``transport.protocol_asdict`` 형: 기존 규약에도 새 기준선 필드가 남는다)를
+    ``transport.protocol_record`` 형으로 정규화한다. 팔 정체는 이 형으로만 계산한다(S3 사전등록 10절 3). 모르는 필드나
+    ``ProtocolConfig``가 거부하는 값이면 ``ValueError``."""
+    from sim2d_gen3.transport import ProtocolConfig, protocol_record
+    try:
+        return protocol_record(ProtocolConfig(**dict(config)))
+    except TypeError as exc:
+        raise ValueError(f"protocol_config is not a ProtocolConfig record: {exc}") from None
+
+
+def all_pairs_identity_of_row(row: Mapping[str, Any], source: Optional[str]) -> Dict[str, Any]:
+    """[S3] 기본 ``all_pairs`` 결과 행의 팔 정체 재계산(S3 사전등록 10절 3). 계약 C9대로 행에는 팔 키가 없으므로 행의
+    ``protocol``, ``gen2.protocol_config``(:func:`protocol_record_of_config`로 정규화), ``link_profile``,
+    ``link_record.profile_hash``, ``information_structure``와 동결 팔 소스 해시 ``source``로 :func:`arm_identity`를 구한다.
+    행의 규약 이름과 설정의 이름이 다르거나 필드가 없으면 ``ValueError``."""
+    gen2 = row.get("gen2") if isinstance(row.get("gen2"), Mapping) else {}
+    cfg = gen2.get("protocol_config")
+    link = row.get("link_record") if isinstance(row.get("link_record"), Mapping) else {}
+    if not isinstance(cfg, Mapping) or not link.get("profile_hash") or not row.get("link_profile"):
+        raise ValueError("row needs gen2.protocol_config, link_profile and link_record.profile_hash")
+    if cfg.get("name") != row.get("protocol"):
+        raise ValueError(f"row protocol {row.get('protocol')!r} differs from gen2.protocol_config {cfg.get('name')!r}")
+    return arm_identity(share="all_pairs", share_options={}, protocol_record=protocol_record_of_config(cfg),
+                        profile=str(row["link_profile"]), profile_hash=str(link["profile_hash"]),
+                        info=str(row.get("information_structure", "I0")), source=source)
+
+
 def observed_map_representations(env: Any) -> Dict[str, int]:
     """에피소드 동안 실제로 실은 지도 표현의 수. 기준선은 환경의 발행 집행 단계가(``_gen3_map_reprs``), 제안 계열의 표현
     민감도(S-REP-P)는 정책이(``map_representations``) 기록한다. 기록이 없는 기존 기본 경로는 빈 사전."""

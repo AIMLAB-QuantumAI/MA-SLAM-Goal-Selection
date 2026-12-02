@@ -9,9 +9,13 @@
 | `00_setup.ipynb` | 설정과 실험 설계 | Generation 3 설계(옛 10), Generation 2의 06 앞부분, Generation 1의 01 앞부분 |
 | `01_train.ipynb` | 학습 | Generation 3 학습(옛 11), 06의 학습 부분, 01의 학습 부분 |
 | `02_visualize.ipynb` | 시각화 | Generation 1의 02 |
-| `03_aux.ipynb` | 보조 실험 | 06의 캠페인과 09(Generation 2), 03(Generation 1) |
+| `03_aux.ipynb` | 보조 실험 | Generation 3 실제 통신 스택 재생(새 절, Gen.3.7), 06의 캠페인과 09(Generation 2), 03(Generation 1) |
 | `04_benchmark.ipynb` | 벤치마크 | Generation 3 벤치마크(옛 13), 06의 평가 프로토콜과 07, 04 |
 | `05_mockup.ipynb` | 목업 | Generation 3 시뮬레이션(옛 12), 08, 05 |
+
+통신 규약 연구(P1, S1, S2, S3)를 위해 Gen.3.7에서 Generation 3 절에 새 절을 더했다(옛 노트북에 없는 셀, 셀 id에 `-gen3-study-`).
+`00_setup` 6절(기존 지도 공유 방법 기준선 다섯 종)과 7절(Linux WSL2 복제본 실행 안내), `04_benchmark` 9절(P1·S1 결과)과 10절(S2 조정과 G2 판정),
+`05_mockup` 6절(S3 하이브리드 시연 자리), `03_aux`의 Generation 3 절(실제 통신 스택 재생)이다. 모두 저장된 결과를 읽거나 계획만 보이며 시뮬레이션을 실행하지 않는다.
 
 옛 노트북 01~13은 [`backup/`](backup/)에 그대로 있다(동결 원본 01~09는 내용 불변, 10~13은 `scripts/gen3/build_notebook_1x.py`가 만드는 생성본). 동결 세대의 코드 셀은 역할 노트북에서 기본으로 잠겨 있고,
 저장돼 있던 출력은 `outputs/gen1/`, `outputs/gen2/`에 파일로 꺼내 두어 "저장된 결과 보기" 셀이 읽는다. 규칙은 `docs/governance/NOTEBOOK_STANDARD.md`다.

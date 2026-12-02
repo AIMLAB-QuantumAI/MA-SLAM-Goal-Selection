@@ -412,7 +412,8 @@ def test_every_generation_section_has_saved_view_and_reading_guides(nb, role):
     assert "저장된 결과 보기" in src(nb["cells"][ids.index(f"{role}-gen3-view-md")])
     gen3 = [c for c in nb["cells"] if c["id"].startswith((f"{role}-common-", f"{role}-gen3-"))]
     code_cells = [c for c in gen3 if c["cell_type"] == "code"]
-    reads = [c for c in gen3 if c["cell_type"] == "markdown" and "**결과를 읽는 법.**" in src(c)]
+    reads = [c for c in gen3 if c["cell_type"] == "markdown"
+             and any(label in src(c) for label in ("**결과를 읽는 법.**", "**결과 해석**", "**결과 확인**"))]
     assert len(reads) >= len(code_cells) // 3
     # 보기 셀은 파일을 쓰지 않는다: 스위치 변수도 produce 인자도 쓰지 않는다
     assert not re.search(r"^(RUN|START|SAVE|WATCH|RERUN)_[A-Z_]+\s*=", s, re.M) and "produce=" not in s and "mkdir" not in s and "write" not in s
@@ -471,7 +472,9 @@ def test_every_legacy_cell_is_present_in_the_role_notebook(nb, role):
             assert src(rc) == re.sub(r"^## ", "### ", src(c), flags=re.M), cid         # 절 제목만 소절로 내려간다
         mapping[cid] = [rc["id"]]
     legacy_code = [c for c in legacy["cells"] if c["cell_type"] == "code"]
-    role_code = [c for c in nb["cells"] if c["cell_type"] == "code" and not is_frozen_cell(c, role)]    # 동결 세대 절(Generation 2, 1)은 아래 시험이 대조한다
+    # 동결 세대 절(Generation 2, 1)은 아래 시험이 대조한다. 통신 규약 연구 절(`-gen3-study-`, Gen.3.7)은 옛 노트북에 없는 새 셀이라
+    # test_study_sections_follow_the_notebook_format이 따로 본다.
+    role_code = [c for c in nb["cells"] if c["cell_type"] == "code" and not is_frozen_cell(c, role) and "-gen3-study-" not in c["id"]]
     if role == "benchmark":
         cat_code = [c for c in role_code if c["id"].startswith("benchmark-gen3-cat-")]
         assert len(cat_code) == 12, [c["id"] for c in cat_code]
@@ -1165,3 +1168,69 @@ def test_headers_describe_the_learner_output_root_default():
     nb01 = load(NBDIR / "01_train.ipynb")
     whole = chr(10).join(src(c) for c in nb01["cells"])
     assert "outputs/gen3/learn" in whole and "없으면 프로젝트 루트)에 쓴다" not in whole
+
+
+# ---------------------------------------------------------------------------------------------- 통신 규약 연구 절(Gen.3.7)
+#: 역할 노트북 -> 통신 규약 연구 절의 제목(조립 뒤 수준 그대로)
+STUDY_HEADINGS = {
+    "00_setup.ipynb": ["## 6. 기존 지도 공유 방법 기준선 (S2)", "### 6.1 메커니즘과 원문 근거", "### 6.3 옵션 스키마와 팔 식별자 확인",
+                       "## 7. Linux(WSL2) 복제본 실행 안내", "### 7.2 복제본 준비 규칙", "### 7.3 WSL 유지 프로세스와 대기열 실행"],
+    "04_benchmark.ipynb": ["## 9. 통신 규약 연구 결과 (P1, S1)", "### 9.2 P1 주 조건 결과 (rate1e4, compact 인코딩)",
+                           "### 9.4 S1a 판정: G1-S와 G1-N", "### 9.5 S1 기술 통계와 E0 가설 판정",
+                           "## 10. 기존 방법 기준선 조정과 G2 판정 (S2)", "### 10.1 조정 계획 확인 (실행 없음)",
+                           "### 10.2 조정 선택과 G2 판정 (기본은 계획 출력)"],
+    "05_mockup.ipynb": ["## 6. 하이브리드 공유 정책 시연 (S3)", "### 6.1 설계 요약", "### 6.2 구현 상태 확인과 시연 자리"],
+    "03_aux.ipynb": ["### 0. 개요와 실행 환경", "### 1. 하니스 구성과 실행 순서", "### 2. 실제 스택 가상환경 시험", "### 3. 저장된 결과 보기"],
+}
+RESULT_LABELS = ("**결과 해석**", "**결과 확인**")
+
+
+def _study_cells(nbk, name):
+    if name == "03_aux.ipynb":
+        return [c for c in nbk["cells"] if c["id"].startswith("aux-gen3-")]
+    return [c for c in nbk["cells"] if "-gen3-study-" in c["id"]]
+
+
+@pytest.mark.parametrize("name", sorted(STUDY_HEADINGS))
+def test_study_sections_follow_the_notebook_format(name):
+    """통신 규약 연구 절: 제목, 코드 셀 머리 주석, 스위치 기본 False, 코드 셀 뒤 결과 안내, 비격식 표기와 마침표 붙은 굵은 머리말 없음."""
+    nbk = load(NBDIR / name)
+    cells = _study_cells(nbk, name)
+    assert cells, name
+    lines = [ln for c in cells if c["cell_type"] == "markdown" for ln in src(c).splitlines()]
+    for heading in STUDY_HEADINGS[name]:
+        assert heading in lines, (name, heading)
+    for i, c in enumerate(cells):
+        text = src(c)
+        if c["cell_type"] == "code":
+            head = [ln for ln in text.splitlines() if ln.strip()][:3]
+            assert all(head[k].startswith(HEAD[k]) for k in range(3)), c["id"]
+            for m in re.finditer(r"^((?:RUN|SAVE|START|WATCH|RERUN)_[A-Z0-9_]+)\s*=\s*(\S+)", text, re.M):
+                assert m.group(2) == "False", (c["id"], m.group(1))
+            ast.parse(text)
+            nxt = next(d for d in cells[i + 1:] if d["cell_type"] == "markdown")       # 이어지는 코드 셀 뒤의 첫 마크다운
+            assert src(nxt).startswith(RESULT_LABELS), (c["id"], src(nxt)[:40])
+        else:
+            assert "읽는 법" not in text, c["id"]
+            assert not re.search(r"\*\*(결과 해석|결과 확인)\.\*\*", text), c["id"]
+            assert "—" not in text and not ABS_PATH.search(text), c["id"]
+
+
+def test_aux_notebook_has_a_generation_3_section_on_top():
+    nbk = load(NBDIR / "03_aux.ipynb")
+    order = [c["id"] for c in nbk["cells"]]
+    rev = revision_of("gen3")
+    heading = src(nbk["cells"][order.index("aux-gen3-heading")])
+    assert heading == f"## Generation 3 ({rev}): 실제 통신 스택 재생"
+    assert order.index("aux-gen3-heading") < order.index("aux-gen2-heading") < order.index("aux-gen1-heading")
+    assert f"- Generation 3 ({rev})" in src(nbk["cells"][0])
+    assert "저장된 결과 보기" in src(nbk["cells"][order.index("aux-gen3-view-md")])
+
+
+def test_hybrid_demo_cells_stop_before_any_simulation():
+    """S3 하이브리드 시연 자리는 정책 등록 여부만 읽고 끝난다(재생, 환경, 평가 하니스를 부르지 않는다)."""
+    nbk = load(NBDIR / "05_mockup.ipynb")
+    code_text = chr(10).join(src(c) for c in nbk["cells"] if c["id"].startswith("mockup-gen3-study-hybrid") and c["cell_type"] == "code")
+    assert "hybrid_status()" in code_text and "구현 전" in code_text
+    for banned in ("Gen3Env", "eval_suite", "playback", "subprocess", "make_policy"):
+        assert banned not in code_text, banned

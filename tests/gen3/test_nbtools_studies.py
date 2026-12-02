@@ -1,0 +1,182 @@
+"""통신 규약 연구 절의 읽기 도구(``sim2d_gen3.nbtools.studies``) 시험.
+
+합성 입력으로 표 행의 형태, 판정 문구의 무변경, 빈 입력 처리, 파일을 쓰지 않음을 확인하고, 저장된 실제 결과가 있으면
+판정기 문구가 원문과 같게 옮겨지는지 대조한다(없으면 그 부분은 건너뛴다).
+"""
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from sim2d_gen3.nbtools import studies as st
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _tree(path):
+    return sorted((p.relative_to(path).as_posix(), p.stat().st_size) for p in Path(path).rglob("*"))
+
+
+def _summary():
+    stats = {"n_maps": 30, "d95_mean": 63.8, "ratio": 0.814, "ci_lo": 0.768, "ci_hi": 0.864, "faster": 27, "slower": 3,
+             "censored": 0, "deliv": 98.9, "mb": 3.06}
+    ref = dict(stats, ratio=1.0, ci_lo=1.0, ci_hi=1.0, d95_mean=78.3)
+    return {"main": {"bcompact": {"pooled": ref, "r1": ref}, "relaydedup": {"pooled": stats, "r1": stats},
+                     "newarm": {"pooled": dict(stats, ratio=1.2, ci_lo=1.1, ci_hi=1.3)}},
+            "aux": {"loss30": {"bcompact": {"pooled": ref}, "bestrelay": {"pooled": stats}}},
+            "meta": {"ref_arm": "bcompact", "main_conditions": {"bcompact": "legacy_rate100_compact"}}}
+
+
+def test_p1_rows_keep_order_reference_and_unknown_arms():
+    rows = st.p1_main_rows(_summary())
+    assert [r["팔"] for r in rows] == ["현행 방식(기준)", "이웃 중계+중복 억제", "newarm"]
+    assert rows[0]["기준 대비 비"] == "1.000(기준)" and rows[0]["95% 구간"] == "-"
+    assert rows[1]["기준 대비 비"] == "0.814" and rows[1]["95% 구간"] == "[0.768, 0.864]" and rows[1]["빠른 지도 / 느린 지도"] == "27 / 3"
+    assert len(st.p1_main_rows(_summary(), ["r1", "pooled"])) == 5           # newarm에는 r1이 없다
+    aux = st.p1_aux_rows(_summary())
+    assert [(r["프로필"], r["팔"]) for r in aux] == [("loss30", "현행 방식(기준)"), ("loss30", "이웃 중계+근접 우선")]
+    assert st.p1_conditions(_summary()) == [{"팔": "현행 방식(기준)", "평가 조건 이름": "`legacy_rate100_compact`"}]
+
+
+def test_p1_figure_and_empty_inputs():
+    fig = st.p1_ratio_figure(_summary(), "시험")
+    ax = fig.axes[0]
+    assert [t.get_text() for t in ax.get_yticklabels()] == ["이웃 중계+중복 억제", "newarm"]
+    empty = st.p1_ratio_figure(None, "빈 입력")
+    assert empty.axes[0].texts and "없다" in empty.axes[0].texts[0].get_text()
+    assert st.p1_main_rows(None) == [] and st.p1_aux_rows({}) == [] and st.p1_conditions(None) == []
+
+
+def _report():
+    cell = {"ratio": 1.0056, "ci_lo": 0.9225, "ci_hi": 1.1019, "faster_maps": 17, "slower_maps": 13, "cens_excess": 0,
+            "label": "미입증", "label_final": "미입증"}
+    return {"status": "판정 완료", "summary": "G1-S 미통과 / G1-N 미통과",
+            "s1a": {"seeds": [0, 1], "models": ["R1", "R1+AB"], "n_maps": 30, "g1s_status": "G1-S 미통과", "g1n_status": "G1-N 미통과",
+                    "g1n_fail_cells": [{"profile": "sub_ghz_lowrate", "model": "R1", "baseline": "tcp", "label_final": "미입증"}],
+                    "g1s": {"sub_ghz_lowrate": {"tcp": dict(cell, label="미결", censoring_dependent=None)}},
+                    "g1n": {"sub_ghz_lowrate": {"R1": {"tcp": cell}}},
+                    "descriptive": {"sub_ghz_lowrate": {"H": {"value": 1.44, "ci": [1.32, 1.57]},
+                                                        "bcompact": {"util": 0.997, "lat": 113.1, "deliv": 0.546, "comp": 1.0},
+                                                        "pooled_vs_bcompact": {"tcp": {"ratio": 0.875, "ci_lo": 0.827, "ci_hi": 0.928}}}}},
+            "e0": {"contrasts": {"a4-a0": {"n_maps": 18, "mean": -6.333, "ci_lo": -14.87, "ci_hi": 2.2, "censored_maps": 0,
+                                           "label": "미결", "label_final": "미결"}},
+                   "hypotheses": {"H4 포기 시간(중계)": "지지(짧을수록 빠름)"},
+                   "s3_actions": {"H4 포기 시간(중계)": "설계 A를 구현한다"}}}
+
+
+def test_s1_rows_copy_the_judge_labels_verbatim():
+    rep = _report()
+    status = {r["항목"]: r["값"] for r in st.s1_status_rows(rep)}
+    assert status["판정 요약"] == "G1-S 미통과 / G1-N 미통과" and status["G1-N 미통과 칸"] == "sub_ghz_lowrate, R1, TCP형 전송: 미입증"
+    g1s = st.s1_g1s_rows(rep)
+    assert g1s[0]["판정기 표시"] == "미결" and g1s[0]["비교 기준선"] == "TCP형 전송" and g1s[0]["95% 구간"] == "[0.922, 1.102]"
+    assert st.s1_g1n_rows(rep)[0]["칸 판정"] == "미입증"
+    desc = st.s1_descriptive_rows(rep)[0]
+    assert desc["H(현행 / 이상 링크)"] == "1.440" and desc["TCP형 / 현행"].startswith("0.875 [0.827, 0.928]") and desc["DDS형 / 현행"] == "-"
+    e0 = st.e0_contrast_rows(rep)[0]
+    assert e0["평균(결정)"] == "-6.33" and e0["95% 구간"] == "[-14.87, +2.20]" and e0["판정기 표시"] == "미결"
+    hyp = st.e0_hypothesis_rows(rep)
+    assert [(r["구분"], r["판정기 출력"]) for r in hyp] == [("가설 판정", "지지(짧을수록 빠름)"), ("S3 행동", "설계 A를 구현한다")]
+    for fn in (st.s1_status_rows, st.s1_g1s_rows, st.s1_g1n_rows, st.s1_descriptive_rows, st.e0_contrast_rows, st.e0_hypothesis_rows):
+        assert fn(None) == []
+
+
+def test_saved_s1_report_labels_match_the_document_when_present():
+    rep = st.load_s1_report(ROOT)
+    if rep is None:
+        pytest.skip("outputs/gen3/s1_20261201/analysis/report.json이 없다")
+    rows = st.s1_g1s_rows(rep)
+    raw = rep["s1a"]["g1s"]
+    assert {r["판정기 표시"] for r in rows} == {c["label"] for p in raw.values() for c in p.values()}
+    assert len(st.s1_g1n_rows(rep)) == sum(len(b) for m in rep["s1a"]["g1n"].values() for b in m.values())
+    assert {r["항목"]: r["값"] for r in st.s1_status_rows(rep)}["판정 요약"] == rep["summary"]
+
+
+def test_saved_p1_summaries_read_when_present():
+    sums = st.load_p1_summaries(ROOT)
+    if not any(sums.values()):
+        pytest.skip("P1 분석 요약이 없다")
+    rows = st.p1_main_rows(sums["시드 0"])
+    assert rows and rows[0]["팔"].startswith("현행 방식")
+    assert all(r["코드 이름"].startswith("`") for r in rows)
+
+
+def test_baseline_registry_schema_and_arm_rows():
+    reg = st.baseline_registry_rows()
+    assert [r["정책 이름"] for r in reg] == ["`delta_crdt`", "`no_map`", "`marble_diff`", "`mocha_pull`", "`shi_ogm_sync`"]
+    opts = st.baseline_option_rows(["marble_diff", "no_map"])
+    names = [r["옵션"] for r in opts if r["정책 이름"] == "`marble_diff`"]
+    assert {"`advert_s`", "`diff_s`", "`scope`"} <= set(names)
+    assert [r["옵션"] for r in opts if r["정책 이름"] == "`no_map`"] == ["(옵션 없음)"]
+    arms = st.baseline_arm_rows(names=["all_pairs", "no_map", "not_a_policy"])
+    assert arms[0]["direct"] is False and arms[1]["지도 표현"] == "none" and arms[0]["팔 식별자"] != arms[1]["팔 식별자"]
+    assert arms[2]["팔 식별자"].startswith("계산 불가")
+
+
+def test_tuning_and_g2_rows_and_s2_folder_discovery(tmp_path, monkeypatch):
+    plan = {"split": "train_v2", "seeds": [0, 1], "horizon": 1200, "agents": 16, "checkpoint_decision": 25, "max_censored": 2,
+            "maps": [{"map_id": "m1"}], "condition": {"profile": "rate1e4"},
+            "methods": {"mocha_pull": {"setting": {"protocol": "e2e_message_arq", "encoding": "compact", "direct": True},
+                                       "candidates": [{"fa": "pass"}, {"fa": "boundary"}, {"fa": "excluded"}]}}}
+    row = st.tuning_plan_rows(plan)[0]
+    assert row["후보 수"] == 3 and row["실행 후보 수"] == 2 and row["방법"] == "MOCHA형"
+    assert st.tuning_condition_rows(plan)[0]["값"].startswith("train_v2, 1장")
+    monkeypatch.setenv("MA_SLAM_GEN3_OUT", str(tmp_path / "out"))
+    assert st.find_s2_outputs(tmp_path, None)["folder"] is None
+    folder = tmp_path / "out" / "s2_20261203"
+    folder.mkdir(parents=True)
+    (folder / "selection_marble_diff.json").write_text(json.dumps({"method": "marble_diff", "status": "SELECTED", "chosen": "marble_diff_c03",
+                                                                   "options": {"advert_s": 10.0}}), encoding="utf-8")
+    (folder / "g2_judge.json").write_text(json.dumps({"state": "FAIL", "codes": ["FAIL-DATA"]}), encoding="utf-8")
+    before = _tree(tmp_path)
+    found = st.find_s2_outputs(tmp_path, None)
+    assert found["folder"] == folder and _tree(tmp_path) == before
+    sel = st.selection_rows(found["selections"])[0]
+    assert sel == {"방법": "MARBLE형", "상태": "SELECTED", "선택 후보": "marble_diff_c03", "옵션": "advert_s=10.0"}
+    assert st.g2_result_rows(found["judge"]) == [{"항목": "state", "판정기 출력": "FAIL"}, {"항목": "codes", "판정기 출력": '["FAIL-DATA"]'}]
+    assert st.g2_result_rows(None) == []
+
+
+def test_frozen_tuning_plan_is_read_through_the_public_loader():
+    mod = st.load_tuning_plan_module(ROOT)
+    plan = mod.load_tuning_plan()
+    counts = {r["정책 이름"]: r["후보 수"] for r in st.tuning_plan_rows(plan)}
+    assert counts == {"`delta_crdt`": 15, "`marble_diff`": 18, "`mocha_pull`": 18, "`neighbor_relay_syncb`": 9, "`shi_ogm_sync`": 18}
+
+
+def test_hybrid_status_follows_the_share_policy_list(monkeypatch):
+    from sim2d_gen3 import share
+    out = st.hybrid_status()
+    assert out["policy"] == "hybrid_rah" and out["registered"] == ("hybrid_rah" in share.SHARE_POLICIES)
+    monkeypatch.setattr(share, "SHARE_POLICIES", tuple(p for p in share.SHARE_POLICIES if p != "hybrid_rah"))
+    assert st.hybrid_status()["registered"] is False
+
+
+def test_real_report_rows_order_and_missing(tmp_path):
+    entry = {"n_runs": 15, "delivery_ratio": {"mean": 1.0, "sd": 0.0}, "latency_mean_s": None,
+             "latency_p95_s": {"mean": 0.08, "sd": 0.01}, "throughput_bps": {"mean": 67618.0, "sd": 5388.0},
+             "wire_to_app_ratio": {"mean": 1.6, "sd": 0.05}}
+    rep = {"all": {"nominal|dds_reliable": entry, "nominal|quic": entry, "nominal|sim:e2e_message_arq": entry, "loss30|quic": entry}}
+    rows = st.real_report_rows(rep)
+    assert [(r["조건"], r["스택"].split(" `")[0]) for r in rows] == [
+        ("nominal", "시뮬레이터 전송 계층"), ("nominal", "QUIC(aioquic)"), ("nominal", "DDS(cyclonedds)"), ("loss30", "QUIC(aioquic)")]
+    assert rows[0]["평균 지연 s"] == "-" and rows[0]["전달 비율"] == "1.000 ± 0.000"
+    assert st.real_report_rows(rep, "busiest_sender") == [] and st.real_report_rows(None) == []
+    assert all(r["있음"] == "있음" for r in st.real_harness_rows(ROOT))
+    assert st.real_harness_rows(tmp_path)[0]["있음"] == "없음"
+
+
+def test_bundle_manifest_check_and_clone_rows(tmp_path):
+    base = tmp_path / st.MAP_BUNDLE_REL
+    base.mkdir(parents=True)
+    (base / "a.json").write_bytes(b"x\r\n")
+    (base / "b.json").write_bytes(b"y\n")
+    manifest = {"files": {"a.json": hashlib.sha256(b"x\r\n").hexdigest(), "b.json": hashlib.sha256(b"y\r\n").hexdigest(),
+                          "c.json": "0" * 64}}
+    (base / "bundle_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    out = st.bundle_manifest_mismatches(tmp_path)
+    assert out["files"] == 3 and out["mismatched"] == ["b.json"] and out["missing"] == ["c.json"]
+    rows = {r["항목"]: r["값"] for r in st.clone_check_rows(tmp_path)}
+    assert rows["지도 번들 원시 바이트 해시"].startswith("불일치 1개") and rows["프로젝트 루트 판정 파일"].startswith("없음")
+    assert st.bundle_manifest_mismatches(tmp_path / "none")["manifest"] is False

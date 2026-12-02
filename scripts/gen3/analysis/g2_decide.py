@@ -11,7 +11,8 @@
 K25 = ``gen2.checkpoints["25"]["min_robot_knowledge"]``(0~1, ``decision`` 25, ``carried`` 참거짓), 기준선의 교환 완료율
 ``gen2.share.exchange_completion`` = [분자, 분모](비음수 정수, 분자 ≤ 분모; 주 조건 행은 필수, 다른 프로필은 있으면 검사).
 팔은 비기본 공유 정책이면 행의 ``arm_id``가 계획의 (역할, 프로필) 식별자와 같고 ``arm_identity``를 다시 해시하면 같은 값이며
-그 ``source``가 계획의 동결 소스 해시인 것으로, 기본 ``all_pairs``(C9에 따라 행에 팔 키가 없음)는 팔 키가 없고
+그 ``source``가 계획의 동결 소스 해시이고, ``share_options``가 계획의 정규화 옵션, ``gen2.share.options``가 정책이 실제로 쓰는
+유효 옵션(``tune_select.recorded_share_options``, 기존 Relay 계열은 기본값 포함)인 것으로(감사 A-I2 B-I2-1, N4), 기본 ``all_pairs``(C9에 따라 행에 팔 키가 없음)는 팔 키가 없고
 ``gen2.share.policy``가 ``all_pairs``인 것으로 정한다. 모든 행은 계획의 규약 설정(``gen2.protocol_config``)과 프로필 해시
 (``link_record.profile_hash``), 인코딩 compact, 지평 1200, 16대, val_v2 분할을 가져야 한다.
 
@@ -374,11 +375,17 @@ def _default_arm_id(setting: Dict[str, Any], profile: str, source: str) -> str:
     return str(arm_identity_from_setting(setting, profile, source=source)["arm_id"])
 
 
+_TS = None
+
+
 def _tune_select():
-    spec = importlib.util.spec_from_file_location("g2_tune_select", ROOT / "scripts" / "gen3" / "tune_select.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    global _TS
+    if _TS is None:
+        spec = importlib.util.spec_from_file_location("g2_tune_select", ROOT / "scripts" / "gen3" / "tune_select.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _TS = mod
+    return _TS
 
 
 def role_setting(role: str, options: Optional[Dict[str, Any]]) -> Dict[str, Any]:
@@ -550,8 +557,18 @@ def row_role(row: Dict[str, Any], plan: Dict[str, Any], profile: str) -> Tuple[O
         return None, "arm_identity source or profile differs from the plan"
     for role in ROLES:
         if role != CURRENT and dig(plan, "arms", role, "arm_id", profile) == aid:
-            if row.get("share_policy") != ROLE_SHARE[role] or ident.get("share") != ROLE_SHARE[role]:
+            share = ROLE_SHARE[role]
+            if row.get("share_policy") != share or ident.get("share") != share:
                 return None, f"share policy of the row differs from arm {role}"
+            ts = _tune_select()
+            opts = plan["arms"][role]["options"]
+            norm = ts.normalized_options(share, opts)
+            if row.get("share_options") != norm or ident.get("share_options") != norm:
+                return None, f"share_options of the row differ from the planned options of arm {role}"
+            share_rec = dig(row, "gen2", "share")
+            if not isinstance(share_rec, dict) or share_rec.get("policy") != share \
+                    or share_rec.get("options") != ts.recorded_share_options(share, opts):
+                return None, f"gen2.share policy or effective options differ from arm {role}"
             return role, None
     return None, f"arm_id {aid!r} is not a planned arm of {profile}"
 

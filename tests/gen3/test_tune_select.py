@@ -127,6 +127,19 @@ def _fake_arm_id(setting, profile):
     return hashlib.sha256(blob).hexdigest()[:12]
 
 
+SRC = "c" * 64                                   # synthetic arm source hash shared by the rows and the selection
+_IDENT = {}
+
+
+def _identity(method, cand):
+    """후보의 실제 팔 정체(공통 팔 모듈, 소스 ``SRC``)."""
+    from sim2d_gen3.share_baselines.arm import arm_identity_from_setting
+    key = (method, cand["name"])
+    if key not in _IDENT:
+        _IDENT[key] = arm_identity_from_setting(ts.setting_of(method, cand["options"]), "rate1e4", source=SRC)
+    return _IDENT[key]
+
+
 PLAN = None
 
 
@@ -142,14 +155,23 @@ def _trace(d95, censored):
 
 
 def _trow(method, cand, m, s, d95, censored=False, app=1000, ctrl=100):
+    """합성 원 행. 팔 정체, 유효 옵션, 규약 설정, 프로필 해시는 실제 행과 같은 규칙으로 채운다(감사 A-I2 B-I2-1, M1)."""
     norm = ts.normalized_options(method, cand["options"])
+    ident = _identity(method, cand)
+    cond = ts.expected_condition()
+    share = {"policy": method}
+    rec = ts.recorded_share_options(method, cand["options"])
+    if rec is not None:
+        share["options"] = dict(rec)
     return {"split": "train_v2", "link_profile": "rate1e4", "protocol": "e2e_message_arq",
             "policy": "r1_local_window", "rules": "off", "map_id": m["map_id"], "map_family": m["family"],
             "map_sha256": m["prepared_sha256"], "seed": s, "horizon": 1200, "num_agents": 16,
             "d95": 1200 if censored else d95, "censored": censored, "coverage_trace": _trace(d95, censored),
             "share_policy": method, "share_options": dict(norm),
-            "arm_id": _fake_arm_id(ts.setting_of(method, cand["options"]), "rate1e4"),
-            "gen2": {"transport": {"encoding": "compact"}, "share": {"policy": method, "options": dict(norm)},
+            "arm_id": ident["arm_id"], "arm_identity": copy.deepcopy(ident["identity"]),
+            "link_record": {"profile_name": "rate1e4", "profile_hash": cond["profile_hash"]},
+            "gen2": {"transport": {"encoding": "compact"}, "share": share,
+                     "protocol_config": copy.deepcopy(cond["protocol_config"]),
                      "checkpoints": {"25": {"decision": 25, "carried": False, "app_bytes_generated": app,
                                             "control_app_bytes": ctrl}}}}
 
@@ -166,7 +188,7 @@ def _method_rows(method="marble_diff"):
 
 
 def _select(rows, failures=None, method="marble_diff"):
-    return ts.select_method(method, rows, failures, arm_id_fn=_fake_arm_id)
+    return ts.select_method(method, rows, failures, arm_source=SRC)
 
 
 def test_tune_select_raw_rows_and_order_independence():
@@ -323,3 +345,61 @@ def test_select_public_formula_rejects_invalid_values():
     assert ts.feasibility([dict(e, failed=(k == 0)) for k, e in enumerate(_eps(100))]) == "infeasible"
     with pytest.raises(ValueError, match="unique"):
         ts.select([("a", good), ("a", good)])
+
+
+# ------------------------------------------------------------------------------------------------ 실제 원 행(A-I2)
+REAL = Path(__file__).resolve().parent / "fixtures" / "gen37_real_eval_rows.json"
+
+
+def _real():
+    return json.loads(REAL.read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("method", list(ts.GRID_KEYS))
+def test_tune_select_real_eval_rows(method):
+    """감사 A-I2 B-I2-1: 실제 ``eval_suite.py``가 만든 조정 원 행(방법마다 동결 후보 하나, train_v2 첫 지도, 시드 0)이 행 검증을
+    모두 통과한다. 남는 오류는 실행하지 않은 다른 키의 결측뿐이다. syncb 행은 ``gen2.share.options``에 기본값을 담는다."""
+    real = _real()
+    row = real["tune"][method]
+    src = row["arm_identity"]["source"]
+    cand = next(c for c in ts.frozen_candidates(method) if c["name"] == real["candidates"][method])
+    assert ts.check_tune_row(method, row, cand, src) is None
+    out = ts.select_method(method, [row], arm_source=src)
+    assert out["status"] == "INVALID"
+    assert not [e for e in out["errors"] if e.startswith("row ")], out["errors"][:3]
+    assert all(": missing keys" in e for e in out["errors"])
+    assert not any(e.startswith(cand["name"] + ":") and "('" + row["map_id"] + "', 0)" in e
+                   for e in out["errors"])                          # the real row filled its own key
+    if method == "neighbor_relay_syncb":
+        assert row["gen2"]["share"]["options"] == {"block": 4, "cap": 400, "hold_s": None, "near_cells": 40.0,
+                                                   "sync_period": 5.0}
+        assert row["share_options"] == {"block": 4, "sync_period": 5.0}
+
+
+@pytest.mark.parametrize("case", ["identity_tampered", "identity_rehashed_source", "protocol_config", "profile_hash",
+                                  "effective_options_without_defaults", "sensitivity_switch",
+                                  "share_options_with_defaults", "gen2_policy"])
+def test_tune_select_forged_real_row(case):
+    """감사 A-I2 M1: 팔 정체 위조, 규약 설정·프로필 해시 위조, 유효 옵션·지정 옵션 혼동은 행 오류로 거부된다."""
+    from sim2d_gen3.share_baselines.arm import arm_id_of_identity
+    row = copy.deepcopy(_real()["tune"]["neighbor_relay_syncb"])
+    src = row["arm_identity"]["source"]
+    if case == "identity_tampered":
+        row["arm_identity"] = {"tampered": True}
+    elif case == "identity_rehashed_source":                     # a self-consistent identity from another source
+        row["arm_identity"]["source"] = "0" * 64
+        row["arm_id"] = arm_id_of_identity(row["arm_identity"])
+    elif case == "protocol_config":
+        row["gen2"]["protocol_config"]["ack_timeout_s"] = 999.0
+    elif case == "profile_hash":
+        row["link_record"]["profile_hash"] = "0" * 64
+    elif case == "effective_options_without_defaults":
+        row["gen2"]["share"]["options"] = dict(row["share_options"])
+    elif case == "sensitivity_switch":
+        row["gen2"]["share"]["options"]["i0_positions"] = False
+    elif case == "share_options_with_defaults":
+        row["share_options"] = dict(row["gen2"]["share"]["options"])
+    elif case == "gen2_policy":
+        row["gen2"]["share"]["policy"] = "neighbor_relay_prio"
+    out = ts.select_method("neighbor_relay_syncb", [row], arm_source=src)
+    assert out["status"] == "INVALID" and any(e.startswith("row 0") for e in out["errors"]), case

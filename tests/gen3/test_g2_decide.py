@@ -354,11 +354,20 @@ def _trace(d95, censored):
     return _TRACES[key]
 
 
+_REC_OPTS = {}
+
+
 def _raw(t, plan, identities):
     """판정 행 하나를 ``eval_suite`` 원 행 형태로 만든다(판정에 쓰는 키와 정체 확인 키만)."""
     m = {r["map_id"]: r for r in plan["maps"]}[t["map_id"]]
     pol, rules = g2.POLICY_RUNS[t["policy"]]
     share = {"policy": g2.ROLE_SHARE[t["arm"]], "messages": 3, "min_robot_knowledge": 0.9}
+    if t["arm"] != CURRENT:                                # the effective options a real policy records (A-I2 B-I2-1)
+        key = (t["arm"], json.dumps(plan["arms"][t["arm"]]["options"], sort_keys=True))
+        if key not in _REC_OPTS:
+            _REC_OPTS[key] = ts.recorded_share_options(g2.ROLE_SHARE[t["arm"]], plan["arms"][t["arm"]]["options"])
+        if _REC_OPTS[key] is not None:
+            share["options"] = dict(_REC_OPTS[key])
     if t["exchange"] is not None:
         share["exchange_completion"] = list(t["exchange"])
     cond = plan["conditions"][t["profile"]]
@@ -573,3 +582,37 @@ def test_g2_infeasible_selection_codes(raw):
         g2.build_m_plan(bad, source=SOURCE)
     with pytest.raises(ValueError, match="exactly"):
         g2.build_m_plan({k: v for k, v in _selections().items() if k != "delta_crdt"}, source=SOURCE)
+
+
+# ------------------------------------------------------------------------------------------------ 실제 원 행(A-I2)
+REAL = Path(__file__).resolve().parent / "fixtures" / "gen37_real_eval_rows.json"
+
+
+def _real_plan(fixture):
+    real = fixture["g2"]
+    sel = {}
+    for method in list(BASELINES) + [g2.SYNCB_METHOD]:
+        cand = next(c for c in ts.frozen_candidates(method) if c["name"] == fixture["candidates"][method])
+        sel[method] = {"method": method, "tuning_plan_sha256": ts.TUNING_PLAN_SHA256, "status": "SELECTED",
+                       "chosen": cand["name"], "options": dict(cand["options"])}
+    return g2.build_m_plan(sel, source=real["P"]["arm_identity"]["source"])
+
+
+def test_g2_real_eval_rows():
+    """감사 A-I2 B-I2-1, N4: 실제 ``eval_suite.py`` 원 행 6역할(val_v2 첫 지도, 시드 0, rate1e4, R1)이 역할 대응, 지정·유효
+    옵션, 규약 설정, 프로필 해시, 값 검사를 모두 통과한다. 남는 코드는 실행하지 않은 키의 결측(FAIL-DATA)뿐이다."""
+    fixture = json.loads(REAL.read_text(encoding="utf-8"))
+    real = fixture["g2"]
+    plan = _real_plan(fixture)
+    for role, row in real.items():
+        assert g2.row_role(row, plan, "rate1e4") == (role, None), role
+        flat, bad = g2.flatten_row(row, role, "R1", FAMILY_OF[row["map_id"]])
+        assert bad is None and flat["arm"] == role, (role, bad)
+    out = _judge([real[r] for r in ARMS], plan)
+    assert out["codes"] == ["FAIL-DATA"] and all(e.startswith("missing") for e in out["errors"]), out["errors"][:3]
+    syncb = copy.deepcopy(real["P"])
+    syncb["gen2"]["share"]["options"] = dict(syncb["share_options"])        # without the recorded defaults
+    assert g2.row_role(syncb, plan, "rate1e4")[0] is None
+    syncb = copy.deepcopy(real["P"])
+    syncb["share_options"] = dict(syncb["gen2"]["share"]["options"])         # defaults put into the given options
+    assert g2.row_role(syncb, plan, "rate1e4")[0] is None

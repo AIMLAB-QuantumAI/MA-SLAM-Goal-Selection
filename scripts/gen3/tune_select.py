@@ -11,7 +11,8 @@
   ``TUNING_PLAN_SHA256``으로 고정한다.
 - ``select(candidates)``, ``feasibility(episodes)``: 공용 선택식(이름 유지). 호출자가 동결 순서의 에피소드 목록을 넘긴다.
 - ``select_method(method, rows, failures)``: 운영 선택. 원 평가 행(``eval_suite`` 출력)을 계획에서 계산한 팔 식별자로 후보에
-  대응시키고, 후보마다 유일한 12키, 재실행·실패 장부, 검열과 지평의 일치, 25결정 바이트의 형·범위·출처를 대조한 뒤
+  대응시키고(:func:`check_tune_row`: 팔 정체 재해시와 소스, 지정 옵션과 정책이 실제로 쓰는 유효 옵션, 규약 설정과 프로필
+  해시, 조건, 지도), 후보마다 유일한 12키, 재실행·실패 장부, 검열과 지평의 일치, 25결정 바이트의 형·범위·출처를 대조한 뒤
   ``selection_rule``(11.2절 실행 가능성, 11.3절 선택식)을 적용한다. 동률 순서는 계획의 동결 순서이며 입력 순서와 무관하다.
   무효 입력은 ``INVALID``로 끝나고 선택하지 않는다.
 
@@ -299,16 +300,16 @@ def _harness():
     return _HARNESS
 
 
-def arm_id_for(setting: Dict[str, Any], profile: str) -> str:
+def arm_id_for(setting: Dict[str, Any], profile: str, source: Optional[str] = None) -> str:
     """팔 설정과 프로필에서 결과 행의 ``arm_id``를 다시 계산한다(명세 C9).
 
-    공통 쪽 ``sim2d_gen3.share_baselines.arm``의 함수를 부른다. 그 모듈이 설정에서 바로 식별자를 구하는 함수
-    ``arm_id_from_setting(setting, profile)``을 제공하면 그것을 쓰고, 없으면 평가기와 같은 경로(``make_protocol``,
-    ``protocol_record``, ``profile_hash``, ``arm_identity``)로 구한다."""
+    공통 쪽 ``sim2d_gen3.share_baselines.arm``의 ``arm_identity_from_setting``을 부른다. ``source``는 팔 소스 해시(없으면
+    현재 코드의 ``arm_source_sha256()``)이며, 조정 행을 만든 코드의 동결 해시를 줄 때 쓴다. 그 함수가 없는 옛 판에서는
+    평가기와 같은 경로(``make_protocol``, ``protocol_record``, ``profile_hash``, ``arm_identity``)로 구한다."""
     from sim2d_gen3.share_baselines import arm as _arm
-    direct_fn = getattr(_arm, "arm_id_from_setting", None)
-    if direct_fn is not None:
-        return str(direct_fn(dict(setting), str(profile)))
+    from_setting = getattr(_arm, "arm_identity_from_setting", None)
+    if from_setting is not None:
+        return str(from_setting(dict(setting), str(profile), source=source)["arm_id"])
     from sim2d_gen3.link_profiles import get_profile, profile_hash
     from sim2d_gen3.transport import protocol_record
     h = _harness()
@@ -352,6 +353,73 @@ def check_d95_censor(row: Dict[str, Any], horizon: int = HORIZON) -> Optional[st
         return "coverage_trace missing or not finite numbers"
     if (int(d95), bool(cens)) != tuple(d95_with_censoring(trace, horizon, threshold=0.95)):
         return "d95 and censored disagree with coverage_trace at the horizon"
+    return None
+
+
+def effective_options(share: str, options: Dict[str, Any]) -> Dict[str, Any]:
+    """정책이 실제로 쓰고 ``gen2.share.options``에 기록하는 옵션(감사 A-I2 B-I2-1). 정규화한 지정 옵션으로 정책 인스턴스를
+    만들어 그 ``options``를 읽는다. 기존 Relay 계열은 기본값(``cap``, ``near_cells``, ``hold_s``)을 함께 기록하고, 기준선은
+    지정한 옵션만 기록한다. 민감도 스위치는 기본값이 아닐 때만 나타나므로 지정하지 않은 스위치가 행에 있으면 다르게 된다."""
+    from sim2d_gen3.share import make_policy
+    return dict(make_policy(share, TUNE_AGENTS, **normalized_options(share, options)).options)
+
+
+def recorded_share_options(share: str, options: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """원 행의 ``gen2.share.options`` 기대값. 환경은 정책 ``options``가 비어 있으면 키를 넣지 않는다(``None``)."""
+    return effective_options(share, options) or None
+
+
+_CONDITION_CACHE: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
+
+
+def expected_condition(profile: str = TUNE_CONDITION["profile"], protocol: str = TUNE_CONDITION["protocol"],
+                       encoding: str = TUNE_CONDITION["encoding"]) -> Dict[str, Any]:
+    """평가기와 같은 규칙(legacy 사다리 ACK)의 규약 설정(``gen2.protocol_config``와 같은 형)과 프로필 해시."""
+    key = (str(profile), str(protocol), str(encoding))
+    if key not in _CONDITION_CACHE:
+        from sim2d_gen3.link_profiles import get_profile, profile_hash
+        from sim2d_gen3.share_baselines.arm import protocol_for
+        from sim2d_gen3.transport import protocol_asdict
+        _CONDITION_CACHE[key] = {
+            "protocol_config": json.loads(json.dumps(protocol_asdict(protocol_for(protocol, profile, encoding)))),
+            "profile_hash": str(profile_hash(get_profile(profile)))}
+    return _CONDITION_CACHE[key]
+
+
+def canonical(obj: Any) -> str:
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True, default=str)
+
+
+def check_tune_row(method: str, row: Dict[str, Any], candidate: Dict[str, Any], source: str) -> Optional[str]:
+    """조정 원 행 하나의 정체와 조건(감사 A-I2 B-I2-1, M1). ``candidate``는 행의 ``arm_id``로 찾은 동결 후보, ``source``는
+    팔 소스 해시. 문제가 없으면 None, 있으면 사유.
+
+    * ``row["arm_identity"]``를 다시 해시하면 ``row["arm_id"]``이고, 그 ``source``·``share``·``profile``·``share_options``가
+      기대값과 같다.
+    * ``row["share_options"]``는 정규화한 지정 옵션, ``gen2.share.options``는 정책이 실제로 쓰는 유효 옵션
+      (:func:`recorded_share_options`)과 같다.
+    * ``gen2.protocol_config``와 ``link_record.profile_hash``가 조정 조건의 값과 같다."""
+    from sim2d_gen3.share_baselines.arm import arm_id_of_identity
+    norm = normalized_options(method, candidate["options"])
+    ident = row.get("arm_identity")
+    try:
+        if not isinstance(ident, dict) or arm_id_of_identity(ident) != row.get("arm_id"):
+            return "arm_identity does not hash to arm_id"
+    except ValueError as exc:
+        return f"arm_identity invalid: {exc}"
+    if (ident.get("source") != source or ident.get("share") != method
+            or ident.get("profile") != TUNE_CONDITION["profile"] or ident.get("share_options") != norm):
+        return "arm_identity source, share, profile or options differ from the candidate"
+    if row.get("share_policy") != method or not isinstance(row.get("share_options"), dict) \
+            or row["share_options"] != norm:
+        return f"share_policy or share_options differ from candidate {candidate['name']}"
+    if dig(row, "gen2", "share", "policy") != method or \
+            dig(row, "gen2", "share", "options") != recorded_share_options(method, candidate["options"]):
+        return f"gen2.share policy or effective options differ from candidate {candidate['name']}"
+    cond = expected_condition()
+    if canonical(dig(row, "gen2", "protocol_config")) != canonical(cond["protocol_config"]) \
+            or dig(row, "link_record", "profile_hash") != cond["profile_hash"]:
+        return "protocol config or profile hash differs from the tuning condition"
     return None
 
 
@@ -448,13 +516,19 @@ def _episode_of(row: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional
 
 
 def select_method(method: str, rows: Sequence[Dict[str, Any]], failures: Optional[Sequence[Dict[str, Any]]] = None,
-                  *, arm_id_fn: Optional[ArmIdFn] = None) -> Dict[str, Any]:
-    """운영 선택(감사 A-I1 B6). ``rows``는 ``eval_suite``의 원 결과 행(이 방법의 모든 후보, 순서 무관), ``failures``는
-    실행 실패 장부(항목: ``candidate``, ``map_id``, ``seed``, ``attempts``(첫 실행과 같은 시드 재실행의 결과 목록,
-    ``"failed"`` 또는 ``"ok"``)). 돌려주는 ``status``: ``SELECTED``, ``INFEASIBLE``, ``INVALID``(입력 오류, 선택 없음)."""
-    arm_id_fn = arm_id_fn or arm_id_for
+                  *, arm_id_fn: Optional[ArmIdFn] = None, arm_source: Optional[str] = None) -> Dict[str, Any]:
+    """운영 선택(감사 A-I1 B6, A-I2 B-I2-1·M1). ``rows``는 ``eval_suite``의 원 결과 행(이 방법의 모든 후보, 순서 무관),
+    ``failures``는 실행 실패 장부(항목: ``candidate``, ``map_id``, ``seed``, ``attempts``(첫 실행과 같은 시드 재실행의 결과
+    목록, ``"failed"`` 또는 ``"ok"``)). ``arm_source``는 조정 행을 만든 코드의 팔 소스 해시(없으면 현재 코드). 돌려주는
+    ``status``: ``SELECTED``, ``INFEASIBLE``, ``INVALID``(입력 오류, 선택 없음)."""
+    if arm_source is None:
+        from sim2d_gen3.share_baselines.arm import arm_source_sha256
+        arm_source = arm_source_sha256()
+    if arm_id_fn is None:
+        def arm_id_fn(setting, profile):
+            return arm_id_for(setting, profile, source=arm_source)
     errors: List[str] = []
-    out: Dict[str, Any] = {"method": method, "tuning_plan_sha256": TUNING_PLAN_SHA256}
+    out: Dict[str, Any] = {"method": method, "tuning_plan_sha256": TUNING_PLAN_SHA256, "arm_source_sha256": arm_source}
     try:
         plan = load_tuning_plan()
     except PlanError as exc:
@@ -465,6 +539,7 @@ def select_method(method: str, rows: Sequence[Dict[str, Any]], failures: Optiona
     order = [c["name"] for c in cands]
     profile = TUNE_CONDITION["profile"]
     settings = {c["name"]: setting_of(method, c["options"]) for c in cands}
+    cand_of = {c["name"]: c for c in cands}
     by_id: Dict[str, str] = {}
     for name, st in settings.items():
         aid = arm_id_fn(st, profile)
@@ -484,12 +559,9 @@ def select_method(method: str, rows: Sequence[Dict[str, Any]], failures: Optiona
         if name is None:
             errors.append(f"{where}: arm_id {r.get('arm_id')!r} is not a frozen candidate of {method}")
             continue
-        opts = settings[name]["options"]
-        if (r.get("share_policy") != method or not isinstance(r.get("share_options"), dict)
-                or r["share_options"] != normalized_options(method, opts)
-                or dig(r, "gen2", "share", "policy") != method
-                or (dig(r, "gen2", "share", "options") or {}) != normalized_options(method, opts)):
-            errors.append(f"{where}: share policy or options do not match candidate {name}")
+        bad = check_tune_row(method, r, cand_of[name], arm_source)
+        if bad:
+            errors.append(f"{where}: {bad}")
             continue
         if (r.get("split") != TUNE_SPLIT or r.get("link_profile") != cond["profile"]
                 or r.get("protocol") != cond["protocol"] or r.get("policy") != cond["policy"]
@@ -581,6 +653,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     sp.add_argument("--method", required=True, choices=sorted(GRID_KEYS))
     sp.add_argument("--rows", required=True, help="comma list of eval_suite JSONL files")
     sp.add_argument("--failures", default=None, help="JSON list of failure records (optional)")
+    sp.add_argument("--arm-source", default=None,
+                    help="arm source hash of the code that produced the rows (default: the current code)")
     sp.add_argument("--out", default=None, help="write the full selection record here")
     args = ap.parse_args(argv)
     if args.cmd == "write-plan":
@@ -589,7 +663,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(f"wrote {args.path} sha256 {normalized_sha256(text.encode('utf-8'))}")
         return 0
     failures = json.loads(Path(args.failures).read_text(encoding="utf-8")) if args.failures else []
-    out = select_method(args.method, _read_rows(args.rows), failures)
+    out = select_method(args.method, _read_rows(args.rows), failures, arm_source=args.arm_source)
     text = json.dumps(out, ensure_ascii=True, indent=1, sort_keys=True)
     if args.out:
         Path(args.out).write_text(text + "\n", encoding="utf-8", newline="\n")

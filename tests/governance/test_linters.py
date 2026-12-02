@@ -1,4 +1,5 @@
 """이름 린터와 노트북 린터 시험: 규칙마다 통과 예와 위반 예."""
+import pytest
 from helpers_gov import code, md, nb
 
 import lint_names as ln
@@ -159,6 +160,15 @@ def test_N2_N3_N4_N5(synth):
     del cells[6]
     errs, _ = lint(synth, cells)
     assert {"N2", "N3", "N4", "N5"} <= set(errs)
+
+
+@pytest.mark.parametrize("label", ["**결과 해석**", "**결과 확인**"])
+def test_N5_accepts_the_standard_result_labels(synth, label):
+    cells = [md(label + "\n- 표를 본다.") if c is READ else c for c in good_cells()]
+    errs, f = lint(synth, cells)
+    assert errs == [], [(x.rule, x.message) for x in f]
+    cells = [md("- 표를 본다.") if c is READ else c for c in good_cells()]
+    assert "N5" in lint(synth, cells)[0]                   # 결과 안내가 없으면 여전히 오류
 
 
 def test_N6_switch_default_true(synth):

@@ -5,7 +5,7 @@
   N2 헤더 셀(첫 마크다운): 제목(# ), 필드 '역할 슬롯', '포함 세대', '입력', '출력', '선행 노트북', '소요 시간'
   N3 절 제목 번호: '## <번호>. <제목>' 또는 '## Generation N (Gen.N.R): <제목>'(세대 절)
   N4 코드 셀 머리 주석 3줄: '# 이 셀이 하는 일:', '# 바꿔도 되는 값:', '# 실행 시간 대략:'
-  N5 절 끝 '결과를 읽는 법'(코드 셀이 있는 절마다)
+  N5 절 끝 결과 안내(코드 셀이 있는 절마다): '결과 해석', '결과 확인'(설정·환경 셀) 또는 옛 표기 '결과를 읽는 법'
   N6 스위치(RUN_/START_/WATCH_/SAVE_ 접두사에 참·거짓 값)의 기본값은 False. 접두사를 참·거짓이 아닌 변수에 쓰면 경고
   N7 동결 세대 절의 실행 셀은 LEGACY_LOCK = True와 require_legacy_unlock(...) 호출을 가진다.
      require_legacy_gate(를 부르는 셀(조립 노트북의 원본 코드 셀)은 정확한 표지 줄 '# ----- 원본 코드 시작: Generation N -----'과
@@ -55,6 +55,10 @@ class Finding:
 def _src(c) -> str:
     s = c.get("source", "")
     return "".join(s) if isinstance(s, list) else s
+
+
+#: N5 결과 안내 표기. '결과 해석'(결과 셀), '결과 확인'(설정·환경 셀)이 표준이고 '결과를 읽는 법'은 이미 있는 셀의 옛 표기다.
+RESULT_GUIDE_LABELS = ("결과 해석", "결과 확인", "결과를 읽는 법")
 
 
 class NotebookLinter:
@@ -176,8 +180,8 @@ class NotebookLinter:
             if code_idx and si > 0:
                 tail_md = "".join(_src(cells[i]) for i in idxs if cells[i].get("cell_type") == "markdown"
                                   and i > code_idx[0])
-                if "결과를 읽는 법" not in tail_md:
-                    self.add("N5", "error", name, start, f"절 '{title[:30]}'에 '결과를 읽는 법'이 없다.", only)
+                if not any(label in tail_md for label in RESULT_GUIDE_LABELS):
+                    self.add("N5", "error", name, start, f"절 '{title[:30]}'에 결과 안내('결과 해석', '결과 확인' 또는 '결과를 읽는 법')가 없다.", only)
             for i in code_idx:
                 c = cells[i]
                 src = _src(c)

@@ -665,7 +665,7 @@ md("view-read", """
 `RUN_PLAYBACK = True`로 재생한 뒤 이 셀을 다시 실행한다. 이 셀은 파일을 만들지 않고 재생하지도 않는다.
 """, scope="role")
 
-# ============================================================================================ 공개 함수
+# ============================================================================================ 공개 함수 및 역할 노트북
 _H2 = re.compile(r"^## ", re.M)
 
 
@@ -674,15 +674,651 @@ def _demote(text: str) -> str:
     return _H2.sub("### ", text)
 
 
-def cells() -> list:
-    """역할 노트북 세대 절의 셀 목록: ``[{"cell_type", "id", "source", "tags"}, ...]``(scope가 both 또는 role인 셀)."""
-    out = []
+def _nw(text: str) -> str:
+    """마크다운 표 첫 번째 열의 줄바꿈을 막는다."""
+    return f'<span style="white-space: nowrap;">{text}</span>'
+
+
+def _legacy_cell(cell_id: str) -> dict:
     for c in _CELLS:
-        if c["scope"] == "legacy":
+        if c["id"] == cell_id:
+            return c
+    raise KeyError(cell_id)
+
+
+def _inject_nowrap(src: str) -> str:
+    """역할 노트북 코드 셀의 ``nbc.table(...)`` 호출에 ``nowrap_first=True``를 더한다."""
+    import ast
+
+    tree = ast.parse(src)
+    lines = src.splitlines(keepends=True)
+    offsets = [0]
+    for ln in lines:
+        offsets.append(offsets[-1] + len(ln))
+    inserts = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
             continue
-        src = _demote(c["source"]) if c["cell_type"] == "markdown" else c["source"]
-        out.append({"cell_type": c["cell_type"], "id": c["id"], "source": src, "tags": list(c["tags"])})
+        fn = node.func
+        if not (isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name)):
+            continue
+        if (fn.value.id, fn.attr) not in {("nbc", "table"), ("nbd", "html_table")}:
+            continue
+        if any(kw.arg == "nowrap_first" for kw in node.keywords):
+            continue
+        line_str = lines[node.end_lineno - 1]
+        char_col = len(line_str.encode("utf-8")[:node.end_col_offset].decode("utf-8"))
+        end_pos = offsets[node.end_lineno - 1] + char_col
+        inserts.append(end_pos - 1)
+    out = src
+    for pos in sorted(set(inserts), reverse=True):
+        out = out[:pos] + ", nowrap_first=True" + out[pos:]
+    compile(out, "<_inject_nowrap>", "exec")
     return out
+
+
+#: 역할 노트북의 통합 절 번호(0~5절 + 하위 번호)에 맞춰 옛 코드 셀의 주석·안내 문구가 가리키는 절 번호를 바꾼다.
+#: 옛 노트북 12의 절 번호(2절 재생 변수, 3절 모델 스캔, 4절 재생 실행, 6절 애니메이션, 8절 저장 등)가 이 목록의 왼쪽 문구다.
+SECTION_REF_REPLACEMENTS = (
+    ("# 바꿔도 되는 값: 없음(2절 변수로", "# 바꿔도 되는 값: 없음(1.1절 변수로"),
+    ("# 바꿔도 되는 값: 2절의 ", "# 바꿔도 되는 값: 1.1절의 "),
+    ("# 학습 모델 예: \"run:<3절 '실행' 열 이름>\"", "# 학습 모델 예: \"run:<1.2절 '실행' 열 이름>\""),
+    ("# 6절에서 GIF를 화면에 보인다(저장은 8절 SAVE_OUTPUTS)", "# 4절에서 GIF를 화면에 보인다(저장은 5.1절 SAVE_OUTPUTS)"),
+    ("RUN_PLAYBACK = False              # 4절:", "RUN_PLAYBACK = False              # 2.3절:"),
+    ("RERUN_PLAYBACK = False            # 4절:", "RERUN_PLAYBACK = False            # 2.3절:"),
+    ("SAVE_OUTPUTS = False              # 8절:", "SAVE_OUTPUTS = False              # 5.1절:"),
+    ("SAVE_OUTPUTS_OVERWRITE = False    # 8절:", "SAVE_OUTPUTS_OVERWRITE = False    # 5.1절:"),
+    ("ALLOW_MANIFEST_MISMATCH = False   # 4절:", "ALLOW_MANIFEST_MISMATCH = False   # 2.3절:"),
+    ("force_unchecked=FORCE_START_UNCHECKED)   # 4절 공용 점검 인자", "force_unchecked=FORCE_START_UNCHECKED)   # 2.2절 공용 점검 인자"),
+    ("기록이 없는 모델(4절에서 재생):", "기록이 없는 모델(2.3절에서 재생):"),
+    ("# 없으면 2소절의 재생 기록 위치를 안내한다", "# 없으면 1.1절의 재생 기록 위치를 안내한다"),
+    ("label=\"재생 기록(4소절 RUN_PLAYBACK=True로 재생)\"", "label=\"재생 기록(2.3절 RUN_PLAYBACK=True로 재생)\""),
+)
+
+#: 옛 노트북 12에서 역할 노트북으로 올 때 모델별 소절(4절)과 합친 기록 요약(3.2)·진단 요약(3.4)으로 나뉘어 대신 들어간 셀
+SPLIT_LEGACY_IDS = ("nb12-scenes", "nb12-gifs", "nb12-diagnose")
+
+
+def update_section_refs(src: str) -> str:
+    """옛 코드 셀의 절 번호 참조를 역할 노트북의 통합 절 번호로 바꾼다(코드는 건드리지 않고 주석·문구만 바뀐다)."""
+    out = src
+    for old, new in SECTION_REF_REPLACEMENTS:
+        out = out.replace(old, new)
+    return out
+
+
+def _role_md(cell_id: str, text: str) -> dict:
+    return {"cell_type": "markdown", "id": cell_id, "source": textwrap.dedent(text).strip("\n"), "tags": []}
+
+
+def _role_code(cell_id: str, text: str, tag: str = LIGHT) -> dict:
+    return {"cell_type": "code", "id": cell_id, "source": _inject_nowrap(textwrap.dedent(text).strip("\n")), "tags": [tag]}
+
+
+def _role_legacy_code(cell_id: str) -> dict:
+    c = _legacy_cell(cell_id)
+    return {"cell_type": "code", "id": cell_id, "source": update_section_refs(_inject_nowrap(c["source"])), "tags": list(c["tags"])}
+
+
+def _model_cells(number: str, label: str, description: str) -> list:
+    """모델 하나의 소절: 제목·설명 마크다운과 ``show_model(label)`` 코드 셀(저장된 재생 기록만 읽는다)."""
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", label).strip("-").lower()
+    md_cell = _role_md(f"nb12-model-{slug}-md", f"##### {number} {label}\n\n- {description}")
+    header = (f"# 이 셀이 하는 일: 모델 {label}의 모델 카드, 장면 그림, 애니메이션(GIF), 장면 진단을 보인다(저장된 재생 기록만 읽는다).\n"
+              "# 바꿔도 되는 값: 1.1절의 SHOW_GIFS, MAX_FRAMES, GIF_FPS, DIAG.\n"
+              "# 실행 시간 대략: 5~20초(GIF 포함).\n")
+    code_cell = {"cell_type": "code", "id": f"nb12-model-{slug}", "source": header + f'show_model("{label}")',
+                 "tags": [HEAVY]}
+    return [md_cell, code_cell]
+
+
+def _build_role_cells() -> list:
+    """역할 노트북 ``05_mockup.ipynb`` Generation 3 절(사용자 수정 보존, 표 첫 열 nowrap, 글머리 기호 정리).
+    조립기가 세대 절을 ``# Generation 3``으로 올리면서 아래 ``###``/``####`` 제목을 ``##``/``###``으로 1단계 승격한다."""
+    return [
+        # ------------------------------------------------------------------------------------ 절 소개 (사용자 수정 보존)
+        _role_md("intro", f"""
+        **Generation 3 모델별 시뮬레이션**
+        - 이 절은 옛 노트북 12(`12_gen2_simulate.ipynb`)의 Generation 3 모델별 시뮬레이션 절이다.
+        - 학습이 끝난 모델(`01_train`)과 비학습 기준선(R0, R0b, R1, R2, R3, R1+AB)을 **같은 (지도, 로봇 배치, 링크) 시드에서** 한 에피소드씩 돌려 재생 기록을 저장하고, 애니메이션·장면 그림·진단으로 나란히 비교한다.
+        - **성능 비교는 `04_benchmark`의 Generation 3 절에서 한다.** 여기서는 동작을 눈으로 확인한다.
+        - 재생 기록은 프로젝트 루트 기준 `outputs/gen3/simulate_*/playback/`에 저장된다.
+
+        **옛 노트북 번호와 역할 노트북의 대응**
+        - 이 절의 본문이 말하는 "노트북 11"은 아래 표로, "N절" 표기는 이 절 안의 소절 번호(`## N.`)로 읽는다.
+        - 이 절은 옛 노트북 12의 절 번호(0~10)를 0~5절과 하위 번호로 통합했다. 옛 번호와의 대응은 다음과 같다.
+          - 옛 2절 -> 1.1, 옛 3절 -> 1.2, 옛 4절 -> 2(2.1~2.3)
+          - 옛 5절 -> 3.1~3.2, 옛 6절 -> 3.3과 4절(모델별), 옛 7절 -> 3.4와 4절(모델별)
+          - 옛 8절 -> 5.1, 옛 9절 -> 5.2, 옛 10절(저장된 결과 보기) -> 5.3
+
+        | 옛 노트북 | 역할 노트북 | 하는 일 |
+        | :--- | :--- | :--- |
+        | {_nw("10")} | `00_setup` | 실험 설계: 변수 선택, 미리보기, arm 행렬 |
+        | {_nw("11")} | `01_train` | 학습: arm별 독립 프로세스 시작, 감시, 중단·재개, 모델 카드 |
+        | {_nw("12")} | `05_mockup` | 모델별 시뮬레이션: 같은 시드 재생, 애니메이션, 장면 진단 |
+        | {_nw("13")} | `04_benchmark` | 모델별 벤치마크: 같은 조건 평가, 짝 비교, 열화 사다리, 목표 판정 |
+        """),
+
+        # ------------------------------------------------------------------------------------ 0. 개요와 실행 안내 (사용자 수정 보존)
+        _role_md("nb12-sec0", """
+        ### 0. 개요 및 실행 환경
+
+        #### 0.1 고지 및 실행 제한 사항
+
+        <div style="border:3px solid #444; padding:12px; margin:8px 0;">
+          <b>고지. 합성 링크 기반 모형 및 보류 시험 집합 제한</b>
+          <ul style="margin:6px 0 0 0;">
+            <li><b>합성 링크 모형:</b> 통신 링크는 로그 거리 경로 손실, 다중 벽 감쇠, 로그 정규 그늘 페이딩, SNR 기반 속도 선택 모형으로 만든 <b>"실제와 비슷하게 설계한 합성 링크"</b>다.</li>
+            <li><b>보정 및 실측 여부:</b> 이 링크는 측정으로 보정되지 않았으며, 애니메이션의 연결선과 속도 역시 모형의 값일 뿐 실측이 아니다.</li>
+            <li><b>보류 시험 집합 제한:</b> <code>test_id</code>, <code>test_family</code>, <code>test_external</code>, <code>test_arena</code>는 사용자가 사전등록을 동결한 기록 없이는 고를 수 없다.</li>
+          </ul>
+        </div>
+
+        <div style="border:2px solid #c0504d; padding:12px; margin:8px 0;">
+          <b>짝 비교의 한계.</b>
+          <ul style="margin:6px 0 0 0;">
+            <li><b>동일 난수 조건:</b> 같은 (지도, 에피소드 시드, 링크 조건)이면 지도, 로봇 배치, 링크 그늘 난수까지 모델 사이에서 같다.</li>
+            <li><b>패킷 손실 불일치:</b> <b>패킷 손실 사건은 트래픽에 따라 손실 난수를 쓰는 순서가 달라 모델 사이에서 같지 않다.</b></li>
+          </ul>
+        </div>
+
+        <div style="border:2px solid #444; padding:12px; margin:8px 0;">
+          <b>실행 manifest(F2) 및 평가 조건 일치 검증</b>
+          <ul style="margin:6px 0 0 0;">
+            <li><b>실행 manifest 저장:</b> 학습 체크포인트에는 학습 때의 <code>run_manifest</code>(지도 스위트 내용 해시, 링크 조건 정의, 소스 파일 해시)가 저장된다.</li>
+            <li><b>불일치 시 재생 거부(기본):</b> 재생도 평가와 같은 경로(<code>harness_setup</code>)를 쓰므로 <b>지도·조건·소스가 학습 때와 다르면 재생을 거부한다</b>.</li>
+            <li><b>의도적 우회 방법:</b> 차이를 넘기려면 1.1절 <code>ALLOW_MANIFEST_MISMATCH=True</code>(노트북 11·13 스위치, 하네스 <code>--allow-manifest-mismatch</code>와 동일)를 쓴다.</li>
+            <li><b>우회 사실 기록:</b> 스위치를 켠 사실은 작업 파일과 재생 기록 메타(<code>allow_manifest_mismatch</code>)에 남는다.</li>
+            <li><b>차이 내역 기록:</b> 하네스가 찾은 차이는 결과 행의 <code>policy_meta.run_manifest_mismatch</code>에 남으며, 기준선 재생에는 영향이 없다.</li>
+            <li><b>저장 기록 재사용 주의:</b> 이미 저장된 재생 기록은 스위치와 무관하게 재사용되므로, 스위치를 켜고 다시 돌리려면 <code>RERUN_PLAYBACK=True</code>로 둔다.</li>
+            <li><b>모델 간 평가 조건 비교:</b> 모델 사이 비교 시 조건 일치는 <code>run_manifest</code>가 아니라 결과 행의 <code>eval_condition_sha256</code>(F4)으로 노트북 13이 검사한다.</li>
+          </ul>
+        </div>
+
+        <div style="border:2px solid #444; padding:12px; margin:8px 0;">
+          <b>자원 점검(F6).</b>
+          <ul style="margin:6px 0 0 0;">
+            <li><b>자원 소모 주의:</b> 재생도 CPU와 커밋을 쓰며, 16대·지평 1,200·큰 Arena 지도에서는 짧은 작업이라고 보장할 수 없다.</li>
+            <li><b>시작 직전 공용 점검:</b> 2.3절의 재생 시작(독립 프로세스, 커널 재생 모두)은 공용 점검(<code>nbtools.train.preflight</code>, 용도 playback)을 시작 직전에 다시 한다.</li>
+            <li><b>시작 차단 조건:</b> 다른 프로젝트 GPU 프로세스, 소속 미확인 GPU 점유, 커밋 부족(예상 커밋 + 예비 3 GB), 감시 프로젝트의 CPU 계산이 있으면 시작하지 않는다.</li>
+            <li><b>함수 수준 이중 차단:</b> 시작 함수(<code>start_job</code>, <code>get_or_run</code>, <code>run_playback</code>)도 통과한 최신 점검 결과가 없으면 거부한다(셀이 점검을 빠뜨려도 막힘).</li>
+            <li><b>순차 실행 원칙:</b> 재생 작업은 한 번에 하나만 돈다.</li>
+          </ul>
+        </div>
+        """),
+
+        _role_md("nb12-sec0-path", """
+        #### 0.2 평가 경로
+
+        - 학습된 모델: `sim2d_gen3.learn.evaluate`의 평가 경로(`eval_suite.py --policy gen2:<체크포인트>`와 같은 `harness_setup`, `PolicyActor`, critic 입력 없음)를 지난다.
+        - 기준선: `scripts/gen3/eval_suite.py`의 정책 함수와 같은 경로를 지난다.
+
+        > 에피소드 실행은 두 경우 모두 `eval_suite.run_episode`다. 기록기는 정책 호출과 환경 `step`을 감싸 상태를 읽기만 한다.
+        """),
+
+        _role_md("nb12-sec0-order", f"""
+        #### 0.3 진행 순서
+
+        | 절 | 내용 | 실행 스위치 | 시간 대략 |
+        | :--- | :--- | :--- | :--- |
+        | {_nw("**0**")} | 개요 및 실행 환경:<br>- 고지, 평가 경로, 진행 순서<br>- 실행 환경(Generation 3 도구) | 읽기 전용 | 1~3초 |
+        | {_nw("**1**")} | 재생 변수 및 모델 구성:<br>- 1.1 **재생 변수 선택(핵심 셀)**: 모델, 지도 집합, 지도·배치 시드, 팀 크기, 링크 조건, 최대 결정 수, 디코더<br>- 1.2 모델 스캔 표(체크포인트, 기준선) | 스위치 정의 | 1~3초 |
+        | {_nw("**2**")} | 재생 실행 및 기록 관리:<br>- 2.1 재생 기록 및 작업 상태 조회<br>- 2.2 재생 시작 전 자원 점검(GPU·커밋·CPU)<br>- 2.3 재생 실행(기본은 독립 프로세스, 저장본이 있으면 재사용) | `RUN_PLAYBACK`, `RERUN_PLAYBACK` | 점검 5~15초. 꺼짐 0초,<br>켜면 모델당 수 분<br>(16대, 1,200결정 기준 확인하지 못함) |
+        | {_nw("**3**")} | 전체 모델 비교:<br>- 3.1 선택 모델 비교 표<br>- 3.2 저장된 재생 기록 전체 요약<br>- 3.3 같은 시드 나란히 비교 판<br>- 3.4 장면 진단 요약 | 읽기 전용 | 1~3초 |
+        | {_nw("**4**")} | 모델별 시뮬레이션 결과(모델마다 모델 카드, 장면 그림, GIF, 장면 진단):<br>- 4.1 비학습 기준선 6종<br>- 4.2 학습 모델 5종(체크포인트별)<br>- 4.3 그 밖의 저장 모델 | 읽기 전용(GIF 표시는 `SHOW_GIFS`) | 모델당 5~20초(GIF) |
+        | {_nw("**5**")} | 결과 저장 및 다음 단계:<br>- 5.1 그림·GIF 저장<br>- 5.2 다음 단계 안내<br>- 5.3 저장된 결과 보기 | `SAVE_OUTPUTS` | 저장 시 모델당 5~20초 |
+
+        - 셀은 위에서부터 차례로 실행한다.
+        - **실행 증거의 범위:** 저장소의 이 파일은 조립기(`scripts/assembly/build_role_notebooks.py`)가 출력 없이 만든 것이다. 2026-11-19 J1a에서 F5 이전 판의 복사본(`outputs/gen3/real_scale_20261119/nb_exec/nb12_a_switches_off.ipynb`)을 실제 커널에서 스위치를 끈 채 실행해 "저장된 기록 없음" 경로만 확인했다. 실제 재생(16대, 지평 1,200, Arena 지도)의 시간과 메모리, F6의 자원 점검 셀은 합성 입력 시험으로만 확인했다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 1. 실행 환경
+        _role_md("nb12-sec1-gen3", """
+        #### 0.4 실행 환경 (Generation 3 도구)
+
+        - 앞의 공통 `## 1. 실행 환경` 셀이 프로젝트 루트(`ROOT`)를 찾는다.
+        - 아래 셀은 그 `ROOT`로 Generation 3 노트북 도구(`sim2d_gen3.nbtools`)를 불러오고 패키지·스레드 표와 한글 글꼴 설정을 보인다.
+        - 이 절의 나머지 셀은 여기서 불러온 도구와 `ROOT`를 쓴다.
+        """),
+
+        _role_legacy_code("nb12-env-gen3"),
+
+        _role_md("nb12-sec1-read", """
+        **결과를 읽는 법.**
+        - '판정'이 `정상`이면 다음 절로 간다.
+        - `torch`가 '아니오'면 학습된 모델은 재생할 수 없고 기준선만 재생할 수 있다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 2. 재생 변수
+        _role_md("nb12-sec2", f"""
+        ### 1. 재생 변수 및 모델 구성
+
+        - 이 절은 재생할 에피소드(지도, 시드, 팀 크기, 링크 조건)와 모델 목록을 정하고, 재생 가능한 모델을 스캔한다.
+        - 값을 바꾼 뒤에는 1.1의 변수 셀부터 아래로 다시 실행한다.
+
+        #### 1.1 재생 변수 선택 (이 노트북의 핵심 셀)
+
+        | 변수 | 무엇 | 바꿀 때 주의 |
+        | :--- | :--- | :--- |
+        | {_nw("`MODELS`")} | 비교할 모델 목록: `"R0"`, `"R0b"`, `"R1"`, `"R2"`, `"R3"`, `"R1+AB"`, `"run:<실행 이름>"`(선택 체크포인트), `"run:<실행 이름>:last.pt"`, `"ckpt:<경로>"` | 학습 모델 이름은 1.2절 스캔 표의 '실행' 열. 비워 두면 기준선만 |
+        | {_nw("`PLAYBACK_SET`")} | 지도 집합: `train_v2`(학습 확인용), `val_v2`(선택). 보류: `test_id`, `test_family`, `test_external`, `test_arena`(Arena 산업 OOD 보조) | 보류(`test_*`)는 `UNLOCK_RECORD`(FROZEN 기록) 없이는 거부 |
+        | {_nw("`UNLOCK_RECORD`")} | 보류 집합용 FROZEN 기록 경로(기본 `None`) | runbook 단계 4의 경로를 직접 넣는다(spec의 `course.unlock_record`만 바꾸면 잠긴 채다, X5-04) |
+        | {_nw("`MAP_INDEX`, `MAP_ID`")} | 지도(`MAP_ID`가 있으면 그것, 없으면 집합 안 순번) | 집합의 지도 id는 이름 순 |
+        | {_nw("`EPISODE_SEED`")} | 지도·배치·그늘 난수 시드(모든 모델이 같은 값) | 짝 비교의 열쇠 |
+        | {_nw("`N_ROBOTS`")} | 팀 크기 | 지도는 16대 프로필. 학습과 다른 크기면 학습 모델은 처음 보는 팀 크기다 |
+        | {_nw("`CONDITION`, `CUSTOM_CONDITIONS`")} | 링크 조건(열화 사다리 이름) | 이름은 노트북 10 4절 (f) 표. 정보 구조 I0만 |
+        | {_nw("`MAX_DECISIONS`")} | 최대 결정 수(지평) | 1,200이면 16대에서 모델당 수 분 걸릴 수 있다 |
+        | {_nw("`DECODER`, `TEMPERATURE`")} | 학습 모델 디코더(`None`이면 spec 값, `argmax` 또는 `sample`+온도) | 기준선은 결정적이다 |
+        | {_nw("`MAX_FRAMES`, `GIF_FPS`, `SHOW_GIFS`")} | 애니메이션 프레임 수 상한, 속도, 화면 표시 | 프레임이 많을수록 기록·GIF가 커진다 |
+        | {_nw("`DIAG`")} | 진단 문턱(근접 반경, 고착 창·칸, 정보 격차 문턱, 최소 구간 길이) | 3.4절, 4절 |
+        | {_nw("`PLAYBACK_MODE`")} | `"detached"`(독립 프로세스, 기본) 또는 `"kernel"`(커널 안, 작은 설정용) | 긴 재생은 독립 프로세스로. 두 방식 모두 시작 전 점검을 거친다 |
+        | {_nw("`PLAYBACK_EXPECTED_COMMIT_GB`, `COMMIT_RESERVE_GB`")} | 재생 한 프로세스의 예상 커밋(`None`이면 팀·지평·지도 크기로 추정)과 시작 뒤 예비분(3.0 GB) | 2.2절 점검 표의 '재생 예상 커밋' 줄에 근거가 나온다 |
+        | {_nw("`GPU_BUSY_MIB`, `GPU_FOREIGN_MB_LIMIT`, `CHECK_CPU_GATE`")} | GPU 점유 한도, 소속 불명 GPU 점유 한도(4,096 MiB), `cpu_gate` 사용 | 노트북 11·13과 같은 공용 점검 |
+        | {_nw("`FORCE_START_UNCHECKED`")} | 점검 "확인하지 못함"을 의도적으로 우회할지(기본 `False`) | 작업 파일·시작 기록에 `forced_unchecked`로 남는다. 실제로 막힌 점검은 넘기지 않는다 |
+        | {_nw("`OUT_SUBDIR`, `TRAIN_OUT_ROOT`")} | 재생 기록·출력 폴더, 학습기 출력 뿌리(`outputs/gen3` 아래 상대 이름, 기본 `learn`, 실제 규모 학습은 `real_scale_20261119/learn_pilot`) | 상대 이름만 |
+        | {_nw("`ALLOW_MANIFEST_MISMATCH`")} | 학습 체크포인트의 실행 manifest 불일치 허용 여부(기본 `False`: 거부, F5) | 허용 시 작업 파일·재생 기록에 남는다. 기준선에는 영향 없음 |
+        | {_nw("실행 스위치")} | `RUN_PLAYBACK`, `RERUN_PLAYBACK`, `SAVE_OUTPUTS`, `SAVE_OUTPUTS_OVERWRITE` | 모두 기본 `False` |
+        """),
+
+        _role_legacy_code("nb12-vars"),
+
+        _role_md("nb12-sec2-read", """
+        **결과를 읽는 법.**
+        - 표의 '에피소드 키'는 (지도, 집합, 시드, 팀 크기, 조건, 최대 결정 수, 프레임 간격)의 해시이며, 같은 키의 재생 기록은 다시 계산하지 않고 읽는다.
+        - `PLAYBACK_SET`에 보류 집합을 넣으면 동결 기록 없이는 "보류 집합이다"로 멈추는 것이 정상이다.
+        - `frame_every`는 정보 보유 지도를 몇 결정마다 저장하는지다(`MAX_FRAMES`에서 계산).
+        """),
+
+        # ------------------------------------------------------------------------------------ 3. 모델 스캔 표
+        _role_md("nb12-sec3", """
+        #### 1.2 모델 스캔: 학습 체크포인트 및 비학습 기준선
+
+        - 학습기 출력 뿌리의 `model/<실행 이름>/`에서 체크포인트와 `spec.json`이 있는 실행을 찾는다(파일만 읽는다).
+        - 비학습 기준선은 학습이 없고 정보 등급은 모두 `self`다.
+        - 1.1절 `MODELS` 목록이 이 표의 이름으로 해석된다.
+        """),
+
+        _role_legacy_code("nb12-scan"),
+
+        _role_md("nb12-sec3-read", """
+        **결과를 읽는 법.**
+        - '상태'가 `COMPLETED`가 아닌 실행도 체크포인트가 있으면 재생할 수 있다(학습 중간 확인용).
+        - '선택 체크포인트'는 학습기가 검증 집합에서 사전 규칙으로 고른 것이며 `run:<실행 이름>`은 이것을 쓴다.
+        - 모델 이름을 못 찾는 오류가 나면 '실행' 열의 이름을 그대로 복사한다.
+        - 정보 등급이 `heuristic_guided`인 모델은 R1 안내 신호를 받으므로 `self` 모델과 섞어 읽지 않는다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 4. 재생 실행
+        _role_md("nb12-sec4", """
+        ### 2. 재생 실행 및 기록 관리
+
+        - 모델마다 같은 (지도, 배치, 링크 시드)에서 에피소드 하나를 `Gen3Env`로 돌려 **재생 기록**(로봇 위치·선택 목표·링크 인접 행렬·속도·믿음 탐색률·무효 목표·충돌·전송 지표·정보 보유 지도)을 `OUT_DIR/playback/<에피소드 키>/<모델 키>.json/.npz`에 저장한다.
+        - 같은 설정의 기록이 이미 있으면 재사용한다.
+        - `PLAYBACK_MODE="detached"`(기본)면 독립 프로세스 작업으로 실행되어 커널을 닫아도 계속되며, 모델 하나가 끝날 때마다 기록과 진행 파일이 저장된다.
+        - 2.1은 캐시·진행 상태만 조회하고, 2.2는 시작 전 공용 점검(GPU·커밋·CPU)과 예상 커밋을 보이며, 2.3이 실제로 시작한다(시작 직전 점검 재확인).
+        """),
+
+        _role_md("nb12-sec4-status", """
+        #### 2.1 재생 기록 및 작업 상태 조회
+
+        - 모델별 재생 기록 유무(캐시)와 이 에피소드의 재생 작업 진행 상태를 보인다.
+        - 아무것도 돌리지 않는다.
+        """),
+
+        _role_legacy_code("nb12-playback-status"),
+
+        _role_md("nb12-sec4-check", """
+        #### 2.2 재생 시작 전 자원 점검
+
+        - 동시 재생 수, GPU 소속, 커밋, `cpu_gate`를 점검하고 재생 예상 커밋을 보인다.
+        - 아무것도 돌리지 않는다.
+        """),
+
+        _role_legacy_code("nb12-playback-check"),
+
+        _role_md("nb12-sec4-run", """
+        #### 2.3 재생 실행
+
+        - `RUN_PLAYBACK=True`일 때만 기록이 없는 모델(또는 `RERUN_PLAYBACK=True`이면 전부)을 재생한다.
+        - 시작 직전에 2.2와 같은 공용 점검을 다시 하고, 통과하지 못하면 시작하지 않는다.
+        """),
+
+        _role_legacy_code("nb12-playback-run"),
+
+        _role_md("nb12-sec4-read", """
+        **결과를 읽는 법.**
+        - 시작 셀은 먼저 점검 표를 보인다. '재생을 시작하지 않았다(점검 실패)'가 나오면 GPU 점유·커밋 여유·중복 재생 작업 원인을 먼저 해소한다.
+        - 독립 프로세스로 시작하면 작업 파일 이름, pid, 표준 출력 파일이 출력되며, 위 상태 셀을 다시 실행해 '진행'(끝난 모델 수/전체)과 '현재 모델'을 확인한다.
+        - '중단(비정상 종료)'은 기록 없이 프로세스가 끝난 상태다. 이미 끝난 모델 기록은 유지되므로 `RUN_PLAYBACK=True`로 다시 실행하면 남은 모델만 돈다.
+        - 정책이 행동 마스크 밖을 고르면 하네스가 오류로 멈춘다(해당 모델 결과는 사용하지 않고 보고한다).
+        - 학습 모델이 "저장된 실행 manifest와 ... 다르다"로 실패하면 학습 뒤 지도·조건·소스 중 하나가 바뀐 것이며, 의도한 변경일 때만 1.1절 `ALLOW_MANIFEST_MISMATCH=True`로 두고 다시 시작한다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 3. 전체 모델 비교
+        _role_md("nb12-sec5", """
+        ### 3. 전체 모델 비교
+
+        - 같은 에피소드에서 재생한 모델들을 표와 비교 판으로 한눈에 비교한다.
+        - 모든 값은 저장된 재생 기록에서 읽으며 환경을 다시 부르지 않는다.
+        - **단일 에피소드 결과다. 성능 비교가 아니라 동작 확인이며, 성능은 `04_benchmark`에서 본다.**
+
+        #### 3.1 선택 모델 비교 표 (`MODELS` 기준)
+
+        - 1.1절 `MODELS`로 고른 모델만 보인다.
+        - 지표 의미:
+          - **D95**: 팀 탐색률 0.95에 처음 닿은 결정 수(못 닿으면 '검열')
+          - **이동 거리**: 모든 로봇의 이동 거리 합(m)
+          - **겹침 비율**: 두 대 이상이 스스로 발견한 칸의 비율
+          - **전송 지표**: 합성 링크·전송 모형의 값
+        """),
+
+        _role_legacy_code("nb12-compare"),
+
+        _role_md("nb12-sec5-read", """
+        **결과를 읽는 법.**
+        - 같은 표의 모델들은 지도·배치·그늘 난수가 같다. 한 에피소드의 D95 차이는 우연일 수 있으므로 순위로 읽지 않는다.
+        - '정보 등급'이 다른 모델(`self`, `heuristic_guided`, `train_privileged`)은 섞어 결론 내지 않는다.
+        - 무효 목표나 충돌이 기준선보다 눈에 띄게 많으면 3.4절과 4절의 모델별 진단에서 어느 구간인지 확인한다.
+        """),
+
+        _role_md("nb12-all-md", """
+        #### 3.2 저장된 재생 기록 전체 요약 (비학습 기준선 및 학습 모델)
+
+        - 이 에피소드 폴더에 저장된 모든 모델의 재생 기록을 읽어 `RECORDS`에 합친다.
+        - 순서는 비학습 기준선(`R0`, `R0b`, `R1`, `R2`, `R3`, `R1+AB`)이 먼저, 학습 모델은 시드·체크포인트 순이다.
+        - 이후 3.3 비교 판, 3.4 진단 요약, 4절 모델별 결과, 5.1 저장은 합쳐진 `RECORDS`를 쓴다.
+        - 기록은 읽기만 하며 새로 재생하지 않는다.
+        """),
+
+        _role_code("nb12-all-records", """
+        # 이 셀이 하는 일: 이 에피소드 폴더에 저장된 모든 모델의 재생 기록을 RECORDS에 합치고(기준선 먼저, 학습 모델은 시드·체크포인트 순) 전체 요약 표를 보인다.
+        # 바꿔도 되는 값: 없음(1.1절 변수로 정한 에피소드 키의 폴더를 읽는다).
+        # 실행 시간 대략: 1~3초(기록 수에 비례).
+        import re
+
+        _BASELINE_ORDER = ["R0", "R0b", "R1", "R2", "R3", "R1+AB"]
+        _EP_DIR = PLAYBACK_DIR / nbs.episode_key(EPISODE)
+        _by_label = {r["meta"]["model"]["label"]: r for r in RECORDS}
+        for _p in (sorted(_EP_DIR.glob("*.json")) if _EP_DIR.is_dir() else []):
+            _r = nbs.load_record(_p.with_suffix(""))
+            if _r is not None:
+                _by_label.setdefault(_r["meta"]["model"]["label"], _r)
+
+
+        def _model_order(label):
+            if label in _BASELINE_ORDER:
+                return (0, [_BASELINE_ORDER.index(label)], label)
+            return (1, [int(x) for x in re.findall(r"\\d+", label)], label)
+
+
+        RECORDS = [_by_label[_l] for _l in sorted(_by_label, key=_model_order)]
+        _n_base = sum(r["meta"]["model"]["kind"] == "baseline" for r in RECORDS)
+        display(Markdown(f"저장된 재생 기록 **{len(RECORDS)}개**(비학습 기준선 {_n_base}개, 학습 모델 {len(RECORDS) - _n_base}개). 에피소드 키: `{nbs.episode_key(EPISODE)}`"))
+        if RECORDS:
+            _rows = []
+            for _r, _row in zip(RECORDS, nbs.summary_rows(RECORDS)):
+                _kind = "비학습 기준선" if _r["meta"]["model"]["kind"] == "baseline" else "학습 모델"
+                _rows.append({"모델": _row["모델"], "구분": _kind, **{k: v for k, v in _row.items() if k != "모델"}})
+            display(Markdown(nbc.table(_rows)))
+        else:
+            print("저장된 재생 기록이 없다(2.3절에서 재생).")
+        """),
+
+        _role_md("nb12-all-read", """
+        **결과를 읽는 법.**
+        - '구분'이 `비학습 기준선`이면 학습 없이 하네스 정책만으로 재생한 모델이고, `학습 모델`이면 학습 체크포인트를 재생한 모델이다.
+        - 학습 모델의 `s<시드> best(<갱신>)`은 검증 집합에서 사전 규칙으로 고른 체크포인트, `last(<갱신>)`은 마지막 체크포인트다.
+        - D95가 '검열(>1200)'이면 최대 결정 수 안에 탐색률 0.95에 닿지 못한 것이다.
+        - 이 표는 에피소드 하나의 동작 확인이며 성능 순위가 아니다(성능 비교는 `04_benchmark`).
+        """),
+
+        _role_md("nb12-sec6-board", """
+        #### 3.3 같은 시드 나란히 비교 판
+
+        - 같은 시드에서 시작한 모델들의 지도·경로(위)와 탐색률 곡선(아래)을 한 판에 나란히 놓는다.
+        - 합쳐진 `RECORDS` 전체를 그린다.
+        """),
+
+        _role_legacy_code("nb12-board"),
+
+        _role_md("nb12-sec6-read", """
+        **결과를 읽는 법.**
+        - 비교 판은 같은 배치에서 시작한 모습을 나란히 보여 줄 뿐 성능 순위가 아니다.
+        - 탐색률 곡선이 빨리 올라가는 모델이 D95가 작지만, 한 에피소드의 차이는 우연일 수 있다.
+        - 곡선이 중간에 멈추거나 길게 평평하면 4절 모델별 진단에서 막힌 이동이나 맴돌기를 확인한다.
+        """),
+
+        _role_md("nb12-sec7", """
+        #### 3.4 장면 진단 요약
+
+        - 진단은 저장된 재생 기록에서만 계산한다(환경을 다시 부르지 않는다).
+        - 진단 항목:
+          - **같은 목표 겹침**: 다른 로봇과 목표 칸이 같음(근접은 `near_radius` 칸 안)
+          - **막힌 이동**: 목표가 제자리가 아닌데 그 결정에서 0칸 이동
+          - **맴돌기(고착)**: `stuck_window` 결정 동안 순 변위가 `stuck_cells` 칸 이하
+          - **링크 단절 구간**: 통신 성분 수 > 1, 성분 수 변화 횟수
+          - **지도 정보 늦게 도착**: 팀 전체 탐색률 - 로봇 믿음 평균이 `gap_threshold` 이상
+        - 이 소절은 모델별 요약 표만 보이고, 구간 목록과 시계열 그림은 4절의 모델별 결과에서 본다.
+        """),
+
+        _role_code("nb12-diag-summary", """
+        # 이 셀이 하는 일: 합친 재생 기록(RECORDS)마다 장면 진단(DIAGS)을 계산하고 모델별 진단 요약 표를 보인다(기록만 읽는다).
+        # 바꿔도 되는 값: 1.1절의 DIAG.
+        # 실행 시간 대략: 1~3초.
+        DIAGS = [nbs.diagnose(_r, **DIAG) for _r in RECORDS]
+        if RECORDS:
+            display(Markdown(nbc.table(nbs.diagnosis_rows(RECORDS, DIAGS))))
+        else:
+            print("진단할 재생 기록이 없다(2.3절에서 재생).")
+        """),
+
+        _role_md("nb12-sec7-read", """
+        **결과를 읽는 법.**
+        - '같은 목표 결정 비율'이 높으면 로봇들이 같은 frontier를 노리는 조율 부족을 뜻한다.
+        - '막힌 이동'이 많으면 경로가 막히거나 로봇끼리 길을 막는 상황이다.
+        - '고착 로봇 수'는 탐색이 끝난 뒤의 정지도 포함될 수 있으므로 탐색률 곡선과 함께 본다.
+        - '링크 단절 결정 비율'과 '최대 정보 격차'는 합성 링크 조건에서의 정보 확산 상태다.
+        - 문턱(`DIAG`)은 진단용이며 성능 판정(`04_benchmark`)과 무관하다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 4. 모델별 시뮬레이션 결과
+        _role_md("nb12-sec6", """
+        ### 4. 모델별 시뮬레이션 결과
+
+        - 모델마다 다음 네 가지를 같은 순서로 보인다:
+          - **모델 카드**: 구분, 정책(또는 학습 실행·체크포인트), 분산 조율 규칙, 정보 등급, 디코더, 에피소드 결과 지표
+          - **장면 그림(1x3)**: 지도·전체 경로, 탐색률 곡선(팀 전체, 로봇 믿음 평균·최소), 링크 그래프 성분 수
+          - **애니메이션(GIF)**: 지도(검은 벽), 최근 경로 꼬리, 링크 연결선(색은 속도의 로그, 밝을수록 빠름), 정보 보유 지도(파랑이 진할수록 아는 로봇이 많음), 선택 목표(x). `SHOW_GIFS=False`면 그리지 않는다.
+          - **장면 진단**: 진단 요약 표, 긴 구간 목록, 진단 시계열 그림(진단 항목은 3.4절)
+        - 방법 모듈이 시각화 훅(`describe_visual`)을 제공하면 GIF에 모듈 표시를 더한다(현재 등록된 모듈은 `visual_hooks` 0).
+        - 모델 순서는 4.1 비학습 기준선, 4.2 학습 모델(체크포인트별), 4.3 그 밖의 저장 모델이다.
+        - 모든 그림과 GIF는 저장된 재생 기록에서 그리며, 기록이 없는 모델은 안내만 보인다.
+
+        #### 4.0 모델별 보기 함수 정의
+        """),
+
+        _role_code("nb12-show-def", """
+        # 이 셀이 하는 일: 합친 재생 기록(RECORDS)에서 모델 하나의 모델 카드, 장면 그림, GIF, 장면 진단을 차례로 보이는 함수 show_model을 정의한다.
+        # 바꿔도 되는 값: 없음(표시 옵션은 1.1절의 SHOW_GIFS, MAX_FRAMES, GIF_FPS, DIAG).
+        # 실행 시간 대략: 정의는 1초 미만. 모델 하나를 보이는 데 5~20초(GIF 포함).
+        from pathlib import PurePath
+
+        RECORD_BY_LABEL = {r["meta"]["model"]["label"]: r for r in RECORDS}
+        DIAG_BY_LABEL = {r["meta"]["model"]["label"]: d for r, d in zip(RECORDS, DIAGS)}
+        SHOWN_LABELS = set()
+
+
+        def _checkpoint_name(model):
+            ck = model.get("checkpoint")
+            if not ck:
+                return "-"
+            p = PurePath(str(ck).replace(chr(92), "/"))
+            return f"{p.parent.name}/{p.name}"
+
+
+        def show_model(label):
+            rec = RECORD_BY_LABEL.get(label)
+            if rec is None:
+                display(Markdown(f"**{label}**: 이 에피소드의 재생 기록이 없다(2.3절에서 재생)."))
+                return
+            SHOWN_LABELS.add(label)
+            diag = DIAG_BY_LABEL[label]
+            meta = rec["meta"]
+            model = meta["model"]
+            row = nbs.summary_rows([rec])[0]
+            is_base = model["kind"] == "baseline"
+            card = [{"항목": "모델", "값": model["label"]},
+                    {"항목": "구분", "값": "비학습 기준선" if is_base else "학습 모델"},
+                    {"항목": "정책" if is_base else "학습 실행 및 체크포인트", "값": model["policy"] if is_base else _checkpoint_name(model)},
+                    {"항목": "분산 조율 규칙", "값": model.get("rules", "-")},
+                    {"항목": "정보 등급", "값": model.get("info_class", "-")},
+                    {"항목": "디코더", "값": row["디코더"]}]
+            if not is_base:
+                card.append({"항목": "학습 manifest 불일치 허용", "값": "예" if meta.get("allow_manifest_mismatch") else "아니오"})
+            card += [{"항목": k, "값": v} for k, v in row.items() if k not in ("모델", "정보 등급", "디코더")]
+            display(Markdown("**모델 카드**"))
+            display(Markdown(nbc.table(card)))
+            display(Markdown("**장면 그림 (지도·경로, 탐색률, 링크 성분 수)**"))
+            fig = nbs.scene_figure(rec, diag)
+            plt.show()
+            plt.close(fig)
+            if SHOW_GIFS:
+                display(Markdown(f"**애니메이션 (GIF)** (훅 {meta.get('visual_hooks', 0)}개)"))
+                data = nbs.render_gif(rec, max_frames=MAX_FRAMES, fps=GIF_FPS)
+                display(Image(data=data, format="gif"))
+                del data
+            display(Markdown("**장면 진단**"))
+            display(Markdown(nbc.table(nbs.diagnosis_rows([rec], [diag]))))
+            segs = nbs.segment_rows(rec, diag, limit=5)
+            display(Markdown(nbc.table(segs) if segs else "(문턱을 넘는 구간 없음)"))
+            fig = nbs.diagnosis_figure(rec, diag)
+            plt.show()
+            plt.close(fig)
+
+
+        print("show_model(label) 정의 완료. 기록이 있는 모델:", ", ".join(RECORD_BY_LABEL) or "없음")
+        """),
+
+        _role_md("nb12-sec6-base", """
+        #### 4.1 비학습 기준선 (R0, R0b, R1, R2, R3, R1+AB)
+
+        - 학습이 없는 하네스 정책 6종이며 정보 등급은 모두 `self`다.
+        - 같은 (지도, 로봇 배치, 링크) 시드에서 결정적으로 재생한다.
+        - `R1+AB`는 `R1` 정책에 분산 조율 규칙 A, B(`rules=ab`)를 더한 변형이다.
+        """),
+
+        *_model_cells("4.1.1", "R0", "하네스 정책 `r0_nearest`. 분산 조율 규칙 없음."),
+        *_model_cells("4.1.2", "R0b", "하네스 정책 `r0_cost_utility`. 분산 조율 규칙 없음."),
+        *_model_cells("4.1.3", "R1", "하네스 정책 `r1_local_window`. 분산 조율 규칙 없음."),
+        *_model_cells("4.1.4", "R2", "하네스 정책 `r2_distance_advantage`. 분산 조율 규칙 없음."),
+        *_model_cells("4.1.5", "R3", "하네스 정책 `r3_voronoi`. 분산 조율 규칙 없음."),
+        *_model_cells("4.1.6", "R1+AB", "하네스 정책 `r1_local_window`에 분산 조율 규칙 A, B(`rules=ab`)를 켠 변형."),
+
+        _role_md("nb12-sec6-base-read", """
+        **결과를 읽는 법.**
+        - 기준선끼리는 정책만 다르고 지도, 로봇 배치, 링크 그늘 난수가 같다.
+        - 모델 카드의 '충돌'과 '무효 목표'가 다른 기준선보다 크면 같은 소절의 진단 표와 시계열 그림에서 구간을 확인한다.
+        - GIF에서 로봇들이 같은 곳으로 몰리거나(x가 겹침) 같은 자리에서 맴돌면 진단의 '같은 목표'와 '고착' 항목과 함께 본다.
+        """),
+
+        _role_md("nb12-sec6-trained", """
+        #### 4.2 학습 모델 (B0 마스크 CNN 정책, 체크포인트별)
+
+        - 학습 실행의 시드 7, 13, 29에서 얻은 체크포인트를 재생한다. 정책은 `b0_masked_cnn`, 디코더는 `argmax`다.
+        - 이름 규칙:
+          - `s<시드> best(<갱신>)`: 검증 집합에서 사전 규칙(`best_val_d95_rmst`)으로 고른 체크포인트(`best.pt`)
+          - `s<시드> last(<갱신>)`: 학습 마지막 체크포인트(`last.pt`)
+        - 시드 7 체크포인트는 manifest 불일치 허용(`allow_manifest_mismatch=True`)으로 재생했다(모델 카드의 해당 행 참고).
+        """),
+
+        *_model_cells("4.2.1", "s7 best(80)", "시드 7 학습 실행의 선택 체크포인트(갱신 80)."),
+        *_model_cells("4.2.2", "s7 last(157)", "시드 7 학습 실행의 마지막 체크포인트(갱신 157)."),
+        *_model_cells("4.2.3", "s13 best(120)", "시드 13 학습 실행의 선택 체크포인트(갱신 120)."),
+        *_model_cells("4.2.4", "s13 last(157)", "시드 13 학습 실행의 마지막 체크포인트(갱신 157)."),
+        *_model_cells("4.2.5", "s29 best(157)", "시드 29 학습 실행의 선택 체크포인트(갱신 157). 선택과 마지막이 같은 갱신이다."),
+
+        _role_md("nb12-sec6-trained-read", """
+        **결과를 읽는 법.**
+        - 학습 모델의 한 에피소드 결과는 학습 시드와 체크포인트에 따라 크게 다를 수 있다. 같은 시드의 `best`와 `last` 차이도 우연일 수 있다.
+        - D95가 '검열(>1200)'이거나 '충돌'이 매우 큰 모델은 최대 결정 수까지 목표를 찾지 못하고 막혀 있는 상태이므로, 장면 그림의 경로와 진단의 '막힌 이동', '고착'을 먼저 확인한다.
+        - 학습 모델과 기준선의 성능 비교는 이 에피소드 하나로 하지 않고 `04_benchmark`에서 한다.
+        """),
+
+        _role_md("nb12-sec6-extra", """
+        #### 4.3 그 밖의 저장 모델
+
+        - 4.1과 4.2에 없는 모델(예: `MODELS`에 직접 넣은 `run:<실행 이름>`, `ckpt:<경로>`)의 저장 기록이 있으면 같은 형식으로 이어서 보인다.
+        - 없으면 안내만 보인다.
+        """),
+
+        _role_code("nb12-model-extra", """
+        # 이 셀이 하는 일: 4.1~4.2에서 보이지 않은 저장 모델이 있으면 같은 형식(모델 카드, 장면 그림, GIF, 진단)으로 차례로 보인다.
+        # 바꿔도 되는 값: 없음(표시 옵션은 1.1절의 SHOW_GIFS, MAX_FRAMES, GIF_FPS, DIAG).
+        # 실행 시간 대략: 추가 모델이 없으면 1초 미만, 있으면 모델당 5~20초.
+        _extra = [_l for _l in RECORD_BY_LABEL if _l not in SHOWN_LABELS]
+        if not _extra:
+            print("4.1~4.2에 없는 저장 모델이 없다.")
+        for _l in _extra:
+            display(Markdown(f"**{_l}**"))
+            show_model(_l)
+        """, HEAVY),
+
+        # ------------------------------------------------------------------------------------ 5. 결과 저장 및 다음 단계
+        _role_md("nb12-sec8", """
+        ### 5. 결과 저장 및 다음 단계
+
+        #### 5.1 그림·GIF 저장
+
+        - `SAVE_OUTPUTS=True`일 때만 모델별 GIF(`<모델>.gif`), 장면 그림(`<모델>_scene.png`), 진단 그림(`<모델>_diagnosis.png`), 비교 판(`comparison_board.png`)을 `OUT_DIR/figures/<에피소드 키>/`에 저장한다.
+        - 같은 이름 파일이 이미 있으면 `SAVE_OUTPUTS_OVERWRITE=True`가 아닌 한 덮어쓰기를 거부한다.
+        - 재생 기록 자체는 2.3절에서 이미 저장되어 있다.
+        """),
+
+        _role_legacy_code("nb12-save"),
+
+        _role_md("nb12-sec8-read", """
+        **결과를 읽는 법.**
+        - "이미 있다" 오류는 기존 파일 덮어쓰기 방지다.
+        - 다른 시드·조건의 그림은 에피소드 키가 달라 다른 하위 폴더에 저장된다.
+        """),
+
+        _role_md("nb12-sec9", """
+        #### 5.2 다음 단계 안내
+
+        1. 동작이 이상한 모델(마스크 오류, 고착, 과도한 겹침)은 `01_train`의 학습 곡선과 카드를 다시 확인한다.
+        2. 다른 조건(예: `CONDITION="cluttered"`, `"subghz"`)과 시드로 몇 장면을 더 본다(같은 에피소드 키는 재사용된다).
+        3. **`04_benchmark`**(`13_gen2_benchmark.ipynb`)에서 여러 지도·시드의 짝 비교(비, 차이, 층화 부트스트랩 구간, 개선 확률), 열화 사다리와 2x2 일반화, 정보 등급별 결과를 본다. 판정은 사용자가 동결한 사전등록 규칙을 따른다.
+        """),
+
+        _role_legacy_code("nb12-next"),
+
+        _role_md("nb12-sec9-read", """
+        **결과를 읽는 법.**
+        - 기록 수가 모델 수보다 적으면 2.3절에서 남은 모델을 재생한다.
+        - 이 노트북의 결과는 단일 에피소드의 동작 확인이며 논문 결과표에 쓰지 않는다.
+        """),
+
+        _role_md("view-md", """
+        #### 5.3 저장된 결과 보기
+
+        - 이 소절은 계산하지 않고 이미 저장된 재생 기록(`simulate_*/playback/<에피소드 키>/<모델>.json`)만 읽어 에피소드별 모델 요약 표를 보인다.
+        - 결과가 없으면 2.3절에서 `RUN_PLAYBACK`을 켜도록 안내만 하고 아무 파일도 만들지 않는다.
+        """),
+
+        _role_legacy_code("view"),
+
+        _role_md("view-read", """
+        **결과를 읽는 법.**
+        - 폴더 이름의 해시는 에피소드 키(지도, 집합, 시드, 팀 크기, 조건, 최대 결정 수, 프레임 간격)이고, 표는 그 에피소드를 모델마다 한 번씩 재생한 요약이다.
+        - 모델 사이의 D95 차이는 에피소드 하나의 값이므로 성능 순위로 읽지 않는다(성능 비교는 `04_benchmark`).
+        - 안내가 보이면 2.3절에서 `RUN_PLAYBACK = True`로 재생한 뒤 다시 실행한다. 이 셀은 파일을 만들지 않고 재생하지도 않는다.
+        """),
+    ]
+
+
+def cells() -> list:
+    """역할 노트북 세대 절의 셀 목록(사용자 수정 보존, 표 첫 열 nowrap, 글머리 기호 정리)."""
+    return _build_role_cells()
 
 
 def legacy_cells() -> list:

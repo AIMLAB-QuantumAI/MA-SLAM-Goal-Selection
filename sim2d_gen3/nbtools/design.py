@@ -659,17 +659,23 @@ _STATUS_STYLE = {"오류": "background:#fde2e1;color:#a40000;font-weight:bold",
                  "통과": "color:#1d6b35"}
 
 
-def html_table(rows: Sequence[Mapping[str, Any]], status_key: str) -> str:
+def html_table(rows: Sequence[Mapping[str, Any]], status_key: str, *, nowrap_first: bool = False) -> str:
     """상태 열 값에 따라 행 색을 칠한 HTML 표(오류 빨강, 경고 노랑)."""
     if not rows:
         return "<p>(행 없음)</p>"
     cols = list(rows[0])
-    head = "".join(f"<th style='text-align:left'>{html.escape(str(c))}</th>" for c in cols)
+    head = "".join(
+        f"<th style='text-align:left{';white-space:nowrap' if (nowrap_first and i == 0) else ''}'>{html.escape(str(c))}</th>"
+        for i, c in enumerate(cols))
     body = []
     for r in rows:
         style = _STATUS_STYLE.get(str(r.get(status_key)), "")
-        body.append(f"<tr style='{style}'>" + "".join(f"<td style='text-align:left'>{html.escape(str(r.get(c, '')))}</td>"
-                                                       for c in cols) + "</tr>")
+        body.append(
+            f"<tr style='{style}'>"
+            + "".join(
+                f"<td style='text-align:left{';white-space:nowrap' if (nowrap_first and i == 0) else ''}'>{html.escape(str(r.get(c, '')))}</td>"
+                for i, c in enumerate(cols))
+            + "</tr>")
     return f"<table><thead><tr>{head}</tr></thead><tbody>{''.join(body)}</tbody></table>"
 
 

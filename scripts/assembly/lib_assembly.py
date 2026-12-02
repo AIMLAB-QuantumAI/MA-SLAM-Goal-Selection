@@ -16,13 +16,14 @@
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 try:                                     # 스크립트로 실행할 때(같은 폴더)와 모듈로 불러올 때 모두 동작한다
     from roles import ROLES, Role        # type: ignore
@@ -42,6 +43,8 @@ LIGHT = "nbcheck:light"
 STATUS_KO = {"active": "활성", "frozen": "동결"}
 SECTION_KEYS = ("generation", "title", "inputs", "outputs", "prerequisites", "duration")
 GENERATOR = "scripts/assembly/build_role_notebooks.py"
+H1_GENERATION_ROLES = frozenset({"benchmark", "mockup", "setup"})
+PROMOTE_HEADING_RE = re.compile(r"^(#{3,6})([ \t]+.*)$")
 
 # 모든 세대 절이 함께 쓰는 ROOT 찾기. 앞 줄들(``import os`` ~ ``sys.path.insert``)은 노트북 10~13의 실행 환경 셀과 글자까지 같다.
 COMMON_ENV_CODE = r'''# 이 셀이 하는 일: 프로젝트 루트(ROOT)를 찾아 sys.path에 넣고, 스레드 설정을 정하고, 커널이 env_2dsimul인지 확인한다.
@@ -230,98 +233,163 @@ def _code(cell_id: str, source: str) -> Dict[str, Any]:
     return {"cell_type": "code", "id": cell_id, "source": source.strip("\n"), "tags": [LIGHT]}
 
 
+def _nowrap(text: str) -> str:
+    return f'<span style="white-space: nowrap;">{text}</span>'
+
+
 def _field(sections: Sequence[Section], key: str, default: Sequence[str]) -> str:
-    """헤더 필드 값: 세대 절이 준 값을 ``세대: 값; 값`` 형태로 잇고, 모든 절이 비어 있으면 역할 기본값."""
+    """헤더 필드 값: 세대별로 줄을 나누고 항목을 불릿 목록으로 정리한다(모든 절이 비어 있으면 역할 기본값)."""
     parts = []
     for s in sections:
         v = s.meta.get(key)
-        text = "; ".join(v) if isinstance(v, list) else str(v or "")
-        if text.strip():
-            parts.append(f"{s.official}: {text}")
-    value = " / ".join(parts) if parts else ("; ".join(default) if not isinstance(default, str) else default)
+        if isinstance(v, list):
+            items = [str(x).strip() for x in v if str(x).strip()]
+        else:
+            t = str(v or "").strip()
+            items = [t] if t else []
+        if not items:
+            continue
+        if len(items) == 1:
+            parts.append(f"{s.official}: {items[0]}")
+        else:
+            bullets = "<br>".join(f"- {it}" for it in items)
+            parts.append(f"{s.official}:<br>{bullets}")
+    if not parts:
+        value = "; ".join(default) if not isinstance(default, str) else default
+    else:
+        value = "<br><br>".join(parts)
     return value.replace("|", "/").replace("\n", " ")
 
 
 def header_cell(role: Role, sections: Sequence[Section]) -> Dict[str, Any]:
     """N2 헤더: ``# NN. 제목``과 필드 표(역할 슬롯, 포함 세대, 입력, 출력, 선행 노트북, 소요 시간)."""
-    gens = ", ".join(s.title_line for s in sections)
+    gens = "<br>".join(f"- {s.title_line}" for s in sections)
     rows = [("역할 슬롯", f"`{role.slot}`"), ("포함 세대", gens),
             ("입력", _field(sections, "inputs", role.inputs)), ("출력", _field(sections, "outputs", role.outputs)),
             ("선행 노트북", _field(sections, "prerequisites", role.prerequisites)),
             ("소요 시간", _field(sections, "duration", (role.duration,)))]
-    table = "\n".join(["| 필드 | 값 |", "| :--- | :--- |"] + [f"| {k} | {v} |" for k, v in rows])
+    table = "\n".join(["| 필드 | 값 |", "| :--- | :--- |"] + [f"| {_nowrap(k)} | {v} |" for k, v in rows])
     return _md(f"{role.slug}-common-header", f"# {role.heading}\n\n{table}\n\n{role.summary}")
 
 
-def overview_cell(role: Role, sections: Sequence[Section]) -> Dict[str, Any]:
-    mods = ", ".join(f"`scripts/gen{s.generation}/cells_{role.slug}.py`" for s in sections)
+def overview_cells(role: Role, sections: Sequence[Section]) -> List[Dict[str, Any]]:
+    """공통 0절을 개요, 노트북 구성, 실행 규칙 세 셀로 나눈다."""
+    mod_lines = "\n".join(f"    - `scripts/gen{s.generation}/cells_{role.slug}.py`" for s in sections)
+    intro_text = f"""\
+## 0. 개요와 실행 안내
+
+세대별 절은 각 세대의 절 모듈이 내는 셀을 조립기가 합친 것이다.
+- 각 세대별 모듈
+{mod_lines}
+- 조립기 : `{GENERATOR}`
+
+이 파일은 조립 산출물이라 손으로 고치지 않는다. 절 모듈을 고친 뒤 다시 조립한다.
+> `python {GENERATOR} --role {role.slug}`
+"""
     rows = []
     for s in sections:
         raw = s.meta.get("origin") or {}
         origins = raw if isinstance(raw, list) else [raw]          # 한 절이 원본 노트북 둘 이상에서 오면 목록(Generation 2의 03_aux, 04_benchmark)
         found = [f"{o['number']} (`{o['file']}`)" for o in origins if o.get("number") and o.get("file")]
-        origin = ", ".join(found) if found else "-"
-        rows.append(f"| {s.official} | {s.meta['title']} | {s.revision} | {STATUS_KO.get(s.status, s.status)} | "
-                    f"`{s.module_path}` | {origin} |")
-    table = "\n".join(["| 절 | 내용 | 개정 | 상태 | 절 모듈 | 옛 노트북 |", "| :--- | :--- | :--- | :--- | :--- | :--- |"] + rows)
-    text = f"""\
-## 0. 개요와 실행 안내
+        origin = ",<br>".join(found) if found else "-"
+        rows.append(f"| {_nowrap(s.official)} | {s.meta['title']} | {_nowrap(s.revision)} | "
+                    f"{_nowrap(STATUS_KO.get(s.status, s.status))} | `{s.module_path}` | {origin} |")
+    layout_table = "\n".join(["| 절 | 내용 | 개정 | 상태 | 절 모듈 | 옛 노트북 |", "| :--- | :--- | :--- | :--- | :--- | :--- |"] + rows)
+    sub_heading = "## N." if role.slug in H1_GENERATION_ROLES else "### N."
+    layout_text = f"""\
+### 0.1 노트북 구성
 
-이 노트북은 역할 노트북 `{role.filename.rsplit('.', 1)[0]}`이다. 세대별 절은 각 세대의 절 모듈({mods})이 내는 셀을 조립기 `{GENERATOR}`가 합친 것이다.
-**이 파일은 조립 산출물이라 손으로 고치지 않는다.** 절 모듈을 고친 뒤 `python {GENERATOR} --role {role.slug}`로 다시 조립한다.
+{layout_table}
 
-### 이 노트북의 구성
-
-{table}
-
-절은 활성 세대가 위에 오도록 세대 번호가 큰 순서(Generation 3, 2, 1)로 놓는다. 각 세대 절 안의 `### N.` 소절 번호는 그 세대의 원래 노트북이 쓰던 절
-번호를 그대로 따르며, 절 본문의 "N절" 표기는 같은 세대 절 안의 소절을 가리킨다.
-
-### 실행 규칙
+- 절은 활성 세대가 위에 오도록 세대 번호가 큰 순서(Generation 3, 2, 1)로 놓는다.
+- 각 세대 절 안의 `{sub_heading}` 소절 번호는 같은 세대 절 안의 소절을 가리킨다.
+"""
+    rules_text = f"""\
+### 0.2 실행 규칙
 
 | 규칙 | 내용 |
 | :--- | :--- |
-| 커널 | `MA-SLAM 2D (env_2dsimul)`을 고른다. |
-| 실행 스위치 | `RUN_`, `START_`, `WATCH_`, `SAVE_`로 시작하는 변수는 모두 기본값이 `False`다. 켜기 전에는 새 계산이나 학습·평가를 시작하지 않는다. 다만 결과가 이미 있으면 분석 표와 그림의 캐시(결과 폴더 안의 `cache/`, 04 벤치마크의 짝 비교, 열화 사다리, 목표 판정)는 스위치 없이 저장될 수 있다. |
-| 결과 접근 | 결과는 세대별 폴더(`outputs/gen<N>/`)에 두고 프로젝트 루트 기준 상대 경로로 접근한다. 이미 있으면 읽고, 없으면 해당 스위치를 켰을 때만 생성, 저장한 뒤 저장된 파일에서 읽는다. 스위치가 꺼져 있으면 안내만 한다. |
-| 동결 세대 | Generation 1, 2 절의 실행 셀은 스위치 외에 `LEGACY_LOCK`과 확인 문구가 있어야 실행된다. 절 제어 셀의 스위치가 꺼져 있는 동안 원본 코드는 실행되지 않으며, 원본 코드 안의 변수 값(예: 원본이 켜 둔 `RUN_LEGACY_MOCKUPS = True`)은 원본 그대로여서 잠금을 풀어 실행할 때만 효력이 있다. |
-| 세대 절 | 세대 절은 한 커널의 이름 공간을 공유한다. 한 번에 한 세대의 절만 실행하고 다른 세대의 절을 실행하려면 커널을 다시 시작한다(두 세대의 셀을 섞어 실행하면 같은 이름의 변수가 조용히 바뀐다). 동결 세대 절의 원본 코드는 기본 상태(스위치 꺼짐)에서 실행되지 않으므로 이름을 만들거나 바꾸지 않는다. |
-| 출력 | 저장된 노트북에는 셀 출력을 넣지 않는다. 고정 시점의 화면은 `reports/<세대>/`의 HTML 스냅샷으로 남긴다. |
-| 셀 순서 | 위에서 아래로 차례로 실행한다. 모든 세대 절은 다음 `## 1. 실행 환경` 셀이 정한 `ROOT`를 쓴다. |
+| {_nowrap("커널")} | `MA-SLAM 2D (env_2dsimul)`을 고른다. |
+| {_nowrap("실행 스위치")} | `RUN_`, `START_`, `WATCH_`, `SAVE_`로 시작하는 변수는 모두 기본값이 `False`다.<br>켜기 전에는 새 계산이나 학습·평가를 시작하지 않는다.<br>다만 결과가 이미 있으면 분석 표와 그림의 캐시(결과 폴더 안의 `cache/`, 04 벤치마크의 짝 비교, 열화 사다리, 목표 판정)는 스위치 없이 저장될 수 있다. |
+| {_nowrap("결과 접근")} | 결과는 세대별 폴더(`outputs/gen<N>/`)에 두고 프로젝트 루트 기준 상대 경로로 접근한다.<br>이미 있으면 읽고, 없으면 해당 스위치를 켰을 때만 생성, 저장한 뒤 저장된 파일에서 읽는다.<br>스위치가 꺼져 있으면 안내만 한다. |
+| {_nowrap("동결 세대")} | Generation 1, 2 절의 실행 셀은 스위치 외에 `LEGACY_LOCK`과 확인 문구가 있어야 실행된다.<br>절 제어 셀의 스위치가 꺼져 있는 동안 원본 코드는 실행되지 않으며, 원본 코드 안의 변수 값(예: 원본이 켜 둔 `RUN_LEGACY_MOCKUPS = True`)은 원본 그대로여서 잠금을 풀어 실행할 때만 효력이 있다. |
+| {_nowrap("세대 절")} | 세대 절은 한 커널의 이름 공간을 공유한다.<br>한 번에 한 세대의 절만 실행하고 다른 세대의 절을 실행하려면 커널을 다시 시작한다(두 세대의 셀을 섞어 실행하면 같은 이름의 변수가 조용히 바뀐다).<br>동결 세대 절의 원본 코드는 기본 상태(스위치 꺼짐)에서 실행되지 않으므로 이름을 만들거나 바꾸지 않는다. |
+| {_nowrap("출력")} | 저장된 노트북에는 셀 출력을 넣지 않는다. 고정 시점의 화면은 `reports/<세대>/`의 HTML 스냅샷으로 남긴다. |
+| {_nowrap("셀 순서")} | 위에서 아래로 차례로 실행한다. 모든 세대 절은 다음 `## 1. 실행 환경` 셀이 정한 `ROOT`를 쓴다. |
 """
-    return _md(f"{role.slug}-common-sec0", text)
+    return [
+        _md(f"{role.slug}-common-sec0", intro_text),
+        _md(f"{role.slug}-common-sec0-layout", layout_text),
+        _md(f"{role.slug}-common-sec0-rules", rules_text),
+    ]
+
+
+def overview_cell(role: Role, sections: Sequence[Section]) -> Dict[str, Any]:
+    """하위 호환용: 공통 0절 세 셀의 본문을 하나로 합친 셀을 돌려준다."""
+    parts = overview_cells(role, sections)
+    return _md(parts[0]["id"], "\n\n".join(c["source"] for c in parts))
 
 
 def environment_cells(role: Role) -> List[Dict[str, Any]]:
     intro = """\
 ## 1. 실행 환경
 
-커널은 **`MA-SLAM 2D (env_2dsimul)`**을 고른다. 아래 셀은 프로젝트 루트(`ROOT`)를 자동으로 찾아 `sys.path`에 넣고(경로를 코드에 적지 않는다), 스레드 환경변수를
-정하고, 커널을 확인한다. 모든 세대 절이 이 `ROOT`를 함께 쓴다. 루트를 찾지 못하면 환경변수 `MA_SLAM_GEN3_PROJECT_ROOT`(옛 이름
-`MA_SLAM_GEN2_PROJECT_ROOT`)에 프로젝트 폴더를 지정한다. 결과 폴더를 다른 곳으로 돌리는 환경변수는 각 세대 절이 안내한다.
+**사용 커널** : `MA-SLAM 2D (env_2dsimul)`
+- 프로젝트 루트(`ROOT`)를 자동으로 찾아 `sys.path`에 넣고(경로를 코드에 적지 않는다), 스레드 환경변수를 정하고, 커널을 확인한다.
+- 모든 세대 절이 이 `ROOT`를 함께 쓴다.
+- 루트를 찾지 못하면 환경변수 `MA_SLAM_GEN3_PROJECT_ROOT`(옛 이름 `MA_SLAM_GEN2_PROJECT_ROOT`)에 프로젝트 폴더를 지정한다.
+- 결과 폴더를 다른 곳으로 돌리는 환경변수는 각 세대 절이 안내한다.
 """
     read = """\
-**결과를 읽는 법.** '커널'이 `env_2dsimul(정상)`이면 다음 절로 간다. `env_2dsimul이 아님`이 보이면 오른쪽 위 커널을 `MA-SLAM 2D (env_2dsimul)`로 바꾸고
-다시 실행한다. 프로젝트 루트를 찾지 못하면 오류가 나며 메시지의 환경변수에 프로젝트 폴더를 지정한다. 이 셀은 파일을 쓰지 않는다.
+**결과를 읽는 법.**
+1. '커널'이 `env_2dsimul(정상)`이면 다음 절로 간다.
+2. `env_2dsimul이 아님`이 보이면 오른쪽 위 커널을 `MA-SLAM 2D (env_2dsimul)`로 바꾸고 다시 실행한다.
+3. 프로젝트 루트를 찾지 못하면 오류가 나며 메시지의 환경변수에 프로젝트 폴더를 지정한다. 이 셀은 파일을 쓰지 않는다.
 """
     return [_md(f"{role.slug}-common-sec1", intro), _code(f"{role.slug}-common-env", COMMON_ENV_CODE),
             _md(f"{role.slug}-common-env-read", read)]
 
 
+def _promote_markdown_headings(source: str, tags: List[str]) -> Tuple[str, List[str]]:
+    """코드 울타리 밖의 ``###``~``######`` 제목에서 ``#``을 하나씩 줄이고, ``legacy_sha:`` 태그가 있으면 새 해시로 맞춘다."""
+    fenced = False
+    out_lines = []
+    for line in source.split("\n"):
+        if FENCE_RE.match(line):
+            fenced = not fenced
+            out_lines.append(line)
+            continue
+        if not fenced:
+            m = PROMOTE_HEADING_RE.match(line)
+            if m:
+                line = m.group(1)[1:] + m.group(2)
+        out_lines.append(line)
+    promoted = "\n".join(out_lines)
+    if any(t.startswith("legacy_sha:") for t in tags):
+        new_sha = hashlib.sha256(promoted.replace("\r\n", "\n").encode("utf-8")).hexdigest()[:16]
+        tags = [f"legacy_sha:{new_sha}" if t.startswith("legacy_sha:") else t for t in tags]
+    return promoted, tags
+
+
 def section_heading(role: Role, sec: Section) -> Dict[str, Any]:
-    return _md(f"{role.slug}-gen{sec.generation}-heading", f"## {sec.official} ({sec.revision}): {sec.meta['title']}")
+    prefix = "#" if role.slug in H1_GENERATION_ROLES else "##"
+    return _md(f"{role.slug}-gen{sec.generation}-heading", f"{prefix} {sec.official} ({sec.revision}): {sec.meta['title']}")
 
 
 def assemble_cells(role: Role, sections: Sequence[Section]) -> List[Dict[str, Any]]:
     """역할 노트북의 셀 목록(헤더, 공통 절, 세대 절). 셀 id는 ``<역할>-gen<N>-<절 모듈 id>``(공통 셀은 ``<역할>-common-...``)."""
     if not sections:
         raise AssemblyError(f"{role.filename}: 세대 절이 하나도 없다.")
-    cells = [header_cell(role, sections), overview_cell(role, sections), *environment_cells(role)]
+    promote = role.slug in H1_GENERATION_ROLES
+    cells = [header_cell(role, sections), *overview_cells(role, sections), *environment_cells(role)]
     for sec in sections:
         cells.append(section_heading(role, sec))
         for c in sec.cells:
             tags = list(c.get("tags") or [])
-            cells.append({"cell_type": c["cell_type"], "id": role_cell_id(role, sec.generation, c["id"]), "source": c["source"],
+            src_text = c["source"]
+            if promote and c["cell_type"] == "markdown":
+                src_text, tags = _promote_markdown_headings(src_text, tags)
+            cells.append({"cell_type": c["cell_type"], "id": role_cell_id(role, sec.generation, c["id"]), "source": src_text,
                           "tags": tags})
     ids = [c["id"] for c in cells]
     dup = sorted({i for i in ids if ids.count(i) > 1})

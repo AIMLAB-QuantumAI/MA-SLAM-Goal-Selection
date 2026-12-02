@@ -740,12 +740,126 @@ def _demote(text: str) -> str:
 
 def cells() -> list:
     """역할 노트북 세대 절의 셀 목록: ``[{"cell_type", "id", "source", "tags"}, ...]``(scope가 both 또는 role인 셀)."""
+    role_overrides = {
+        "intro": textwrap.dedent("""
+            - 이 절은 옛 노트북 11(`11_gen2_train.ipynb`)의 Generation 3 학습 절이다.
+            - `00_setup`의 Generation 3 절에서 저장한 arm 행렬(또는 프리셋 목록)을 불러 arm x 시드마다 학습기(`python -m sim2d_gen3.learn.run`, 복제 학습 arm은 `python -m sim2d_gen3.learn.modules.bc_runner`)를 **노트북 커널과 독립된 프로세스**로 시작하고, 학습기가 쓰는 로그를 읽어 진행을 보여 준다. 커널을 닫아도 학습은 계속된다.
+            - 노트북 기록(시작 기록, 처리량, 모델 카드)은 프로젝트 루트 기준 `outputs/gen3/`에 쓰고, 학습기의 `logs/`와 `model/`은 `outputs/gen3/learn/`(결과 폴더 아래 `learn`, 2소절의 `TRAIN_OUT_ROOT`로 바꾼다)에 쓴다.
+            - 학습기 출력 뿌리가 다른 곳에 있는 모델(이미 있는 실제 규모 학습은 `real_scale_20261119/learn_pilot`)을 04, 05에서 보려면 그 노트북의 `TRAIN_OUT_ROOT`를 그 상대 이름으로 바꾼다.
+
+            옛 노트북 번호와 역할 노트북의 대응은 다음과 같다.
+            이 절의 본문이 말하는 "노트북 11"이나 "5절" 같은 표기는 이 표와 이 절 안의 소절 번호(`### N.`)로 읽는다. 소절 번호는 옛 노트북의 절 번호를 그대로 쓴다.
+
+            | 옛 노트북 | 역할 노트북 | 하는 일 |
+            | :--- | :--- | :--- |
+            | 10 | `00_setup` | 실험 설계: 변수 선택, 미리보기, arm 행렬 |
+            | 11 | `01_train` | 학습: arm별 독립 프로세스 시작, 감시, 중단·재개, 모델 카드 |
+            | 12 | `05_mockup` | 모델별 시뮬레이션: 같은 시드 재생, 애니메이션, 장면 진단 |
+            | 13 | `04_benchmark` | 모델별 벤치마크: 같은 조건 평가, 짝 비교, 열화 사다리, 목표 판정 |
+        """).strip("\n"),
+        "nb11-sec0": textwrap.dedent("""
+            ### 0. 개요와 실행 안내
+
+            <div style="border:3px solid #444; padding:10px; margin:6px 0;">
+            <b>고지. 학습 환경의 통신 링크는 문헌의 표준 모형(로그 거리 경로 손실, 다중 벽 감쇠, 로그 정규 그늘 페이딩,
+            SNR 기반 속도 선택)으로 만든 "실제와 비슷하게 설계한 합성 링크"이며 측정으로 보정되지 않았다.</b>
+            학습 곡선과 선택 평가 값은 이 합성 링크 위의 값이고 실측 일반화를 뜻하지 않는다. 모델 선택은 사전 규칙대로 검증 집합
+            (`val_v2`) 한 곳에서만 하며, 보류 시험 집합(`test_*`)은 학습·선택에 쓰지 않는다.
+            </div>
+
+            <div style="border:2px solid #444; padding:10px; margin:6px 0;">
+            <b>실행 manifest(F2).</b> 학습기는 실행마다 <code>run_manifest</code>(지도 스위트 내용 해시, 해석된 링크 조건, 소스 파일 해시)를 저장한다.
+            <b>지도·조건·소스가 학습 때와 다르면 재개와 평가가 거부된다(기본).</b> 의도적으로 넘기려면 7절 재개에서 2절
+            <code>ALLOW_MANIFEST_MISMATCH=True</code>(학습기에 <code>--allow-manifest-mismatch</code>, 시작 기록에 남음), 평가(노트북 12·13,
+            <code>eval_suite.py</code>)에서는 <code>--allow-manifest-mismatch</code>를 쓴다. 차이는 기록에 남는다.
+            </div>
+        """).strip("\n"),
+        "nb11-sec2": textwrap.dedent("""
+            ### 2. 실행 변수 (이 노트북의 핵심 셀)
+
+            | 변수 | 무엇 | 바꿀 때 주의 |
+            | :--- | :--- | :--- |
+            | <span style="white-space: nowrap;">`ARM_SOURCE`</span> | 노트북 10 출력 폴더 이름(`design_10`), `matrix.json` 경로, arm 파일 경로, 또는 `None` | 없으면 `ARM_PRESETS`를 쓴다 |
+            | <span style="white-space: nowrap;">`ARM_PRESETS`</span> | `ARM_SOURCE`가 없을 때 쓸 프리셋 이름 목록 | - 프리셋의 예산은 `None`이라 시작이 거부된다<br>- 처리량 측정 뒤 예산을 정한다 |
+            | <span style="white-space: nowrap;">`ARM_LABELS`</span> | 계획에 넣을 arm 이름(`None`이면 전부) | 3절 계획표의 `arm` 열 이름 |
+            | <span style="white-space: nowrap;">`SEEDS`</span> | 학습 시드<br>(`None`이면 spec의 `train.seeds` 전부) | spec의 시드 목록 안에서만(F1) |
+            | <span style="white-space: nowrap;">`SPEC_OVERRIDES`</span> | 모든 arm에 같은 점 표기 덮어쓰기<br>(예: `{"train.total_decisions": 200000}`) | - 해시가 노트북 10 행렬과 달라진다<br>- 모든 arm에 같은 값(F2) |
+            | <span style="white-space: nowrap;">`LEARN_OVERRIDES`</span> | 학습기 전용 `learn` 구획(예: `{"torch_threads": 2}`) | 바꾸면 학습기 해시가 바뀐다(새 실행) |
+            | <span style="white-space: nowrap;">`MAX_PARALLEL`</span> | 동시에 도는 학습 수 한도(기본 1) | 커밋 여유와 GPU 점유를 보고 정한다 |
+            | <span style="white-space: nowrap;">`DEVICE`</span> | `"auto"`(학습기 규칙: GPU 있으면 GPU), <br>`"cpu"`, `"cuda"` | 다른 프로젝트 GPU 학습과 병렬 금지 |
+            | <span style="white-space: nowrap;">`EXPECTED_COMMIT_GB`</span> | - 학습 한 프로세스의 예상 커밋(GB)<br>- `None`이면 계획표의 `expected_commit_gb` 열 사용(실제 규모 9.5, 스모크·작은 설정 3.0) | - 9.5는 J1a 실측(실제 규모 B0 한 프로세스 `PrivatePageCount` 9,565,274,112 바이트, 약 8.91 GiB, `docs/research/proposal/20261119_real_scale_notes.md`)을 올림한 값이다<br>- 실측값은 기계와 설정에 따라 다르므로 계획표의 `expected_commit_gb`를 바꿀 수 있다(근거를 남긴다) |
+            | <span style="white-space: nowrap;">`COMMIT_RESERVE_GB`</span> | 시작 뒤에도 남아야 할 커밋 예비분<br>(기본 3.0, 커널과 다른 할당) | 필요 = 새 시작의 예상 커밋 합 + 실행 중 학습의 남은 증가분 + 예비분 |
+            | `GPU_BUSY_MIB`, `GPU_FOREIGN_MB_LIMIT`, <br>`CHECK_CPU_GATE` | - `GPU_BUSY_MIB`: GPU 목록이 비었을 때의 사용량 한도<br>- `GPU_FOREIGN_MB_LIMIT`: 소속 불명 프로세스가 있을 때 이 프로젝트 학습 몫을 뺀 사용량 한도(기본 4,096 MiB)<br>- `CHECK_CPU_GATE`: `cpu_gate` 사용 | 1절 설명 참고 |
+            | <span style="white-space: nowrap;">`FORCE_START_UNCHECKED`</span> | - 점검 중 "확인하지 못함"이 있어도 시작할지(기본 `False`)<br>- 해당 항목: GPU 질의 실패, 소속 미확인 GPU 점유, 커밋 확인 불가, `cpu_gate` 불러오기 실패 | - `True`는 위험을 알고 의도적으로 넘길 때만 사용한다<br>- 시작 기록에 `forced_unchecked`로 남는다<br>- 실제로 막힌 점검은 넘기지 않는다 |
+            | <span style="white-space: nowrap;">`ALLOW_MANIFEST_MISMATCH`</span> | - 7절 재개에서 저장된 실행 manifest가 지금과 달라도 재개할지(기본 `False`: 거부)<br>- manifest 항목: 지도 내용·링크 조건·소스 해시 | - `True`면 학습기에 `--allow-manifest-mismatch` 전달<br>- 시작 기록에 남는다 |
+            | <span style="white-space: nowrap;">`OUT_SUBDIR`, `TRAIN_OUT_ROOT`</span> | - `OUT_SUBDIR`: 노트북 기록 폴더<br>- `TRAIN_OUT_ROOT`: 학습기 출력 뿌리(`outputs/gen3` 아래 상대 이름, 기본 `learn`, 기존 실제 규모 학습은 `real_scale_20261119/learn_pilot`)<br>- `None`이면 옛 규칙인 `MA_SLAM_GEN3_OUT_ROOT` 또는 프로젝트 루트 사용 | 상대 이름만 |
+            | `BENCH`, `WATCH`, `STOP_TARGET`, <br>`STOP_CONFIRM`, `RESUME_TARGET` | 4·6·7절 설정 | 각 절 설명 참고 |
+            | <span style="white-space: nowrap;">스위치</span> | - `RUN_BENCH`, `START_TRAIN`, `WATCH_TRAIN`<br>- `RUN_STOP`, `RUN_RESUME`, `SAVE_CARDS`, `SAVE_CARDS_OVERWRITE` | 기본 `False` |
+
+        """).strip("\n"),
+        "nb11-sec3-read": textwrap.dedent("""
+            **결과를 읽는 법.**
+            - '실행기'가 `core`면 학습기 코어(PPO), `bc_runner`면 M2c 복제 실행기(E1, 단계에 ppo가 있으면 E2까지), `heuristic`은 비학습 기준선(학습하지 않음, 노트북 12·13), `unsupported`는 미구현(3물결 모듈 등)이다.
+            - '학습기 해시'는 학습기 실행 이름 끝 8자리라서 같은 arm·시드의 기존 실행을 찾는 열쇠다. '상태'가 `실행 중`인 항목은 다시 시작하지 않고, `완료`는 spec을 바꿔 새 해시로만 다시 학습한다.
+            - 공정성 점검에서 F2(예산), F8(열화 일치 기준선) 오류가 보이면 노트북 10에서 고친다.
+            - 프리셋만 쓰면 '일부 arm만 예산' 같은 오류가 날 수 있다. '예산 종류'는 `ppo`(PPO만), `bc_plus_ppo`(BC 뒤 PPO), `bc_only`(BC만)이고 '예산 계산'의 기본 `total_including_bc`는 BC 결정도 총 예산에 넣는다는 뜻이다.
+            - '실제 총 환경 결정(BC 포함)'은 `experiment.budget.effective_decisions(spec)`의 값(업데이트 올림 이후)이며 예상 시간도 이 값으로 계산한다. '예산 종류'가 `오류`면 BC 비용이 총 예산보다 커서 PPO 몫이 남지 않는 등 예산이 성립하지 않는 것이다(노트북 10에서 고친다).
+        """).strip("\n"),
+        "nb11-sec4": textwrap.dedent("""
+            ### 4. 처리량 측정 (선택)
+
+            - `RUN_BENCH=True`면 `python -m sim2d_gen3.learn.bench --spec <arm spec> --decisions 20 --with-update`를 자식 프로세스로 한 번 돌려 결정당 초와 PPO 갱신 시간을 보인다(기본 CPU, 작은 설정). 결과는 `OUT_DIR/bench/`에 남고 다음부터는 읽기만 한다.
+
+            - **이 값으로 예산을 정하는 것은 사용자 몫이다.**
+                - 작은 설정의 값은 실제 학습(지도 크기, 16대, GPU, 스레드 수)과 크게 다를 수 있다.
+                - 다른 프로젝트 GPU·CPU 계산이 돌고 있으면 측정값도 흔들린다(1절 표).
+        """).strip("\n"),
+    }
+    sec0_rules_extra = textwrap.dedent("""
+        ### 운영 규칙(사용자 확정)
+
+        | 규칙 | 이 노트북에서 |
+        | :--- | :--- |
+        | 모든 실행 스위치 기본 `False` | `RUN_BENCH`, `START_TRAIN`, `WATCH_TRAIN`, `RUN_STOP`, `RUN_RESUME`, `SAVE_CARDS`, `SAVE_CARDS_OVERWRITE` |
+        | 저장된 결과가 있으면 읽어서 출력 | 처리량 측정 결과, 시작 기록, 학습 로그는 파일에서 읽는다. 같은 항목을 두 번 시작하지 않는다 |
+        | 긴 작업은 독립 프로세스 | 5절 시작 셀만 프로세스를 띄운다. 6절 감시 셀은 파일을 읽기만 한다 |
+        | 다른 프로젝트 GPU 학습 중이면 시작 거부 | 1절·5절 점검 표(GPU 프로세스, 커밋 여유, `cpu_gate`). 소속을 알 수 없는 GPU 점유가 `GPU_FOREIGN_MB_LIMIT`를 넘어도 시작하지 않는다 |
+        | 감시 셀은 메모리를 늘리지 않는다 | 기본은 한 번 읽기. 주기 감시는 최대 갱신 횟수·최대 시간 한도, 로그 꼬리만 읽고 읽은 위치를 기억, 매 갱신 그림을 닫음 |
+        | 중간 상태를 파일에 저장 | 학습기가 업데이트마다 `state.pt`를 쓰고, 노트북은 시작 기록을 `launches/`에 쓴다(재접속하면 그대로 읽는다) |
+
+        ### 진행 순서
+
+        | 절 | 내용 | 실행 스위치 | 시간 대략 |
+        | :--- | :--- | :--- | :--- |
+        | **1** | 실행 환경(커널, 패키지, GPU·커밋·CPU 점검 표) | 읽기 전용 | 5~15초(점검 표본 2초 포함) |
+        | **2** | **실행 변수(핵심 셀)**: arm 출처, arm·시드 선택, 동시 실행 수, 장치, 출력 폴더 | 스위치 정의 | 1~5초(torch 임포트) |
+        | **3** | 계획표: arm x 시드, 해시, 정보 등급, 예산, 예상 시간, 기존 실행 상태, 공정성 요약 | 읽기 전용 | 1~3초 |
+        | **4** | 처리량 측정(선택) | `RUN_BENCH` | 꺼짐 0초, 켜면 1~5분(작은 설정 CPU) |
+        | **5** | 시작 전 점검과 **시작 셀(독립 프로세스)** | `START_TRAIN` | 점검 5~15초, 시작 수 초 |
+        | **6** | 상태·감시(한 번 읽기 기본, 주기 감시 선택) | `WATCH_TRAIN` | 한 번 1~3초, 감시는 한도까지 |
+        | **7** | 재개·중단 | `RUN_RESUME`, `RUN_STOP` | 수 초 |
+        | **8** | 모델 카드(arm별) | `SAVE_CARDS` | 1~3초 |
+        | **9** | 다음 단계와 학습 실패 점검표 | 읽기 전용 | 1초 |
+
+        셀은 위에서부터 차례로 실행한다. 아래 셀은 2절에서 만든 변수만 참조한다.
+
+        **실행 증거의 범위.** 저장소의 이 파일은 생성기(`scripts/gen3/build_notebook_11.py`)가 출력 없이 만든 것이다. 2026-11-19
+        J1a에서 F5 이전 판의 복사본(`outputs/gen3/real_scale_20261119/nb_exec/nb11_*.ipynb`)을 실제 커널에서 실행해 계획표,
+        GPU 처리량 측정, 실제 규모 B0 학습 시작(커널 종료 뒤에도 생존)까지 확인했다(`docs/research/proposal/20261119_real_scale_notes.md`).
+        F6에서 바꾼 자원 점검 셀은 복사본 실행으로 다시 확인하지 않았다(합성 입력 시험만, `tests/gen3/test_f6_resource_checks.py`).
+    """).strip("\n")
+
     out = []
     for c in _CELLS:
         if c["scope"] == "legacy":
             continue
-        src = _demote(c["source"]) if c["cell_type"] == "markdown" else c["source"]
+        if c["id"] in role_overrides:
+            src = role_overrides[c["id"]]
+        else:
+            src = _demote(c["source"]) if c["cell_type"] == "markdown" else c["source"]
         out.append({"cell_type": c["cell_type"], "id": c["id"], "source": src, "tags": list(c["tags"])})
+        if c["id"] == "nb11-sec0":
+            out.append({"cell_type": "markdown", "id": "nb11-sec0-rules", "source": sec0_rules_extra, "tags": []})
     return out
 
 

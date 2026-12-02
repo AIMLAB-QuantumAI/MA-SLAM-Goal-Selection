@@ -745,7 +745,7 @@ md("view-read", """
 실행한다. 이 셀은 파일을 만들지 않는다.
 """, scope="role")
 
-# ============================================================================================ 공개 함수
+# ============================================================================================ 공개 함수 및 역할 노트북(0~5절 통합)
 _H2 = re.compile(r"^## ", re.M)
 
 
@@ -754,15 +754,436 @@ def _demote(text: str) -> str:
     return _H2.sub("### ", text)
 
 
-def cells() -> list:
-    """역할 노트북 세대 절의 셀 목록: ``[{"cell_type", "id", "source", "tags"}, ...]``(scope가 both 또는 role인 셀)."""
-    out = []
+def _nw(text: str) -> str:
+    """마크다운 표 첫 번째 열의 줄바꿈을 막는다."""
+    return f'<span style="white-space: nowrap;">{text}</span>'
+
+
+def _legacy_cell(cell_id: str) -> dict:
     for c in _CELLS:
-        if c["scope"] == "legacy":
+        if c["id"] == cell_id:
+            return c
+    raise KeyError(cell_id)
+
+
+def _inject_nowrap(src: str) -> str:
+    """역할 노트북 코드 셀의 ``nbc.table(...)``와 ``nbd.html_table(...)`` 호출에 ``nowrap_first=True``를 더한다."""
+    import ast
+
+    tree = ast.parse(src)
+    lines = src.splitlines(keepends=True)
+    offsets = [0]
+    for ln in lines:
+        offsets.append(offsets[-1] + len(ln))
+    inserts = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
             continue
-        src = _demote(c["source"]) if c["cell_type"] == "markdown" else c["source"]
-        out.append({"cell_type": c["cell_type"], "id": c["id"], "source": src, "tags": list(c["tags"])})
+        fn = node.func
+        if not (isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name)):
+            continue
+        if (fn.value.id, fn.attr) not in {("nbc", "table"), ("nbd", "html_table")}:
+            continue
+        if any(kw.arg == "nowrap_first" for kw in node.keywords):
+            continue
+        line_str = lines[node.end_lineno - 1]
+        char_col = len(line_str.encode("utf-8")[:node.end_col_offset].decode("utf-8"))
+        end_pos = offsets[node.end_lineno - 1] + char_col
+        inserts.append(end_pos - 1)
+    out = src
+    for pos in sorted(set(inserts), reverse=True):
+        out = out[:pos] + ", nowrap_first=True" + out[pos:]
+    compile(out, "<_inject_nowrap>", "exec")
     return out
+
+
+_SECTION_REF_REPLACEMENTS = (
+    ("# 바꿔도 되는 값: 2절의 ", "# 바꿔도 되는 값: 1.1절의 "),
+    ("숫자로 쓴다(8절)", "숫자로 쓴다(4.4절)"),
+    ("True면 7절에서", "True면 4.3절에서"),
+    ("True면 9절에서", "True면 5.1절에서"),
+    ("6절의 빨간 행을 먼저 고친다.", "4.2절의 빨간 행을 먼저 고친다."),
+    ("저장하려면 2절에서 SAVE_MATRIX=True로 바꾼다.", "저장하려면 1.1절에서 SAVE_MATRIX=True로 바꾼다."),
+)
+
+
+def _update_section_refs(src: str) -> str:
+    """역할 노트북 통합 절 번호(0~5절 + 하위 번호 X.Y)에 맞춰 코드 셀 주석·안내 문구의 절 참조를 갱신한다."""
+    out = src
+    for old, new in _SECTION_REF_REPLACEMENTS:
+        out = out.replace(old, new)
+    return out
+
+
+def _role_md(cell_id: str, text: str) -> dict:
+    return {"cell_type": "markdown", "id": cell_id, "source": textwrap.dedent(text).strip("\n"), "tags": []}
+
+
+def _role_legacy_code(cell_id: str) -> dict:
+    c = _legacy_cell(cell_id)
+    return {"cell_type": "code", "id": cell_id, "source": _update_section_refs(_inject_nowrap(c["source"])), "tags": list(c["tags"])}
+
+
+def _build_role_cells() -> list:
+    """역할 노트북 ``00_setup.ipynb`` Generation 3 절(교집합 통합 0~5절 + 하위 번호 X.Y).
+    조립기가 세대 절을 ``# Generation 3``으로 올리면서 아래 ``###``/``####`` 제목을 ``##``/``###``으로 1단계 승격한다."""
+    return [
+        # ------------------------------------------------------------------------------------ 절 소개
+        _role_md("intro", f"""
+        **Generation 3: 실험 설계**
+        - 이 절은 옛 노트북 10(`10_gen2_experiment_design.ipynb`)의 Generation 3 실험 설계 절을 교집합 기준 **0~5절**과 명시적 하위 번호로 통합한 구성이다.
+        - 로봇 수, 시험 코스, 통신 설계·제약, 방법 모듈 조립, 공정성 계약을 `1.1` 핵심 셀에서 변수로 정하고, 검증·미리보기 뒤 arm 행렬과 사전등록 초안을 저장한다.
+        - 학습은 `01_train`의 Generation 3 절에서 수행하며, 결과는 프로젝트 루트 기준 `outputs/gen3/`(또는 `MA_SLAM_GEN3_OUT`)에 저장된다.
+
+        **옛 노트북 번호와 역할 노트북의 대응**
+        - 이 절의 본문이 말하는 "노트북 11~13"은 아래 대응표로, "N절" 표기는 이 Generation 3 절 안의 소절 번호(`## N.`)로 읽는다.
+
+        | 옛 노트북 | 역할 노트북 | 하는 일 |
+        | :--- | :--- | :--- |
+        | {_nw("10")} | `00_setup` | 실험 설계: 변수 선택, 미리보기, arm 행렬 |
+        | {_nw("11")} | `01_train` | 학습: arm별 독립 프로세스 시작, 감시, 중단·재개, 모델 카드 |
+        | {_nw("12")} | `05_mockup` | 모델별 시뮬레이션: 같은 시드 재생, 애니메이션, 장면 진단 |
+        | {_nw("13")} | `04_benchmark` | 모델별 벤치마크: 같은 조건 평가, 짝 비교, 열화 사다리, 목표 판정 |
+        """),
+
+        # ------------------------------------------------------------------------------------ 0. 개요 및 실행 환경
+        _role_md("nb10-sec0", f"""
+        ### 0. 개요 및 실행 환경
+
+        #### 0.1 고지 및 노트북 간 연결
+
+        <div style="border:3px solid #444; padding:12px; margin:8px 0;">
+          <b>고지. 합성 링크 기반 모형 및 보류 시험 집합 제한</b>
+          <ul style="margin:6px 0 0 0;">
+            <li>통신 링크는 문헌의 표준 모형(로그 거리 경로 손실, 다중 벽 감쇠, 로그 정규 그늘 페이딩, SNR 기반 속도 선택)으로 만든 <b>"실제와 비슷하게 설계한 합성 링크"</b>이며 측정으로 보정되지 않았다.</li>
+            <li>곡선, 연결 그래프, 규약 비교는 모형의 성질을 보여 줄 뿐 실측값이 아니며, 결과에서 실측 일반화를 주장하지 않는다.</li>
+            <li>보류 시험 집합(<code>test_id</code>, <code>test_family</code>, <code>test_external</code>, <code>test_arena</code>)은 사용자가 사전등록을 동결하기 전에는 지도 그림을 보지 않고 평가하지 않는다.</li>
+          </ul>
+        </div>
+
+        | 노트북 | 하는 일 | 이 노트북에서 넘겨받는 것 |
+        | :--- | :--- | :--- |
+        | {_nw("**00_setup (10)**")} | 변수 선택, 검증, 미리보기, arm 행렬·사전등록 초안 저장 | - |
+        | {_nw("**01_train (11)**")} | arm별 학습 시작 셀과 감시 셀(독립 프로세스) | `OUT_DIR/matrix.json`, `OUT_DIR/arms/*.json` |
+        | {_nw("**05_mockup (12)**")} | arm(모델)별 에피소드 재생, 같은 시드 나란히 비교 | 같은 arm 파일과 학습 결과 |
+        | {_nw("**04_benchmark (13)**")} | arm별 벤치마크, 짝 비교, 열화 사다리, 2x2 일반화, 목표 판정 | `PREREG_DRAFT.md`(사용자 동결 뒤) |
+        """),
+
+        _role_md("nb10-sec0-order", f"""
+        #### 0.2 진행 순서
+
+        | 절 | 내용 | 실행 스위치 | 실행 시간 대략 |
+        | :--- | :--- | :--- | :--- |
+        | {_nw("**0**")} | **개요 및 실행 환경**: 고지·연결(0.1), 진행 순서(0.2), Generation 3 도구 점검(0.3) | 읽기 전용 | 1~3초 |
+        | {_nw("**1**")} | **실험 변수 및 방법 모듈 설계**: 핵심 변수 선택(1.1), 방법 모듈 목록·조립 점검(1.2) | 스위치 정의 | 1~2초 |
+        | {_nw("**2**")} | **시험 코스 및 지도 데이터 검증**: 통계표(2.1), 갤러리(2.2), 분포(2.3), 외부 한계(2.4), Arena 한계(2.5), 밀도(2.6) | `SHOW_HELDOUT_PREVIEW` | 2~5초 |
+        | {_nw("**3**")} | **통신 설계 및 링크·규약 검증**: 프로필(3.1), 곡선(3.2), 연결 그래프(3.3), 규약 비교(3.4), 부호화(3.5), 사다리·2x2(3.6) | 읽기 전용 | 3~10초 |
+        | {_nw("**4**")} | **공정성 검증, 동작 확인 및 예산 계획**: 단일 공정성(4.1), 행렬 공정성(4.2), 기준선 미리보기(4.3), 예산 계획표(4.4) | `RUN_BASELINE_PREVIEW` | 꺼짐 2~4초 / 켜면 수십 초~수 분 |
+        | {_nw("**5**")} | **설계 저장, 결과 조회 및 다음 단계**: 행렬·초안 저장(5.1), 다음 단계·구현 상태(5.2), 저장된 결과 보기(5.3) | `SAVE_MATRIX`, `SAVE_OVERWRITE` | 1~2초 |
+
+        - 모든 실행 스위치의 기본값은 `False`다. 저장된 결과가 있으면 다시 계산하지 않고 읽는다.
+        - 셀은 위에서부터 차례로 실행한다(아래 절들은 `1.1`에서 만든 `SPEC`과 변수만 참조한다).
+        """),
+
+        _role_md("nb10-sec1-gen3", """
+        #### 0.3 실행 환경 (Generation 3 도구)
+
+        - 앞의 공통 `## 1. 실행 환경` 셀이 프로젝트 루트(`ROOT`)를 찾는다.
+        - 아래 셀은 그 `ROOT`로 Generation 3 노트북 도구(`sim2d_gen3.nbtools`)를 불러오고 패키지·스레드 표와 한글 글꼴 설정을 보인다.
+        - 이 절의 나머지 셀은 여기서 불러온 도구와 `ROOT`를 쓴다.
+        """),
+
+        _role_legacy_code("nb10-env-gen3"),
+
+        _role_md("nb10-sec1-read", """
+        **결과를 읽는 법.**
+        - 마지막 줄 '판정'이 `정상`이면 다음 절로 간다.
+        - `확인 필요`에 "env_2dsimul 환경이 아니다"가 보이면 오른쪽 위 커널을 `MA-SLAM 2D (env_2dsimul)`로 바꾸고 다시 실행한다.
+        - `torch`가 '아니오'여도 이 노트북은 동작하며(학습은 `01_train`), 한글 글꼴이 '없음'이면 그림 제목만 영문 대체될 뿐 계산은 같다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 1. 실험 변수 및 방법 모듈 설계
+        _role_md("nb10-sec2", f"""
+        ### 1. 실험 변수 및 방법 모듈 설계
+
+        #### 1.1 실험 변수 선택 (이 노트북의 핵심 셀)
+
+        - 아래 **한 셀**에 모든 설계 변수가 모여 있다. 프리셋(`BASE_PRESET`)에서 시작해 점 표기 사전(`TEAM`, `COURSE`, `LINK`, ...)으로 덮어쓴다.
+        - 아래 절들은 이 셀이 만든 `SPEC`과 변수만 참조하므로, 값을 바꾼 뒤에는 이 셀부터 다시 실행한다.
+
+        | 변수 | 무엇 | 바꿀 때 주의 |
+        | :--- | :--- | :--- |
+        | {_nw("`BASE_PRESET`")} | 시작 프리셋(`b0_nominal`, `m7a_degradation_training`, `r1_local_window`, `smoke` 등) | 목록은 `python -m sim2d_gen3.experiment.cli list-presets` |
+        | {_nw("`METHOD_PRESET`, `METHOD`")} | 방법 모듈 조립(프리셋 하나를 덮고 슬롯별 모듈을 점 표기로 지정) | 정보 등급(`method.info_class`)이 레지스트리 도출 값과 같아야 한다(F5) |
+        | {_nw("`TEAM`")} | 로봇 수, 배치 방식 | 지도는 16대 프로필이다. 바꾸면 밀도가 바뀐다(2.6절 표) |
+        | {_nw("`COURSE`")} | 학습·선택·평가 집합, 가족, 지도 수 | `test_*`는 동결 기록 없이는 평가 목록에 못 넣는다(F10) |
+        | {_nw("`LINK`, `CUSTOM_CONDITIONS`")} | 학습 프로필·규약(분포), 평가 조건(열화 사다리), 정보 구조 | 2x2 배정은 학습 전에 정하고 결과를 본 뒤 바꾸지 않는다 |
+        | {_nw("`FAIRNESS`")} | 공정성 계약의 허용 오차 | 오류급 항목을 끄면 `FX` 경고가 남는다 |
+        | {_nw("`TRAIN`")} | 학습 예산 표지(`total_decisions`), 학습 시드, 선택 규칙 | 예산은 처리량을 잰 뒤에만 숫자로 쓴다(지금은 `None`) |
+        | {_nw("`EVAL`")} | 평가 지평, 지도당 시드, 디코더 | 모든 arm이 같아야 한다(F3) |
+        | {_nw("`MATRIX_FACTORS`, `MATRIX_MODE`")} | arm 행렬 요인(`"stage1"` = 계약 3절 기본 17 arm) | 평가 관련 필드는 요인에 넣지 않는다(F3) |
+        | {_nw("`PREVIEW_*`, `BASELINE_PREVIEW`")} | 미리보기용 지도·팀 크기·시드 | 미리보기는 `train_v2`, `val_v2`에서만 |
+        | {_nw("`OUT_SUBDIR`")} | 출력 폴더 이름(`MA_SLAM_GEN3_OUT` 또는 `<프로젝트>/outputs/gen3` 아래) | 상대 이름만 허용 |
+        | {_nw("실행 스위치")} | `SHOW_HELDOUT_PREVIEW`, `RUN_BASELINE_PREVIEW`, `RERUN_BASELINE_PREVIEW`, `SAVE_MATRIX`, `SAVE_OVERWRITE` | 모두 기본 `False` |
+        """),
+
+        _role_legacy_code("nb10-vars"),
+
+        _role_md("nb10-sec2-read", """
+        **결과를 읽는 법.**
+        - 요약표의 '공정성 점검'이 `통과`면 이 단일 `SPEC`은 계약을 지킨다(행렬 단위 점검은 4.2절).
+        - `SpecError`가 나면 메시지의 경로 이름과 '가까운 후보'를 보고 오타를 고치고, `SpecTypeError`는 목록 필드에 문자열 하나를 넣지 않았는지 확인한다.
+        - 스위치 표의 '규약'이 `부적합`이면 `True`/`False`가 아닌 값을 넣은 것이다.
+        """),
+
+        _role_md("nb10-sec5", """
+        #### 1.2 방법 모듈 목록 및 조립 점검
+
+        - 논문 핵심 아이디어 하나가 모듈 하나에 대응한다.
+        - 정보 등급 구분:
+          - `self`: 자기 관측만 사용
+          - `heuristic_guided`: 비학습 계획기의 출력을 입력·사전·감독으로 받음
+          - `train_privileged`: 학습 때만 정답 정보 사용
+        - 구현 상태 `planned`는 아직 학습·평가할 수 없는 상태다.
+        """),
+
+        _role_legacy_code("nb10-modules"),
+
+        _role_md("nb10-sec5-read", """
+        **결과를 읽는 법.**
+        - 조립 표의 '등록'이 모두 `예`이고 정보 등급이 `일치`면 정상이다.
+        - `R3`(요구 불충족)이나 `R4`(충돌)가 `오류`로 보이면 메시지의 안내에 따라 모듈을 조정한다.
+        - `heuristic_guided` arm의 이득은 `self` arm과 섞어 보고하지 않는다(귀속 주의).
+        """),
+
+        # ------------------------------------------------------------------------------------ 2. 시험 코스 및 지도 데이터 검증
+        _role_md("nb10-sec3", """
+        ### 2. 시험 코스 및 지도 데이터 검증
+
+        - 지도 스위트 `scale_suite_v2_20261118`은 16대 프로필(160 x 240칸, 0.4 m/칸)이며, 통계는 스위트 생성 시 계산한 `suite_stats.json` 값이다(에피소드 평가 결과 아님).
+        - 보류 집합(`test_*`)은 기본으로 통계도 숨기고(`SHOW_HELDOUT_PREVIEW=False`), 켜더라도 통계만 보이고 지도 그림은 그리지 않는다.
+        - `test_arena`(F5)는 Arena NUS 건물 3장(375x375, 500x500, 625x625칸)의 **보조 산업 OOD** 보류 집합으로 주 시험이 아니며 동결 기록이 있어야 평가한다.
+
+        #### 2.1 지도 스위트 통계표 (집합별·가족별)
+        """),
+
+        _role_legacy_code("nb10-course-stats"),
+
+        _role_md("nb10-sec3-2", """
+        #### 2.2 가족별 지도 갤러리
+        """),
+
+        _role_legacy_code("nb10-course-gallery"),
+
+        _role_md("nb10-sec3-3", """
+        #### 2.3 학습·선택·보류 분포 비교
+        """),
+
+        _role_legacy_code("nb10-course-dist"),
+
+        _role_md("nb10-sec3-4", """
+        #### 2.4 외부 집합(test_external) 한계 분석
+        """),
+
+        _role_legacy_code("nb10-course-external"),
+
+        _role_md("nb10-sec3-5", """
+        #### 2.5 Arena 산업 OOD(test_arena) 한계 분석
+        """),
+
+        _role_legacy_code("nb10-course-arena"),
+
+        _role_md("nb10-sec3-6", """
+        #### 2.6 팀 크기별 로봇 밀도 분석
+        """),
+
+        _role_legacy_code("nb10-course-density"),
+
+        _role_md("nb10-sec3-read", """
+        **결과를 읽는 법.**
+        - 학습(`train_v2`)과 선택(`val_v2`)의 자유 비율·경로 길이 분포가 겹치면 정상이다(같은 생성기, 다른 시드).
+        - 외부 집합(2.4)의 자유 비율 0.045, 통로 폭 1칸은 결함이 아니라 변환 규칙의 결과이며 결과 보고 시 함께 적는다.
+        - 밀도 표(2.6)에서 32대는 1대당 면적이 16대의 절반이므로, 팀 크기 변경은 "같은 건물, 더 붐비는 팀"으로 해석한다.
+        - `지도 스위트` 출처가 `MA_SLAM_LARGE_MAP_ROOT`이고 v1 폴더를 가리키면 해당 환경변수를 지운다.
+        - Arena 표(2.5)에서 1대당 자유 면적이 학습 지도와 크게 다르고 대형 지도는 지평 1,200 안에 95%에 못 닿을 수 있으므로 검열 비율과 함께 읽는다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 3. 통신 설계 및 링크·규약 검증
+        _role_md("nb10-sec4", """
+        ### 3. 통신 설계 및 링크·규약 검증
+
+        - 프로필 파라미터(3.1), 거리·벽 감쇠 곡선(3.2), 지도 위 t=0 연결 그래프(3.3), 규약 비교 시나리오(3.4), 부호화 바이트(3.5), 열화 사다리 및 2x2 배정(3.6)을 순서대로 검증한다.
+        - 모든 결과는 실측 보정되지 않은 합성 링크 모형의 성질이다.
+
+        #### 3.1 링크 프로필 파라미터 및 근거
+        """),
+
+        _role_legacy_code("nb10-link-profiles"),
+
+        _role_md("nb10-sec4-2", """
+        #### 3.2 거리·벽 감쇠별 SNR·속도·오류율 곡선
+        """),
+
+        _role_legacy_code("nb10-link-curves"),
+
+        _role_md("nb10-sec4-3", """
+        #### 3.3 지도 위 초기(t=0) 통신 연결 그래프
+        """),
+
+        _role_legacy_code("nb10-link-graph"),
+
+        _role_md("nb10-sec4-4", """
+        #### 3.4 전송 규약 4종 시나리오 비교
+        """),
+
+        _role_legacy_code("nb10-link-protocols"),
+
+        _role_md("nb10-sec4-5", """
+        #### 3.5 부호화(json 대 compact) 바이트 비교
+        """),
+
+        _role_legacy_code("nb10-link-encoding"),
+
+        _role_md("nb10-sec4-6", """
+        #### 3.6 열화 사다리 및 2x2 일반화 배정
+        """),
+
+        _role_legacy_code("nb10-link-ladder"),
+
+        _role_md("nb10-sec4-read", """
+        **결과를 읽는 법.**
+        - 3.2 곡선은 거리가 멀수록·벽이 많을수록 SNR이 낮아지고 속도가 계단처럼 떨어져야 정상이다(최대 거리 표는 그늘 페이딩 제외 평균).
+        - 3.3 그래프에서 `cluttered_degraded`는 성분이 많고 `sub_ghz_lowrate`는 대개 하나로 이어지되 속도가 매우 낮다.
+        - 3.4 규약 비교에서 `unreliable`은 오류율이 오르면 전달률이 떨어지고, 링크 재전송을 끄면 `hop_arq_only`도 `unreliable`과 같아진다.
+        - 3.5 `compact` 부호화는 칸당 약 3바이트로 `json`의 약 30% 크기다.
+        - 3.6 2x2 일반화 배정은 `link_randomizer` 모듈 옵션까지 반영한 **실제 학습 분포** 기준이며, 네 칸이 모두 비지 않아야 2x2 보고가 가능하다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 4. 공정성 검증, 동작 확인 및 예산 계획
+        _role_md("nb10-sec6", """
+        ### 4. 공정성 검증, 동작 확인 및 예산 계획
+
+        - 설계 저장 전 필수 검증 단계(공정성 계약 F1~F12, 환경·기준선 동작 확인, 학습·평가 예산 계획)를 하나의 섹션에서 순서대로 수행한다.
+
+        #### 4.1 단일 spec 공정성 점검 (F1~F12)
+
+        - 단일 `SPEC`에 `validate()`를 실행한다(오류 빨강, 경고 노랑). arm 간 비교 항목은 4.2 행렬 점검에서 판정한다.
+        """),
+
+        _role_legacy_code("nb10-fairness"),
+
+        _role_md("nb10-sec6-2", """
+        #### 4.2 arm 행렬 생성 및 행렬 공정성 점검
+
+        - `MATRIX_FACTORS`와 `MATRIX_MODE`로 arm 행렬을 생성하고 행렬 단위 공정성(F1~F12)과 arm별 차이 필드를 확인한다.
+        """),
+
+        _role_legacy_code("nb10-matrix"),
+
+        _role_md("nb10-sec6-read", """
+        **결과를 읽는 법.**
+        - 행렬 결과가 `통과`이고 빨간 행이 없으면 학습으로 넘어갈 수 있는 설계다(F6 '학습 뒤 점검'은 정상).
+        - 흔한 오류: F2(예산 불일치, 학습량 요인은 `budget_factor_tag` 필요), F3(평가 필드 요인화), F8(열화 강건 arm에 `b0_degradation_matched` 누락), F10(`test_*` 평가 집합 포함).
+        - 'arm 사이에 다른 필드' 표에 의도하지 않은 필드가 보이면 `1.1` 요인 설정을 수정한다.
+        """),
+
+        _role_md("nb10-sec7", """
+        #### 4.3 기준선 동작 미리보기 (선택)
+
+        - **성능 비교가 아니라 환경·기준선 동작 확인이다.** 지도 1장, 작은 팀, 짧은 지평에서 R0, R0b, R1, R2, R3의 탐색률 증가와 행동 마스크 위반 0 여부를 확인한다.
+        - 기본값은 `RUN_BASELINE_PREVIEW=False`이며, 저장본이 있으면 다시 돌리지 않고 읽는다(첫 실행은 numba 컴파일 포함 수십 초~수 분).
+        """),
+
+        _role_legacy_code("nb10-baseline-preview"),
+
+        _role_md("nb10-sec7-read", """
+        **결과를 읽는 법.**
+        - 모든 기준선의 탐색률이 결정이 지날수록 늘고 '마스크 위반'이 0이면 환경과 기준선이 정상 연결된 것이다.
+        - 마스크 위반이 0보다 크면 결과를 쓰지 말고 보고한다. 단일 지도·단일 시드 값이므로 성능 순위로 해석하지 않는다.
+        """),
+
+        _role_md("nb10-sec8", """
+        #### 4.4 학습·평가 예산 계획표 및 처리량 명령
+
+        - 학습 예산은 환경 **결정 수**(`train.total_decisions`)로 정의하며 모든 arm이 같다(F2). 처리량 측정 전에는 `None`으로 두고 임의 값을 넣지 않는다.
+        - 처리량은 `sim2d_gen3.learn.bench`(`01_train` 4절)로 측정하며, 이 노트북은 명령만 표시하고 실행하지 않는다.
+
+        <div style="border:3px solid #a33; padding:12px; margin:8px 0;">
+          <b>경고(검정력). 학습 시드 변동에 따른 구별력 제한</b>
+          <ul style="margin:6px 0 0 0;">
+            <li><b>학습 시드 5개, 지도 100개의 구별력은 학습 시드 사이 변동에 크게 좌우된다.</b></li>
+            <li>사전등록 전에 검증 집합으로 학습 시드 변동을 추정하고 필요하면 시드 수를 늘린다(학습 예산은 시드 수에 비례).</li>
+            <li><b>근거(감사 X4b 5절 합성 조건부 추정):</b> 지도효과 표준편차 0.10 기준, 시드효과 표준편차 0.05면 10% 단축 98%, 0.15면 44% 구별. <b>실제 검정력 보장이 아니다.</b></li>
+          </ul>
+        </div>
+        """),
+
+        _role_legacy_code("nb10-budget"),
+
+        _role_md("nb10-sec8-read", """
+        **결과를 읽는 법.**
+        - '예산 종류'는 `ppo`, `bc_plus_ppo`, `bc_only`이며, '실제 총 환경 결정(BC 포함)'은 `experiment.budget.effective_decisions(spec)`가 계산한다(`bc_only` arm은 PPO arm과 같은 예산 비교 제외).
+        - 처리량 측정 전 '학습 결정 수'가 `미정`인 것은 정상이며, 측정 후 `1.1`의 `train.total_decisions`에 숫자를 넣어 다시 확인한다.
+        - 평가 최대 결정 수는 모든 에피소드가 지평까지 진행한다고 가정한 상한이다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 5. 설계 저장, 결과 조회 및 다음 단계
+        _role_md("nb10-sec9", """
+        ### 5. 설계 저장, 결과 조회 및 다음 단계
+
+        #### 5.1 사전등록 초안 및 행렬 저장·내보내기
+
+        - `SAVE_MATRIX=True`일 때만 `OUT_DIR`에 `matrix.json`, `arms/<arm>_<해시8>.json`, `PREREG_DRAFT.md`, `fairness_report.json`을 저장한다.
+        - 기존 `matrix.json`이 있으면 `SAVE_OVERWRITE=True`가 아닌 한 덮어쓰기를 거부한다.
+        - **동결(FROZEN 기록)은 사용자만 작성하며**, 이 노트북은 동결 기록을 만들지 않는다.
+        """),
+
+        _role_legacy_code("nb10-save"),
+
+        _role_md("nb10-sec9-read", """
+        **결과를 읽는 법.**
+        - 저장 후 생성된 파일 목록이 표시되며, arm 파일명 끝 8자리 spec 해시를 `01_train`이 읽는다.
+        - 사전등록 초안의 '성능 목표'에 `미동결`이 표시되는 것이 정상이다.
+        """),
+
+        _role_md("nb10-sec10", """
+        #### 5.2 다음 단계 안내 및 구현 상태 점검
+
+        1. `5.1`에서 `SAVE_MATRIX=True`로 행렬과 사전등록 초안을 저장한다.
+        2. 사전등록 초안을 검토하고 사용자가 동결한다(성능 목표 수치는 R0/R2 재측정 뒤 확정).
+        3. 처리량을 측정(`4.4` 명령, `01_train` 4절)해 `train.total_decisions`를 정한 뒤 행렬을 새 해시로 다시 저장한다.
+        4. **`01_train`**에서 arm별 학습을 독립 프로세스로 시작하고 감시한다.
+        5. **`05_mockup`**에서 같은 시드의 모델별 재생·장면 진단을 확인한다.
+        6. **`04_benchmark`**에서 모델 카탈로그, 짝 비교, 열화 사다리, 2x2 일반화, 목표 판정을 확인한다.
+        """),
+
+        _role_legacy_code("nb10-next"),
+
+        _role_md("nb10-sec10-read", """
+        **결과를 읽는 법.**
+        - `run.py`, `bench.py`가 '도구 준비 중'이면 학습을 시작할 수 없으며, 구현 대기 모듈이 포함된 arm은 구현 완료 후 `01_train`에서 실행한다.
+        """),
+
+        _role_md("view-md", """
+        #### 5.3 저장된 결과 보기
+
+        - 계산하지 않고 `outputs/gen3/` 아래 이미 저장된 설계 결과(`design_*/matrix.json`)만 읽어 arm 표와 공정성 판정을 보인다.
+        - 결과가 없으면 `5.1`에서 `SAVE_MATRIX=True`로 저장하도록 안내만 하고 아무 파일도 만들지 않는다.
+        """),
+
+        _role_legacy_code("view"),
+
+        _role_md("view-read", """
+        **결과를 읽는 법.**
+        - 폴더 이름, arm 수, 공정성 판정(`통과`/`실패` 및 오류·경고 수)으로 저장된 설계 현황을 확인한다.
+        - '저장된 결과가 없다'가 보이면 `1.1`에서 변수를 정하고 `5.1`에서 `SAVE_MATRIX = True`로 저장한 뒤 다시 실행한다. 이 셀은 파일을 쓰지 않는다.
+        """),
+    ]
+
+
+def cells() -> list:
+    """역할 노트북 세대 절의 셀 목록(교집합 통합 0~5절 + 하위 번호 X.Y)."""
+    return _build_role_cells()
 
 
 def legacy_cells() -> list:

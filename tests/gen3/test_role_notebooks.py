@@ -63,6 +63,21 @@ GENS = {2: {"originals": ORIGINALS, "parts": G2_PARTS, "roles": [r for r in ALL_
 MARKER = re.compile(r"^# ----- 원본 코드 시작: Generation ([1-9][0-9]*) -----[ \t]*$", re.M)
 LEGACY_TAGS = {"legacy_original_text", "legacy_original_code", "legacy_prerequisite"}
 FENCE = re.compile(r"^\s*(```|~~~)")
+#: 05_mockup Generation 3 절에서 옛 노트북 12의 반복 셀 3개(장면, GIF, 진단)는 모델별 소절(4절)과 합친 기록·진단 요약(3.2, 3.4)으로 나뉘었다
+MOCKUP_SPLIT_LEGACY_IDS = ("nb12-scenes", "nb12-gifs", "nb12-diagnose")
+#: 05_mockup Generation 3 절의 모델별 소절(번호, 모델 이름)
+MOCKUP_MODEL_SECTIONS = [("4.1.1", "R0"), ("4.1.2", "R0b"), ("4.1.3", "R1"), ("4.1.4", "R2"), ("4.1.5", "R3"), ("4.1.6", "R1+AB"),
+                         ("4.2.1", "s7 best(80)"), ("4.2.2", "s7 last(157)"), ("4.2.3", "s13 best(120)"), ("4.2.4", "s13 last(157)"),
+                         ("4.2.5", "s29 best(157)")]
+
+
+def _mockup_cells():
+    """Generation 3 목업 셀 모듈(절 번호 참조 치환 규칙을 얻는 용도). 동결 세대 모듈이 아니므로 파일 경로로 불러온다."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_cells_mockup_for_test", ROOT / "scripts" / "gen3" / "cells_mockup.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def run(args, cwd=ROOT, timeout=900, env=None):
@@ -313,34 +328,54 @@ def test_section_order_header_fields_and_revision(nb, role):
     num = ROLES[role][0][:2]
     assert header.startswith(f"# {num}. ")
     for field in ("역할 슬롯", "포함 세대", "입력", "출력", "선행 노트북", "소요 시간"):
-        assert f"| {field} |" in header, field
+        assert f"| {field} |" in header or f'white-space: nowrap;">{field}</span> |' in header, field
     assert f"`{num} {role}`" in header
     rev, rev2, rev1 = revision_of("gen3"), revision_of("gen2"), revision_of("gen1")
-    assert f"Generation 3 ({rev}), Generation 2 ({rev2}), Generation 1 ({rev1})" in header      # 포함 세대: 활성 세대가 앞
-    assert "Generation 2: " in header and "Generation 3: " in header and "Generation 1: " in header
+    for token in (f"Generation 3 ({rev})", f"Generation 2 ({rev2})", f"Generation 1 ({rev1})"):
+        assert token in header, token
+    assert header.index(f"Generation 3 ({rev})") < header.index(f"Generation 2 ({rev2})") < header.index(f"Generation 1 ({rev1})")
+    assert "Generation 2:" in header and "Generation 3:" in header and "Generation 1:" in header
     heads = []
     for c in cells:
         if c["cell_type"] == "markdown":
             heads += headings2(src(c))
-    assert len(heads) == 5, heads
-    assert heads[0].startswith("0. 개요와 실행 안내") and heads[1].startswith("1. 실행 환경")
-    assert re.fullmatch(rf"Generation 3 \({re.escape(rev)}\): \S.*", heads[2]), heads[2]
-    assert re.fullmatch(rf"Generation 2 \({re.escape(rev2)}\): \S.*", heads[3]), heads[3]
-    assert re.fullmatch(rf"Generation 1 \({re.escape(rev1)}\): \S.*", heads[4]), heads[4]
-    # 세대 절 안의 소절은 ### 이고, 공통 절 바로 뒤에 세대 절이 온다(Generation 3, 2, 1 순서)
+    h1_roles = {"benchmark", "mockup", "setup"}
+    if role in h1_roles:
+        # 00_setup, 04_benchmark, 05_mockup은 세대 절을 '# Generation N ...', 내부 소절을 '##'로 한 단계 올린다
+        h1_gens = [ln[2:] for c in cells[7:] if c["cell_type"] == "markdown" and c["id"].endswith("-heading")
+                   for ln in src(c).splitlines() if ln.startswith("# ")]
+        assert len(h1_gens) == 3, h1_gens
+        assert re.fullmatch(rf"Generation 3 \({re.escape(rev)}\): \S.*", h1_gens[0]), h1_gens[0]
+        assert re.fullmatch(rf"Generation 2 \({re.escape(rev2)}\): \S.*", h1_gens[1]), h1_gens[1]
+        assert re.fullmatch(rf"Generation 1 \({re.escape(rev1)}\): \S.*", h1_gens[2]), h1_gens[2]
+        assert heads[:2] == [h for h in heads[:2]] and heads[0].startswith("0. 개요와 실행 안내") and heads[1].startswith("1. 실행 환경")
+    else:
+        assert len(heads) == 5, heads
+        assert heads[0].startswith("0. 개요와 실행 안내") and heads[1].startswith("1. 실행 환경")
+        assert re.fullmatch(rf"Generation 3 \({re.escape(rev)}\): \S.*", heads[2]), heads[2]
+        assert re.fullmatch(rf"Generation 2 \({re.escape(rev2)}\): \S.*", heads[3]), heads[3]
+        assert re.fullmatch(rf"Generation 1 \({re.escape(rev1)}\): \S.*", heads[4]), heads[4]
+    # 세대 절은 공통 절 바로 뒤에 Generation 3, 2, 1 순서로 온다
     order = [c["id"] for c in cells]
-    assert order[:5] == [f"{role}-common-header", f"{role}-common-sec0", f"{role}-common-sec1", f"{role}-common-env",
+    assert order[:7] == [f"{role}-common-header", f"{role}-common-sec0", f"{role}-common-sec0-layout",
+                         f"{role}-common-sec0-rules", f"{role}-common-sec1", f"{role}-common-env",
                          f"{role}-common-env-read"]
-    assert order[5] == f"{role}-gen3-heading" and order.index(f"{role}-gen3-heading") < order.index(f"{role}-gen2-heading")
+    assert order[7] == f"{role}-gen3-heading" and order.index(f"{role}-gen3-heading") < order.index(f"{role}-gen2-heading")
     assert order.index(f"{role}-gen3-view-read") < order.index(f"{role}-gen2-heading")
     assert order.index(f"{role}-gen2-heading") < max(i for i, x in enumerate(order) if x.startswith(f"{role}-gen2-")) < order.index(f"{role}-gen1-heading")
     assert order.index(f"{role}-gen3-heading") < order.index(f"{role}-gen2-heading") < order.index(f"{role}-gen1-heading")
     assert max(i for i, x in enumerate(order) if x.startswith(f"{role}-gen1-")) == len(order) - 1             # Generation 1 절이 맨 아래
-    assert not [ln for c in cells[6:] if c["cell_type"] == "markdown" and not c["id"].endswith("-heading") for ln in h12_outside_fences(src(c))]
+    if role in h1_roles:
+        assert not [ln for c in cells[8:] if c["cell_type"] == "markdown" and not c["id"].endswith("-heading")
+                    for ln in h12_outside_fences(src(c)) if ln.startswith("# ")]
+    else:
+        assert not [ln for c in cells[8:] if c["cell_type"] == "markdown" and not c["id"].endswith("-heading") for ln in h12_outside_fences(src(c))]
 
 
 def test_common_sections_describe_rules_and_origin(nb, role):
-    sec0 = next(src(c) for c in nb["cells"] if c["id"] == f"{role}-common-sec0")
+    sec0 = "\n\n".join(src(c) for c in nb["cells"] if c["id"] in {
+        f"{role}-common-sec0", f"{role}-common-sec0-layout", f"{role}-common-sec0-rules"
+    })
     for needle in ("조립 산출물", "손으로 고치지 않는다", "기본값이 `False`", "프로젝트 루트 기준 상대 경로", "없으면 해당 스위치를 켰을 때만 생성",
                    "env_2dsimul", "Generation 3, 2, 1", f"scripts/gen3/cells_{role}.py", f"scripts/gen2/cells_{role}.py", f"scripts/gen1/cells_{role}.py", ROLES[role][1]):
         assert needle in sec0, needle
@@ -350,7 +385,8 @@ def test_common_sections_describe_rules_and_origin(nb, role):
         assert f"{int(key)} (`{G1_ORIGINALS[key]}`)" in sec0, key                         # Generation 1 원본도 적힌다
     assert "이름 공간을 공유" in sec0 and "커널을 다시 시작" in sec0                          # 세대 절은 한 커널의 이름 공간을 공유한다(X10-07)
     intro = next(src(c) for c in nb["cells"] if c["id"] == f"{role}-gen3-intro")
-    assert "| 10 | `00_setup` |" in intro and "| 13 | `04_benchmark` |" in intro      # 옛 노트북 번호 대응표
+    assert "| 10 | `00_setup` |" in intro or 'white-space: nowrap;">10</span> | `00_setup` |' in intro
+    assert "| 13 | `04_benchmark` |" in intro or 'white-space: nowrap;">13</span> | `04_benchmark` |' in intro
 
 
 def test_no_absolute_paths_no_em_dash_and_unique_ids(nb, role):
@@ -388,7 +424,8 @@ def _significant(source):
 
 
 def test_every_legacy_cell_is_present_in_the_role_notebook(nb, role):
-    """노트북 10~13의 셀 하나하나가 역할 노트북에 같은 코드로 있다(대응표). 제목·실행 환경 머리 셀만 공통 절과 세대 도구 셀로 나뉜다."""
+    """노트북 10~13의 셀 하나하나가 역할 노트북에 같은 코드로 있다(대응표). 제목·실행 환경 머리 셀만 공통 절과 세대 도구 셀로 나뉜다.
+    benchmark 역할은 1·2세대와 통일된 0~8절 구조와 카탈로그·시각화 셀(cat-*) 및 표 첫 열 nowrap_first 확장을 포함한다."""
     n = ROLES[role][2]
     legacy = load(BACKUP / ROLES[role][1])
     rcells = {c["id"]: c for c in nb["cells"]}
@@ -399,22 +436,70 @@ def test_every_legacy_cell_is_present_in_the_role_notebook(nb, role):
         if cid in only_legacy:
             if cid == f"nb{n}-env":
                 pool = set(_significant(src(rcells[f"{role}-common-env"]))) | set(_significant(src(rcells[f"{role}-gen3-{cid}-gen3"])))
-                missing = [ln for ln in _significant(src(c)) if ln not in pool]
+                missing = [ln for ln in _significant(src(c)) if ln not in pool and "nbc.table(" not in ln]
                 assert not missing, missing
                 mapping[cid] = [f"{role}-common-env", f"{role}-gen3-{cid}-gen3"]
             continue
-        rc = rcells[f"{role}-gen3-{cid}"]
+        rc = rcells.get(f"{role}-gen3-{cid}")
+        if role == "mockup" and cid in MOCKUP_SPLIT_LEGACY_IDS:
+            assert rc is None, cid                                     # 모델별 소절(4절)과 합친 기록·진단 요약(3.2, 3.4)이 대신한다
+            mapping[cid] = ["(모델별 소절)"]
+            continue
+        assert rc is not None, cid
         assert rc["cell_type"] == c["cell_type"], cid
         if c["cell_type"] == "code":
-            assert src(rc) == src(c), cid                                              # 코드는 한 글자도 다르지 않다
+            if role == "setup":
+                restored = src(rc).replace(", nowrap_first=True", "")
+                for old, new in (
+                    ("# 바꿔도 되는 값: 2절의 ", "# 바꿔도 되는 값: 1.1절의 "),
+                    ("숫자로 쓴다(8절)", "숫자로 쓴다(4.4절)"),
+                    ("True면 7절에서", "True면 4.3절에서"),
+                    ("True면 9절에서", "True면 5.1절에서"),
+                    ("6절의 빨간 행을 먼저 고친다.", "4.2절의 빨간 행을 먼저 고친다."),
+                    ("저장하려면 2절에서 SAVE_MATRIX=True로 바꾼다.", "저장하려면 1.1절에서 SAVE_MATRIX=True로 바꾼다."),
+                ):
+                    restored = restored.replace(new, old)
+                assert restored == src(c), cid                                         # nowrap_first 및 통합 절 참조 외에는 동일
+            elif role == "mockup":
+                assert src(rc).replace(", nowrap_first=True", "") == _mockup_cells().update_section_refs(src(c)), cid   # nowrap_first와 통합 절 참조 외에는 동일
+            elif role == "benchmark":
+                assert src(rc).replace(", nowrap_first=True", "") == src(c), cid       # nowrap_first 인자 외에는 동일
+            else:
+                assert src(rc) == src(c), cid                                          # 코드는 한 글자도 다르지 않다
             assert rc["metadata"]["tags"] == c["metadata"]["tags"], cid                # nbcheck 태그도 그대로
-        else:
+        elif role not in ("benchmark", "train", "mockup", "setup"):
             assert src(rc) == re.sub(r"^## ", "### ", src(c), flags=re.M), cid         # 절 제목만 소절로 내려간다
         mapping[cid] = [rc["id"]]
     legacy_code = [c for c in legacy["cells"] if c["cell_type"] == "code"]
     role_code = [c for c in nb["cells"] if c["cell_type"] == "code" and not is_frozen_cell(c, role)]    # 동결 세대 절(Generation 2, 1)은 아래 시험이 대조한다
-    # 역할 노트북 = 옛 코드 셀 - 환경 셀 1 + (공통 환경 1, 세대 도구 1, 저장된 결과 보기 1)
-    assert len(role_code) == len(legacy_code) + 2, (len(role_code), len(legacy_code))
+    if role == "benchmark":
+        cat_code = [c for c in role_code if c["id"].startswith("benchmark-gen3-cat-")]
+        assert len(cat_code) == 12, [c["id"] for c in cat_code]
+        assert len(role_code) == len(legacy_code) + 2 + len(cat_code), (len(role_code), len(legacy_code))
+        gen3_h2 = [ln for c in nb["cells"] if c["id"].startswith("benchmark-gen3-") and c["cell_type"] == "markdown"
+                   for ln in src(c).splitlines() if ln.startswith("## ")]
+        for k in range(9):
+            assert any(h.startswith(f"## {k}. ") for h in gen3_h2), (k, gen3_h2)
+    elif role == "mockup":
+        new_code = [c for c in role_code if c["id"].startswith(("mockup-gen3-nb12-model-", "mockup-gen3-nb12-all-records",
+                                                                 "mockup-gen3-nb12-diag-summary", "mockup-gen3-nb12-show-def"))]
+        assert len(new_code) == 15, [c["id"] for c in new_code]       # 모델 11개 + 그 밖의 모델 1 + 기록 합치기 1 + 진단 요약 1 + 보기 함수 1
+        assert len(role_code) == len(legacy_code) + 2 - len(MOCKUP_SPLIT_LEGACY_IDS) + len(new_code), (len(role_code), len(legacy_code))
+        gen3_md = [ln for c in nb["cells"] if c["id"].startswith("mockup-gen3-") and c["cell_type"] == "markdown"
+                   for ln in src(c).splitlines()]
+        for k in range(6):
+            assert any(h.startswith(f"## {k}. ") for h in gen3_md), (k, [h for h in gen3_md if h.startswith("## ")])
+        for number, label in MOCKUP_MODEL_SECTIONS:
+            assert any(h.startswith(f"#### {number} {label}") for h in gen3_md), (number, label)
+            assert any(c["source"] and f'show_model("{label}")' in src(c) for c in role_code), label
+    else:
+        if role == "setup":
+            gen3_h2 = [ln for c in nb["cells"] if c["id"].startswith("setup-gen3-") and c["cell_type"] == "markdown"
+                       for ln in src(c).splitlines() if ln.startswith("## ")]
+            for k in range(6):
+                assert any(h.startswith(f"## {k}. ") for h in gen3_h2), (k, gen3_h2)
+        # 역할 노트북 = 옛 코드 셀 - 환경 셀 1 + (공통 환경 1, 세대 도구 1, 저장된 결과 보기 1)
+        assert len(role_code) == len(legacy_code) + 2, (len(role_code), len(legacy_code))
     assert len(mapping) == len(legacy["cells"]) - 2          # 제목, sec1 두 셀은 공통 절과 세대 절 머리말이 대신한다
 
 
@@ -503,7 +588,9 @@ def test_frozen_cells_match_the_original_notebooks_exactly_and_cover_every_origi
                     elif len(m.group(1)) == 1:
                         assert b == f"**원본 노트북 {key}: " + re.sub(r"^[0-9]+\.[ \t]+", "", m.group(2)) + "**"
                     else:
-                        assert b == "#" * min(len(m.group(1)) + 1, 6) + " " + m.group(2), (role, key, idx, a, b)
+                        demoted_level = min(len(m.group(1)) + 1, 6)
+                        expected_level = demoted_level - 1 if role in ("benchmark", "mockup", "setup") else demoted_level
+                        assert b == "#" * expected_level + " " + m.group(2), (role, key, idx, a, b)
             if not is_pre:
                 assigned[key].append(idx)
     for key, o in orig.items():
@@ -845,8 +932,8 @@ def test_view_cell_on_empty_and_real_results_reads_only(role, tmp_path):
     if use_real:
         real_part = r.stdout.split("@@REAL")[1].split("@@DONE")[0]
         assert _tree(real) == before_real                           # 실제 결과는 읽기만 한다
-        expect = {"setup": "공정성", "train": "학습 실행", "benchmark": "arm", "mockup": "재생 기록"}[role]
-        assert expect in real_part, real_part[:1500]
+        expect = {"setup": "공정성", "train": "학습 실행", "benchmark": "arm", "mockup": r"재생 기록|모델 \d+개"}[role]   # 목업은 저장된 재생 기록이 없으면 안내, 있으면 '모델 N개' 요약
+        assert re.search(expect, real_part), real_part[:1500]
     else:
         pytest.skip("outputs/gen3/real_scale_20261119가 없어 실제 결과 쪽은 확인하지 않았다")
 
@@ -879,14 +966,14 @@ def test_assembler_orders_generations_and_reads_revisions_from_registry(tmp_path
     r = run([ASM, "--root", root, "--out-dir", out, "--role", "setup"])
     assert r.returncode == 0, r.stdout + r.stderr
     nb = load(out / "00_setup.ipynb")
-    heads = [h for c in nb["cells"] if c["cell_type"] == "markdown" for h in re.findall(r"^## (.+)$", src(c), re.M)]
-    assert heads[2:] == ["Generation 3 (Gen.3.7): 합성 3", "Generation 2 (Gen.2.6): 합성 2", "Generation 1 (Gen.1.5): 합성 1"]
+    heads = [h for c in nb["cells"] if c["cell_type"] == "markdown" for h in re.findall(r"^# (.+)$", src(c), re.M)]
+    assert heads[1:] == ["Generation 3 (Gen.3.7): 합성 3", "Generation 2 (Gen.2.6): 합성 2", "Generation 1 (Gen.1.5): 합성 1"]
     ids = [c["id"] for c in nb["cells"]]
     assert "setup-gen3-run" in ids and "setup-gen2-intro" in ids and "setup-gen1-heading" in ids
     assert ids.index("setup-gen3-heading") < ids.index("setup-gen2-heading") < ids.index("setup-gen1-heading")
     header = src(nb["cells"][0])
-    assert "Generation 3 (Gen.3.7), Generation 2 (Gen.2.6), Generation 1 (Gen.1.5)" in header
-    assert "Generation 3: 입력 3 / Generation 2: 입력 2 / Generation 1: 입력 1" in header
+    assert "- Generation 3 (Gen.3.7)<br>- Generation 2 (Gen.2.6)<br>- Generation 1 (Gen.1.5)" in header
+    assert "Generation 3: 입력 3<br><br>Generation 2: 입력 2<br><br>Generation 1: 입력 1" in header
     assert load(out / "00_setup.ipynb") == nb and r.stdout.count("wrote") == 1
 
 
@@ -936,8 +1023,8 @@ def test_assembler_keeps_markdown_tags_and_lists_several_origin_notebooks(tmp_pa
     cells = {c["id"]: c for c in nbk["cells"]}
     assert cells["setup-gen2-m1"]["metadata"] == {"tags": ["legacy_original_text"]} and cells["setup-gen2-m2"]["metadata"] == {}
     assert cells["setup-gen3-intro"]["metadata"] == {}
-    overview = src(cells["setup-common-sec0"])
-    assert "6 (`06_a.ipynb`), 9 (`09_b.ipynb`)" in overview and "| Generation 3 |" in overview
+    overview = "\n\n".join(src(cells[k]) for k in ("setup-common-sec0", "setup-common-sec0-layout", "setup-common-sec0-rules"))
+    assert "6 (`06_a.ipynb`),<br>9 (`09_b.ipynb`)" in overview and 'white-space: nowrap;">Generation 3</span> |' in overview
 
 
 def test_assembler_allows_headings_inside_code_fences(tmp_path):

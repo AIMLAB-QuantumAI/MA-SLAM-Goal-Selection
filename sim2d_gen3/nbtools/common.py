@@ -136,9 +136,16 @@ def _cell(v: Any) -> str:
     return str(v).replace("|", "/").replace("\n", " ")
 
 
+def _nowrap(text: str) -> str:
+    if "white-space:" in text:
+        return text
+    return f'<span style="white-space: nowrap;">{text}</span>'
+
+
 def table(rows: Iterable[Mapping[str, Any]], columns: Optional[Sequence[str]] = None,
-          max_rows: Optional[int] = None) -> str:
-    """사전 목록을 마크다운 표 문자열로 만든다. 열 순서는 ``columns`` 또는 첫 등장 순서."""
+          max_rows: Optional[int] = None, *, nowrap_first: bool = False) -> str:
+    """사전 목록을 마크다운 표 문자열로 만든다. 열 순서는 ``columns`` 또는 첫 등장 순서.
+    ``nowrap_first=True``면 첫 번째 열의 헤더와 셀을 ``white-space: nowrap``으로 감싸 줄바꿈을 막는다."""
     rows = list(rows)
     if not rows:
         return "(표에 넣을 행이 없다)"
@@ -149,9 +156,12 @@ def table(rows: Iterable[Mapping[str, Any]], columns: Optional[Sequence[str]] = 
                 if k not in columns:
                     columns.append(k)
     shown = rows if max_rows is None else rows[:max_rows]
-    lines = ["| " + " | ".join(_cell(c) for c in columns) + " |", "|" + "---|" * len(columns)]
+    head_cells = [_nowrap(_cell(c)) if (nowrap_first and i == 0) else _cell(c) for i, c in enumerate(columns)]
+    lines = ["| " + " | ".join(head_cells) + " |", "|" + "---|" * len(columns)]
     for r in shown:
-        lines.append("| " + " | ".join(_cell(r.get(c)) for c in columns) + " |")
+        row_cells = [_nowrap(_cell(r.get(c))) if (nowrap_first and i == 0) else _cell(r.get(c))
+                     for i, c in enumerate(columns)]
+        lines.append("| " + " | ".join(row_cells) + " |")
     if max_rows is not None and len(rows) > max_rows:
         lines.append(f"\n({len(rows) - max_rows}행 생략, 전체 {len(rows)}행)")
     return "\n".join(lines)

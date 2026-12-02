@@ -26,10 +26,20 @@ SECTION = {
     "generation": 3,
     "title": "벤치마크",
     "origin": {"number": 13, "file": "13_gen2_benchmark.ipynb"},
-    "inputs": ["학습 체크포인트(학습기 출력 뿌리의 `model/<실행 이름>/`)", "`outputs/gen3/design_*/arms/`", "지도 스위트 v2"],
-    "outputs": ["`outputs/gen3/benchmark_*/`(`plans/`, `results/units/`, `cache/`, `exports/`. 환경변수 `MA_SLAM_GEN3_OUT`으로 폴더를 돌릴 수 있다)"],
-    "prerequisites": ["`01_train`의 Generation 3 절(학습된 모델, 기준선만 평가하면 없어도 된다)", "`00_setup`의 Generation 3 절(arm 파일)"],
-    "duration": "스위치를 모두 끄고 저장된 결과가 없으면 약 20~60초, 저장된 결과가 있으면 비교 계산이 결과 크기에 비례하고, 켜면 평가는 독립 프로세스로 오래 걸린다",
+    "inputs": [
+        "학습 체크포인트와 학습 기록(`outputs/gen3/**/model/<실행>/`, `logs/<실행>/`)",
+        "저장된 평가 결과(`outputs/gen3/**/results/units/*.jsonl`)",
+        "`outputs/gen3/design_*/arms/` 및 지도 스위트 v2",
+    ],
+    "outputs": [
+        "`outputs/gen3/catalog_16/`(`figures/*.png`, `summary.csv`)",
+        "`outputs/gen3/benchmark_*/`(`plans/`, `results/units/`, `cache/`, `exports/`. 환경변수 `MA_SLAM_GEN3_OUT`으로 폴더를 돌릴 수 있다)",
+    ],
+    "prerequisites": [
+        "`01_train`의 Generation 3 절(학습된 모델, 기준선만 평가하면 없어도 된다)",
+        "`00_setup`의 Generation 3 절(arm 파일)",
+    ],
+    "duration": "스위치를 모두 끄고 저장된 결과를 읽으면 약 5~30초, 평가 시작 스위치를 켜면 독립 프로세스로 오래 걸린다",
 }
 
 LIGHT, HEAVY, SKIP = "nbcheck:light", "nbcheck:heavy", "nbcheck:skip"
@@ -948,7 +958,7 @@ md("view-read", """
 4소절에서 `START_EVAL = True`로 평가한 뒤 이 셀을 다시 실행한다. 이 셀은 파일을 만들지 않고 평가를 시작하지도 않는다.
 """, scope="role")
 
-# ============================================================================================ 공개 함수
+# ============================================================================================ 공개 함수 및 역할 노트북(0~8절 통일)
 _H2 = re.compile(r"^## ", re.M)
 
 
@@ -957,15 +967,911 @@ def _demote(text: str) -> str:
     return _H2.sub("### ", text)
 
 
-def cells() -> list:
-    """역할 노트북 세대 절의 셀 목록: ``[{"cell_type", "id", "source", "tags"}, ...]``(scope가 both 또는 role인 셀)."""
-    out = []
+def _nw(text: str) -> str:
+    """마크다운 표 첫 번째 열의 줄바꿈을 막는다."""
+    return f'<span style="white-space: nowrap;">{text}</span>'
+
+
+def _legacy_cell(cell_id: str) -> dict:
     for c in _CELLS:
-        if c["scope"] == "legacy":
+        if c["id"] == cell_id:
+            return c
+    raise KeyError(cell_id)
+
+
+def _inject_nowrap(src: str) -> str:
+    """역할 노트북 코드 셀의 ``nbc.table(...)``와 ``nbd.html_table(...)`` 호출에 ``nowrap_first=True``를 더한다."""
+    import ast
+
+    tree = ast.parse(src)
+    lines = src.splitlines(keepends=True)
+    offsets = [0]
+    for ln in lines:
+        offsets.append(offsets[-1] + len(ln))
+    inserts = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
             continue
-        src = _demote(c["source"]) if c["cell_type"] == "markdown" else c["source"]
-        out.append({"cell_type": c["cell_type"], "id": c["id"], "source": src, "tags": list(c["tags"])})
+        fn = node.func
+        if not (isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name)):
+            continue
+        if (fn.value.id, fn.attr) not in {("nbc", "table"), ("nbd", "html_table")}:
+            continue
+        if any(kw.arg == "nowrap_first" for kw in node.keywords):
+            continue
+        line_str = lines[node.end_lineno - 1]
+        char_col = len(line_str.encode("utf-8")[:node.end_col_offset].decode("utf-8"))
+        end_pos = offsets[node.end_lineno - 1] + char_col
+        inserts.append(end_pos - 1)
+    out = src
+    for pos in sorted(set(inserts), reverse=True):
+        out = out[:pos] + ", nowrap_first=True" + out[pos:]
+    compile(out, "<_inject_nowrap>", "exec")
     return out
+
+
+def _role_md(cell_id: str, text: str) -> dict:
+    return {"cell_type": "markdown", "id": cell_id, "source": textwrap.dedent(text).strip("\n"), "tags": []}
+
+
+def _role_code(cell_id: str, text: str, tag: str = LIGHT) -> dict:
+    return {"cell_type": "code", "id": cell_id, "source": textwrap.dedent(text).strip("\n"), "tags": [tag]}
+
+
+def _role_legacy_code(cell_id: str) -> dict:
+    c = _legacy_cell(cell_id)
+    return {"cell_type": "code", "id": cell_id, "source": _inject_nowrap(c["source"]), "tags": list(c["tags"])}
+
+
+def _build_role_cells() -> list:
+    """역할 노트북 ``04_benchmark.ipynb`` Generation 3 절(1·2세대와 통일된 0~8절 + 저장된 결과 보기)."""
+    env_code = _inject_nowrap(_legacy_cell("nb13-env-gen3")["source"]).replace(
+        "from sim2d_gen3.nbtools import benchmark as nbb\n",
+        "from sim2d_gen3.nbtools import benchmark as nbb\nfrom sim2d_gen3.nbtools import catalog as nbcat\n",
+        1,
+    )
+    view_code = _inject_nowrap(_legacy_cell("view")["source"])
+
+    return [
+        # ------------------------------------------------------------------------------------ 절 소개
+        _role_md("intro", f"""
+        **Generation 3: 벤치마크**
+        - 이 절은 노트북 13(`13_gen2_benchmark.ipynb`)의 정식 벤치마크와 모델 카탈로그·시각화를 1·2세대와 동일한 **0~8절** 구조로 통합한 Generation 3 벤치마크 절이다.
+        - 학습된 모델(`01_train`)과 비학습 기준선(R0, R0b, R1, R2, R3, R1+AB)의 카탈로그·모델 카드·학습 곡선·평가 시각화를 확인하고, 같은 조건에서 정식 평가(독립 프로세스), 짝 비교, 열화 사다리, 2x2 일반화, 성능 목표 판정을 본다.
+        - 평가 결과는 프로젝트 루트 기준 `outputs/gen3/benchmark_*/results/units/`에 단위별로 저장되며, 카탈로그 그림은 `outputs/gen3/catalog_16/figures/`에 보관해 재사용한다.
+
+        옛 노트북 번호와 역할 노트북의 대응은 다음과 같다.
+        - 이 절의 본문이 말하는 "노트북 11" 같은 표기는 아래 대응표로, "N절" 표기는 이 Generation 3 절 안의 소절 번호(`## N.`)로 읽는다.
+
+        | 옛 노트북 | 역할 노트북 | 하는 일 |
+        | :--- | :--- | :--- |
+        | {_nw("10")} | `00_setup` | 실험 설계: 변수 선택, 미리보기, arm 행렬 |
+        | {_nw("11")} | `01_train` | 학습: arm별 독립 프로세스 시작, 감시, 중단·재개, 모델 카드 |
+        | {_nw("12")} | `05_mockup` | 모델별 시뮬레이션: 같은 시드 재생, 애니메이션, 장면 진단 |
+        | {_nw("13")} | `04_benchmark` | 모델별 벤치마크: 카탈로그·모델 카드·학습 비교·같은 조건 평가·짝 비교·열화 사다리·목표 판정 |
+        """),
+
+        # ------------------------------------------------------------------------------------ 0. 개요와 실행 안내 (사용자 수정 구조 보존)
+        _role_md("nb13-sec0", """
+        ### 0. 개요와 실행 안내
+
+        <div style="border:3px solid #444; padding:12px; margin:8px 0;">
+          <b>고지 1. 합성 링크 기반 결과 (실측 일반화 불가)</b>
+          <ul style="margin:6px 0 12px 0;">
+            <li>통신 링크는 문헌의 표준 모형(로그 거리 경로 손실, 다중 벽 감쇠, 로그 정규 그늘 페이딩, SNR 기반 속도 선택)으로 만든 <b>"실제와 비슷하게 설계한 합성 링크"</b>이며 측정으로 보정되지 않았다.</li>
+            <li>모든 표의 값은 이 합성 링크 위의 값이고 실측 일반화를 뜻하지 않는다.</li>
+          </ul>
+
+          <b>고지 2. 성능 주장 제한 및 동결 기록 필수</b>
+          <ul style="margin:6px 0 0 0;">
+            <li><b>성능 주장은 사전등록과 동결 기록(사용자가 만든 FROZEN 기록) 뒤에만 한다.</b></li>
+            <li>동결 기록이 없으면 7.2절 판정표의 모든 줄에 <code>"미동결: 참고용"</code>이 붙는다.</li>
+            <li>검증 집합(<code>val_v2</code>)에서 여러 arm을 고르는 데 쓴 구간은 확증 구간이 아니다.</li>
+            <li>보류 시험 집합(<code>test_*</code>)은 동결 기록이 있을 때만 평가할 수 있고, 이 노트북은 동결 기록을 만들지 않는다.</li>
+          </ul>
+        </div>
+        """),
+
+        _role_md("sec0-power", """
+        <div style="border:3px solid #a33; padding:12px; margin:8px 0;">
+          <b>경고(검정력). 학습 시드 변동에 따른 구별력 제한</b>
+          <ul style="margin:6px 0 0 0;">
+            <li><b>학습 시드 5개, 지도 100개의 구별력은 학습 시드 사이 변동에 크게 좌우된다.</b></li>
+            <li>사전등록 전에 개발 자료(검증 집합)로 학습 시드 사이 변동을 추정하고 필요하면 학습 시드를 늘린다.</li>
+            <li><b>근거 (감사 X4b 5절 합성 조건부 추정):</b> 정책을 실행하지 않고 지도 100개 x 학습 시드 5개의 상대 D95를 만든 계산(지도효과 표준편차 0.10, 배치 변동·검열 없음)에서 학습 시드효과 표준편차가 0.05면 10% 단축을 98%, 0.15면 44%의 비율로 구별했다(95% 구간 상단이 1 미만).</li>
+            <li><b>이 수치는 실제 실험의 검정력 보장이 아니다.</b></li>
+          </ul>
+        </div>
+        """),
+
+        _role_md("sec0-f3", """
+        <div style="border:2px solid #444; padding:12px; margin:8px 0;">
+          <b>판정 차단 규칙(F3).</b> 다음 비교는 계산 결과를 보이더라도 7.2절 목표 판정에서 <b>판정 불가</b>로 막힌다.
+          <ul style="margin:6px 0 0 0;">
+            <li><b>무결성 오류가 있는 (arm, 조건):</b> <code>"무결성 오류로 판정 불가(이유)"</code>로 표시된다.</li>
+            <li><b>짝 내부 조건 불일치:</b> 짝 안에서 지도 내용 해시, 창, 센서 반경, 이동량, 지평, 규칙, 규약·링크 조건이 다른 비교는 계산 자체를 막는다.</li>
+            <li><b>불완전한 격자(지도 x 학습 시드):</b> 한쪽에만 있는 지도·시드나 빈 칸이 있는 비교는 점추정만 보이고 <code>"판정 불가: 짝 불완전(이유)"</code>로 처리된다.</li>
+            <li><b>옛 형식 결과:</b> 조건 기록(<code>conditions</code>)이 없는 결과는 탐색용 표에만 쓰고 <code>"판정 불가: 조건 검증 불가"</code>로 처리된다.</li>
+          </ul>
+        </div>
+        """),
+
+        _role_md("sec0-f2f4", """
+        <div style="border:2px solid #444; padding:12px; margin:8px 0;">
+          <b>실행 manifest(F2) 및 평가 조건 해시(F4) 검증</b>
+          <ul style="margin:6px 0 0 0;">
+            <li><b>실행 manifest(F2) 저장:</b> 학습 체크포인트에는 학습 때의 <code>run_manifest</code>(지도 스위트 내용 해시, 링크 조건 정의, 소스 파일 해시)가 저장된다.</li>
+            <li><b>불일치 시 평가 거부(기본):</b> 평가 하네스는 체크포인트를 읽을 때 지금 값과 대조해 <b>지도·조건·소스가 학습 때와 다르면 평가를 거부한다</b>.</li>
+            <li><b>의도적 우회 방법:</b> 차이를 넘기려면 1.2절 <code>ALLOW_MANIFEST_MISMATCH=True</code>(실행기가 하네스에 <code>--allow-manifest-mismatch</code>를 넘김, 계획 이름이 달라짐)를 쓴다.</li>
+            <li><b>우회 기록 남김:</b> 우회한 차이는 결과 행의 <code>policy_meta.run_manifest_mismatch</code>에 남는다.</li>
+            <li><b>평가 조건 해시(F4) 검사:</b> 모델 사이 평가 조건 일치는 결과 행의 <code>eval_condition_sha256</code>으로 검사한다.
+              <ul>
+                <li><b>포함 항목:</b> 지도 집합, 해석된 링크 조건, 지평·목표 탐색률·규칙·팀·배치·창·센서·이동량·보상 설정, 환경·링크·전송·지표 소스</li>
+                <li><b>제외 항목:</b> 학습 링크 분포·학습 시드·모델 구조</li>
+              </ul>
+            </li>
+            <li><b>평가 조건 불일치 처리:</b> 같은 규칙의 arm 사이에서 이 값이 다르면 5.4절 무결성 표가 <code>오류</code>로 그 조건의 비교를 막는다.</li>
+            <li><b>학습 정체성 값(<code>run_manifest_sha256</code>) 안내:</b> 모델마다 학습 분포가 다르면 다른 것이 정상이라 모델 사이 차이는 <code>정보</code>로만 보인다(같은 arm 안의 혼합만 경고).</li>
+            <li><b>정체성 값 출력 위치:</b> 해당 차이는 짝 비율 표의 정보 열에 나온다.</li>
+          </ul>
+        </div>
+        """),
+
+        _role_md("sec0-rules", f"""
+        #### 0.1 운영 규칙(사용자 확정)
+
+        | 규칙 | 이 노트북에서 |
+        | :--- | :--- |
+        | {_nw("모든 실행 스위치 기본 `False`")} | `SAVE_CATALOG_FIGURES`, `RERUN_CATALOG_FIGURES`, `SAVE_CATALOG_TABLES`,<br>`START_EVAL`, `WATCH_EVAL`, `RUN_STOP_EVAL`, `RERUN_COMPARE`, `SAVE_TABLES`, `SAVE_TABLES_OVERWRITE` |
+        | {_nw("저장된 결과가 있으면 읽어서 출력")} | 끝난 평가 단위 재실행 방지(내용 해시가 같으면 다른 계획에서도 재사용),<br>저장된 카탈로그 PNG와 결과 지문 일치 시 짝 비교·열화 비 저장본 로드 |
+        | {_nw("긴 작업은 독립 프로세스")} | 5.3절 시작 셀에서만 평가 실행기 구동,<br>상태 셀은 진행 파일과 표준 출력 끝 몇 줄만 조회 |
+        | {_nw("다른 프로젝트 GPU 학습 중이면 시작 거부")} | 0.3절·5.3절 점검 표(GPU 프로세스, 커밋 여유, `cpu_gate`) 확인 후 점검 상태가 "확인하지 못함"이어도 실행 차단<br>(의도적 우회 시 `FORCE_START_UNCHECKED=True` 설정 및 시작 기록 저장) |
+        | {_nw("감시 셀은 메모리를 늘리지 않는다")} | 기본 1회 읽기, 주기 감시 시 최대 갱신 횟수·최대 시간 제한, 매 갱신마다 화면 초기화 및 그림 닫기, 상태 누적 방지 |
+        | {_nw("중간 상태를 파일에 저장")} | 단위별 결과 파일 및 진행 파일(`plans/<계획>.progress.json`) 기록, 중단 후 재시작 시 남은 단위만 실행 |
+        | {_nw("보류 집합은 동결 기록이 있을 때만")} | 5.2절 잠금 상태 표 확인 및 5.3절 시작 거부(사유 표시), 실행기에서도 하네스의 FROZEN 규칙 재검증 |
+        """),
+
+        _role_md("sec0-order", f"""
+        #### 0.2 진행 순서
+
+        | 절 | 내용 | 실행 스위치 | 시간 대략 |
+        | :--- | :--- | :--- | :--- |
+        | {_nw("**0**")} | **개요와 실행 환경**: 고지·규칙(0.1~0.2), Generation 3 도구·자원 점검(0.3) | 읽기 전용 | 5~15초 |
+        | {_nw("**1**")} | **분석 및 평가 대상 선택**: 카탈로그·시각화 스캔(1.1), 정식 벤치마크 변수(1.2) | 스위치 정의 | 1~10초 |
+        | {_nw("**2**")} | **모델 카탈로그**: 학습 실행 목록·용어 해설(2.1), 체크포인트 해시·누락 검증(2.2) | 읽기 전용 | 1~3초 |
+        | {_nw("**3**")} | **모델별 카드 (Model Cards)**: 실행별 모델 카드 표, 선택 평가 표, 체크포인트별 4패널 시각화 | `SAVE_CATALOG_FIGURES`, `RERUN_CATALOG_FIGURES` | 저장 PNG 읽기 1초 / 재생성 수 초 |
+        | {_nw("**4**")} | **학습 과정 비교 및 에이전트 분석**: 6패널 학습 곡선(4.1), 5구간 요약표(4.2), 선택 평가 추이(4.3) | `SAVE_CATALOG_FIGURES`, `RERUN_CATALOG_FIGURES` | 1~5초 |
+        | {_nw("**5**")} | **공통 벤치마크 평가 실행 및 결과 적재**: 평가 인벤토리(5.1), 평가 계획표(5.2), 평가 시작·진행(5.3), 결과 적재·무결성 검사(5.4) | `START_EVAL`, `WATCH_EVAL`, `RUN_STOP_EVAL` | 시작 수 초 / 평가 수 분~수 시간 |
+        | {_nw("**6**")} | **평가 결과 표와 비교 그림**: 카탈로그 비교 그림 5종(6.1), 모델별 표(6.2), 짝 비교(6.3), 열화 사다리(6.4), 일반화 2x2(6.5), 용량·비용(6.6) | `RERUN_COMPARE`, `SAVE_CATALOG_FIGURES` | 저장본 수 초 / 최초 계산 비교 수 x 수 초 |
+        | {_nw("**7**")} | **종합 판정·순위표 및 내보내기**: 카탈로그 종합 요약표·CSV(7.1), 목표 판정표(7.2), TMC 근거 현황(7.3), 정식 표·PDF 내보내기(7.4) | `SAVE_CATALOG_TABLES`, `SAVE_TABLES` | 수 초 |
+        | {_nw("**8**")} | **결과 해석 및 후속 확인**: 수치 요약·탐색적 한계(8.1), 다음 단계·해석 주의사항(8.2), 저장된 결과 보기 | 읽기 전용 | 1초 |
+
+        - 카탈로그·모델 카드·비교 시각화만 확인할 때는 **0.3절 → 1.1절**만 실행한 뒤 2~4절, 5.1절, 6.1절, 7.1절, 8.1절을 바로 실행한다.
+        - 정식 벤치마크 평가·짝 비교·목표 판정은 **0.3절 → 1.2절**부터 순서대로 실행한다.
+        - **실행 증거의 범위:** 저장소의 이 파일은 조립기(`scripts/assembly/build_role_notebooks.py`)가 출력 없이 만든 것이다. 2026-11-19 J1a에서 F5 이전 판의 복사본을 실제 커널에서 실행해 기준선 G0 평가 시작·생존·멈춤을 확인했다(`docs/research/proposal/20261119_real_scale_notes.md`). F5 적재 분기와 F6 자원 점검 변경은 합성 입력 시험으로 확인했다.
+        """),
+
+        _role_md("nb13-sec1-gen3", """
+        #### 0.3 실행 환경 (Generation 3 도구)
+
+        - 앞의 공통 `## 1. 실행 환경` 셀이 프로젝트 루트(`ROOT`)를 찾는다.
+        - 아래 셀은 그 `ROOT`로 Generation 3 노트북 도구(`sim2d_gen3.nbtools`, 카탈로그 도구 `catalog` 포함)를 불러오고 패키지·스레드 표와 시작 전 점검 표(지금 상태, 시작 수 0으로 계산)를 보인다.
+        - 이 절의 나머지 셀은 여기서 불러온 도구와 `ROOT`를 쓴다.
+        """),
+
+        _role_code("nb13-env-gen3", env_code),
+
+        _role_md("nb13-sec1-read", """
+        **결과를 읽는 법.**
+        - '판정'이 `정상`이면 다음 절로 간다.
+        - GPU 점유가 `막힘`이면 다른 프로젝트의 파이썬 GPU 프로세스가 있다는 뜻이며 5.3절 평가 시작이 거부된다(평가는 CPU로 돌지만 자원 경합을 막기 위해 같은 규칙을 쓴다).
+        - 소속 불명 GPU 프로세스(`[Insufficient Permissions]`)가 있고 이 프로젝트 학습 몫을 뺀 GPU 사용량이 `GPU_FOREIGN_MB_LIMIT`(기본 4,096 MiB)를 넘으면 '확인하지 못함'으로 시작을 거부한다.
+        - 커밋 여유가 작으면 평가 실행기 하나도 메모리 부족으로 종료될 수 있으므로 실행 전에 여유 메모리를 확인한다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 1. 분석 및 평가 대상 선택
+        _role_md("cat-select-md", f"""
+        ### 1. 분석 및 평가 대상 선택
+
+        #### 1.1 카탈로그·시각화 대상 스캔 및 설정
+
+        - `outputs/gen3/` 아래에서 학습 실행(`model/` + `logs/`)과 저장된 평가 폴더(`results/units/`)를 자동 스캔해 모델 카탈로그와 시각화 대상(`CAT_*`)을 적재한다.
+        - **추가 학습이나 재평가를 수행하지 않으며**, 이미 저장된 학습 로그와 평가 JSONL·PNG만 읽는다.
+
+        | 변수 | 의미 | 비고 |
+        | :--- | :--- | :--- |
+        | {_nw("`CATALOG_CONDITION`")} | 카탈로그 평가 비교 조건 | 기본 `"nominal"` |
+        | {_nw("`CATALOG_SPLIT`")} | 카탈로그 평가 지도 집합 | 기본 `"val_v2"` |
+        | {_nw("`CATALOG_RUNS`")} | 표시할 학습 실행 이름 필터 | `None`이면 스캔된 모든 실행 |
+        | {_nw("`CATALOG_OUT_SUBDIR`")} | 카탈로그 그림·표 저장 폴더(`outputs/gen3/` 아래 상대 경로) | 기본 `"catalog_16"` |
+        | {_nw("`CATALOG_BOOT`")} | 기준선 대비 D95 비의 가족 층화 부트스트랩 설정 | 기본 `n_boot=2000, seed=0` |
+        | {_nw("`SAVE_CATALOG_FIGURES`")} | 없는 그림을 `figures/*.png`로 저장할지(기본 `False`) | 저장된 PNG가 있으면 스위치와 무관하게 즉시 읽어 표시 |
+        | {_nw("`RERUN_CATALOG_FIGURES`")} | 저장된 PNG를 무시하고 그림을 다시 그릴지(기본 `False`) | |
+        | {_nw("`SAVE_CATALOG_TABLES`")} | 7.1절 요약표를 CSV로 저장할지(기본 `False`) | |
+        """),
+
+        _role_code("cat-select", """
+        # 이 셀이 하는 일: outputs/gen3 아래 학습 실행, 평가 폴더, 시뮬레이션 재생 기록을 자동 스캔해 카탈로그·시각화 대상을 적재한다.
+        # 바꿔도 되는 값: CATALOG_CONDITION, CATALOG_SPLIT, CATALOG_RUNS, CATALOG_OUT_SUBDIR, CATALOG_BOOT, SAVE_*/RERUN_* 스위치.
+        # 실행 시간 대략: 1~5초(저장된 학습 로그·평가 JSONL·시뮬레이션 기록 읽기 및 요약 부트스트랩).
+        CATALOG_CONDITION = "nominal"
+        CATALOG_SPLIT = "val_v2"
+        CATALOG_RUNS = None                # None이면 스캔된 모든 학습 실행, 부분 확인은 실행 이름 목록 지정
+        CATALOG_OUT_SUBDIR = "catalog_16"
+        CATALOG_BOOT = {"n_boot": 2000, "seed": 0}
+        CATALOG_SIM_DIAG = {"near_radius": 2, "stuck_window": 15, "stuck_cells": 3.0, "gap_threshold": 0.10, "min_len": 3}
+
+        SAVE_CATALOG_FIGURES = False       # True면 그림 PNG를 outputs/gen3/<CATALOG_OUT_SUBDIR>/figures/에 저장
+        RERUN_CATALOG_FIGURES = False      # True면 기존 PNG를 무시하고 그림을 다시 그림
+        SAVE_CATALOG_TABLES = False        # True면 7.1절 종합 요약표를 CSV로 저장
+
+        CAT_OUT_ROOT = nbc.output_root(ROOT)
+        CAT_LEARN_ROOTS = nbcat.find_learn_roots(CAT_OUT_ROOT)
+        CAT_EVAL_FOLDERS = nbcat.find_eval_folders(CAT_OUT_ROOT)
+        _all_runs = nbcat.scan_runs(CAT_LEARN_ROOTS)
+        CAT_RUNS = [r for r in _all_runs if (CATALOG_RUNS is None or r.name in CATALOG_RUNS)]
+        CAT_EV = nbcat.load_eval(CAT_EVAL_FOLDERS, condition=CATALOG_CONDITION, split=CATALOG_SPLIT)
+        CAT_AMAPS = nbcat.analysis_maps(CAT_EV, CAT_RUNS)
+        CAT_SMAPS = nbcat.selection_map_ids(CAT_EV, CAT_RUNS)
+        CAT_SUMM = nbcat.summary_rows(CAT_EV, CAT_RUNS, n_boot=CATALOG_BOOT["n_boot"], seed=CATALOG_BOOT["seed"]) if CAT_AMAPS else []
+        CAT_SIM_EP_KEY, CAT_SIM_RECS = nbcat.load_simulation_records(CAT_OUT_ROOT)
+        CAT_SIM_DIAGS = [nbs.diagnose(_r, **CATALOG_SIM_DIAG) for _r in CAT_SIM_RECS] if CAT_SIM_RECS else []
+        CAT_FIG_REL = f"{CATALOG_OUT_SUBDIR.strip('/')}/figures"
+        _existing_pngs = sorted((CAT_OUT_ROOT / CAT_FIG_REL).glob("*.png")) if (CAT_OUT_ROOT / CAT_FIG_REL).is_dir() else []
+
+        _scan_summary = [
+            {"항목": "출력 뿌리", "값": CAT_OUT_ROOT.name},
+            {"항목": "학습 출력 뿌리", "값": ", ".join(p.relative_to(CAT_OUT_ROOT).as_posix() for p in CAT_LEARN_ROOTS) or "(없음)"},
+            {"항목": "스캔된 학습 실행", "값": f"{len(CAT_RUNS)}개 (체크포인트 {sum(len(r.checkpoints) for r in CAT_RUNS)}개)"},
+            {"항목": "평가 폴더", "값": ", ".join(p.relative_to(CAT_OUT_ROOT).as_posix() for p in CAT_EVAL_FOLDERS) or "(없음)"},
+            {"항목": "평가 조건 / 집합", "값": f"{CATALOG_CONDITION} / {CATALOG_SPLIT} (평가 유닛 {len(CAT_EV.units)}개)"},
+            {"항목": "분석 지도 / 선택 지도", "값": f"{len(CAT_AMAPS)}장 / {len(CAT_SMAPS)}장 (선택용 지도 제외)"},
+            {"항목": "저장된 시뮬레이션 기록", "값": f"{len(CAT_SIM_RECS)}개 모델 (에피소드 키 {CAT_SIM_EP_KEY or '-'})"},
+            {"항목": "사전 생성된 그림 PNG", "값": f"{len(_existing_pngs)}장 ({CAT_FIG_REL}/)"},
+        ]
+        display(Markdown(nbc.table(_scan_summary, nowrap_first=True)))
+        """),
+
+        _role_md("cat-select-read", """
+        **결과를 읽는 법.**
+        - '스캔된 학습 실행'과 '분석 지도 / 선택 지도'가 0보다 크면 2~4절, 5.1절, 6.1절, 7.1절, 8.1절을 바로 실행할 수 있다.
+        - 분석 지도는 기준선 `R1`이 평가된 지도에서 어떤 학습 실행이든 체크포인트 선택에 쓴 지도(`select/upd_*.jsonl`)를 제외한 집합이다.
+        - '사전 생성된 그림 PNG'가 존재하면 `SAVE_CATALOG_FIGURES=False` 상태에서도 아래 시각화 셀이 저장된 이미지를 즉시 불러와 보여 준다.
+        """),
+
+        _role_md("nb13-sec2", f"""
+        #### 1.2 정식 벤치마크·평가 실행 변수
+
+        - 아래 변수는 5.2~5.4절의 독립 프로세스 평가 실행과 6.2~6.6절·7.2~7.4절의 정식 짝 비교·열화 사다리·2x2 일반화·목표 판정에 쓰인다.
+
+        | 변수 | 무엇 | 바꿀 때 주의 |
+        | :--- | :--- | :--- |
+        | {_nw("`BASELINES`")} | 비학습 기준선 이름(R0, R0b, R0b-norm, R1, R2, R3, R1+AB) | 모두 같은 하네스·조건(F9) |
+        | {_nw("`TRAINED`")} | `"scan"`(학습기 출력의 모든 실행), <br>`["run:<실행 이름>", "ckpt:<경로>"]`, 또는 `[]` | 실행 이름은 노트북 11(`01_train`)의 '실행 이름' |
+        | {_nw("`TRAIN_OUT_ROOT`")} | 학습기 출력 뿌리<br>(`outputs/gen3` 아래 상대 이름, 기본 `learn`, 실제 규모 파일럿은 `real_scale_20261119/learn_pilot`) | `01_train`과 같은 값 |
+        | {_nw("`EVAL_SET`")} | `val_v2`(기본, 선택용). `test_id`, `test_family`, `test_external`, `test_arena`는 `UNLOCK_RECORD`가 있을 때만 | 노트북은 동결 기록을 만들지 않는다 |
+        | {_nw("`UNLOCK_RECORD`")} | 보류 집합용 FROZEN 기록 경로(기본 `None`). <br>7.2절 목표 판정표의 동결 여부도 이 값으로 정한다 | runbook 단계 4의 경로를 직접 입력(X5-04) |
+        | {_nw("`ANALYSIS_SPLIT`")} | 평가 집합이 여럿 섞였을 때 6.2~7.3절에서 분석할 한 집합<br>(기본 `None` -> `EVAL_SET`) | 집합을 섞은 한 추정량은 만들지 않는다(X5-03) |
+        | {_nw("`SUITE_DIR`, `MAX_MAPS`, `MAP_PROFILE`")} | 지도 스위트 위치(`None`이면 기본), 앞에서부터 쓸 지도 수, 지도 프로필 | 지도는 id 정렬 순서 |
+        | {_nw("`N_ROBOTS`, `SPAWN_MODE`")} | 팀 크기, 배치(`random`/`clustered`) | 모든 모델 같은 값(F3) |
+        | {_nw("`TARGET_SPEC`")} | 목표(P-min, P-robust), 2x2 배정, <br>기본 조건을 읽을 spec(프리셋 이름 또는 JSON 경로) | 사전등록과 같은 spec |
+        | {_nw("`CONDITIONS`, `CUSTOM_CONDITIONS`")} | 평가 링크 조건 이름(`None`이면 spec의 `link.eval_conditions`), <br>사용자 정의 조건 | 이름은 `experiment/levels.py`의 사다리 |
+        | {_nw("`NOMINAL`, `LADDER`")} | 열화 비의 분모 조건, 6.4절 사다리 곡선의 조건 순서 | |
+        | {_nw("`HORIZON`, `SEEDS_PER_MAP`, `EVAL_SEED_BASE`")} | 지평(결정), 지도당 에피소드 시드 수와 시작 번호 | 바꾸면 새 평가 단위 |
+        | {_nw("`REFERENCE`")} | 짝 비교의 분모(기본 R1) | G0 판정 뒤 사용자가 가장 강한 기준선으로 바꾼다 |
+        | {_nw("`BOOTSTRAP`")} | 반복 수, 난수 시드, 유의 수준 | 확증은 10,000회, 탐색은 2,000회 |
+        | {_nw("`LOAD_SCOPE`, `EXTRA_RESULT_FILES`")} | `"plan"`(이 계획의 단위만) 또는 `"all"`(결과 폴더 전부), 추가 JSONL | |
+        | {_nw("`EXPECTED_COMMIT_GB`, `COMMIT_RESERVE_GB`")} | 평가 실행기 1개 예상 커밋(4.0 GB)과 예비분(3.0 GB) | `nbtools.train.preflight` 공용 점검 |
+        | `GPU_BUSY_MIB`, `GPU_FOREIGN_MB_LIMIT`, <br>`CHECK_CPU_GATE`, `MAX_UNITS` | GPU 점유 한도, `cpu_gate` 사용 여부, 한 번에 돌릴 최대 단위 수 | |
+        | {_nw("`FORCE_START_UNCHECKED`")} | 점검 "확인하지 못함"을 의도적으로 우회할지(기본 `False`) | 시작 기록에 `forced_unchecked`로 남음 |
+        | {_nw("`ALLOW_MANIFEST_MISMATCH`")} | 학습 manifest 불일치 허용 여부(기본 `False`: 거부, F5) | 허용 시 5.4절에서 검증 불가로 표시 |
+        | {_nw("`OUT_SUBDIR`, `WATCH`, `PHRASE_CHECK_FILE`")} | 출력 폴더, 감시 한도, 7.3절 금지 표현 검사 대상 파일 | 상대 이름만 |
+        | {_nw("실행 스위치")} | `START_EVAL`, `WATCH_EVAL`, `RUN_STOP_EVAL`, `RERUN_COMPARE`, `SAVE_TABLES`, `SAVE_TABLES_OVERWRITE` | 모두 기본 `False` |
+        """),
+
+        _role_legacy_code("nb13-vars"),
+
+        _role_md("nb13-sec2-read", """
+        **결과를 읽는 법.**
+        - 첫 표는 정식 벤치마크 평가 대상 모델이다. 학습 정책의 '정보 등급'과 '디코더'는 체크포인트 옆 `spec.json`에서 읽은 값이며, 없으면 '알 수 없음'으로 표시된다.
+        - 둘째 표는 평가 링크 조건이다. '평가 가능'이 `아니오(I2)`인 조건은 Gen3Env에 정보 구조 I2가 없어 계획에서 제외된다(3물결).
+        - 학습된 실행이 0개면 `01_train`에서 학습이 끝났는지, `TRAIN_OUT_ROOT`가 실제 학습 폴더(예: `real_scale_20261119/learn_pilot` 또는 `diag_d5_learn_20261124`)를 가리키는지 확인한다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 2. 모델 카탈로그
+        _role_md("cat-list-md", f"""
+        ### 2. 모델 카탈로그
+
+        #### 2.1 학습 실행 목록 및 지표 용어 해설
+
+        - 3세대에서 학습한 모든 실행(`CAT_RUNS`)의 시드, 방법, 정보 등급, 완료 상태, 학습 예산, 파라미터 수, 선택 업데이트, 평가 유닛 수를 한 표로 모은다.
+
+        | 용어 | 설명 |
+        | :--- | :--- |
+        | {_nw("`best.pt` / `last.pt`")} | 학습 중 선택 평가(`select/upd_*.jsonl`)에서 가장 낮은 D95를 낸 업데이트의 가중치(`best.pt`)와 최종 업데이트 가중치(`last.pt`) |
+        | {_nw("같은 가중치")} | `best.pt`의 선택 업데이트와 최종 업데이트가 같으면 두 체크포인트는 동일한 가중치다 |
+        | {_nw("분석 지도 / 선택 지도")} | `val_v2` 평가 지도에서 체크포인트 선택에 쓴 지도(3장)를 뺀 나머지(27장)가 분석 지도다 |
+        | {_nw("D95 (RMST)")} | 팀 커버리지 95% 도달 결정 수(지평 1,200에서 도달하지 못하면 1,200으로 검열) |
+        | {_nw("R1 / R1+AB 대비 비")} | 분석 지도에서 모델 평균 D95를 기준선 평균 D95로 나눈 값과 지도 가족 층화 부트스트랩 95% 구간(1 미만이면 기준선보다 빠름) |
+        """),
+
+        _role_code("cat-list", """
+        # 이 셀이 하는 일: 스캔된 3세대 학습 실행 전체의 모델 카탈로그 표를 출력한다.
+        # 바꿔도 되는 값: 1.1절의 CATALOG_RUNS, CATALOG_CONDITION, CATALOG_SPLIT.
+        # 실행 시간 대략: 1초 미만.
+        if not CAT_RUNS:
+            display(Markdown("스캔된 3세대 학습 실행이 없다. `outputs/gen3/` 아래 학습 폴더(`model/` + `logs/`) 존재 여부를 확인한다."))
+        else:
+            display(Markdown(nbc.table(nbcat.catalog_rows(CAT_RUNS, CAT_EV), nowrap_first=True)))
+        """),
+
+        _role_md("cat-check-md", """
+        #### 2.2 체크포인트 해시 명세 및 누락 검증
+
+        - 각 실행의 `best.pt`·`last.pt` 파일 크기, SHA-256 앞 12자리, 동일 가중치 여부를 확인한다.
+        - 상태 파일, `spec.json`, 용량 파일, `run_manifest.json`, 학습 지표 행 수, 선택 평가 횟수, 평가 완료 체크포인트 누락 여부를 함께 검증한다.
+        """),
+
+        _role_code("cat-check", """
+        # 이 셀이 하는 일: 체크포인트별 파일 크기·SHA12 명세 표와 실행별 산출물 누락 검증 표를 보인다.
+        # 바꿔도 되는 값: 1.1절의 CATALOG_RUNS.
+        # 실행 시간 대략: 1~2초(체크포인트 SHA-256 계산).
+        if not CAT_RUNS:
+            print("표시할 학습 실행이 없다.")
+        else:
+            display(Markdown("**체크포인트 명세 및 무결성 해시**"))
+            display(Markdown(nbc.table(nbcat.checkpoint_rows(CAT_RUNS), nowrap_first=True)))
+            display(Markdown("**카탈로그 아티팩트 누락 검증**"))
+            display(Markdown(nbc.table(nbcat.completeness_rows(CAT_RUNS, CAT_EV), nowrap_first=True)))
+        """),
+
+        _role_md("cat-list-read", """
+        **결과를 읽는 법.**
+        - 누락 검증 표의 모든 열이 `있음`·`예`이고 '평가 결과가 있는 체크포인트'에 `best.pt, last.pt`가 표시되면 3~8절 시각화에 필요한 자료가 완비된 상태다.
+        - 체크포인트 명세 표에서 '같은 가중치' 열이 `같은 업데이트(같은 가중치)`인 실행(예: `s29` 업데이트 157)은 `best.pt`와 `last.pt`의 해시와 평가 결과가 동일하다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 3. 모델별 카드
+        _role_md("cat-cards-md", """
+        ### 3. 모델별 카드 (Model Cards)
+
+        - 스캔된 각 3세대 학습 실행마다 **모델 카드 표**(학습 설정·해시·파라미터·처리량·커버리지 변화)와 **학습 중 선택 평가 표**(업데이트별 선택 지도 D95)를 출력한다.
+        - 평가 결과가 존재하는 체크포인트(`best.pt`, `last.pt`)마다 아래 두 종류의 시각화를 함께 표시한다:
+          - **4패널 평가 시각화**: 분석 지도별 D95, 팀 커버리지 곡선(25~75% 띠), 지도 가족별 D95 평균, R1 대비 산점도
+          - **1x3 시뮬레이션 장면 스냅샷**: 같은 대표 시드(`val_v2` 지도, 시드 0, 16대)의 실제 궤적·탐색률 곡선·통신 연결 성분 수(1·2세대 모델별 스냅샷 대응)
+        """),
+
+        _role_code("cat-cards", """
+        # 이 셀이 하는 일: 각 3세대 학습 실행의 모델 카드 표, 선택 평가 표, 체크포인트별 4패널 평가 시각화와 시뮬레이션 1x3 장면 스냅샷을 출력한다.
+        # 바꿔도 되는 값: 1.1절의 CATALOG_RUNS, SAVE_CATALOG_FIGURES, RERUN_CATALOG_FIGURES.
+        # 실행 시간 대략: 저장 PNG 읽기 1~2초, 그림 새로 생성 시 체크포인트당 약 1~3초.
+        def _sim_slug(s):
+            return "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in str(s)).strip("_")
+
+        if not CAT_RUNS:
+            display(Markdown("표시할 학습 실행이 없다."))
+        else:
+            for _idx, _run in enumerate(CAT_RUNS, 1):
+                display(Markdown(f"### 3.{_idx} 모델 카드 #{_idx:02d}: `{_run.name}` ({_run.label()})"))
+                display(Markdown(nbc.table(nbcat.card_rows(_run), nowrap_first=True)))
+                _sel_rows = nbcat.selection_rows(_run)
+                if _sel_rows:
+                    display(Markdown("**학습 중 선택 평가 기록**"))
+                    display(Markdown(nbc.table(_sel_rows, nowrap_first=True)))
+                for _key in nbcat.checkpoint_keys(_run):
+                    if _key not in CAT_EV.rows:
+                        display(Markdown(f"- `{_key}`: 조건 `{CATALOG_CONDITION}` / 집합 `{CATALOG_SPLIT}` 평가 결과가 없다."))
+                        continue
+                    _mlab = nbcat.model_label(_key, CAT_RUNS)
+                    _fname = nbcat.figure_name(_key, CAT_RUNS)
+                    _rel = f"{CAT_FIG_REL}/{_fname}"
+                    _st = nbcat.show_figure(
+                        CAT_OUT_ROOT, _rel,
+                        lambda k=_key: nbcat.model_card_figure(k, CAT_EV, CAT_RUNS),
+                        save=SAVE_CATALOG_FIGURES, rerun=RERUN_CATALOG_FIGURES, display=display,
+                    )
+                    print(f"[{_mlab}] 평가 카드 그림 상태: {_st} ({_rel})")
+                    _rec = nbcat.match_record_for_key(_key, CAT_SIM_RECS, CAT_RUNS) if CAT_SIM_RECS else None
+                    if _rec is not None:
+                        _rec_lab = _rec["meta"]["model"]["label"]
+                        _srel = f"{CAT_FIG_REL}/sim_scene_{_sim_slug(_rec_lab)}.png"
+                        _sst = nbcat.show_figure(
+                            CAT_OUT_ROOT, _srel,
+                            lambda r=_rec: nbs.scene_figure(r, nbs.diagnose(r, **CATALOG_SIM_DIAG)),
+                            save=SAVE_CATALOG_FIGURES, rerun=RERUN_CATALOG_FIGURES, display=display,
+                        )
+                        print(f"[{_mlab}] 시뮬레이션 장면 스냅샷 상태: {_sst} ({_srel})")
+        """),
+
+        _role_md("cat-cards-read", """
+        **결과를 읽는 법.**
+        - 지도별 D95(좌상)와 산점도(우하)에서 빨간 점(학습 모델)이 회색선(`R1`)·초록선(`R1+AB`)보다 아래에 있으면 해당 지도에서 더 빠르게 95%에 도달한 것이다.
+        - `X` 표시는 지평(1,200 결정) 내에 95%에 도달하지 못한 검열 에피소드이며, 가족별 막대(좌하) 위 `검열 N` 표기와 함께 확인한다.
+        - 그림 상태가 `read`면 `outputs/gen3/catalog_16/figures/`에 저장된 PNG를 바로 읽은 것이고, `shown`이면 저장 없이 화면에만 그린 것이다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 4. 학습 과정 비교
+        _role_md("cat-train-md", """
+        ### 4. 학습 과정 비교 및 에이전트 분석
+
+        - 3세대 학습 실행들의 PPO 내부 지표, 선택 평가 추이, 그리고 동일 시드 시뮬레이션 기반 에이전트 조율·통신 진단을 함께 비교한다(1세대 4.1~4.5절 및 2세대 4.1~4.5절 구성 대응).
+        - 구성:
+          - **4.1 PPO 학습 곡선 비교**: 에피소드 보상, 학습 중 커버리지, 정책 엔트로피, 업데이트당 충돌, 근사 KL, 가치 손실(6패널)
+          - **4.2 학습 구간별 동적 요약표**: 각 실행을 5개 업데이트 구간으로 나눈 평균 지표 표
+          - **4.3 학습 중 선택 평가 추이**: 업데이트별 선택용 지도 D95 평균과 선택된 체크포인트(별표)
+          - **4.4 시뮬레이션 기반 에이전트 조율·통신 진단 비교**: 동일 에피소드 재생 요약표, 목표 겹침·막힌 이동·고착·통신 단절·정보 격차 진단표, 나란히 비교 판 및 대표 진단 시계열 그림
+        """),
+
+        _role_code("cat-train-curves", """
+        # 이 셀이 하는 일: 4.1 PPO 학습 과정 6패널 곡선을 저장 PNG에서 읽거나 그려 표시한다.
+        # 바꿔도 되는 값: 1.1절의 CATALOG_RUNS, SAVE_CATALOG_FIGURES, RERUN_CATALOG_FIGURES.
+        # 실행 시간 대략: 저장 PNG 읽기 1초 미만, 재생성 1~2초.
+        if not CAT_RUNS:
+            print("학습 곡선을 그릴 실행이 없다.")
+        else:
+            _rel = f"{CAT_FIG_REL}/training_curves.png"
+            _st = nbcat.show_figure(
+                CAT_OUT_ROOT, _rel, lambda: nbcat.training_curves_figure(CAT_RUNS),
+                save=SAVE_CATALOG_FIGURES, rerun=RERUN_CATALOG_FIGURES, display=display,
+            )
+            print(f"[4.1 학습 곡선] 그림 상태: {_st} ({_rel})")
+        """),
+
+        _role_code("cat-train-intervals", """
+        # 이 셀이 하는 일: 4.2 실행별 학습 5구간 동적 요약표(보상·커버리지·엔트로피·충돌·KL·손실)를 출력한다.
+        # 바꿔도 되는 값: 1.1절의 CATALOG_RUNS.
+        # 실행 시간 대략: 1초 미만.
+        _irows = [row for _r in CAT_RUNS for row in nbcat.interval_rows(_r, bins=5)]
+        if not _irows:
+            print("구간 요약표를 만들 학습 지표가 없다.")
+        else:
+            display(Markdown("**4.2 학습 구간별 탐색·PPO 지표 요약표**"))
+            display(Markdown(nbc.table(_irows, nowrap_first=True)))
+        """),
+
+        _role_code("cat-train-select", """
+        # 이 셀이 하는 일: 4.3 업데이트별 학습 중 선택 평가(선택용 지도 D95 평균) 추이 그림을 표시한다.
+        # 바꿔도 되는 값: 1.1절의 CATALOG_RUNS, SAVE_CATALOG_FIGURES, RERUN_CATALOG_FIGURES.
+        # 실행 시간 대략: 저장 PNG 읽기 1초 미만, 재생성 1초.
+        if not CAT_RUNS:
+            print("선택 평가 곡선을 그릴 실행이 없다.")
+        else:
+            _rel = f"{CAT_FIG_REL}/selection_curve.png"
+            _st = nbcat.show_figure(
+                CAT_OUT_ROOT, _rel, lambda: nbcat.selection_curve_figure(CAT_RUNS),
+                save=SAVE_CATALOG_FIGURES, rerun=RERUN_CATALOG_FIGURES, display=display,
+            )
+            print(f"[4.3 선택 평가 추이] 그림 상태: {_st} ({_rel})")
+        """),
+
+        _role_code("cat-sim-analysis", """
+        # 이 셀이 하는 일: 4.4 저장된 시뮬레이션 재생 기록으로 에피소드 요약표, 에이전트 조율·통신 진단표, 나란히 비교 판과 진단 시계열 그림을 보인다.
+        # 바꿔도 되는 값: 1.1절의 CATALOG_SIM_DIAG, SAVE_CATALOG_FIGURES, RERUN_CATALOG_FIGURES.
+        # 실행 시간 대략: 저장 PNG 읽기 1~2초, 재생성 2~5초.
+        def _sim_slug_4(s):
+            return "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in str(s)).strip("_")
+
+        if not CAT_SIM_RECS:
+            display(Markdown("저장된 3세대 시뮬레이션 재생 기록이 없다(`05_mockup` 4절에서 `RUN_PLAYBACK=True`로 생성)."))
+        else:
+            display(Markdown(f"**4.4 동일 시드 시뮬레이션 비교 및 에이전트 진단** (에피소드 키 `{CAT_SIM_EP_KEY}`, 모델 {len(CAT_SIM_RECS)}개)"))
+            display(Markdown(f"*{nbs.SINGLE_EPISODE_NOTE}*"))
+            display(Markdown(nbc.table(nbs.summary_rows(CAT_SIM_RECS), nowrap_first=True)))
+            display(Markdown("**에이전트 조율·고착·통신 연결 진단 표**"))
+            display(Markdown(nbc.table(nbs.diagnosis_rows(CAT_SIM_RECS, CAT_SIM_DIAGS), nowrap_first=True)))
+            _key_recs = [r for r in CAT_SIM_RECS if r["meta"]["model"]["label"] in ("R1", "R1+AB")
+                         or "ckpt" in r["meta"]["model"].get("kind", "") or "gen2:" in r["meta"]["model"].get("policy", "")]
+            _brel = f"{CAT_FIG_REL}/sim_comparison_board.png"
+            _bst = nbcat.show_figure(
+                CAT_OUT_ROOT, _brel, lambda: nbs.comparison_board(_key_recs or CAT_SIM_RECS),
+                save=SAVE_CATALOG_FIGURES, rerun=RERUN_CATALOG_FIGURES, display=display,
+            )
+            print(f"[4.4 나란히 비교 판] 그림 상태: {_bst} ({_brel})")
+            for _rec, _dg in zip(CAT_SIM_RECS, CAT_SIM_DIAGS):
+                _lab = _rec["meta"]["model"]["label"]
+                if _lab not in ("R1", "R1+AB") and "gen2:" not in _rec["meta"]["model"].get("policy", ""):
+                    continue
+                _drel = f"{CAT_FIG_REL}/sim_diag_{_sim_slug_4(_lab)}.png"
+                _dst = nbcat.show_figure(
+                    CAT_OUT_ROOT, _drel, lambda r=_rec, d=_dg: nbs.diagnosis_figure(r, d),
+                    save=SAVE_CATALOG_FIGURES, rerun=RERUN_CATALOG_FIGURES, display=display,
+                )
+                print(f"[4.4 진단 시계열: {_lab}] 그림 상태: {_dst} ({_drel})")
+        """),
+
+        _role_md("cat-train-read", """
+        **결과를 읽는 법.**
+        - 4.1절 6패널에서 옅은 선은 업데이트별 원 값, 굵은 선은 이동평균(창 9), 세로 점선은 `best.pt`가 선택된 업데이트다.
+        - 4.2절 구간표로 초반·중반·후반의 엔트로피 감소, 근사 KL 안정성, 충돌 변화 추이를 시드별로 대조한다.
+        - 4.3절 선택 평가 곡선의 별표는 `best.pt` 선택 시점이며, '검열 포함' 주석은 선택 지도 중 하나 이상이 지평(1,200)에 도달했음을 뜻한다.
+        - 4.4절 시뮬레이션 비교 판과 진단 시계열은 같은 대표 지도·시드에서 기준선과 학습 모델의 궤적, 목표 겹침, 막힌 이동, 통신 성분 수, 정보 격차를 직접 대조하는 동작 진단 자료다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 5. 공통 벤치마크 평가 실행 및 결과 적재
+        _role_md("cat-inv-md", """
+        ### 5. 공통 벤치마크 평가 실행 및 결과 적재
+
+        #### 5.1 저장된 평가 데이터 인벤토리
+
+        - 1.1절에서 스캔한 모든 평가 폴더(`outputs/gen3/**/results/units/`)의 모델·조건·집합·지도 수 현황을 먼저 확인한다.
+        - 이미 평가가 완료된 조건·모델은 다시 돌릴 필요 없이 6~8절에서 바로 분석할 수 있다.
+        """),
+
+        _role_code("cat-inv", """
+        # 이 셀이 하는 일: 저장된 평가 유닛 전체의 모델·조건·집합·지도 수·출처 폴더 인벤토리 표를 출력한다.
+        # 바꿔도 되는 값: 1.1절의 CATALOG_CONDITION, CATALOG_SPLIT.
+        # 실행 시간 대략: 1초 미만.
+        _inv = nbcat.inventory_rows(CAT_EV, CAT_RUNS)
+        if not _inv:
+            print("저장된 평가 유닛이 없다. 아래 5.2~5.3절에서 평가를 시작한다.")
+        else:
+            display(Markdown(f"조건 `{CATALOG_CONDITION}` / 집합 `{CATALOG_SPLIT}`: 분석 지도 {len(CAT_AMAPS)}장, 선택용 지도 {len(CAT_SMAPS)}장"))
+            display(Markdown(nbc.table(_inv, max_rows=80, nowrap_first=True)))
+        """),
+
+        _role_md("cat-inv-read", """
+        **결과를 읽는 법.**
+        - 인벤토리 표는 평가 폴더 전체의 모든 조건을 함께 보여 준다.
+        - 추가 조건이나 새 학습 모델을 같은 프로토콜로 평가해야 할 때만 아래 5.2~5.4절을 실행한다.
+        """),
+
+        _role_md("nb13-sec3", """
+        #### 5.2 평가 계획표 및 공정성 점검
+
+        - 조건 x 모델 x 에피소드 시드가 하나의 **평가 단위**이고, 한 단위는 지정된 지도 전부를 돈다.
+        - 단위 이름은 내용(모델 정체, 조건, 시드, 지도 목록, 팀, 지평, 배치)의 해시이므로 이미 끝난 단위는 다른 계획에서도 다시 돌리지 않는다.
+        - 예상 시간은 **이미 끝난 단위의 실제 시간**이 있을 때만 계산하며, 없으면 `미정`으로 표시한다.
+        - 보류 집합(`test_*`)은 동결 기록(`UNLOCK_RECORD`) 잠금 상태를 먼저 확인한다.
+        """),
+
+        _role_legacy_code("nb13-plan"),
+
+        _role_md("nb13-sec3-read", """
+        **결과를 읽는 법.**
+        - '에피소드 총수'는 (조건 x 모델 x 시드) 단위 수에 지도 수를 곱한 값이고, '최대 결정 수'는 모든 에피소드가 지평까지 갈 때의 상한이다.
+        - '남은 예상 시간'이 `미정`이면 그 모델의 완료 단위가 아직 없는 것이다(5.3절에서 `MAX_UNITS=1`로 한 단위를 돌려 처리량을 잰 뒤 다시 확인).
+        - 학습 모델의 '예산 종류'(`ppo`, `bc_plus_ppo`, `bc_only`)와 '실제 총 환경 결정'은 `experiment.budget.effective_decisions(spec)` 값이다. `bc_only` 모델은 PPO 모델과 예산이 같은 비교가 아니다.
+        - 공정성 표의 F3(같은 격자), F4(디코더), F5(정보 등급), F8(열화 일치 기준선), F9(기준선 동일 하네스), F10(보류 잠금)에 `오류`가 있으면 시작 전에 고친다.
+        - '2x2' 경고는 학습 모델의 학습 프로필·규약이 6.5절 분류 배정과 달라 칸 해석에 주의가 필요함을 뜻한다.
+        """),
+
+        _role_md("nb13-sec4", """
+        #### 5.3 평가 시작(독립 프로세스)과 진행 상태
+
+        - 시작 셀은 계획을 `plans/<계획>.json`에 쓰고 `python scripts/gen3/run_benchmark.py --plan <계획>`을 독립 프로세스로 띄운다.
+        - 실행기는 남은 단위를 차례로 돌리고, 단위마다 결과 파일(`results/units/<단위>.jsonl`)과 진행 파일을 쓴다. 한 번에 실행기 하나만 돈다(`results/run.lock`).
+        - 시작 셀은 시작 잠금(`results/start.lock`)을 잡은 뒤 실행기 잠금과 최근 시작 기록의 살아 있는 pid를 다시 읽어, 셀을 다시 실행해도 같은 평가를 두 번 띄우지 않는다(`건너뜀: 이미 실행 중`).
+        - 시작 전 점검은 노트북 11과 같은 공용 함수(`nbtools.train.preflight`, 용도 eval)이며 "확인하지 못함"이 있으면 시작하지 않는다.
+        - 시작 함수(`start_eval`)는 셀과 별도로 점검 결과가 통과했는지, 용도가 평가인지, 15분 안의 것인지 다시 확인한다(오래되면 점검 셀을 다시 실행한다).
+        - **멈춤**은 프로세스를 죽이지 않고 `results/STOP` 파일을 남겨 지금 단위가 끝난 뒤 멈추게 한다(결과 손실 없음). 다시 시작하면 남은 단위만 돈다.
+        """),
+
+        _role_legacy_code("nb13-start-check"),
+        _role_legacy_code("nb13-start"),
+        _role_legacy_code("nb13-status"),
+        _role_legacy_code("nb13-watch"),
+        _role_legacy_code("nb13-stop"),
+
+        _role_md("nb13-sec4-read", """
+        **결과를 읽는 법.**
+        - `RUNNING`이고 '최근 갱신'이 계속 바뀌면 정상 진행 중이다. `COMPLETED`는 남은 단위를 모두 끝낸 상태다.
+        - `COMPLETED_WITH_FAILURES`는 일부 단위가 실패한 상태이며 `results/units/<단위>.failed.json`에서 원인을 확인하고 재시작하면 실패 단위만 다시 시도한다.
+        - `STOPPED`는 멈춤 요청에 따른 정상 중단, `중단(비정상 종료)`는 기록 없이 프로세스가 끝난 상태다. 어느 경우든 다시 시작하면 완료된 단위는 건너뛴다.
+        - 실행기가 보류 집합 잠금으로 거부하면 표준 출력에 `BLOCKED`가 기록된다.
+        """),
+
+        _role_md("nb13-sec5", """
+        #### 5.4 결과 적재와 무결성 검사
+
+        - 정식 벤치마크 결과 JSONL을 한 줄씩 읽어 **얇은 행**(탐색률 궤적과 로봇별 배열 제외)으로 적재하며, 궤적을 버리기 전에 D95를 재계산해 대조하고 99% 시점을 구한다.
+        - 메타데이터 키(`method_name`, `spec_sha256`, `info_class`, `decoder`, `params`, `training_seed`, `link_record` 등)가 없으면 기본값을 채우지 않고 '알 수 없음'으로 경고한다.
+        - 무결성 검사에서 `오류`가 난 (arm, 조건)은 이후 정식 표에 `! 무결성 오류`로 표시되고, **6.3~6.4절·7.2~7.3절 계산에서 제외된다**(`FLAGGED`).
+        - 실현 조건 기록(`conditions`)과 평가 조건 해시(`eval_condition_sha256`)를 대조해 조건이 다른 짝 비교를 차단한다.
+        """),
+
+        _role_legacy_code("nb13-load"),
+
+        _role_md("nb13-sec5-read", """
+        **결과를 읽는 법.**
+        - '오류 없음'이면 6.2절 이후 정식 표와 비교를 진행한다.
+        - '중복'은 같은 결과 파일이 두 번 읽힌 경우이며, '조건 불일치'·'조건 불일치(짝)'·'조건 불일치(평가 조건 해시)'는 같은 조건 안에서 환경·링크·지평 등이 달라 비교가 차단된 상태다.
+        - [F5] 평가 집합이 여럿이면 집합별로 검사하며 한 집합의 오류는 그 집합만 막는다. '평가 조건 해시 방식 혼합'은 `legacy-raw`와 `lf-normalized-v1`이 섞인 경우다.
+        - '실행 manifest 검증 불가'는 `ALLOW_MANIFEST_MISMATCH=True`로 허용 평가한 체크포인트 행이며 해당 비교는 탐색용이다.
+        - '기준과 짝 비율'이 1보다 작으면 기준 모델의 일부 (지도, 시드)가 대상 arm에 빠져 있음을 뜻한다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 6. 평가 결과 표와 비교 그림
+        _role_md("cat-figs-md", """
+        ### 6. 평가 결과 표와 비교 그림
+
+        #### 6.1 카탈로그 모델별 비교 그림 6종
+
+        - 1.1절에서 적재한 3세대 학습 체크포인트와 기준선(`R1`, `R1+AB` 등)의 분석 지도(선택 지도 제외) 성능을 6종 그림으로 나란히 비교한다(1세대 7절 및 2세대 6절 대응).
+          - **그림 1 (Forest Plot)**: `R1`·`R1+AB` 대비 D95 평균 비와 가족 층화 부트스트랩 95% 구간
+          - **그림 2 (가족별 히트맵)**: `factory`, `logistics`, `office`별 `R1` 대비 D95 비
+          - **그림 3 (커버리지 겹쳐 보기)**: 모델별 분석 지도 중앙값 커버리지 곡선(실선 `best.pt`, 점선 `last.pt`)
+          - **그림 4 (선택 대 분석 산점도)**: 체크포인트 선택용 지도 점수와 나머지 분석 지도 점수의 관계
+          - **그림 5 (충돌·겹침 막대)**: 결정당 충돌 평균과 경로 겹침 비율 평균
+          - **그림 6 (다목적 파레토 프런티어)**: 속도(D95) 대 안전성(충돌) 및 속도 대 탐색 효율(겹침 비율)
+        """),
+
+        _role_code("cat-figs", """
+        # 이 셀이 하는 일: 6.1 카탈로그 모델별 비교 그림 6종을 저장 PNG에서 읽거나 그려 순차 표시한다.
+        # 바꿔도 되는 값: 1.1절의 SAVE_CATALOG_FIGURES, RERUN_CATALOG_FIGURES.
+        # 실행 시간 대략: 저장 PNG 읽기 1~2초, 재생성 3~6초.
+        if not CAT_SUMM:
+            display(Markdown("비교 그림을 그릴 카탈로그 평가 요약이 없다. 1.1절의 스캔 결과를 확인한다."))
+        else:
+            _specs = [
+                ("그림 1. 기준선 대비 D95 비 (Forest Plot)", "forest.png", lambda: nbcat.forest_figure(CAT_SUMM)),
+                ("그림 2. 지도 가족별 R1 대비 D95 비 (Heatmap)", "family_heat.png", lambda: nbcat.family_heat_figure(CAT_EV, CAT_RUNS)),
+                ("그림 3. 모델별 커버리지 곡선 겹쳐 보기", "coverage_overlay.png", lambda: nbcat.coverage_overlay_figure(CAT_EV, CAT_RUNS)),
+                ("그림 4. 선택용 지도 대 분석 지도 D95 산점도", "selection_vs_heldout.png", lambda: nbcat.selection_vs_heldout_figure(CAT_SUMM)),
+                ("그림 5. 결정당 충돌 및 겹침 비율 비교", "collision_overlap.png", lambda: nbcat.collision_overlap_figure(CAT_SUMM)),
+                ("그림 6. 다목적 파레토 프런티어 (속도 대 안전성·효율)", "pareto_efficiency.png", lambda: nbcat.pareto_efficiency_figure(CAT_SUMM)),
+            ]
+            for _title, _fname, _maker in _specs:
+                display(Markdown(f"**{_title}**"))
+                _rel = f"{CAT_FIG_REL}/{_fname}"
+                _st = nbcat.show_figure(
+                    CAT_OUT_ROOT, _rel, _maker,
+                    save=SAVE_CATALOG_FIGURES, rerun=RERUN_CATALOG_FIGURES, display=display,
+                )
+                print(f"그림 상태: {_st} ({_rel})")
+        """),
+
+        _role_md("cat-figs-read", """
+        **결과를 읽는 법.**
+        - Forest Plot에서 1보다 왼쪽이면 기준선보다 빠름, 오른쪽이면 느림이며 가로 막대가 1을 가로지르면 95% 구간에서 구별되지 않는다.
+        - 가족별 히트맵은 1 미만(초록)이 R1보다 빠른 영역, 1 초과(노랑·빨강)가 느린 영역이다.
+        - 선택 대 분석 산점도에서 같은 선택 점수인데 분석 지도 점수가 크게 다르면 선택용 3장의 과적합·변동 가능성을 시사한다.
+        """),
+
+        _role_md("nb13-sec6", """
+        #### 6.2 모델별 벤치마크 표 (정식 하네스 집계)
+
+        - 조건마다 arm별 D95(RMST, 중앙값), 성공률, 검열 비율, 90%·99% 시점, 겹침 비율, 이동 거리, 충돌·거절, 통신 요약을 보인다.
+        - 열 이름의 `↓`는 작을수록 좋음, `↑`는 클수록 좋음이다.
+        - **정보 등급**과 **실행 때 교사 호출 여부**를 병기한다(F5): `heuristic_guided` arm의 이득은 안내 신호의 이득일 수 있으므로 `self` arm과 섞어 읽지 않는다.
+        """),
+
+        _role_legacy_code("nb13-table"),
+
+        _role_md("nb13-sec6-read", """
+        **결과를 읽는 법.**
+        - 지평 1,200에서 검열한 D95 평균은 제한 평균 생존 시간(RMST)과 같다(U5). 검열 비율·성공률을 반드시 함께 읽는다.
+        - 중앙값이 `-`이면 절반 이상이 검열된 상태다. 99% 시점은 환경이 목표 탐색률 0.95에서 종료하므로 보통 관측되지 않는다.
+        - 이동 거리와 바이트는 같은 성능일 때의 비용이며 단독 우열 지표가 아니다. 교사 호출이 참인 arm은 6.6절 비용과 함께 본다.
+        """),
+
+        _role_md("nb13-sec7", """
+        #### 6.3 짝 비교 (핵심)
+
+        - 기준 모델(`REFERENCE`) 대비 같은 (지도, 에피소드 시드)의 짝으로 D95 **비**(모델/기준)와 **차이**(모델-기준), **층화 부트스트랩 95% 구간**(`metrics.paired_ratio_bootstrap`), **개선 확률**을 보인다.
+        - 구간은 **완전 격자**(지도 집합, 배치 시드, 학습 시드, 칸별 개수 일치)일 때만 계산하며, 불완전하면 점추정만 보이고 `탐색용(확증 판정 불가): 짝 불완전`으로 표시한다.
+        - 구간이 1(비) 또는 0(차이)을 포함하면 "구별되지 않음"으로 적는다. 결과 지문과 설정이 같으면 `cache/` 저장본을 읽는다.
+
+        <div style="border:3px solid #a33; padding:10px; margin:6px 0;">
+          <b>경고(검정력).</b> 학습 시드 5개, 지도 100개의 구별력은 학습 시드 사이 변동에 크게 좌우된다(감사 X4b 5절 합성 조건부 추정: 시드효과 표준편차 0.05면 98%, 0.15면 44%). <b>실제 실험의 검정력 보장이 아니다.</b>
+        </div>
+        """),
+
+        _role_legacy_code("nb13-compare"),
+
+        _role_md("nb13-sec7-read", """
+        **결과를 읽는 법.**
+        - D95 비가 1 미만이면 모델이 기준보다 빠르다. 구간 전체가 1 아래면 `기준보다 작음(개선 쪽)`, 1을 포함하면 `구별되지 않음`, 전체가 1 위면 `기준보다 큼(악화 쪽)`이다.
+        - Forest plot 색은 정보 등급(`self` 파랑, `heuristic_guided` 주황, `train_privileged` 초록, 둘 다 보라)이며, 지도별 산점도에서 대각선 아래가 개선이다.
+        - 여러 arm 중 가장 좋은 것을 이 표로 고르면 그 구간은 확증 구간이 아니다(7.2절 참조).
+        """),
+
+        _role_md("nb13-sec8", """
+        #### 6.4 열화 사다리와 규약 변형
+
+        - arm마다 **열화 비** `D95(조건) / D95(명목) - 1`을 같은 (지도, 시드, 학습 시드) 짝으로 계산하고 구간을 붙인다(0이면 열화 없음, 클수록 악화).
+        - **절대 RMST와 성공률을 함께 표시**하며, 명목에서 기준보다 나쁜 arm은 열화 비가 작아도 '주의' 열로 경고한다.
+        - 아래에 같은 프로필(`wifi5_office`)의 규약 변형(`e2e`, `fragment`, `hop`, `unreliable`)별 표를 함께 보인다.
+        """),
+
+        _role_legacy_code("nb13-ladder"),
+
+        _role_md("nb13-sec8-read", """
+        **결과를 읽는 법.**
+        - 열화 비 0.20은 해당 조건에서 D95가 명목보다 20% 길다는 뜻이다.
+        - 두 열화 비의 차이에 대한 구간은 7.2절에서 **공동 재표집**(`metrics.degradation_ratio_bootstrap`)으로 계산한다.
+        - 열화가 심한 조건에서는 검열이 늘어 D95가 지평(1,200)에 몰리므로 열화 비가 상한에 눌린다. 성공률 열을 함께 확인한다.
+        """),
+
+        _role_md("nb13-sec9", """
+        #### 6.5 일반화 2x2
+
+        - 각 평가 조건을 `experiment.levels.classify_condition`으로 학습 분포 기준 네 칸(`seen_seen`, `seen_unseen_protocol`, `unseen_profile_seen_protocol`, `unseen_both`)으로 분류한다.
+        - 배정은 `TARGET_SPEC`의 실제 학습 분포(`training_distribution_of`) 기준이며, 같은 짝을 여러 번 쓰는 조건들은 합치지 않고 조건별로 따로 센다.
+        """),
+
+        _role_legacy_code("nb13-grid"),
+
+        _role_md("nb13-sec9-read", """
+        **결과를 읽는 법.**
+        - `seen_seen`에서만 개선되고 `unseen_*`에서 구별되지 않거나 악화하면 이득이 학습 분포 안에 한정된 것이다.
+        - 비학습 기준선은 학습 분포가 없으므로 칸 이름은 "학습 arm 기준으로 어느 칸인가"를 뜻한다.
+        - 링크는 합성 모형이므로 '링크 일반화'는 합성 프로필 사이의 일반화를 의미한다.
+        """),
+
+        _role_md("nb13-sec10", """
+        #### 6.6 용량표와 비용
+
+        - arm별 학습 가능 파라미터 수, B0 대비 용량 비(F6: 2배 초과 차이 시 경고), 결정당 추론 시간, 실행 시 교사 호출 여부, 학습 처리량(`capacity.json`), 평가 에피소드 시간을 모은다.
+        """),
+
+        _role_legacy_code("nb13-capacity"),
+
+        _role_md("nb13-sec10-read", """
+        **결과를 읽는 법.**
+        - 비학습 기준선은 파라미터가 0이고 '결정당 추론'은 계획기 자체의 실행 시간이다.
+        - 교사 호출이 참인 arm(M2a, M2b)은 추론 시간에 R1 계산 비용이 포함된다.
+        - 'B0 대비 비'가 2를 넘거나 0.5 미만이면 구조 비교 전에 용량을 맞추는 것이 원칙이다(F6).
+        """),
+
+        # ------------------------------------------------------------------------------------ 7. 종합 판정·순위표 및 내보내기
+        _role_md("cat-rank-md", """
+        ### 7. 종합 판정·순위표 및 내보내기
+
+        #### 7.1 카탈로그 종합 시각 순위표·요약표 및 CSV 내보내기
+
+        - 1.1절에서 스캔한 3세대 기준선과 학습 체크포인트의 분석 지도(27장) 종합 시각 순위표 대시보드(D95 순위 막대 + 다중 지표 정규화 히트맵)와 요약표를 출력한다(1세대 8절·2세대 7절 대응).
+        - `SAVE_CATALOG_TABLES=True`일 때 `outputs/gen3/<CATALOG_OUT_SUBDIR>/summary.csv`로 엑셀 호환 UTF-8(BOM) CSV를 저장한다.
+        """),
+
+        _role_code("cat-rank", """
+        # 이 셀이 하는 일: 7.1 다중 지표 시각 순위표 대시보드와 카탈로그 종합 요약표를 출력하고, SAVE_CATALOG_TABLES=True일 때만 CSV로 내보낸다.
+        # 바꿔도 되는 값: 1.1절의 SAVE_CATALOG_FIGURES, RERUN_CATALOG_FIGURES, SAVE_CATALOG_TABLES, CATALOG_OUT_SUBDIR.
+        # 실행 시간 대략: 저장 PNG 읽기 1초 미만, 재생성 1~2초.
+        if not CAT_SUMM:
+            display(Markdown("표시할 카탈로그 종합 요약표가 없다."))
+        else:
+            _rrel = f"{CAT_FIG_REL}/ranking_dashboard.png"
+            _rst = nbcat.show_figure(
+                CAT_OUT_ROOT, _rrel, lambda: nbcat.ranking_dashboard_figure(CAT_SUMM),
+                save=SAVE_CATALOG_FIGURES, rerun=RERUN_CATALOG_FIGURES, display=display,
+            )
+            print(f"[7.1 종합 시각 순위표] 그림 상태: {_rst} ({_rrel})")
+            _trows = nbcat.summary_table_rows(CAT_SUMM)
+            display(Markdown(nbc.table(_trows, nowrap_first=True)))
+            _csv_path = CAT_OUT_ROOT / CATALOG_OUT_SUBDIR / "summary.csv"
+            if SAVE_CATALOG_TABLES:
+                _csv_path.parent.mkdir(parents=True, exist_ok=True)
+                nbcat.write_csv(_csv_path, _trows)
+                print("CSV 저장 완료:", _csv_path.relative_to(ROOT).as_posix())
+            else:
+                print("SAVE_CATALOG_TABLES=False: 저장하지 않았다. 저장 예정 경로:", _csv_path.relative_to(ROOT).as_posix())
+        """),
+
+        _role_md("cat-rank-read", """
+        **결과를 읽는 법.**
+        - 표의 D95 평균·중앙값·검열·충돌·겹침은 모두 선택용 지도를 제외한 분석 지도 기준이며, 마지막 열 '선택 지도 D95 평균'은 체크포인트 선택에 쓰인 지도의 하네스 평가 평균이다.
+        - 모든 수치는 시드 1개·검증 집합(`val_v2`) 기반의 탐색적 요약이며 사전등록 확증 수치가 아니다.
+        """),
+
+        _role_md("nb13-sec11", """
+        #### 7.2 성능 목표 판정표 (동결 전에는 "미동결: 참고용")
+
+        - `TARGET_SPEC`의 `targets`(P-min 기본 10%, P-robust 기본 15%)를 읽어 자동 계산한다. **동결 기록이 없거나 `targets.status != "frozen"`이면 모든 줄에 "미동결: 참고용"이 붙는다.**
+        - **P-min**: 명목 조건에서 기준 대비 D95 RMST 상대 단축(`1 - 비`)이 목표 이상이고 짝 차이 구간이 0 밖이면 `성립`.
+        - **P-robust**: `legacy_rate100`과 `legacy_loss30`에서 상대 열화 감소가 목표 이상이고 공동 재표집 구간(`nbb.robust_all`)이 0 밖이며 명목 비열등을 만족하면 `성립`.
+        - 무결성 오류, 짝 불완전, 조건 검증 불가인 줄은 '판정 불가(이유)'로 막힌다.
+        """),
+
+        _role_legacy_code("nb13-targets"),
+
+        _role_md("nb13-sec11-read", """
+        **결과를 읽는 법.**
+        - '표지'가 `미동결: 참고용`이면 개발 중 방향을 보는 참고이며 성능 주장의 근거가 아니다.
+        - G1은 여러 arm 중 후보를 고르는 게이트이므로 여기서 `성립`이 나와도 탐색 결과이며, 확증은 동결 뒤 보류 집합에서 주가설 하나만 평가한다.
+        """),
+
+        _role_md("nb13-sec12", """
+        #### 7.3 TMC 근거 현황 (자동 판정 없음)
+
+        - 기여 후보(CA: 후보 구조화·안내 학습 정책, CB: 통신 교환·재동기화 설계, CE: 평가 프로토콜·기준선 감사)별 필요 증거와 확보 상태(없음/부분/있음)를 입력 데이터에서만 계산한다.
+        - **기여 입증 판정이나 원고 문장 초안은 만들지 않으며**, 아래 금지 표현 검사는 `PHRASE_CHECK_FILE`에서 금지 표현을 찾기만 한다.
+        """),
+
+        _role_legacy_code("nb13-claims"),
+
+        _role_md("nb13-sec12-read", """
+        **결과를 읽는 법.**
+        - '확보 상태'는 해당 증거 결과가 있고 구간이 귀무값 밖인지 여부만 뜻하며, `있음`이 많아도 기여 성립을 자동 판정하지 않는다.
+        - 무결성 오류가 있는 (arm, 조건)과 불완전한 짝 비교는 계산에서 제외된다.
+        """),
+
+        _role_md("nb13-sec13", """
+        #### 7.4 정식 표·벡터 PDF 내보내기
+
+        - `SAVE_TABLES=True`면 정식 표를 CSV(UTF-8 BOM)·마크다운으로, 그림을 **벡터 PDF**(영문 라벨, 세리프 8~9 pt, 글꼴 내장 형식 42)로 `OUT_DIR/exports/`에 저장한다.
+        - 같은 이름 파일은 `SAVE_TABLES_OVERWRITE=True`일 때만 덮어쓴다.
+        """),
+
+        _role_legacy_code("nb13-export"),
+
+        _role_md("nb13-sec13-read", """
+        **결과를 읽는 법.**
+        - 파일 이름 앞의 번호(`t06`, `fig07` 등)는 정식 하네스 내보내기 규약을 유지한다.
+        - 마크다운 표 머리에는 합성 링크 고지가 포함되며, 새 평가 단위가 끝나면 덮어쓰기를 켜고 다시 저장한다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 8. 결과 해석 및 후속 확인
+        _role_md("cat-notes-md", """
+        ### 8. 결과 해석 및 후속 확인
+
+        #### 8.1 카탈로그 수치 요약 및 탐색적 한계
+
+        - 1.1절과 7.1절에서 계산된 분석 지도 성능을 원인 추정 없이 사실 그대로 문장으로 옮기고, 탐색 단계의 해석 한계를 함께 표시한다.
+        """),
+
+        _role_code("cat-notes", r"""
+        # 이 셀이 하는 일: 8.1 계산된 카탈로그 성능의 사실 서술 요약과 탐색적 한계 표를 출력한다.
+        # 바꿔도 되는 값: 없음(1.1절의 CAT_SUMM 사용).
+        # 실행 시간 대략: 1초 미만.
+        _notes = nbcat.descriptive_notes(CAT_SUMM) if CAT_SUMM else []
+        if not _notes:
+            display(Markdown("요약할 카탈로그 평가 결과가 없다."))
+        else:
+            display(Markdown("**계산 값 기준 요약 (원인 추정 없음)**\n" + "\n".join(f"- {x}" for x in _notes)))
+        _limits = [
+            {"항목": "에피소드 시드", "내용": "현재 카탈로그 평가 결과는 지도당 에피소드 시드 1개 기준의 탐색적 측정이다"},
+            {"항목": "선택 지도 분리", "내용": "체크포인트 선택에 쓴 지도(3장)를 제외한 분석 지도(27장)로 집계했으나 검증 집합(val_v2) 내부다"},
+            {"항목": "동결·확증", "내용": "성능 주장은 사전등록·FROZEN 동결 기록 후 보류 집합(test_*) 1회 평가로만 확정한다"},
+            {"항목": "합성 링크", "내용": "모든 통신 지표와 D95는 실측 보정되지 않은 합성 링크 모형 위의 값이다"},
+        ]
+        display(Markdown(nbc.table(_limits, nowrap_first=True)))
+        """),
+
+        _role_md("cat-notes-read", """
+        **결과를 읽는 법.**
+        - 위 문장은 분석 지도에서 관찰된 D95 평균·검열·R1 대비 비 구간만 사실대로 정리한다.
+        - 학습 시드 변동, 검열 지도 원인, 설계 변경 판단은 아래 8.2절의 절차와 개별 진단 보고서를 함께 확인한다.
+        """),
+
+        _role_md("nb13-sec14", """
+        #### 8.2 다음 단계 및 해석 주의사항
+
+        1. **G0(기준선 감사):** 기준 `R1`로 R0, R2, R3의 짝 비교를 확인하고, 구간이 1 아래인 더 강한 기준선이 있으면 검증 집합에서 `REFERENCE`를 바꾼다.
+        2. **G1(방법 선정):** 학습 arm의 명목 짝 비교와 원인 대조 쌍을 확인한다(선택에 쓴 구간은 확증 구간이 아니다).
+        3. **동결(사용자만):** 주가설, 기준선, 목표, 판정 규칙, 시드·지도 수를 사전등록 문서에 적고 FROZEN 기록을 만든다.
+        4. **확증:** 동결 기록을 `UNLOCK_RECORD`에 넣고 `EVAL_SET`을 보류 집합으로 바꿔 한 번 평가한다.
+        """),
+
+        _role_legacy_code("nb13-next"),
+
+        _role_md("nb13-sec14-read", """
+        **결과를 읽는 법.**
+        - 위 표는 결과를 원고로 옮기기 전에 다시 확인할 핵심 주의 항목이다.
+        - 원고 문장은 7.3절의 금지 표현 검사를 거친다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 저장된 결과 보기 (거버넌스 N10)
+        _role_md("view-md", """
+        ### 저장된 결과 보기
+
+        - 이 셀은 계산하지 않고 `outputs/gen3/` 아래 저장된 평가 폴더(`benchmark_*/results/units/`)만 읽어 한 집합·한 조건의 모델별 벤치마크 표를 빠르게 보인다.
+        - 결과가 없으면 5.3절에서 `START_EVAL`을 켜도록 안내만 하고 아무 파일도 만들지 않는다.
+        """),
+
+        _role_code("view", view_code),
+
+        _role_md("view-read", """
+        **결과를 읽는 법.**
+        - 폴더별 요약 줄의 행 수, 집합, arm 수, 조건 수가 저장된 평가 결과의 크기다.
+        - 이 표는 5.4절 무결성 검사와 6.3절 짝 비교를 거치지 않은 빠른 확인이므로 목표 판정이나 논문 수치로 쓰지 않는다.
+        - 안내가 보이면 5.3절에서 `START_EVAL = True`로 평가한 뒤 다시 실행한다. 이 셀은 파일을 쓰지 않는다.
+        """),
+    ]
+
+
+def cells() -> list:
+    """역할 노트북 세대 절의 셀 목록: 1·2세대와 통일된 0~8절 + 저장된 결과 보기."""
+    return _build_role_cells()
 
 
 def legacy_cells() -> list:

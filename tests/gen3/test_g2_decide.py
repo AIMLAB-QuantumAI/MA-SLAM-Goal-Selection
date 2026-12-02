@@ -414,7 +414,8 @@ def test_g2_operational_full_pass(plan, raw, full):
 
 
 @pytest.mark.parametrize("case", ["one_profile", "one_map", "one_seed", "wrong_family", "renamed_role",
-                                  "options_tampered", "arm_id_tampered", "wrong_ack_rule"])
+                                  "options_tampered", "arm_id_tampered", "wrong_ack_rule", "tuning_hash",
+                                  "off_grid_consistent", "chosen_renamed"])
 def test_g2_plan_tampering_fails(plan, raw, case):
     """감사 반례: 입력 계획이 표본을 줄이거나(1프로필·1지도·1시드) 계열을 바꾸거나 현행을 다른 이름으로 바꾸면 FAIL."""
     p = copy.deepcopy(plan)
@@ -434,6 +435,16 @@ def test_g2_plan_tampering_fails(plan, raw, case):
         p["arms"]["P"]["arm_id"]["loss30"] = p["arms"]["delta_crdt"]["arm_id"]["loss30"]
     elif case == "wrong_ack_rule":
         p["conditions"]["wifi5_office"]["protocol_config"]["ack_timeout_s"] = 10.0
+    elif case == "tuning_hash":                                # A-I2 N4
+        p["tuning_plan_sha256"] = "0" * 64
+    elif case == "off_grid_consistent":                        # off-grid options with self-consistent arm ids
+        from sim2d_gen3.share_baselines.arm import arm_identity_from_setting
+        p["arms"]["mocha_pull"]["options"] = {"insert_s": 1.0, "sync_s": 15.0, "topic": "full"}
+        for prof in PROFILES:
+            p["arms"]["mocha_pull"]["arm_id"][prof] = arm_identity_from_setting(
+                g2.role_setting("mocha_pull", p["arms"]["mocha_pull"]["options"]), prof, source=SOURCE)["arm_id"]
+    elif case == "chosen_renamed":
+        p["arms"]["delta_crdt"]["selection"]["chosen"] = "delta_crdt/07"
     out = _judge(raw, p)
     assert out["state"] == "FAIL" and out["codes"] == ["FAIL-KEYS"] and out["errors"]
 

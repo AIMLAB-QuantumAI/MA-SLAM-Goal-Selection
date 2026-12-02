@@ -135,5 +135,18 @@ def test_code_commit_needs_hash_for_an_archive(tmp_path):
     with pytest.raises(rg.RegressError, match="--commit"):
         rg.code_commit(tmp_path, None)
     assert rg.code_commit(tmp_path, "96e920d1")["commit_source"] == "argument"
-    here = rg.code_commit(ROOT, None)
-    assert here["commit_source"] == "git" and len(here["commit"]) == 40 and isinstance(here["dirty"], list)
+    if (ROOT / ".git").exists():                               # A-I2 N1: a git archive copy has no .git
+        here = rg.code_commit(ROOT, None)
+        assert here["commit_source"] == "git" and len(here["commit"]) == 40 and isinstance(here["dirty"], list)
+    else:
+        with pytest.raises(rg.RegressError, match="--commit"):
+            rg.code_commit(ROOT, None)
+
+
+def test_harness_source_is_recorded(monkeypatch):
+    """감사 A-I2 N2: 하니스 ``eval_suite.py``를 ``sys.modules``에 등록해 기록의 소스 해시에 들어가게 한다."""
+    monkeypatch.delitem(sys.modules, "regress_eval_suite", raising=False)
+    h = rg._harness(ROOT)
+    assert sys.modules["regress_eval_suite"] is h
+    src = rg.loaded_sources(ROOT)
+    assert src["scripts/gen3/eval_suite.py"] == rg._norm_sha(ROOT / "scripts" / "gen3" / "eval_suite.py")

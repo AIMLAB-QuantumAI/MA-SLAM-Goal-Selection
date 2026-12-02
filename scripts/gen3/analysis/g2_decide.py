@@ -489,6 +489,20 @@ def check_m_plan(plan: Any, *, arm_id_fn: Optional[ArmIdFn] = None, maps: Option
     if not isinstance(source, str) or len(source) != 64:
         errs.append("plan arm_source_sha256 missing")
         return errs
+    ts = _tune_select()                                     # 감사 A-I2 N4: 조정 계획 해시와 동결 격자 소속을 다시 대조
+    if plan.get("tuning_plan_sha256") != ts.TUNING_PLAN_SHA256:
+        errs.append(f"plan tuning_plan_sha256 differs from the frozen {ts.TUNING_PLAN_SHA256}")
+    for role in ROLES:
+        if role == CURRENT or not isinstance(arms.get(role), dict):
+            continue
+        entry = arms[role]
+        sel = entry.get("selection") or {}
+        if sel.get("status") == "SELECTED":
+            frozen = {c["name"]: c["options"] for c in ts.frozen_candidates(ROLE_SHARE[role])}
+            if sel.get("chosen") not in frozen or entry.get("options") != frozen[sel["chosen"]]:
+                errs.append(f"plan arm {role}: chosen candidate or options are not a frozen tuning candidate")
+        elif sel.get("status") == "INFEASIBLE" and sel.get("chosen") is not None:
+            errs.append(f"plan arm {role}: an INFEASIBLE selection names a candidate")
     arm_id_fn = arm_id_fn or _default_arm_id
     for profile in PROFILES:
         ids = []

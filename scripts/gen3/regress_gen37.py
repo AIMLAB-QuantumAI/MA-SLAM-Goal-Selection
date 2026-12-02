@@ -195,9 +195,15 @@ def rng_state(gen) -> Any:
 
 
 def _harness(root: Path):
+    """루트의 평가 하니스. ``sys.modules``에 등록해 :func:`loaded_sources`가 그 소스 해시를 기록하게 한다(감사 A-I2 N2)."""
     spec = importlib.util.spec_from_file_location("regress_eval_suite", Path(root) / "scripts" / "gen3" / "eval_suite.py")
     mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    sys.modules[spec.name] = mod
+    try:
+        spec.loader.exec_module(mod)
+    except BaseException:
+        sys.modules.pop(spec.name, None)
+        raise
     return mod
 
 

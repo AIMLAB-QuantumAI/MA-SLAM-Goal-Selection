@@ -508,6 +508,7 @@ def build_plan(args) -> Dict[str, Any]:
             make_protocol(args, name, prof)
     share, share_options = validate_share(args, protocols)       # [Gen.3.7] C2: 옵션과 가드는 실행 전(--dry-run 포함)
     arms = plan_arms(args, share, share_options, profiles, protocols)   # [Gen.3.7] C9: 계획의 팔(기본 공유 정책이면 빈 사전)
+    checkpoints = parse_checkpoints(getattr(args, "checkpoints", None))  # [Gen.3.7] C11: --dry-run 전에 검증(감사 A-I2 N3)
     if not 1 <= args.agents <= 64:
         raise ValueError("agents must be in 1..64")
     if args.horizon < 1:
@@ -524,7 +525,8 @@ def build_plan(args) -> Dict[str, Any]:
             "max_decisions": episodes * args.horizon, "max_policy_calls": episodes * args.horizon,
             "max_robot_decisions": episodes * args.horizon * args.agents, "agents": args.agents,
             "out": str(Path(args.out).resolve()) if args.out else None, "_suite": suite,
-            "_share": (share, share_options),
+            "_share": (share, share_options), "_checkpoints": checkpoints,
+            **({"checkpoints": list(checkpoints)} if checkpoints else {}),      # [Gen.3.7] 지정할 때만 키를 넣는다
             # [Gen.3.7] 기본 공유 정책이 아니면 정규화한 실제 적용 설정과 (프로필|규약)별 팔을 계획에 싣는다(기본은 키 없음)
             **({"share": share, "share_options": dict(share_options), "arms": arms,
                 "raw_obs": raw_obs_needed(share, share_options)} if share != "all_pairs" else {})}
@@ -594,7 +596,7 @@ def run(args) -> List[Dict[str, Any]]:
     share_policy, share_options = plan["_share"]                   # [Gen.3.7] build_plan에서 검증·정규화한 값
     raw_obs = raw_obs_needed(share_policy, share_options)          # [Gen.3.7] S-OBS 설정이면 원시 관측 기록을 켠다(4.2절)
     arm_source = next(iter((plan.get("arms") or {}).values()), {}).get("identity", {}).get("source")   # 계획 시점 소스 해시
-    checkpoints = parse_checkpoints(getattr(args, "checkpoints", None))
+    checkpoints = plan["_checkpoints"]                              # [Gen.3.7] build_plan에서 검증한 값
     setups = {p: policy_setup(p, allow_manifest_mismatch=allow_mm) for p in {c[0] for c in plan["conditions"]}}
     manifests: Dict[Tuple[str, str], Optional[str]] = {}
     eval_maps = {i: suite.records[i] for i in suite.ids}      # [F4] 이 실행이 쓰는 지도(평가 조건 해시의 지도 집합)
@@ -810,10 +812,14 @@ def env_arm(env, share: str, share_options: Dict[str, Any], profile: str, source
 
 
 def parse_checkpoints(text) -> Tuple[int, ...]:
-    """[Gen.3.7] ``--checkpoints 25`` 같은 결정 번호 목록(비우면 기록 끔)."""
+    """[Gen.3.7] ``--checkpoints 25`` 같은 결정 번호 목록(비우면 기록 끔). ``build_plan``이 부르므로 ``--dry-run``도 검증한다.
+    양의 정수가 아니면 ``ValueError``."""
     if not text:
         return ()
-    values = tuple(sorted({int(v) for v in str(text).split(",") if v.strip()}))
+    try:
+        values = tuple(sorted({int(v) for v in str(text).split(",") if v.strip()}))
+    except ValueError:
+        raise ValueError(f"--checkpoints takes positive decision numbers: {text!r}") from None
     if any(v < 1 for v in values):
         raise ValueError("--checkpoints takes positive decision numbers")
     return values

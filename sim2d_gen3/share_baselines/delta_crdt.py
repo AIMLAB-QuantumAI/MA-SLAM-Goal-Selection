@@ -14,6 +14,18 @@
 
 옵션(OPTION_SCHEMA): ``period_s``(T_s), ``gc``('same' = 발행 시각마다, 'fixed' = ``gc_period_s``마다, 'off'),
 ``store``('whole' 원문 / 'new' 민감도 S-DCNEW), ``ack``('app' 원문 / 'transport' 민감도 S-DCDONE: 전송 계층 결과로 대신).
+
+확인 검증과 계측([Gen.3.7] 감사 A-I1 M4, A-I2 M5)
+------------------------------------------------
+* 응용 확인은 ``PLAN`` 종류이고 ``n``이 u32 범위(0 <= n < 2^32)의 정수(불 제외)일 때만 읽는다. 실수, 불, 음수, 숫자 문자열,
+  범위 밖 값은 ``invalid_acks``로 센다.
+* 교환 완료율(``exchange_completion``)의 분자 ``acked_sends``는 **실제 발행과 짝이 맞는 확인만** 센다. 발행마다 (피어, n)을
+  미결 장부에 올리고, 같은 피어에게서 같은 n의 유효한 확인이 오면 하나를 지우며 센다. 짝 없는 유효 확인(같은 n의 중복 등)은
+  장부 A에는 반영하되(DD9) ``unpaired_acks``로 따로 센다. 따라서 분자 <= 분모(``delta_sends + full_state_sends``)다.
+* ``reissues``(명세 8.4절): 피어 j에게 이미 보낸 순번 구간을 확인 전에 다시 담은 발행 수. 발행 시점에 A_i(j) < sent_max[i][j]이면
+  [A_i(j), sent_max) 구간이 다시 실린 것이므로 한 번 센다(손실 뒤 같은 A_i(j)부터 재발행, 8.6절).
+* S-DCDONE(``ack='transport'``)은 전송 계층의 done을 확인으로 쓰므로 환경의 수신 측 지도 드롭(``map_drop_prob``)이 0일 때만
+  쓸 수 있다(DD7). 드롭이 켜져 있으면 발행 전에 ``ValueError``.
 """
 from __future__ import annotations
 
@@ -24,6 +36,12 @@ import numpy as np
 from .common import BaselinePolicy, OptionSpec, pack_meta, robot_rng, unpack_meta
 
 _EPS = 1e-9
+_U32_MAX = 0xFFFFFFFF
+
+
+def valid_ack_number(n: Any) -> bool:
+    """응용 확인의 ``n``이 u32 정수인가(불, 실수, 문자열 제외)."""
+    return isinstance(n, (int, np.integer)) and not isinstance(n, (bool, np.bool_)) and 0 <= int(n) <= _U32_MAX
 
 
 class DeltaCrdtPolicy(BaselinePolicy):
@@ -51,9 +69,11 @@ class DeltaCrdtPolicy(BaselinePolicy):
         self.rngs = None
         self.ack_intents: List[Tuple[int, int, int]] = []       # (확인을 보낼 로봇, 받을 피어, n)
         self.out: Dict[tuple, Tuple[int, int, int]] = {}         # ack='transport': 메시지 키 -> (i, j, n)
+        self.issued: List[Dict[int, Dict[int, int]]] = [{} for _ in range(n)]   # 확인 짝 장부: 피어 -> n -> 미결 발행 수
         self.counts = {"ship_slots": 0, "ship_eligible": 0, "delta_sends": 0, "full_state_sends": 0,
                        "full_state_cells": 0, "app_acks_sent": 0, "app_acks_received": 0, "invalid_acks": 0,
-                       "gc_removed": 0, "acked_sends": 0, "missing_meta": 0, "acks_dropped": 0}
+                       "gc_removed": 0, "acked_sends": 0, "missing_meta": 0, "acks_dropped": 0, "reissues": 0,
+                       "unpaired_acks": 0}
         self.peak_store_cells = 0
 
     # ------------------------------------------------------------------ 확인
@@ -64,19 +84,31 @@ class DeltaCrdtPolicy(BaselinePolicy):
         self.A[i][j] = max(self.A[i].get(j, 0), int(n))
         return True
 
+    def _pair_ack(self, i: int, j: int, n: int) -> None:
+        """유효한 확인을 실제 발행 하나와 짝짓는다(분자는 짝이 맞는 확인만)."""
+        pending = self.issued[i].get(j, {})
+        if pending.get(n, 0) > 0:
+            pending[n] -= 1
+            if not pending[n]:
+                del pending[n]
+            self.counts["acked_sends"] += 1
+        else:
+            self.counts["unpaired_acks"] += 1
+
     def on_other(self, env: Any, message: Any) -> None:
+        from sim2d import comm as _comm
         p = message.payload
         if not (isinstance(p, dict) and p.get("b") == self.METHOD_TAG and p.get("t") == "ack"):
             return
         i, j = int(message.receiver), int(message.sender)
-        try:
-            n = int(p["n"])
-        except (KeyError, TypeError, ValueError):
+        n = p.get("n")
+        if message.kind != _comm.MessageKind.PLAN or not valid_ack_number(n):
             self.counts["invalid_acks"] += 1
             return
+        n = int(n)
         self.counts["app_acks_received"] += 1
         if self._apply_ack(i, j, n):
-            self.counts["acked_sends"] += 1
+            self._pair_ack(i, j, n)
 
     def on_delivered(self, env: Any, message: Any, added: List[Tuple[int, int, int]]) -> None:
         super().on_delivered(env, message, added)
@@ -110,6 +142,9 @@ class DeltaCrdtPolicy(BaselinePolicy):
 
     def enqueue(self, env: Any, comm_state: Any, t_s: float) -> None:
         self.require_compact(env)
+        if self.opt["ack"] == "transport" and float(getattr(env, "__dict__", {}).get("_gen3_map_drop_prob", 0.0)) > 0.0:
+            raise ValueError("delta_crdt ack='transport' (S-DCDONE) needs map_drop_prob = 0: a dropped map still counts as "
+                             "done in the transport (spec 8.2 DD7)")
         transport = env._ensure_transport()
         endpoint, export = self.endpoint_export(env)
         if self.rngs is None:
@@ -120,7 +155,7 @@ class DeltaCrdtPolicy(BaselinePolicy):
                 if state == "pending":
                     continue
                 if state == "done" and self._apply_ack(i, j, n):
-                    self.counts["acked_sends"] += 1
+                    self._pair_ack(i, j, n)                      # 같은 발행의 done 하나(분자 <= 분모)
                 del self.out[key]
         for i, j, n in self.ack_intents:                        # 콜백이 기록한 확인 발행
             if endpoint[i] and endpoint[j]:
@@ -166,8 +201,12 @@ class DeltaCrdtPolicy(BaselinePolicy):
                 cells = [cell for l in range(a, self.c[i]) if l in self.D[i] for cell in self.D[i][l]]
                 meta = pack_meta("dcrdt_delta", self.c[i])
                 self.counts["delta_sends"] += 1
+            if a < self.sent_max[i].get(j, 0):                  # 확인 전 구간을 다시 싣는 재발행(8.4절 reissues)
+                self.counts["reissues"] += 1
             key = self._send_map(env, i, j, cells, t_s, meta)
             self.sent_max[i][j] = max(self.sent_max[i].get(j, 0), self.c[i])
+            pending = self.issued[i].setdefault(j, {})
+            pending[self.c[i]] = pending.get(self.c[i], 0) + 1
             if self.opt["ack"] == "transport":
                 self.out[key] = (i, j, self.c[i])
         store = sum(len(v) for d in self.D for v in d.values())

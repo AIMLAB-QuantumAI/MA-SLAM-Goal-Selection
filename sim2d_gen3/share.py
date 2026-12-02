@@ -981,8 +981,12 @@ class HybridRahPolicy(SyncBlockPolicy):
         conn = transport.tcp_connection(i, j)
         if conn is None:
             return True
+        if conn.waiting:
+            return False
+        if conn.outstanding == 0:                  # admits()는 미결 0이면 크기와 무관하게 참(인코딩 생략, 결과 같음)
+            return True
         from .transport import encode_compact
-        return (not conn.waiting) and bool(conn.admits(len(encode_compact(message))))
+        return bool(conn.admits(len(encode_compact(message))))
 
     # ------------------------------------------------------------------ 장부
     def _absorb_own(self, env: Any) -> None:
@@ -1084,44 +1088,54 @@ class HybridRahPolicy(SyncBlockPolicy):
                 continue
             hold = (self.stall_timer(env, transport, i, j) + 1.0) if self.design_a else hold_default
             self._queue_new(i, j)
-            while len(outs) < self.window:
-                if self.design_a and not self._queue_gate(env, transport, i):
+            if self.design_a and not self._queue_gate(env, transport, i):
+                self.gate_deferrals["queue"] += 1
+                continue
+            pend = self.pending.get(pair)
+            if not pend:
+                continue
+            busy = {p for _k, ps, _t in outs for p in ps}
+            has = self.has.get(pair) if self.dedup else None
+            cand, drop = [], []
+            for p in pend:
+                if p in busy:
+                    continue
+                x, y, _v, src = know[p]
+                if has is not None and ((x << 16) | y) in has:
+                    drop.append(p)                              # j already has it
+                    continue
+                if (index is not None and src != i and src in index and near[index[src], index[j]]
+                        and t - stamp[p] < hold):
+                    continue                                     # triangle: src is expected to tell j itself
+                cand.append(p)
+            if drop:
+                self._dropped(pair, drop)
+                gone = set(drop)
+                self.pending[pair] = [p for p in pend if p not in gone]
+            if not cand:
+                continue
+            # 창 W의 묶음은 한 번 훑은 후보에서 차례로 자른다. 같은 enqueue 안에서는 has, 보류, 위치가 바뀌지 않으므로 묶음마다
+            # 다시 훑는 것(이전 구현)과 같은 칸과 순서다: 남은 후보가 상한보다 많으면 정렬 순서의 다음 상한개, 아니면 남은
+            # 후보 전부를 로그 순서로.
+            ordered = cand
+            if self.cap is not None and len(cand) > self.cap and self.prio:
+                pj = self._pos_view[i, j] if lossy else pos[j]
+                px, py = float(pj[0]), float(pj[1])
+                if not self.i0_positions or (lossy and not (np.isfinite(px) and np.isfinite(py))):
+                    ordered = sorted(cand, key=lambda p: -p)
+                else:
+                    r2 = self.near_cells ** 2
+                    ordered = sorted(cand, key=lambda p: ((know[p][0] - px) ** 2 + (know[p][1] - py) ** 2 > r2, -p))
+            taken = 0
+            while taken < len(ordered):
+                if taken and self.design_a and not self._queue_gate(env, transport, i):
                     self.gate_deferrals["queue"] += 1
                     break
-                pend = self.pending.get(pair)
-                if not pend:
-                    break
-                busy = {p for _k, ps, _t in outs for p in ps}
-                has = self.has.get(pair) if self.dedup else None
-                cand, drop = [], []
-                for p in pend:
-                    if p in busy:
-                        continue
-                    x, y, _v, src = know[p]
-                    if has is not None and ((x << 16) | y) in has:
-                        drop.append(p)                          # j already has it
-                        continue
-                    if (index is not None and src != i and src in index and near[index[src], index[j]]
-                            and t - stamp[p] < hold):
-                        continue                                 # triangle: src is expected to tell j itself
-                    cand.append(p)
-                if drop:
-                    self._dropped(pair, drop)
-                    gone = set(drop)
-                    self.pending[pair] = [p for p in pend if p not in gone]
-                if not cand:
-                    break
-                if self.cap is not None and len(cand) > self.cap:
-                    if self.prio:
-                        pj = self._pos_view[i, j] if lossy else pos[j]
-                        px, py = float(pj[0]), float(pj[1])
-                        if not self.i0_positions or (lossy and not (np.isfinite(px) and np.isfinite(py))):
-                            cand.sort(key=lambda p: -p)
-                        else:
-                            r2 = self.near_cells ** 2
-                            cand.sort(key=lambda p: ((know[p][0] - px) ** 2 + (know[p][1] - py) ** 2 > r2, -p))
-                    cand = cand[: self.cap]
-                payload = [[know[p][0], know[p][1], know[p][2]] for p in cand]
+                if self.cap is not None and len(ordered) - taken > self.cap:
+                    sel = ordered[taken: taken + self.cap]
+                else:
+                    sel = sorted(ordered[taken:])
+                payload = [[know[p][0], know[p][1], know[p][2]] for p in sel]
                 if self.sort_cells:
                     payload.sort(key=lambda c: (c[1], c[0]))
                 if self.design_a and not self._connection_gate(
@@ -1133,8 +1147,11 @@ class HybridRahPolicy(SyncBlockPolicy):
                 transport.enqueue(message)
                 self.stats.sent(transport, message, len(payload))
                 self.relay_messages += 1
-                outs = outs + [(transport._key(message), cand, t)]
+                outs = outs + [(transport._key(message), sel, t)]
                 self.out_R[pair] = outs
+                taken += len(sel)
+                if len(outs) >= self.window:
+                    break
 
     def _queue_new_direct(self, i: int, j: int, log_len: int) -> None:
         pair = (i, j)

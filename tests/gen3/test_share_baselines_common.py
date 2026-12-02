@@ -132,8 +132,14 @@ def test_s_ord_order_only():
 
 
 # ------------------------------------------------------------------------------------------------ 4.3 장부
-def test_app_ledgers_balance():
-    f = BaselineFake(3, period_s=1.0)
+@pytest.mark.parametrize("policy", ["delta_crdt", "hybrid_rah"])
+def test_app_ledgers_balance(policy):
+    """[S3] 하이브리드 에피소드를 더했다(S3 명세 12.2절 C3, C6)."""
+    if policy == "hybrid_rah":
+        f = BaselineFake(3, policy="hybrid_rah", protocol="tcp_like", sync_period=1.0)
+        f.lidar_radius = 15
+    else:
+        f = BaselineFake(3, period_s=1.0)
     f.links([(0, 1), (1, 2)])
     f.sense(0, A)
     f.sense(2, [(7, 7), (8, 7)])

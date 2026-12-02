@@ -30,6 +30,12 @@
       SHUTDOWN 로봇은 링크가 끊겨 이웃이 되지 않는다. ACTUATOR_FAILED 로봇은 무전, 내보내기, 중계 능력이 남아 있으므로
       전파에 참여한다. 이웃 판정은 환경이 전송 계층에 넣은 링크 상태(``wire_state.adjacency``)의 인접행렬이다.
 
+``hybrid_rah`` ([Gen.3.7] S3 제안, ``HybridRahPolicy``)
+    로봇마다 자기가 아는 값만으로 국소 부하 비 ρ̂를 계산해 중계 모드(``neighbor_relay_syncb``의 선택 규칙)와 직접 모드(자기
+    칸을 같은 성분의 구성원에게 직접 보내고 확인 장부로 되감는 방식)를 히스테리시스로 전환한다. 두 모드 모두 이웃별 창, 늦은
+    묶음 관문, 정지 상한과 포기, 적응 타이머, 보류 시간 분리(설계 A)를 쓴다. 명세
+    ``docs/research/proposal/20261202_s3_hybrid_spec.md``.
+
 기록
 ----
 ``ShareStats``: 보낸 메시지 수, 되감기 횟수, 받은 칸 수, 이미 알던 칸 수(중복), 송신자 -> 수신자 쌍별 보낸 응용 바이트.
@@ -37,14 +43,19 @@
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Tuple
+import math
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
 #: [Gen.3.7] 기존 다중 로봇 지도 공유 방법 기준선(``sim2d_gen3.share_baselines``). 이름만 여기 두고 구현은 지연 임포트한다.
 BASELINE_SHARE_POLICIES = ("delta_crdt", "no_map", "marble_diff", "mocha_pull", "shi_ogm_sync")
+#: [Gen.3.7] S3 제안 정책(용량 적응 하이브리드, 명세 `docs/research/proposal/20261202_s3_hybrid_spec.md`). 기준선 등록부가
+#: 아니라 이 모듈의 ``HybridRahPolicy``다.
+HYBRID_SHARE = "hybrid_rah"
+PROPOSAL_SHARE_POLICIES = (HYBRID_SHARE,)
 SHARE_POLICIES = ("all_pairs", "neighbor_relay", "neighbor_relay_cap", "neighbor_relay_dedup", "neighbor_relay_prio",
-                  "neighbor_relay_sync", "neighbor_relay_syncb") + BASELINE_SHARE_POLICIES
+                  "neighbor_relay_sync", "neighbor_relay_syncb") + BASELINE_SHARE_POLICIES + PROPOSAL_SHARE_POLICIES
 DEFAULT_SHARE = "all_pairs"
 
 #: 종단 확인 응답이 있어 ``message_state``가 전달 여부를 알려 주는 규약.
@@ -653,6 +664,616 @@ class SyncBlockPolicy(SyncRelayPolicy):
         has |= fresh                                             # union only
 
 
+# ================================================================================================ [Gen.3.7] S3 하이브리드
+#: 국소 부하 비 ρ̂의 메시지 크기를 재는 메시지(S1 판정기 ``benchmark_s1_judge.message_sizes``와 같은 메시지와 인코더).
+def hybrid_message_sizes(cells: int) -> Tuple[int, int]:
+    """세로로 이어진 칸 ``cells``개의 compact 지도 메시지와 그 전송 ACK의 인코딩 바이트 수(명세 5.1절 S_msg, S_ack)."""
+    from sim2d.comm import Message, MessageKind, encode_message
+    from .transport import encode_compact
+    msg = Message(MessageKind.MAP_DELTA, 3, 3, 7, 12345, 123.0, [[100, 50 + k, 1] for k in range(int(cells))])
+    ack = Message(MessageKind.ACK, 7, 7, 3, 12345, 123.0, [3, 7, int(MessageKind.MAP_DELTA), 12345, 1])
+    return len(encode_compact(msg)), len(encode_message(ack))
+
+
+def rho_hat_value(n_dom: float, fanout: float, rate_bps: float, mac_efficiency: float, msg_bytes: int, ack_bytes: int,
+                  dt_s: float) -> float:
+    """명세 5.1절 식 ρ̂ = n̂_dom x 8 x F̂ x (S_msg + S_ack) / Δt / (r̂ x η). 연산 순서는 S1 판정기 ``load_ratio``와 같다
+    (수요 = 8 F (S_msg + S_ack) / Δt를 먼저 구하고 n_dom을 곱한 뒤 r x η로 나눈다)."""
+    demand = 8.0 * float(fanout) * (int(msg_bytes) + int(ack_bytes)) / float(dt_s)
+    return float(n_dom) * demand / (float(rate_bps) * float(mac_efficiency))
+
+
+def rah_mode_start(rho: Optional[float], theta_hi: float) -> str:
+    """명세 6절 시작 규칙: 첫 ``enqueue``에서 ρ̂가 정의되고 θ_hi 이상이면 'R', 아니면 'D'."""
+    return "R" if (rho is not None and rho >= theta_hi) else "D"
+
+
+def rah_mode_step(mode: str, since: float, rho: Optional[float], t: float, theta_hi: float, theta_lo: float,
+                  dwell_s: float) -> Tuple[str, float]:
+    """명세 6절 상태 기계 한 단계. ρ̂가 정의되지 않았거나 체류 시간이 지나지 않았으면 그대로, D에서 ρ̂ ≥ θ_hi면 R, R에서
+    ρ̂ ≤ θ_lo면 D(전환 시각 = t), 그 밖은 그대로. 돌려주는 값은 (모드, 마지막 전환 시각)."""
+    if rho is None or t - since < dwell_s:
+        return mode, since
+    if mode == "D" and rho >= theta_hi:
+        return "R", float(t)
+    if mode == "R" and rho <= theta_lo:
+        return "D", float(t)
+    return mode, since
+
+
+def rah_stall_timer(rtt: Optional[Tuple[float, float]], kappa: float, floor_s: float, cap_s: float,
+                    rate_bps: Optional[float], mac_efficiency: float, s_max_bytes: int = 1500) -> float:
+    """명세 10.3절 T_stall = clamp(κ x (SRTT + 4 RTTVAR), T_lo, T_hi). 왕복 표본이 없으면 직렬화 식
+    clamp(κ x (8 S_max / (r x η) + 1초), T_lo, T_hi). 속도도 모르면(이웃 없음) T_hi."""
+    if rtt is not None:
+        base = float(rtt[0]) + 4.0 * float(rtt[1])
+    elif rate_bps is not None and rate_bps > 0:
+        base = 8.0 * int(s_max_bytes) / (float(rate_bps) * float(mac_efficiency)) + 1.0
+    else:
+        return float(cap_s)
+    return float(min(max(float(kappa) * base, float(floor_s)), float(cap_s)))
+
+
+def rah_frame_fit(n_cells: int, cap: int, mtu: int, size_of: Any, ladder: Sequence[int] = (300, 200, 100)) -> int:
+    """명세 8.1절 1프레임 맞춤: 앞에서부터 ``min(k, n_cells)``칸으로 만든 메시지의 인코딩 크기(``size_of(n)``)가 MTU 이하인 첫
+    k를 고른다. k는 ``cap``, 그다음 ``ladder``에서 ``cap``보다 작은 값의 순서(기본 400, 300, 200, 100). 모두 넘으면 마지막 값."""
+    steps = [int(cap)] + [int(k) for k in ladder if int(k) < int(cap)]
+    for k in steps:
+        n = min(k, int(n_cells))
+        if size_of(n) <= int(mtu):
+            return n
+    return min(steps[-1], int(n_cells))
+
+
+class _LazyOptionSchema:
+    """처음 읽을 때 한 번 만드는 클래스 속성(``share_baselines.common``의 순환 임포트 회피, 명세 11절)."""
+
+    def __init__(self, build: Any) -> None:
+        self.build, self.value = build, None
+
+    def __get__(self, obj: Any, owner: Any) -> Dict[str, Any]:
+        if self.value is None:
+            self.value = self.build()
+        return self.value
+
+
+def _hybrid_option_schema() -> Dict[str, Any]:
+    from .share_baselines.common import OptionSpec as S
+    return {
+        "design_a": S("bool", True),
+        "mode_lock": S("str", "auto", choices=("auto", "relay", "direct")),
+        "theta_hi": S("float", 0.25, lo=0.0, hi=10.0, lo_open=True),
+        "theta_lo": S("float", 0.125, lo=0.0, hi=10.0, lo_open=True),
+        "dwell_s": S("float", 30.0, lo=0.0, hi=600.0),
+        "window": S("int", 3, lo=1, hi=8),
+        "stall_floor_s": S("float", 5.0, lo=1.0, hi=60.0),
+        "stall_kappa": S("float", 4.0, lo=0.0, hi=20.0, lo_open=True),
+        "stall_cap_s": S("float", 30.0, lo=1.0, hi=120.0),
+        "queue_limit_s": S("float", 2.0, lo=0.0, hi=60.0, lo_open=True),
+        "cap": S("int", DEFAULT_CAP, lo=1, hi=38400),
+        "cap_direct": S("int", 400, lo=1, hi=38400),
+        "near_cells": S("float", DEFAULT_NEAR_CELLS, lo=0.0, hi=1000.0, lo_open=True),
+        "block": S("int", DEFAULT_BLOCK, lo=1, hi=64),
+        "sync_period": S("float", DEFAULT_BLOCK_PERIOD, lo=0.0, hi=1200.0, lo_open=True),
+        "i0_positions": S("bool", True),
+        "position_receive_prob": S("float", 1.0, lo=0.0, hi=1.0, lo_open=True),
+        "sort_cells": S("bool", False),
+    }
+
+
+def _hybrid_cross_check(given: Dict[str, Any]) -> None:
+    """명세 11절 교차 검사: θ_lo < θ_hi, T_lo ≤ T_hi. 한쪽만 주면 나머지는 기본값과 비교한다."""
+    v = {k: spec.default for k, spec in HybridRahPolicy.OPTION_SCHEMA.items()}
+    v.update(given)
+    if not v["theta_lo"] < v["theta_hi"]:
+        raise ValueError(f"options of {HYBRID_SHARE!r} need theta_lo < theta_hi, got {v['theta_lo']} and {v['theta_hi']}")
+    if not v["stall_floor_s"] <= v["stall_cap_s"]:
+        raise ValueError(f"options of {HYBRID_SHARE!r} need stall_floor_s <= stall_cap_s, got {v['stall_floor_s']} "
+                         f"and {v['stall_cap_s']}")
+
+
+class HybridRahPolicy(SyncBlockPolicy):
+    """``hybrid_rah``: 용량 적응 하이브리드(설계 B)와 이웃별 창(설계 A). 명세 `docs/research/proposal/20261202_s3_hybrid_spec.md`.
+
+    한 번의 ``enqueue``(명세 3절): 자기 센싱 칸 흡수 → 두 모드의 미결 지도 메시지 정산(``done``이면 확인, ``exhausted``면 되감기)과
+    정지 검사(A2: ``pending``이고 나이 ≥ T_stall이면 ``transport.abandon``) → 로봇별 국소 부하 비 ρ̂(B2)와 모드 상태 기계(B3) →
+    지도 송신(R 모드는 1홉 이웃에게 ``neighbor_relay_syncb``의 선택 규칙, D 모드는 같은 성분 구성원에게 자기 센싱 칸만) → 블록
+    요약(R은 이웃, D는 구성원). 콜백은 장부만 바꾼다(``strict_callbacks``). 능력은 ``enforce_capabilities``로 환경이 집행하고
+    정책도 보내기 전에 ``BaselinePolicy.can_send_map``으로 확인한다. direct 경로는 쓰지 않는다.
+
+    장부(B5): ``has[(i, j)]``(j가 가졌다고 i가 아는 칸)는 두 모드가 공유한다. 대기 목록은 모드별이다. ``pending[(i, j)]``(지식
+    로그 위치, 1홉 이웃, 상속)와 ``pending_D[(i, j)]``(자기 로그 위치, 구성원). 미결은 ``out_R``, ``out_D``(쌍마다 (전송 키, 실린
+    위치, 제출 시각)의 목록, 최대 W개, 실린 위치는 서로소).
+
+    정보 경계(I0): ρ̂와 타이머는 자기 링크 행(``wire_state``의 i 행), 성분 소속과 구성원 위치, 무전 설정 상수, 자기 센서 반경,
+    팀 규모, 인코더, 자기 연결의 전송 상태만 읽는다. 로봇 i를 처리하는 동안 ``self._acting = i``이며, 전송 접근자는 출발지 i의
+    키와 연결에만 쓴다(``tests/gen3/test_share_hybrid.py``가 대리 객체로 확인한다).
+
+    ``design_a=False``(제거 팔 HB): W = 1, 관문 (b)·(c)와 정지 상한 없음, 삼각 억제 보류는 규약 ACK 시간. 이때 중계 모드 고정
+    (``mode_lock='relay'``)은 ``neighbor_relay_syncb``와 같은 송신을 만든다(명세 7절).
+    """
+
+    name = HYBRID_SHARE
+    strict_callbacks = True
+    report_accept = True
+    enforce_capabilities = True
+    OPTION_SCHEMA = _LazyOptionSchema(_hybrid_option_schema)
+    #: 직접 모드 1프레임 맞춤의 축소 순서(명세 8.1절)와 직렬화 타이머의 프레임 크기(명세 10.3절).
+    FRAME_LADDER = (300, 200, 100)
+    S_MAX_BYTES = 1500
+
+    def __init__(self, num_agents: int, **options: Any) -> None:
+        given = validate_options(HYBRID_SHARE, options)
+        opt = {k: spec.default for k, spec in self.OPTION_SCHEMA.items()}
+        opt.update(given)
+        super().__init__(num_agents, block=opt["block"], sync_period=opt["sync_period"], cap=opt["cap"],
+                         near_cells=opt["near_cells"], hold_s=None, i0_positions=opt["i0_positions"],
+                         position_receive_prob=opt["position_receive_prob"], sort_cells=opt["sort_cells"])
+        self.options = dict(given)                 # 기록에는 준 옵션만(SyncBlockPolicy가 채운 기본값을 덮는다, 명세 11절)
+        self.opt = opt
+        self.design_a = bool(opt["design_a"])
+        self.mode_lock = str(opt["mode_lock"])
+        self.window = int(opt["window"]) if self.design_a else 1
+        self.cap_direct = int(opt["cap_direct"])
+        self.mode: List[str] = []                  # 로봇별 'R' 또는 'D'(첫 enqueue에서 정한다)
+        self.since: List[float] = []
+        self.out_R: Dict[Tuple[int, int], List[tuple]] = {}
+        self.out_D: Dict[Tuple[int, int], List[tuple]] = {}
+        self.pending_D: Dict[Tuple[int, int], List[int]] = {}
+        self.seen_D: Dict[Tuple[int, int], int] = {}
+        self.sync_deferred: set = set()
+        self._acting: Optional[int] = None
+        self._last_t: Optional[float] = None
+        self._rate: Dict[int, Optional[float]] = {}          # 이번 enqueue의 r̂_i(자기 링크 행)
+        self._timer: Dict[Tuple[int, int], float] = {}       # 이번 enqueue의 T_stall(i, j)
+        self._summary_cache: Dict[int, Dict[str, Any]] = {}
+        self._tcp = False
+        self._eta = 1.0
+        self._sizes: Optional[Tuple[int, int, int]] = None   # (c, S_msg, S_ack)
+        self.relay_robot_s = self.direct_robot_s = 0.0
+        self.mode_switches = self.stall_abandons = 0
+        self.relay_messages = self.direct_messages = 0
+        self.gate_deferrals = {"connection": 0, "queue": 0, "summary": 0}
+        self.rho_hat_max: Optional[float] = None
+
+    # ------------------------------------------------------------------ 기록과 콜백
+    def extra_summary(self) -> Dict[str, Any]:
+        out = super().extra_summary()
+        total = self.relay_robot_s + self.direct_robot_s
+        out.update({"relay_robot_s": float(self.relay_robot_s), "direct_robot_s": float(self.direct_robot_s),
+                    "relay_fraction": (float(self.relay_robot_s / total) if total > 0 else None),
+                    "mode_switches": int(self.mode_switches), "stall_abandons": int(self.stall_abandons),
+                    "relay_messages": int(self.relay_messages), "direct_messages": int(self.direct_messages),
+                    "gate_deferrals": {k: int(v) for k, v in sorted(self.gate_deferrals.items())},
+                    "rho_hat_max": self.rho_hat_max})
+        return out
+
+    def on_delivered(self, env: Any, message: Any, added: List[Tuple[int, int, int]]) -> None:
+        self._acting = int(message.receiver)
+        try:
+            super().on_delivered(env, message, added)
+        finally:
+            self._acting = None
+
+    def on_other(self, env: Any, message: Any) -> None:
+        self._acting = int(message.receiver)
+        try:
+            super().on_other(env, message)
+        finally:
+            self._acting = None
+
+    # ------------------------------------------------------------------ B2 국소 부하 비
+    def _message_sizes(self, env: Any) -> Tuple[int, int, int]:
+        c = 2 * int(env.lidar_radius) + 1
+        if self._sizes is None or self._sizes[0] != c:
+            self._sizes = (c,) + hybrid_message_sizes(c)
+        return self._sizes
+
+    def robot_rate(self, env: Any, i: int) -> Optional[float]:
+        """r̂_i: 지금 이웃 j(인접하고 속도 > 0)에 대한 자기 링크 행 ``rate_bps[i, j]``의 중앙값. 이웃이 없으면 None."""
+        if i not in self._rate:
+            row = np.asarray(env.wire_state.rate_bps[i], dtype=np.float64)
+            adj = np.asarray(env.wire_state.adjacency[i], dtype=bool)
+            nb = np.flatnonzero(adj & (row > 0))
+            nb = nb[nb != i]
+            self._rate[i] = float(np.median(row[nb])) if nb.size else None
+        return self._rate[i]
+
+    def _pair_rate(self, env: Any, i: int, j: int) -> Optional[float]:
+        """r̂_ij: 자기 링크 행의 j 항목(직접 이웃일 때), 다중 홉이면 r̂_i(명세 10.3절)."""
+        adj = env.wire_state.adjacency[i]
+        if bool(adj[j]):
+            rate = float(env.wire_state.rate_bps[i][j])
+            if rate > 0:
+                return rate
+        return self.robot_rate(env, i)
+
+    def rho_hat(self, env: Any, comm_state: Any, i: int) -> Tuple[Optional[float], Dict[str, Any]]:
+        """명세 5.1절의 ρ̂_i와 그 항(F̂, r̂, n̂_dom). 이웃이 없으면 ρ̂ = None. 로봇 i가 아는 값만 읽는다: 자기 링크 행, 성분 소속,
+        같은 성분 구성원의 위치(I0), 무전 설정 상수(MAC 효율, 반송파 감지 범위), 자기 센서 반경, 팀 규모, 지도 크기(자기 믿음의
+        모양), 인코더."""
+        comp = self._components(env, comm_state)
+        members = np.flatnonzero(comp == comp[i]) if comp[i] >= 0 else np.array([i])
+        fanout = int(len(members) - 1)
+        rate = self.robot_rate(env, i)
+        info: Dict[str, Any] = {"fanout": fanout, "rate_bps": rate}
+        if rate is None:
+            return None, info
+        prof = env.link_profile
+        cs, cell = float(prof.cs_range_m), float(prof.cell_size_m)
+        h, w = np.shape(env.beliefs[i])
+        diag = math.hypot(h, w) * cell
+        if cs <= 0:
+            n_dom = 1
+        elif cs >= diag:
+            n_dom = self.n
+        elif not self.i0_positions:                     # S-I0(위치 미사용): 같은 성분 전원을 상한으로
+            n_dom = 1 + fanout
+        else:
+            pos = np.asarray(env.agent_positions, dtype=np.float64)
+            others = members[members != i]
+            d = np.hypot(pos[others, 0] - pos[i, 0], pos[others, 1] - pos[i, 1]) * cell
+            n_dom = 1 + int(np.count_nonzero(d <= cs))
+        _c, s_msg, s_ack = self._message_sizes(env)
+        rho = rho_hat_value(n_dom, fanout, rate, float(prof.mac_efficiency), s_msg, s_ack, float(env.micro_step_s))
+        info.update(n_dom=n_dom, msg_bytes=s_msg, ack_bytes=s_ack)
+        return rho, info
+
+    @staticmethod
+    def _components(env: Any, comm_state: Any) -> np.ndarray:
+        if comm_state is not None:
+            return np.asarray(comm_state.component_id)
+        from .share_baselines.common import components_of
+        return components_of(np.asarray(env.wire_state.adjacency, dtype=bool))
+
+    def _update_modes(self, env: Any, comm_state: Any, t: float) -> None:
+        dt = 0.0 if self._last_t is None else max(0.0, t - self._last_t)
+        self._last_t = t
+        first = not self.mode
+        if first:
+            self.mode, self.since = ["D"] * self.n, [t] * self.n
+        for i in range(self.n):
+            self._acting = i
+            if self.mode[i] == "R":
+                self.relay_robot_s += dt
+            else:
+                self.direct_robot_s += dt
+            rho, _info = self.rho_hat(env, comm_state, i)
+            if rho is not None and (self.rho_hat_max is None or rho > self.rho_hat_max):
+                self.rho_hat_max = float(rho)
+            if self.mode_lock == "relay":
+                self.mode[i] = "R"
+            elif self.mode_lock == "direct":
+                self.mode[i] = "D"
+            elif first:
+                self.mode[i] = rah_mode_start(rho, self.opt["theta_hi"])
+            else:
+                new, since = rah_mode_step(self.mode[i], self.since[i], rho, t, self.opt["theta_hi"],
+                                           self.opt["theta_lo"], self.opt["dwell_s"])
+                if new != self.mode[i]:
+                    self.mode_switches += 1
+                self.mode[i], self.since[i] = new, since
+        self._acting = None
+
+    # ------------------------------------------------------------------ A3 타이머, A1 관문
+    def stall_timer(self, env: Any, transport: Any, i: int, j: int) -> float:
+        """T_stall(i, j)(명세 10.3절, 이번 enqueue에서 한 번 계산)."""
+        pair = (i, j)
+        if pair not in self._timer:
+            rtt = transport.rtt_estimate(i, j) if self._tcp else None
+            self._timer[pair] = rah_stall_timer(rtt, self.opt["stall_kappa"], self.opt["stall_floor_s"],
+                                                self.opt["stall_cap_s"], self._pair_rate(env, i, j), self._eta,
+                                                self.S_MAX_BYTES)
+        return self._timer[pair]
+
+    def _queue_gate(self, env: Any, transport: Any, i: int) -> bool:
+        """관문 (c): 자기 송신 큐의 대기 시간 ``queued_bytes(i) x 8 / (r̂_i x η)`` ≤ τ_q. r̂_i가 없으면(이웃 없음) 막는다."""
+        rate = self.robot_rate(env, i)
+        if rate is None or rate <= 0:
+            return False
+        return transport.queued_bytes(i) * 8.0 / (rate * self._eta) <= self.opt["queue_limit_s"]
+
+    def _connection_gate(self, transport: Any, i: int, j: int, message: Any) -> bool:
+        """관문 (b): ``conn is None or (not conn.waiting and conn.admits(size))``. ``tcp_like``가 아니면 통과. 크기는 순번 0의
+        임시 메시지로 잰다(봉투 머리가 고정 길이라 순번과 무관하다)."""
+        if not self._tcp:
+            return True
+        conn = transport.tcp_connection(i, j)
+        if conn is None:
+            return True
+        from .transport import encode_compact
+        return (not conn.waiting) and bool(conn.admits(len(encode_compact(message))))
+
+    # ------------------------------------------------------------------ 장부
+    def _absorb_own(self, env: Any) -> None:
+        for i in range(self.n):
+            self._acting = i
+            log = env._own_log[i]
+            p = self.own_ptr[i]
+            if len(log) > p:
+                self.know[i].extend((x, y, v, i) for x, y, v in log[p:])
+                self.stamp[i].extend([env.transport_clock_s] * (len(log) - p))
+                self.own_ptr[i] = len(log)
+        self._acting = None
+
+    def _ack_direct(self, env: Any, pair: Tuple[int, int], positions: List[int]) -> None:
+        gone = set(positions)
+        self.pending_D[pair] = [p for p in self.pending_D.get(pair, []) if p not in gone]
+        own = env._own_log[pair[0]]
+        self.has.setdefault(pair, set()).update((own[p][0] << 16) | own[p][1] for p in positions)
+
+    def _settle_all(self, env: Any, transport: Any, t: float) -> None:
+        """2·3단계: 두 모드의 미결 정산과 정지 검사(명세 3절). 모드와 무관하게 모든 미결을 본다."""
+        for direct, table in ((False, self.out_R), (True, self.out_D)):
+            for pair, outs in list(table.items()):
+                self._acting = pair[0]
+                keep = []
+                for key, positions, t0 in outs:
+                    state = transport.message_state(key)
+                    if state == "done":
+                        if direct:
+                            self._ack_direct(env, pair, positions)
+                        else:
+                            self._acknowledge(pair, positions)
+                        continue
+                    if state == "pending":
+                        if self.design_a and t - t0 >= self.stall_timer(env, transport, pair[0], pair[1]) \
+                                and transport.abandon(key):
+                            self.stall_abandons += 1
+                            self.stats.rewinds += 1          # 위치는 대기에 남아 다시 나간다(되감기)
+                            continue
+                        keep.append((key, positions, t0))
+                        continue
+                    self.stats.rewinds += 1                  # exhausted: 되감기
+                if keep:
+                    table[pair] = keep
+                else:
+                    del table[pair]
+        self._acting = None
+
+    # ------------------------------------------------------------------ 송신
+    def enqueue(self, env: Any, comm_state: Any, t_s: float) -> None:
+        from .share_baselines.common import BaselinePolicy
+        if env.protocol.name not in ACKED_PROTOCOLS or env.protocol.encoding != "compact":
+            raise ValueError(f"share policy {HYBRID_SHARE!r} needs an acknowledged protocol {ACKED_PROTOCOLS} and the "
+                             f"compact encoding, got {env.protocol.name!r}/{env.protocol.encoding!r} (spec section 4)")
+        t = float(t_s)
+        transport = env._ensure_transport()
+        self._tcp = env.protocol.name == "tcp_like"
+        self._eta = float(env.link_profile.mac_efficiency)
+        self._rate, self._timer, self._summary_cache = {}, {}, {}
+        endpoint, export = BaselinePolicy.endpoint_export(env)
+        self._absorb_own(env)
+        self._settle_all(env, transport, t)
+        self._update_modes(env, comm_state, t)
+        lossy = self.position_receive_prob < 1.0
+        if lossy:
+            self._update_position_view(env, comm_state)
+        comp = self._components(env, comm_state)
+        for i in range(self.n):
+            self._acting = i
+            if not (endpoint[i] and export[i]):
+                continue
+            if self.mode[i] == "R":
+                self._send_relay(env, transport, i, t, endpoint, lossy)
+            else:
+                self._send_direct(env, transport, i, t, comp)
+        self._acting = None
+        self._send_summaries(env, transport, t, endpoint, export, comp)
+
+    def _send_relay(self, env: Any, transport: Any, i: int, t: float, endpoint: np.ndarray, lossy: bool) -> None:
+        """중계 모드(명세 7절): ``RelayVariantPolicy.enqueue``의 한 로봇 몫과 같은 선택 규칙(중복·삼각 억제, 상한, 근처 우선)에
+        창 W, 관문, 보류 시간(설계 A)을 더했다."""
+        from sim2d import comm as _comm
+        from .share_baselines.common import BaselinePolicy
+        nbrs = np.flatnonzero(env.wire_state.adjacency[i] & endpoint)
+        if nbrs.size == 0:
+            return
+        index, near = (self._near_estimate(env, i, nbrs, self._pos_view[i] if lossy else None)
+                       if (self.dedup and self.i0_positions) else (None, None))
+        know, stamp = self.know[i], self.stamp[i]
+        hold_default = float(env.protocol.ack_timeout_s)
+        pos = np.asarray(env.agent_positions)
+        for j in nbrs:
+            j = int(j)
+            pair = (i, j)
+            if not BaselinePolicy.can_send_map(env, i, j):
+                continue
+            outs = self.out_R.get(pair, [])
+            if len(outs) >= self.window:
+                continue
+            hold = (self.stall_timer(env, transport, i, j) + 1.0) if self.design_a else hold_default
+            self._queue_new(i, j)
+            while len(outs) < self.window:
+                if self.design_a and not self._queue_gate(env, transport, i):
+                    self.gate_deferrals["queue"] += 1
+                    break
+                pend = self.pending.get(pair)
+                if not pend:
+                    break
+                busy = {p for _k, ps, _t in outs for p in ps}
+                has = self.has.get(pair) if self.dedup else None
+                cand, drop = [], []
+                for p in pend:
+                    if p in busy:
+                        continue
+                    x, y, _v, src = know[p]
+                    if has is not None and ((x << 16) | y) in has:
+                        drop.append(p)                          # j already has it
+                        continue
+                    if (index is not None and src != i and src in index and near[index[src], index[j]]
+                            and t - stamp[p] < hold):
+                        continue                                 # triangle: src is expected to tell j itself
+                    cand.append(p)
+                if drop:
+                    self._dropped(pair, drop)
+                    gone = set(drop)
+                    self.pending[pair] = [p for p in pend if p not in gone]
+                if not cand:
+                    break
+                if self.cap is not None and len(cand) > self.cap:
+                    if self.prio:
+                        pj = self._pos_view[i, j] if lossy else pos[j]
+                        px, py = float(pj[0]), float(pj[1])
+                        if not self.i0_positions or (lossy and not (np.isfinite(px) and np.isfinite(py))):
+                            cand.sort(key=lambda p: -p)
+                        else:
+                            r2 = self.near_cells ** 2
+                            cand.sort(key=lambda p: ((know[p][0] - px) ** 2 + (know[p][1] - py) ** 2 > r2, -p))
+                    cand = cand[: self.cap]
+                payload = [[know[p][0], know[p][1], know[p][2]] for p in cand]
+                if self.sort_cells:
+                    payload.sort(key=lambda c: (c[1], c[0]))
+                if self.design_a and not self._connection_gate(
+                        transport, i, j, _comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, 0, t, payload)):
+                    self.gate_deferrals["connection"] += 1
+                    break
+                env._msg_seq += 1
+                message = _comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, env._msg_seq, t, payload)
+                transport.enqueue(message)
+                self.stats.sent(transport, message, len(payload))
+                self.relay_messages += 1
+                outs = outs + [(transport._key(message), cand, t)]
+                self.out_R[pair] = outs
+
+    def _queue_new_direct(self, i: int, j: int, log_len: int) -> None:
+        pair = (i, j)
+        start = self.seen_D.get(pair, 0)
+        if start < log_len:
+            self.pending_D.setdefault(pair, []).extend(range(start, log_len))
+            self.seen_D[pair] = log_len
+
+    def _dropped_direct(self, pair: Tuple[int, int], own: Any, positions: List[int]) -> None:
+        mine = self.has_sync.get(pair)
+        if mine:
+            self.sync_corrections += sum(1 for p in positions if ((own[p][0] << 16) | own[p][1]) in mine)
+
+    def _send_direct(self, env: Any, transport: Any, i: int, t: float, comp: np.ndarray) -> None:
+        """직접 모드(명세 8.1절): 자기 센싱 칸만, 같은 성분의 끝점 구성원에게, 다중 홉 경로(``direct=False``), 로그 순서로 최대
+        ``cap_direct``칸에 1프레임 맞춤. 확인 장부로 되감고, 성분 밖 구성원의 대기분은 지우지 않는다(분할 지속성)."""
+        from sim2d import comm as _comm
+        from .share_baselines.common import BaselinePolicy
+        from .transport import encode_compact
+        if comp[i] < 0:
+            return
+        own = env._own_log[i]
+        mtu = int(env.protocol.mtu)
+        for j in np.flatnonzero(comp == comp[i]):
+            j = int(j)
+            pair = (i, j)
+            if j == i or not BaselinePolicy.can_send_map(env, i, j):
+                continue
+            outs = self.out_D.get(pair, [])
+            if len(outs) >= self.window:
+                continue
+            self._queue_new_direct(i, j, len(own))
+            while len(outs) < self.window:
+                if self.design_a and not self._queue_gate(env, transport, i):
+                    self.gate_deferrals["queue"] += 1
+                    break
+                pend = self.pending_D.get(pair)
+                if not pend:
+                    break
+                busy = {p for _k, ps, _t in outs for p in ps}
+                has = self.has.get(pair, ())
+                cand, drop = [], []
+                for p in pend:
+                    if p in busy:
+                        continue
+                    if ((own[p][0] << 16) | own[p][1]) in has:
+                        drop.append(p)                          # j has it: removed from the pending list for good
+                        continue
+                    cand.append(p)
+                    if len(cand) >= self.cap_direct:
+                        break
+                if drop:
+                    self._dropped_direct(pair, own, drop)
+                    gone = set(drop)
+                    self.pending_D[pair] = [p for p in pend if p not in gone]
+                if not cand:
+                    break
+                rows = [[own[p][0], own[p][1], own[p][2]] for p in cand]
+
+                def size_of(k: int, rows=rows) -> int:
+                    return len(encode_compact(_comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, 0, t, rows[:k])))
+                k = rah_frame_fit(len(rows), self.cap_direct, mtu, size_of, self.FRAME_LADDER)
+                cand, payload = cand[:k], rows[:k]
+                if self.design_a and not self._connection_gate(
+                        transport, i, j, _comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, 0, t, payload)):
+                    self.gate_deferrals["connection"] += 1
+                    break
+                env._msg_seq += 1
+                message = _comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, env._msg_seq, t, payload)
+                transport.enqueue(message)
+                self.stats.sent(transport, message, len(payload))
+                self.direct_messages += 1
+                outs = outs + [(transport._key(message), cand, t)]
+                self.out_D[pair] = outs
+
+    # ------------------------------------------------------------------ 요약
+    def _summary_for(self, env: Any, i: int) -> Dict[str, Any]:
+        if i not in self._summary_cache:
+            self._summary_cache[i] = self._summary_payload(env, i)
+        return self._summary_cache[i]
+
+    def _send_summaries(self, env: Any, transport: Any, t: float, endpoint: np.ndarray, export: np.ndarray,
+                        comp: np.ndarray) -> None:
+        """블록 요약(명세 6단계, 8.1절): R 로봇은 1홉 이웃, D 로봇은 성분 구성원에게. 새 연결이나 새 구성원이면 즉시, 아니면
+        ``sync_period`` 결정마다 아는 칸이 늘었을 때. 설계 A에서는 관문 (b)에 걸리면 표시만 남기고 다음 마이크로스텝에 다시 본다.
+        송신 능력은 송신자 끝점과 내보내기, 수신자 끝점(``SyncRelayPolicy``와 같은 규칙)."""
+        from sim2d import comm as _comm
+        for pair, key in list(self.sync_out.items()):
+            self._acting = pair[0]
+            if transport.message_state(key) != "pending":
+                del self.sync_out[pair]                          # done, or exhausted (not rewound)
+        period_s = self.sync_period * int(getattr(env, "max_travel_per_decision", 1)) * float(
+            getattr(env, "micro_step_s", 1.0))
+        now_targets = set()
+        for i in range(self.n):
+            self._acting = i
+            if not (endpoint[i] and export[i]):
+                continue
+            if self.mode[i] == "R":
+                targets = np.flatnonzero(env.wire_state.adjacency[i] & endpoint)
+            else:
+                targets = (np.flatnonzero((comp == comp[i]) & endpoint) if comp[i] >= 0 else np.array([], dtype=int))
+                targets = targets[targets != i]
+            if targets.size == 0:
+                continue
+            known = int(np.count_nonzero(env.beliefs[i] != env.UNKNOWN))
+            for j in targets:
+                j = int(j)
+                pair = (i, j)
+                now_targets.add(pair)
+                if pair in self.sync_out:
+                    continue
+                fresh_link = pair not in self.was_neighbour
+                due = (t - self.last_sync_t.get(pair, -1e18) >= period_s
+                       and known > self.last_sync_known.get(pair, -1))
+                if not (fresh_link or due or pair in self.sync_deferred):
+                    continue
+                payload = self._summary_for(env, i)
+                if self.design_a and not self._connection_gate(
+                        transport, i, j, _comm.Message(_comm.MessageKind(self.SUMMARY_KIND), i, i, j, 0, t, payload)):
+                    self.sync_deferred.add(pair)
+                    self.gate_deferrals["summary"] += 1
+                    continue
+                self.sync_deferred.discard(pair)
+                env._msg_seq += 1
+                message = _comm.Message(_comm.MessageKind(self.SUMMARY_KIND), i, i, j, env._msg_seq, t, payload)
+                transport.enqueue(message)
+                key = transport._key(message)
+                size = int(transport._sizes.get(key, 0))
+                self.sync_messages += 1
+                self.sync_bytes += size
+                self.stats.pair_bytes[pair] = self.stats.pair_bytes.get(pair, 0) + size
+                self.last_sync_t[pair] = t
+                self.last_sync_known[pair] = known
+                self.sync_out[pair] = key
+        self._acting = None
+        self.was_neighbour = now_targets
+
+
 def _variant(**kw):
     return lambda n, **opts: RelayVariantPolicy(n, **{**kw, **opts})
 
@@ -662,7 +1283,8 @@ _POLICIES = {"all_pairs": AllPairsPolicy, "neighbor_relay": NeighborRelayPolicy,
              "neighbor_relay_dedup": _variant(dedup=True),
              "neighbor_relay_prio": _variant(dedup=True, prio=True),
              "neighbor_relay_sync": lambda n, **opts: SyncRelayPolicy(n, **opts),
-             "neighbor_relay_syncb": lambda n, **opts: SyncBlockPolicy(n, **opts)}
+             "neighbor_relay_syncb": lambda n, **opts: SyncBlockPolicy(n, **opts),
+             HYBRID_SHARE: HybridRahPolicy}
 
 
 def make_policy(name: str, num_agents: int, **options: Any) -> SharePolicy:
@@ -699,6 +1321,8 @@ def option_schema(name: str) -> Dict[str, Any]:
     if name in BASELINE_SHARE_POLICIES:
         from .share_baselines import policy_class
         return dict(policy_class(name).OPTION_SCHEMA)
+    if name == HYBRID_SHARE:                       # [Gen.3.7] S3: OptionSpec 스키마(명세 11절)
+        return dict(HybridRahPolicy.OPTION_SCHEMA)
     return dict(_LEGACY_OPTION_TYPES.get(name, {}))
 
 
@@ -722,6 +1346,11 @@ def validate_options(name: str, options: Dict[str, Any]) -> Dict[str, Any]:
     if name in BASELINE_SHARE_POLICIES:
         from .share_baselines import normalize_options
         return normalize_options(name, schema, options)
+    if name == HYBRID_SHARE:                       # [Gen.3.7] S3: 형·열거·범위 정규화 뒤 교차 검사(명세 11절)
+        from .share_baselines.common import normalize_option_values
+        out = normalize_option_values(name, schema, dict(options))
+        _hybrid_cross_check(out)
+        return out
     unknown = sorted(set(options) - set(schema))
     if unknown:
         raise ValueError(f"policy {name!r} does not take options {unknown}; known: {sorted(schema)}")

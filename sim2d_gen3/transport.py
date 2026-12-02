@@ -1005,6 +1005,45 @@ class RealisticTransport(CommTransport):
         """읽기 전용: 연결 (``origin``, ``receiver``)의 상태 기계. 없으면 None."""
         return self._tcp_conns.get((int(origin), int(receiver)))
 
+    # ------------------------------------------------------------------ [Gen.3.7] S3 하이브리드 접근자(명세 10.2, 10.3절)
+    def rtt_estimate(self, origin: int, receiver: int):
+        """읽기 전용: 연결 (``origin``, ``receiver``)의 RFC 6298 표본 추정 ``(SRTT, RTTVAR)``(초). 연결이 없거나 왕복 표본이
+        아직 없으면 None. 재전송하지 않은 메시지의 왕복만 표본이므로(Karn) 시간 초과의 지수 후퇴로 키운 RTO가 들어가지 않는다.
+        ``tcp_like``가 아닌 규약은 연결이 없어 항상 None이다. 상태를 바꾸지 않는다."""
+        conn = self._tcp_conns.get((int(origin), int(receiver)))
+        if conn is None or conn.srtt is None:
+            return None
+        return float(conn.srtt), float(conn.rttvar)
+
+    def abandon(self, key) -> bool:
+        """출발지가 자기 미결 메시지 하나를 포기한다(명세 10.2절). 종단 확인을 기다리는(``pending``) 키에만 동작한다:
+        ``_pending``에서 빼고 ``_unack_exhausted``에 넣고 폐기 사유 ``abandoned``를 1 올린다(상태는 ``exhausted``). ``tcp_like``이면
+        연결 송신 대기열(``conn.waiting``)에 있던 메시지는 대기열에서 지워 처음 송신이 일어나지 않게 하고, 송신 중
+        (``conn.inflight``)이면 미결 바이트를 풀고(``_tcp_leave``와 같은 처리) 대기열을 방출한다. 이미 큐에 들어간 프레임은
+        그대로 진행하며(재전송 소진과 같다), 늦게 도착해 확인이 오면 상태가 ``done``이 된다. ``pending``이 아닌 키(모르는 키,
+        확인된 키, 소진된 키, 종단 확인이 없는 규약의 키)는 False를 돌려주고 아무것도 바꾸지 않는다. 부르지 않으면 기존 경로와
+        같고 ``drop_reasons``에 ``abandoned`` 키가 생기지 않는다."""
+        key = tuple(key)
+        if key not in self._pending:
+            return False
+        del self._pending[key]
+        self._unack_exhausted.add(key)
+        self._drops['abandoned'] += 1
+        if self._tcp:
+            conn = self._tcp_conns.get((key[0], key[1]))
+            if conn is not None:
+                if key in conn.inflight:
+                    self._tcp_leave(key)
+                else:
+                    for pos, item in enumerate(conn.waiting):
+                        if item[0] == key:
+                            del conn.waiting[pos]
+                            break
+                    self._tcp_start.pop(key, None)
+                    self._tcp_first.pop(key, None)
+                    self._tcp_pump(conn)
+        return True
+
     def _tcp_submit(self, key, message, encoded) -> bool:
         conn = self._tcp_conn(key)
         conn.waiting.append((key, message, encoded))

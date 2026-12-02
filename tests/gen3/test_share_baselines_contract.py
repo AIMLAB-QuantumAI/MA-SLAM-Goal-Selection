@@ -130,11 +130,16 @@ def test_policy_cannot_create_transport_ack(how):
 
 
 def test_default_policies_are_not_guarded():
-    """기존 정책은 집행 경로를 타지 않는다(기본 동작 불변). 기준선은 모두 탄다."""
+    """기존 정책은 집행 경로를 타지 않는다(기본 동작 불변). 기준선은 모두 탄다. [S3] 새 제안 정책(``hybrid_rah``)도
+    계약 C1, C4대로 탄다(S3 명세 12.2절)."""
+    from sim2d_gen3.share import PROPOSAL_SHARE_POLICIES
     for name in SHARE_POLICIES:
         if name in BASELINE_SHARE_POLICIES:
             cls = __import__("sim2d_gen3.share_baselines", fromlist=["policy_class"]).policy_class(name)
             assert cls.strict_callbacks and cls.enforce_capabilities and cls.report_accept
+        elif name in PROPOSAL_SHARE_POLICIES:
+            pol = make_policy(name, 3)
+            assert pol.strict_callbacks and pol.enforce_capabilities and pol.report_accept and _guarded_policy(pol)
         else:
             assert not _guarded_policy(make_policy(name, 3))
 

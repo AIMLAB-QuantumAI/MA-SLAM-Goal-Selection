@@ -146,7 +146,8 @@ def _masked_state(state: LinkState, keep: np.ndarray) -> LinkState:
 
 # ---------------------------------------------------------------------------------------------- [Gen.3.7] 계약 C1, C4 집행
 #: 콜백 동안 막는 전송 제출 경로(공개 ``enqueue``와 내부 송신·ACK 생성). 콜백 동안에는 어떤 전송 제출도 정당하지 않다.
-_CALLBACK_BLOCKED = ("enqueue", "_send", "_ack")
+#: [Gen.3.7] S3: 자기 메시지 포기(``abandon``, 명세 10.2절)도 콜백 동안에는 정당하지 않다.
+_CALLBACK_BLOCKED = ("enqueue", "_send", "_ack", "abandon")
 _MISSING = object()
 
 
@@ -155,10 +156,13 @@ def _guarded_policy(policy: Any) -> bool:
 
 
 def _transport_mark(transport: Any) -> tuple:
-    """콜백 전후 비교용 전송 상태 지문(제출 장부 길이, 전송 ACK 순번, 사건 일련번호, 생성 바이트). 막는 경로를 우회한 제출의
-    사후 검출용이다(1차 차단은 ``_policy_phase``가 부작용 전에 한다)."""
+    """콜백 전후 비교용 전송 상태 지문(제출 장부 길이, 전송 ACK 순번, 사건 일련번호, 생성 바이트, [Gen.3.7 S3] 종단 확인 대기
+    장부 길이, 재전송 소진 장부 길이, 포기 수). 막는 경로를 우회한 제출과 포기의 사후 검출용이다(1차 차단은 ``_PolicyPhase``가
+    부작용 전에 한다). 콜백 동안 전송은 바뀌지 않으므로 기존 정책의 비교 결과는 같다."""
+    drops = getattr(transport, "_drops", None) or {}
     return (len(transport._sizes), int(transport._ack_seq), int(getattr(transport, "_serial", 0)),
-            int(getattr(transport, "_generated", 0)))
+            int(getattr(transport, "_generated", 0)), len(getattr(transport, "_pending", ())),
+            len(getattr(transport, "_unack_exhausted", ())), int(drops.get("abandoned", 0)))
 
 
 def submission_allowed(caps: np.ndarray, message: Any) -> bool:

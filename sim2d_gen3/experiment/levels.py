@@ -204,12 +204,20 @@ def check_share_protocol(share: str, protocol: str, encoding: str) -> None:
 
     * 기본 공유 정책이 아니면 ``dds_reliable_like``와 함께 쓸 수 없다([Gen.3.6 감사 A1] 이웃 단위 전파는 종단 확인 응답을
       ``message_state``로 읽는다. TCP형은 e2e와 같은 장부에 남아 허용하지만 DDS형은 확인을 내부 상태로 처리한다).
-    * 기준선 정책(``BASELINE_SHARE_POLICIES``)은 지도 메타데이터(``COM3``)를 싣기 때문에 compact 인코딩이 필요하다."""
-    from sim2d_gen3.share import BASELINE_SHARE_POLICIES
+    * 기준선 정책(``BASELINE_SHARE_POLICIES``)은 지도 메타데이터(``COM3``)를 싣기 때문에 compact 인코딩이 필요하다.
+    * [S3] 하이브리드(``hybrid_rah``)는 종단 확인이 있는 규약(``ACKED_PROTOCOLS``)만 받는다(확인이 없으면 장부가 무의미하다).
+      국소 부하 비의 메시지 크기와 직접 모드의 1프레임 맞춤이 ``encode_compact``를 전제하므로 compact 인코딩만 받는다
+      (S3 명세 4절)."""
+    from sim2d_gen3.share import ACKED_PROTOCOLS, BASELINE_SHARE_POLICIES, HYBRID_SHARE
     if share != DEFAULT_SHARE and protocol == "dds_reliable_like":
         raise ValueError(f"공유 정책 {share!r}은 규약 {protocol!r}과 함께 쓸 수 없다(검증 범위: e2e_message_arq, fragment_selective_repeat, tcp_like).")
     if share in BASELINE_SHARE_POLICIES and encoding != "compact":
         raise ValueError(f"기준선 공유 정책 {share!r}은 compact 인코딩이 필요하다(지도 메타데이터 COM3, 명세 C5): {encoding!r}")
+    if share == HYBRID_SHARE:
+        if protocol not in ACKED_PROTOCOLS:
+            raise ValueError(f"공유 정책 {share!r}은 종단 확인 규약({', '.join(ACKED_PROTOCOLS)})만 쓸 수 있다: {protocol!r}")
+        if encoding != "compact":
+            raise ValueError(f"공유 정책 {share!r}은 compact 인코딩이 필요하다(S3 명세 4절): {encoding!r}")
 
 
 def _validate(cond: LinkCondition, deep: bool) -> None:

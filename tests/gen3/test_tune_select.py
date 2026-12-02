@@ -154,7 +154,7 @@ def _trace(d95, censored):
     return [0.5] * ts.HORIZON if censored else [0.5] * (d95 - 1) + [0.96]
 
 
-def _trow(method, cand, m, s, d95, censored=False, app=1000, ctrl=100):
+def _trow(method, cand, m, s, d95, censored=False, app=1000, ctrl=100, exchange=(7, 10)):
     """합성 원 행. 팔 정체, 유효 옵션, 규약 설정, 프로필 해시는 실제 행과 같은 규칙으로 채운다(감사 A-I2 B-I2-1, M1)."""
     norm = ts.normalized_options(method, cand["options"])
     ident = _identity(method, cand)
@@ -163,6 +163,8 @@ def _trow(method, cand, m, s, d95, censored=False, app=1000, ctrl=100):
     rec = ts.recorded_share_options(method, cand["options"])
     if rec is not None:
         share["options"] = dict(rec)
+    if method in ts.EXCHANGE_METHODS:
+        share["exchange_completion"] = list(exchange)
     return {"split": "train_v2", "link_profile": "rate1e4", "protocol": "e2e_message_arq",
             "policy": "r1_local_window", "rules": "off", "map_id": m["map_id"], "map_family": m["family"],
             "map_sha256": m["prepared_sha256"], "seed": s, "horizon": 1200, "num_agents": 16,
@@ -233,7 +235,8 @@ def test_tune_select_not_in_grid_rejected():
 @pytest.mark.parametrize("case", ["d95_minus_one", "negative_app_bytes", "control_above_app", "censored_not_bool",
                                   "censored_disagrees", "float_seed", "foreign_map_hash", "wrong_split",
                                   "duplicate_key", "missing_checkpoint", "options_mismatch", "short_censored_trace",
-                                  "trace_shorter_than_d95"])
+                                  "trace_shorter_than_d95", "exchange_missing", "exchange_above_den",
+                                  "exchange_float"])
 def test_tune_select_invalid_rows(case):
     """감사 반례(D95 -1, 음수 응용 바이트)와 형·범위·출처 검사: 하나라도 어기면 선택하지 않는다."""
     rows = _method_rows()
@@ -263,6 +266,12 @@ def test_tune_select_invalid_rows(case):
         r["censored"], r["d95"], r["coverage_trace"] = True, 1200, [0.5] * 10
     elif case == "trace_shorter_than_d95":
         r["coverage_trace"] = r["coverage_trace"][:5]
+    elif case == "exchange_missing":                           # A-I2 M4: the filter needs the exchange record
+        del r["gen2"]["share"]["exchange_completion"]
+    elif case == "exchange_above_den":
+        r["gen2"]["share"]["exchange_completion"] = [11, 10]
+    elif case == "exchange_float":
+        r["gen2"]["share"]["exchange_completion"] = [7.0, 10]
     elif case == "options_mismatch":
         r["share_options"] = dict(r["share_options"], scope="component" if r["share_options"]["scope"] == "hop1"
                                   else "hop1")
@@ -408,3 +417,48 @@ def test_tune_select_forged_real_row(case):
         row["gen2"]["share"]["policy"] = "neighbor_relay_prio"
     out = ts.select_method("neighbor_relay_syncb", [row], arm_source=src)
     assert out["status"] == "INVALID" and any(e.startswith("row 0") for e in out["errors"]), case
+
+
+def test_selection_exchange_filter():
+    """감사 A-I2 M4(명세 11.3절 필터): 교환 완료율 < 0.50 후보는 선택 대상이 아니다. 0.50은 통과, 분모 0은 미달, 완료율이
+    정의되지 않는 후보(None)는 통과한 것으로 본다. 남는 후보가 없으면 INFEASIBLE."""
+    recs = {"fast": dict(_rec(_eps(80, bapp=100.0)), exchange=[49, 100]),
+            "edge": dict(_rec(_eps(100, bapp=900.0)), exchange=[50, 100]),
+            "zero": dict(_rec(_eps(70)), exchange=[0, 0]),
+            "none": dict(_rec(_eps(120)), exchange=None)}
+    out = ts.selection_rule(recs, ["fast", "edge", "zero", "none"])
+    assert out["table"]["fast"]["state"] == "exchange" and out["table"]["zero"]["state"] == "exchange"
+    assert out["table"]["fast"]["exchange_rate"] == 0.49 and out["table"]["zero"]["exchange_rate"] is None
+    assert out["table"]["edge"]["state"] == "feasible" and out["table"]["none"]["state"] == "feasible"
+    assert out["c_star"] == "edge" and out["chosen"] == "edge"
+    low = ts.selection_rule({"a": dict(_rec(_eps(80)), exchange=[1, 10])}, ["a"])
+    assert low["status"] == "INFEASIBLE" and low["chosen"] is None
+    eps_low = [dict(e, exchange=[4, 10]) for e in _eps(50)]          # public select: exchange on every episode
+    eps_ok = [dict(e, exchange=[6, 10]) for e in _eps(100)]
+    out = ts.select([("low", eps_low), ("ok", eps_ok), ("plain", _eps(200))])
+    assert out["table"]["low"]["state"] == "exchange" and out["chosen"] == "ok"
+    mixed = _eps(100)
+    mixed[0] = dict(mixed[0], exchange=[1, 2])
+    assert ts.feasibility(mixed) == "invalid"
+
+
+def test_tune_select_exchange_filter_raw_rows():
+    """운영 선택에서 가장 빠른 후보의 교환 완료율이 0.40이면 그 후보는 ``exchange`` 상태로 빠지고 다음 후보가 선택된다.
+    모든 후보가 미달이면 INFEASIBLE(G2 FAIL-INFEAS). 제안 Relay 계열은 교환 기록 없이 선택된다."""
+    rows = _method_rows()
+    last = rows[-1]["arm_id"]
+    for k, r in enumerate(rows):
+        if r["arm_id"] == last:
+            rows[k] = copy.deepcopy(r)
+            rows[k]["gen2"]["share"]["exchange_completion"] = [4, 10]
+    out = _select(rows)
+    assert out["status"] == "SELECTED" and out["table"]["marble_diff/17"]["state"] == "exchange"
+    assert out["table"]["marble_diff/17"]["exchange"] == [48, 120] and out["chosen"] == "marble_diff/16"
+    low = copy.deepcopy(_method_rows())
+    for r in low:
+        r["gen2"]["share"]["exchange_completion"] = [0, 3]
+    assert _select(low)["status"] == "INFEASIBLE"
+    syncb = _method_rows("neighbor_relay_syncb")
+    assert all("exchange_completion" not in r["gen2"]["share"] for r in syncb)
+    res = _select(syncb, method="neighbor_relay_syncb")
+    assert res["status"] == "SELECTED" and "exchange" not in res["table"][res["chosen"]]

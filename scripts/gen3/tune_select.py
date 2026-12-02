@@ -52,6 +52,11 @@ TUNE_SEEDS = (0, 1)
 TUNE_MAPS = 6
 MAX_CENSORED = 2
 CHECKPOINT = 25                     # 25결정 시점 기록(C11)
+#: 11.3절 실행 가능성 필터(감사 A-I2 M4, 총괄 결정): 교환 완료율(12.3절 정의) 0.50 이상. G2 FAIL-XCHG와 같은 문턱.
+EXCHANGE_LIMIT = 0.50
+#: 교환 완료율이 정의되는 방법(``gen2.share.exchange_completion``을 기록하는 기준선). 그 밖의 방법(현행 ``all_pairs``, 제안
+#: Relay 계열)은 필터를 통과한 것으로 본다.
+EXCHANGE_METHODS = ("marble_diff", "mocha_pull", "delta_crdt", "shi_ogm_sync")
 
 #: 방법별 후보 옵션 키(정책 ``OPTION_SCHEMA`` 이름).
 GRID_KEYS = {
@@ -395,6 +400,12 @@ def canonical(obj: Any) -> str:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True, default=str)
 
 
+def exchange_ok(ex: Any) -> bool:
+    """교환 완료율 기록 [분자, 분모]: 비음수 정수 두 개, 분자 ≤ 분모."""
+    return (isinstance(ex, (list, tuple)) and len(ex) == 2 and all(is_int(v) for v in ex)
+            and 0 <= int(ex[0]) <= int(ex[1]))
+
+
 def check_tune_row(method: str, row: Dict[str, Any], candidate: Dict[str, Any], source: str) -> Optional[str]:
     """조정 원 행 하나의 정체와 조건(감사 A-I2 B-I2-1, M1). ``candidate``는 행의 ``arm_id``로 찾은 동결 후보, ``source``는
     팔 소스 해시. 문제가 없으면 None, 있으면 사유.
@@ -431,8 +442,13 @@ def check_tune_row(method: str, row: Dict[str, Any], candidate: Dict[str, Any], 
 # ------------------------------------------------------------------------------------------------ 선택식
 def selection_rule(records: Dict[str, Dict[str, Any]], order: Sequence[str]) -> Dict[str, Any]:
     """11.2절 실행 가능성과 11.3절 선택식. ``records[name]`` = ``{"state": "feasible" | "infeasible" | "censored",
-    "episodes": [...]}``(실행 가능일 때 검증된 12 에피소드: ``map_id``, ``seed``, ``d95``, ``bapp25``, ``bctrl25``).
-    ``order``는 계획의 동결 순서이며 모든 이름을 담아야 한다. 동률은 이 순서로 깬다(입력 순서와 무관)."""
+    "episodes": [...], "exchange": [분자 합, 분모 합] 또는 None}``(실행 가능일 때 검증된 12 에피소드: ``map_id``, ``seed``,
+    ``d95``, ``bapp25``, ``bctrl25``). ``order``는 계획의 동결 순서이며 모든 이름을 담아야 한다. 동률은 이 순서로 깬다(입력
+    순서와 무관).
+
+    실행 가능성 필터(11.3절, 감사 A-I2 M4, 모든 방법 공통): ``exchange``가 있는 후보는 교환 완료율(분자 합 / 분모 합)이
+    0.50 이상이어야 선택 대상이다(분모 0이면 미달). ``exchange``가 없거나 None인 후보(완료율이 정의되지 않는 방법)는 통과한
+    것으로 본다. 미달 후보의 상태는 ``exchange``이며, 실행 가능 후보가 없으면 ``INFEASIBLE``이다."""
     if sorted(order) != sorted(records) or len(set(order)) != len(order):
         raise ValueError("order must list every candidate exactly once")
     rank = {name: k for k, name in enumerate(order)}
@@ -443,7 +459,13 @@ def selection_rule(records: Dict[str, Dict[str, Any]], order: Sequence[str]) -> 
         row: Dict[str, Any] = {"state": rec["state"]}
         if rec.get("episodes"):
             row["censored"] = int(sum(bool(e.get("censored")) for e in rec["episodes"]))
-        if rec["state"] == "feasible":
+        ex = rec.get("exchange")
+        if ex is not None:
+            row["exchange"] = [int(ex[0]), int(ex[1])]
+            row["exchange_rate"] = (int(ex[0]) / int(ex[1])) if int(ex[1]) else None
+            if rec["state"] == "feasible" and (int(ex[1]) == 0 or int(ex[0]) / int(ex[1]) < EXCHANGE_LIMIT):
+                row["state"] = "exchange"
+        if row["state"] == "feasible":
             eps = rec["episodes"]
             row["score"] = statistics.fmean(float(min(int(e["d95"]), HORIZON)) for e in eps)
             row["bapp25"] = statistics.fmean(float(e["bapp25"]) for e in eps)
@@ -479,13 +501,17 @@ def _episode_values_ok(e: Dict[str, Any]) -> bool:
 
 def feasibility(episodes: Sequence[Dict[str, Any]]) -> str:
     """11.2절(입력 에피소드 목록용 공용 함수). 에피소드 기록: ``map_id``, ``seed``, ``d95``, ``censored``, ``failed``(같은 시드
-    재실행까지 실패), ``bapp25``, ``bctrl25``. 돌려주는 값: ``feasible``, ``infeasible``(실행 실패), ``censored``(검열 3개
-    이상), ``incomplete``(12개 아님), ``invalid``(형·범위 위반, 선택 대상 아님)."""
+    재실행까지 실패), ``bapp25``, ``bctrl25``, 선택 ``exchange``([분자, 분모], 있으면 모든 에피소드에). 돌려주는 값:
+    ``feasible``, ``infeasible``(실행 실패), ``censored``(검열 3개 이상), ``incomplete``(12개 아님), ``invalid``(형·범위 위반,
+    선택 대상 아님). 교환 완료율 필터는 :func:`select`가 :func:`selection_rule`에서 적용한다."""
     if len(episodes) != TUNE_EPISODES or len({_ep_key(e) for e in episodes}) != TUNE_EPISODES:
         return "incomplete"
     if any(bool(e.get("failed")) for e in episodes):
         return "infeasible"
     if not all(_episode_values_ok(e) for e in episodes):
+        return "invalid"
+    has_ex = [("exchange" in e) for e in episodes]
+    if any(has_ex) and not (all(has_ex) and all(exchange_ok(e["exchange"]) for e in episodes)):
         return "invalid"
     if sum(bool(e["censored"]) for e in episodes) > MAX_CENSORED:
         return "censored"
@@ -499,12 +525,19 @@ def select(candidates: Sequence[Tuple[str, Sequence[Dict[str, Any]]]]) -> Dict[s
     names = [str(name) for name, _ in candidates]
     if len(set(names)) != len(names):
         raise ValueError("candidate names must be unique")
-    records = {str(name): {"state": feasibility(eps), "episodes": list(eps)} for name, eps in candidates}
+    records = {}
+    for name, eps in candidates:
+        state = feasibility(eps)
+        ex = None
+        if state != "invalid" and eps and all("exchange" in e for e in eps):
+            ex = [sum(int(e["exchange"][0]) for e in eps), sum(int(e["exchange"][1]) for e in eps)]
+        records[str(name)] = {"state": state, "episodes": list(eps), "exchange": ex}
     return selection_rule(records, names)
 
 
-def _episode_of(row: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
-    """검증된 조정 에피소드 기록 또는 무효 사유. 25결정 바이트는 행의 ``gen2.checkpoints["25"]``에서만 읽는다."""
+def _episode_of(row: Dict[str, Any], method: str = "") -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """검증된 조정 에피소드 기록 또는 무효 사유. 25결정 바이트는 행의 ``gen2.checkpoints["25"]``에서만, 교환 완료율은
+    ``gen2.share.exchange_completion``에서만 읽는다(:data:`EXCHANGE_METHODS`는 필수, 그 밖의 방법은 읽지 않는다)."""
     bad = check_d95_censor(row)
     if bad:
         return None, bad
@@ -516,8 +549,14 @@ def _episode_of(row: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional
     app, ctrl = cp.get("app_bytes_generated"), cp.get("control_app_bytes")
     if not is_int(app) or not is_int(ctrl) or int(app) < 0 or not 0 <= int(ctrl) <= int(app):
         return None, "checkpoint 25 bytes are not integers with 0 <= control <= app"
-    return {"map_id": str(row["map_id"]), "seed": int(row["seed"]), "d95": int(row["d95"]),
-            "censored": bool(row["censored"]), "bapp25": int(app), "bctrl25": int(ctrl)}, None
+    ep = {"map_id": str(row["map_id"]), "seed": int(row["seed"]), "d95": int(row["d95"]),
+          "censored": bool(row["censored"]), "bapp25": int(app), "bctrl25": int(ctrl)}
+    if method in EXCHANGE_METHODS:
+        ex = dig(row, "gen2", "share", "exchange_completion")
+        if not exchange_ok(ex):
+            return None, "exchange_completion is not [numerator, denominator] non-negative integers with num <= den"
+        ep["exchange"] = [int(ex[0]), int(ex[1])]
+    return ep, None
 
 
 def select_method(method: str, rows: Sequence[Dict[str, Any]], failures: Optional[Sequence[Dict[str, Any]]] = None,
@@ -585,7 +624,7 @@ def select_method(method: str, rows: Sequence[Dict[str, Any]], failures: Optiona
         if key in got[name]:
             errors.append(f"{where}: duplicate key {key} for {name}")
             continue
-        ep, bad = _episode_of(r)
+        ep, bad = _episode_of(r, method)
         if bad:
             errors.append(f"{where} ({name} {key}): {bad}")
             continue
@@ -621,12 +660,14 @@ def select_method(method: str, rows: Sequence[Dict[str, Any]], failures: Optiona
         if missing:
             errors.append(f"{name}: missing keys {missing[:3]}{'...' if len(missing) > 3 else ''} without a failure record")
         eps = [got[name][k] for k in keys if k in got[name]]
+        ex = ([sum(e["exchange"][0] for e in eps), sum(e["exchange"][1] for e in eps)]
+              if method in EXCHANGE_METHODS else None)
         if failed[name]:
-            records[name] = {"state": "infeasible", "episodes": eps}
+            records[name] = {"state": "infeasible", "episodes": eps, "exchange": ex}
         elif sum(e["censored"] for e in eps) > MAX_CENSORED:
-            records[name] = {"state": "censored", "episodes": eps}
+            records[name] = {"state": "censored", "episodes": eps, "exchange": ex}
         else:
-            records[name] = {"state": "feasible", "episodes": eps}
+            records[name] = {"state": "feasible", "episodes": eps, "exchange": ex}
     if errors:
         return dict(out, status="INVALID", chosen=None, errors=errors)
     res = selection_rule(records, order)

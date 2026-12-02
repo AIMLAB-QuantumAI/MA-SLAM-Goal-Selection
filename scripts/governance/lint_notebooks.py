@@ -124,21 +124,45 @@ class NotebookLinter:
         # 절 나누기
         sections = []   # (제목, 셀 번호, 세대 번호 또는 None)
         cur = ("(머리)", 0, None)
+        cur_level = 0   # 1이면 '# Generation N ...' 세대 절(내부 '##'는 소절), 2이면 '## Generation N ...'
         sec_cells: Dict[int, List[int]] = {0: []}
         sec_list = [cur]
+        fence_rx = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
         for i, c in enumerate(cells):
             if c.get("cell_type") == "markdown":
-                for t in SECTION_RX.findall(_src(c)):
-                    t = t.strip()
-                    gm = GEN_SECTION_RX.match(t)
-                    if gm and int(gm.group(1)) != int(gm.group(3)):
-                        self.add("N3", "error", name, i, f"세대 절 제목의 세대 번호와 개정 번호가 다르다: {t}", only)
-                    if not (NUM_SECTION_RX.match(t) or gm):
-                        self.add("N3", "error", name, i, f"절 제목 번호 형식이 아니다: '## {t[:40]}'", only)
-                    # 세대 절('## Generation N ...')은 그 세대, 번호 절('## 3. ...')은 공통(None). 세대 절 안의 소절은 '###'.
-                    cur = (t, i, int(gm.group(1)) if gm else None)
-                    sec_list.append(cur)
-                    sec_cells[len(sec_list) - 1] = []
+                in_fence = False
+                for raw_line in _src(c).splitlines():
+                    if fence_rx.match(raw_line):
+                        in_fence = not in_fence
+                        continue
+                    if in_fence:
+                        continue
+                    h1m = re.match(r"^#\s+(Generation\s+.*)$", raw_line)
+                    if h1m:
+                        t = h1m.group(1).strip()
+                        gm = GEN_SECTION_RX.match(t)
+                        if gm and int(gm.group(1)) != int(gm.group(3)):
+                            self.add("N3", "error", name, i, f"세대 절 제목의 세대 번호와 개정 번호가 다르다: {t}", only)
+                        if not gm:
+                            self.add("N3", "error", name, i, f"절 제목 번호 형식이 아니다: '# {t[:40]}'", only)
+                        cur = (t, i, int(gm.group(1)) if gm else None)
+                        cur_level = 1 if gm else 0
+                        sec_list.append(cur)
+                        sec_cells[len(sec_list) - 1] = []
+                        continue
+                    h2m = re.match(r"^##\s+(.*)$", raw_line)
+                    if h2m and cur_level != 1:
+                        t = h2m.group(1).strip()
+                        gm = GEN_SECTION_RX.match(t)
+                        if gm and int(gm.group(1)) != int(gm.group(3)):
+                            self.add("N3", "error", name, i, f"세대 절 제목의 세대 번호와 개정 번호가 다르다: {t}", only)
+                        if not (NUM_SECTION_RX.match(t) or gm):
+                            self.add("N3", "error", name, i, f"절 제목 번호 형식이 아니다: '## {t[:40]}'", only)
+                        # 세대 절('## Generation N ...')은 그 세대, 번호 절('## 3. ...')은 공통(None). 세대 절 안의 소절은 '###'.
+                        cur = (t, i, int(gm.group(1)) if gm else None)
+                        cur_level = 2 if gm else 0
+                        sec_list.append(cur)
+                        sec_cells[len(sec_list) - 1] = []
             sec_cells[len(sec_list) - 1].append(i)
         has_gen_sections = any(s[2] is not None for s in sec_list)
         # 셀 단위 규칙

@@ -60,13 +60,13 @@ _FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 
 
 def section_owners(text, known=None):
-    """조립 노트북의 코드 셀 번호 -> 그 셀이 속한 세대 소유자('## Generation N (Gen.N.R): ...' 절). 공통 절의 셀은 넣지 않는다.
+    """조립 노트북의 코드 셀 번호 -> 그 셀이 속한 세대 소유자('# Generation N' 또는 '## Generation N' 절). 공통 절의 셀은 넣지 않는다.
 
     돌려주는 값은 (셀 번호 -> 세대 소유자, 레지스트리에 없는 세대 제목 [(셀 번호, 제목)]). 코드 울타리(``` 또는 ~~~) 안의 줄은
     제목으로 보지 않는다(조립기와 같은 규칙, 울타리 상태는 셀마다 처음부터). `known`이 주어지면 그 안에 없는 세대 제목은
     세대 절로 치지 않고(그 아래 셀은 공통 절 취급으로 더 엄격하게 검사) 목록에 담는다."""
     d = json.loads(text)
-    cur, out, unknown = None, {}, []
+    cur, cur_level, out, unknown = None, 0, {}, []
     for i, c in enumerate(d.get("cells", [])):
         s = c.get("source", "")
         s = "".join(s) if isinstance(s, list) else s
@@ -78,16 +78,18 @@ def section_owners(text, known=None):
                     continue
                 if in_fence:
                     continue
-                m = re.match(r"^## Generation ([1-9][0-9]*) \(Gen\.", line)
+                m = re.match(r"^(#{1,2}) Generation ([1-9][0-9]*) \(Gen\.", line)
                 if m:
-                    gen = f"gen{m.group(1)}"
+                    gen = f"gen{m.group(2)}"
                     if known is not None and gen not in known:
                         unknown.append((i, line.strip()))
-                        cur = None
+                        cur, cur_level = None, 0
                     else:
-                        cur = gen
-                elif re.match(r"^##\s", line):
-                    cur = None
+                        cur, cur_level = gen, len(m.group(1))
+                elif cur_level == 1 and re.match(r"^#\s", line):
+                    cur, cur_level = None, 0
+                elif cur_level != 1 and re.match(r"^##\s", line):
+                    cur, cur_level = None, 0
         elif cur is not None:
             out[i] = cur
     return out, unknown

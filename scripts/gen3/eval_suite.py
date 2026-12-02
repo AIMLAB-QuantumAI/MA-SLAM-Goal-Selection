@@ -526,7 +526,8 @@ def build_plan(args) -> Dict[str, Any]:
             "out": str(Path(args.out).resolve()) if args.out else None, "_suite": suite,
             "_share": (share, share_options),
             # [Gen.3.7] 기본 공유 정책이 아니면 정규화한 실제 적용 설정과 (프로필|규약)별 팔을 계획에 싣는다(기본은 키 없음)
-            **({"share": share, "share_options": dict(share_options), "arms": arms} if share != "all_pairs" else {})}
+            **({"share": share, "share_options": dict(share_options), "arms": arms,
+                "raw_obs": raw_obs_needed(share, share_options)} if share != "all_pairs" else {})}
 
 
 def _gen3_spec(policy: str) -> Dict[str, Any]:
@@ -591,6 +592,7 @@ def run(args) -> List[Dict[str, Any]]:
     rows: List[Dict[str, Any]] = []
     allow_mm = bool(getattr(args, "allow_manifest_mismatch", False))
     share_policy, share_options = plan["_share"]                   # [Gen.3.7] build_plan에서 검증·정규화한 값
+    raw_obs = raw_obs_needed(share_policy, share_options)          # [Gen.3.7] S-OBS 설정이면 원시 관측 기록을 켠다(4.2절)
     arm_source = next(iter((plan.get("arms") or {}).values()), {}).get("identity", {}).get("source")   # 계획 시점 소스 해시
     checkpoints = parse_checkpoints(getattr(args, "checkpoints", None))
     setups = {p: policy_setup(p, allow_manifest_mismatch=allow_mm) for p in {c[0] for c in plan["conditions"]}}
@@ -613,6 +615,8 @@ def run(args) -> List[Dict[str, Any]]:
             kw = env_kwargs(args, setup, loaded.metadata)
             if checkpoints:                                   # [Gen.3.7] C11 시점 기록(지정할 때만)
                 kw = dict(kw, checkpoint_decisions=checkpoints)
+            if raw_obs:
+                kw = dict(kw, raw_obs=True)
             env = Gen3Env(map_source=loaded, coordination=coord, link_profile=profile_name, protocol=protocol,
                           link_seed_salt=map_salt(map_id), share_policy=share_policy,
                           share_options=share_options, **kw)
@@ -767,6 +771,12 @@ def validate_share(args, protocols) -> Tuple[str, Dict[str, Any]]:
     elif options:
         raise ValueError("the default share policy all_pairs takes no options")
     return share, options
+
+
+def raw_obs_needed(share: str, share_options: Dict[str, Any]) -> bool:
+    """[Gen.3.7] 공유 설정이 원시 관측 기록(``raw_log``)을 자료원으로 읽어 ``Gen3Env(raw_obs=True)``가 필요한가(S-OBS, 4.2절)."""
+    from sim2d_gen3.share import requires_raw_obs
+    return requires_raw_obs(share, share_options)
 
 
 def arm_key(profile: str, protocol: str) -> str:

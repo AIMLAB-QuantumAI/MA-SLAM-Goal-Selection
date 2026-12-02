@@ -79,7 +79,8 @@ from sim2d.faults import AgentStatus
 
 from .link_model import LinkModel, LinkState
 from .link_profiles import LinkProfile, get_profile
-from .share import CALLBACK_PHASES, DEFAULT_SHARE, ShareContractError, check_share, make_policy, validate_options
+from .share import (CALLBACK_PHASES, DEFAULT_SHARE, ShareContractError, check_share, make_policy, requires_raw_obs,
+                    validate_options)
 from .transport import ProtocolConfig, RealisticTransport, protocol_asdict
 
 _ACTIVE = int(AgentStatus.ACTIVE)
@@ -285,6 +286,10 @@ class Gen3Env(CoordinatedEnv):
             raise ValueError("checkpoint_decisions must be positive decision numbers")
         self._gen3_checkpoint_at = tuple(cps)
         self._gen3_raw_obs = bool(raw_obs)
+        # [Gen.3.7] 원시 관측을 자료원으로 쓰는 공유 설정(S-OBS, source=raw 계열)은 원시 관측 기록이 켜진 환경에서만 만든다
+        if requires_raw_obs(self.share_policy, self.share_options) and not self._gen3_raw_obs:
+            raise ValueError(f"share policy {self.share_policy!r} with {self.share_options} reads the raw observation log; "
+                             "build Gen3Env(raw_obs=True) (spec 4.2, S-OBS)")
         if information_structure not in INFORMATION_STRUCTURES:
             raise NotImplementedError(f"information_structure {information_structure!r} is not implemented; "
                                       f"supported: {INFORMATION_STRUCTURES}")
@@ -369,6 +374,7 @@ class Gen3Env(CoordinatedEnv):
         self._gen3_checkpoints: Dict[str, Dict[str, Any]] = {}                  # [Gen.3.7] 시점 기록(C11)
         self._gen3_raw_seen: Optional[np.ndarray] = None                         # [Gen.3.7] 원시 관측(4.2절)
         self.raw_log: List[List[tuple]] = [[] for _ in range(n)]
+        self._gen3_raw_ms = 0.0                                                  # [Gen.3.7] 원시 관측 계산 시간(ms)
         p = float(self.__dict__.get("_gen3_map_drop_prob", 0.0))
         self._gen3_drop_rng = np.random.default_rng(seq.spawn(1)[0]) if p > 0 else None
 
@@ -571,11 +577,11 @@ class Gen3Env(CoordinatedEnv):
         state = self._gen3_link_state(self.agent_positions, 0.0)
         self._gen3_set_wire(state, status)
         alive = np.asarray(status) != _SHUTDOWN
+        if self._gen3_raw_obs:                              # [Gen.3.7] 원시 관측 초기화(t = 0 초기 센싱). 발행이 읽도록 먼저
+            self._gen3_raw_update()
         self._gen3_enqueue(components_from_adjacency(state.adjacency, alive, status), 0.0)
         self._gen3_prev_pos = self.agent_positions.copy()
         self._gen3_opened = True
-        if self._gen3_raw_obs:                              # [Gen.3.7] 원시 관측 초기화(t = 0 초기 센싱)
-            self._gen3_raw_update()
 
     # ------------------------------------------------------------------ [Gen.3.7] 원시 관측(명세 4.2절, S-OBS 전용)
     def observe_footprint(self, i: int) -> np.ndarray:
@@ -588,6 +594,16 @@ class Gen3Env(CoordinatedEnv):
         return np.asarray(cells[:, :2], dtype=np.int64)
 
     def _gen3_raw_update(self) -> None:
+        """원시 관측 기록 갱신(4.2절). 열기와 닫기에서 **발행(``_gen3_enqueue``) 전에** 부른다: S-OBS 정책이 같은 마이크로스텝(t = 0
+        초기 센싱 포함)의 원시 관측을 발행에 쓸 수 있다. 계산 시간은 ``raw_obs_ms``로 누적한다."""
+        from time import perf_counter
+        start = perf_counter()
+        try:
+            self._gen3_raw_scan()
+        finally:
+            self._gen3_raw_ms += (perf_counter() - start) * 1000.0
+
+    def _gen3_raw_scan(self) -> None:
         from sim2d.component_maps import _CAP_SENSE
         n = self.num_agents
         if self._gen3_raw_seen is None:
@@ -629,9 +645,9 @@ class Gen3Env(CoordinatedEnv):
         state = self._gen3_link_state(pos, t)            # t increased: one AR(1) step of the shadowing
         self._gen3_set_wire(state, status)
         alive = status != _SHUTDOWN
-        self._gen3_enqueue(components_from_adjacency(state.adjacency, alive, status), t)
-        if self._gen3_raw_obs:                              # [Gen.3.7] 이 마이크로스텝의 센싱 뒤 위치에서 원시 관측
+        if self._gen3_raw_obs:                              # [Gen.3.7] 이 마이크로스텝의 센싱 뒤 위치에서 원시 관측(발행 전)
             self._gen3_raw_update()
+        self._gen3_enqueue(components_from_adjacency(state.adjacency, alive, status), t)
 
     # ------------------------------------------------------------------ [Gen.3.7] 시점 기록(명세 C11)
     def _gen3_checkpoint_values(self, decision: int, carried: bool) -> Dict[str, Any]:
@@ -847,6 +863,9 @@ class Gen3Env(CoordinatedEnv):
             out["checkpoints"] = cps
         if getattr(self._gen3_share, "report_accept", False):    # [Gen.3.7] 기준선 정책만 수용 장부를 보고
             out["share"]["accept"] = dict(self._gen3_accept)
+        if self._gen3_raw_obs:                              # [Gen.3.7] 원시 관측을 켰을 때만(4.2절 raw_obs_ms)
+            out["raw_obs"] = {"raw_obs_ms": float(self._gen3_raw_ms),
+                              "cells": [len(log) for log in self.raw_log]}
         return out
 
 

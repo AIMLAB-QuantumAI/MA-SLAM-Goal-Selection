@@ -672,6 +672,15 @@ def option_schema(name: str) -> Dict[str, Any]:
     return dict(_LEGACY_OPTION_TYPES.get(name, {}))
 
 
+def requires_raw_obs(name: str, options: Optional[Dict[str, Any]]) -> bool:
+    """[Gen.3.7] 이 공유 설정이 원시 관측 기록(``Gen3Env(raw_obs=True)``의 ``raw_log``, 명세 4.2절 S-OBS)을 자료원으로 읽는가.
+    기준선은 정책 클래스의 선언(``BaselinePolicy.requires_raw_obs``), 기존 정책은 읽지 않는다."""
+    if check_share(name) in BASELINE_SHARE_POLICIES:
+        from .share_baselines import policy_class
+        return bool(policy_class(name).requires_raw_obs(validate_options(name, dict(options or {}))))
+    return False
+
+
 def validate_options(name: str, options: Dict[str, Any]) -> Dict[str, Any]:
     """[Gen.3.7] 옵션을 스키마로 검사하고 정규화한 사전을 돌려준다(키 정렬). 모르는 키, 형이나 범위가 틀린 값은 ``ValueError``.
 

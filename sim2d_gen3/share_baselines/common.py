@@ -190,6 +190,15 @@ class BaselinePolicy(SharePolicy):
         self.control_bytes = 0
 
     @classmethod
+    def requires_raw_obs(cls, options: Dict[str, Any]) -> bool:
+        """[Gen.3.7] 유효 옵션이 지역 자료원으로 원시 관측 기록(``env.raw_log``, 명세 4.2절 S-OBS)을 고르는가. 기본 규칙: 옵션
+        ``source``의 값이 'raw'로 시작(MARBLE형·MOCHA형 'raw', Shi형 'raw_log'). ``Gen3Env``는 이 경우 ``raw_obs=True``를
+        요구하고 평가 하니스는 원시 관측 기록을 켠다. 다른 규칙의 정책은 덮어쓴다."""
+        opt = {k: spec.default for k, spec in cls.OPTION_SCHEMA.items()}
+        opt.update(options or {})
+        return str(opt.get("source", "")).startswith("raw")
+
+    @classmethod
     def arm_traits(cls, options: Dict[str, Any]) -> Dict[str, Any]:
         """[Gen.3.7] 유효 옵션(정규화, 준 옵션만)에서 팔 식별자의 ``representation``과 ``direct``(모듈 설명 C9)."""
         if not cls.SENDS_MAPS:

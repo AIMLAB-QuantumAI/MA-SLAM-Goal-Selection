@@ -17,6 +17,8 @@ files:
   - scripts/gen3/run_benchmark.py
   - scripts/gen3/regress_gen37.py
   - scripts/gen3/tune_select.py
+  - scripts/gen3/benchmark_s3_tune.py
+  - scripts/gen3/benchmark_s3_queue.py
   - scripts/gen3/analysis/**
   - tests/gen3/**
   - docs/research/**
@@ -32,6 +34,7 @@ files:
 - 바꾸는 것(1단계):
   - 공통 기반: 공유 정책 옵션 스키마와 검증, 공유 정책과 규약의 공통 가드, 병합 전 수용 훅(`accept_map`), 직접 1홉 경로(`direct`, 재전송·TCP 대기창·ACK 포함), 지도 메시지 메타데이터 봉투(`COM3`)와 수신 측 읽기 전용 접근자, 우선 큐(`queue_discipline`, 기본 `fifo`), 응용·무선·수용 세 장부, 25결정 시점 기록(선택), 원시 관측 기록(선택), 팔 식별자와 정규화 공유 옵션 기록, 회귀 동결 스크립트, 조정 선택식과 G2 판정 도구.
   - 기준선 정책: `sim2d_gen3/share_baselines/` 꾸러미. δ-CRDT형(`delta_crdt`)과 무지도 대조군(`no_map`)을 구현하고, MARBLE형(`marble_diff`), MOCHA형(`mocha_pull`), Shi형(`shi_ogm_sync`)은 등록부에 자리만 만든다(호출 시 명확한 예외). 이후 단계에서 각 모듈 파일만 채운다.
+- 바꾸는 것(S3, 명세 `docs/research/proposal/20261202_s3_hybrid_spec.md` v2, 사전등록 `20261202_s3_prereg.md` v2): 제안 공유 정책 `hybrid_rah`(`HybridRahPolicy`, 용량 적응 하이브리드와 이웃별 창), 전송 접근자 `abandon`과 읽기 전용 `rtt_estimate`, 콜백 동안 `abandon` 차단과 전송 지문 보강, `hybrid_rah`의 확인 규약·compact 가드, `all_pairs` 행의 팔 식별 재계산 도우미, 실행기의 25결정 기록 전달(계획에 `checkpoints`가 있을 때만), S3 조정 선택 도구, 실행기와 G3 판정기. 기존 정책의 결과는 회귀 102쌍으로 불변을 확인한다.
 - 바꾸지 않는 것: 다른 세대, 봉인 공유 라이브러리 `sim2d`, 학습기 코어, 역할 노트북과 그 생성 파일, 기존 공유 정책과 규약의 기본 동작.
 - 결과 재현성에 미치는 영향: 기본 설정(공유 정책 `all_pairs`와 기존 Relay 계열 기본값, `fifo`, direct 미사용, 메타 꼬리 없음, 수용 훅 기본 True, 시점 기록과 원시 관측 꺼짐)에서 결과는 Gen.3.6과 비트 단위로 같아야 한다(명세 15.2~15.3절, `scripts/gen3/regress_gen37.py`). 평가 조건 해시(`eval_condition_sha256`)와 실행 매니페스트 해시는 소스 해시를 포함하므로 바뀌는 것이 정상이다. 규약 설정 기록(`protocol_record`)과 그 해시는 기본값에서 바뀌지 않는다.
 

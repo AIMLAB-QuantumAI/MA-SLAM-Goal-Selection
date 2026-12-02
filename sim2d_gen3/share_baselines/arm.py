@@ -74,6 +74,10 @@ def arm_traits(share: str, share_options: Optional[Mapping[str, Any]], encoding:
     if share in BASELINE_SHARE_POLICIES:
         from sim2d_gen3.share_baselines import policy_class
         traits = dict(policy_class(share).arm_traits(options))
+    elif options.get("representation", "compact") != "compact":        # S-REP-P: 제안 묶음의 Shi-R 표현(태그 1)
+        if str(encoding) != "compact":
+            raise ValueError(f"{share!r} representation={options['representation']!r} needs the compact encoding")
+        traits = {"representation": "com3:1", "direct": False}
     else:
         traits = {"representation": str(encoding), "direct": False}
     if set(traits) != {"representation", "direct"} or not isinstance(traits["direct"], bool):
@@ -140,13 +144,31 @@ def arm_id_from_setting(setting: Mapping[str, Any], profile: str) -> str:
     return arm_identity_from_setting(setting, profile)["arm_id"]
 
 
+def observed_map_representations(env: Any) -> Dict[str, int]:
+    """에피소드 동안 실제로 실은 지도 표현의 수. 기준선은 환경의 발행 집행 단계가(``_gen3_map_reprs``), 제안 계열의 표현
+    민감도(S-REP-P)는 정책이(``map_representations``) 기록한다. 기록이 없는 기존 기본 경로는 빈 사전."""
+    state = getattr(env, "__dict__", {})
+    out: Dict[str, int] = dict(state.get("_gen3_map_reprs") or {})
+    for label, count in (getattr(state.get("_gen3_share"), "map_representations", None) or {}).items():
+        out[label] = out.get(label, 0) + int(count)
+    return out
+
+
 def check_arm_runtime(env: Any, identity: Mapping[str, Any]) -> None:
-    """에피소드가 끝난 뒤 선언과 실제 송신을 대조한다: direct를 쓰지 않는다고 선언한 팔이 direct 메시지를 냈으면 오류."""
+    """에피소드가 끝난 뒤 선언과 실제 송신을 대조한다(명세 C9). direct를 쓰지 않는다고 선언한 팔이 direct 메시지를 냈거나,
+    실제로 실은 지도 표현(:func:`observed_map_representations`)이 선언한 ``representation``과 다르면 오류."""
     transport = getattr(env, "__dict__", {}).get("_transport")
     used = bool(getattr(transport, "_direct", ())) if transport is not None else False
     if used and not identity["direct"]:
         raise RuntimeError(f"share policy {identity['share']!r} sent direct messages but its arm declares direct=False "
                            "(spec C9: the arm identity must describe the run)")
+    observed = observed_map_representations(env)
+    if observed:                                         # 기록이 있을 때만(기존 기본 경로는 기록하지 않는다)
+        declared = identity.get("representation")
+        other = sorted(set(observed) - {str(declared)})
+        if other:
+            raise RuntimeError(f"share policy {identity['share']!r} sent map representations {other} but its arm "
+                               f"declares {declared!r} (spec C9: the arm identity must describe the run)")
 
 
 def main(argv=None) -> int:

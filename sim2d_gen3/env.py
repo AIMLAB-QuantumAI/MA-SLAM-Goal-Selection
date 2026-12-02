@@ -170,6 +170,22 @@ def submission_allowed(caps: np.ndarray, message: Any) -> bool:
     return bool(caps[s, _CAP_ENDPOINT] and caps[r, _CAP_ENDPOINT])
 
 
+def map_representation_label(meta: Any, representation: Any, encoding: str) -> str:
+    """[Gen.3.7] 지도 메시지 하나의 표현 이름(팔 식별자의 ``representation``과 같은 규칙): 메타가 없으면 규약 인코딩
+    ('compact' 또는 'json'), ``COM3``면 표현 태그 0은 'compact', 그 밖은 'com3:<태그>'."""
+    if meta is None:
+        return str(encoding)
+    tag = int(representation or 0)
+    return "compact" if tag == 0 else f"com3:{tag}"
+
+
+def _record_map_representation(env: Any, args: tuple, kwargs: Dict[str, Any]) -> None:
+    meta = kwargs.get("meta", args[1] if len(args) > 1 else None)
+    label = map_representation_label(meta, kwargs.get("representation", 0), str(env.protocol.encoding))
+    record = env.__dict__.setdefault("_gen3_map_reprs", {})
+    record[label] = record.get(label, 0) + 1
+
+
 class _PolicyPhase:
     """기준선 정책 호출 한 번의 집행 범위(계약 C1, C4). 들어갈 때 ``env``에 단계 이름과 능력 표를 적고 전송 인스턴스의 제출
     경로를 덮는다. 나갈 때 덮기 전 속성(인스턴스 속성이면 그 값, 아니면 없음)으로 되돌린다.
@@ -221,7 +237,10 @@ class _PolicyPhase:
                         f"share policy {policy.name!r} sent {message.kind.name} {int(message.sender)}->"
                         f"{int(message.receiver)} without the capabilities (contract C4: map supplier endpoint and "
                         "export, map receiver endpoint, control both endpoints)")
-                return inner(message, *args, **kwargs)
+                out = inner(message, *args, **kwargs)
+                if message.kind == _comm.MessageKind.MAP_DELTA:      # [Gen.3.7] 실은 지도 표현 기록(C9 팔 대조)
+                    _record_map_representation(env, args, kwargs)
+                return out
             inner_send = transport._send
 
             def send_checked(message: Any, *args: Any, **kwargs: Any):
@@ -375,6 +394,7 @@ class Gen3Env(CoordinatedEnv):
         self._gen3_raw_seen: Optional[np.ndarray] = None                         # [Gen.3.7] 원시 관측(4.2절)
         self.raw_log: List[List[tuple]] = [[] for _ in range(n)]
         self._gen3_raw_ms = 0.0                                                  # [Gen.3.7] 원시 관측 계산 시간(ms)
+        self._gen3_map_reprs: Dict[str, int] = {}                                # [Gen.3.7] 기준선이 실은 지도 표현(C9)
         p = float(self.__dict__.get("_gen3_map_drop_prob", 0.0))
         self._gen3_drop_rng = np.random.default_rng(seq.spawn(1)[0]) if p > 0 else None
 

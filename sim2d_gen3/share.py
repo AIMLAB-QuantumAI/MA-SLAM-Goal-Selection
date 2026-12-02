@@ -49,6 +49,8 @@ DEFAULT_SHARE = "all_pairs"
 
 #: 종단 확인 응답이 있어 ``message_state``가 전달 여부를 알려 주는 규약.
 ACKED_PROTOCOLS = ("e2e_message_arq", "fragment_selective_repeat", "tcp_like")
+#: [Gen.3.7] 제안 계열(``RelayVariantPolicy``)의 지도 표현 옵션 ``representation``: 'compact'(기본, 기존 바이트), 'shi_r'(S-REP-P).
+RELAY_REPRESENTATIONS = ("compact", "shi_r")
 
 
 #: [Gen.3.7] 정책 콜백 단계 이름(계약 C1). ``Gen3Env``가 이 단계 동안 전송 제출을 막는다.
@@ -277,7 +279,8 @@ class RelayVariantPolicy(NeighborRelayPolicy):
 
     def __init__(self, num_agents: int, cap: Optional[int] = DEFAULT_CAP, dedup: bool = False, prio: bool = False,
                  near_cells: float = DEFAULT_NEAR_CELLS, hold_s: Optional[float] = None,
-                 i0_positions: bool = True, position_receive_prob: float = 1.0, sort_cells: bool = False) -> None:
+                 i0_positions: bool = True, position_receive_prob: float = 1.0, sort_cells: bool = False,
+                 representation: str = "compact") -> None:
         super().__init__(num_agents)
         self.cap, self.dedup, self.prio = (None if cap is None else int(cap)), bool(dedup), bool(prio)
         self.near_cells, self.hold_s = float(near_cells), hold_s
@@ -286,6 +289,8 @@ class RelayVariantPolicy(NeighborRelayPolicy):
         #   i0_positions=False: S-I0, 삼각 억제와 이웃 근처 우선을 끈다(근처 우선 대신 최근 칸 먼저).
         #   position_receive_prob<1: S-I0b, 다른 로봇 위치를 로봇별 복사본으로 읽고 마이크로스텝마다 이 확률로만 갱신한다.
         #   sort_cells=True: S-ORD, 선택된 메시지 칸을 (y, x) 정렬해 싣는다(선택은 그대로).
+        #   representation='shi_r': S-REP-P, 묶음을 Shi형 꾸러미처럼 COM3 Shi-R 표현(태그 1, 메타 태그 5 = 송신 로봇과
+        #   로봇별 묶음 번호 u16)으로 싣는다. compact 인코딩 전용. 선택과 칸은 그대로이고 바이트와 해독 칸 순서만 다르다.
         self.i0_positions = bool(i0_positions)
         self.position_receive_prob = float(position_receive_prob)
         if not 0.0 < self.position_receive_prob <= 1.0:
@@ -297,6 +302,14 @@ class RelayVariantPolicy(NeighborRelayPolicy):
             self.options["position_receive_prob"] = self.position_receive_prob
         if self.sort_cells:
             self.options["sort_cells"] = True
+        if representation not in RELAY_REPRESENTATIONS:
+            raise ValueError(f"representation must be one of {RELAY_REPRESENTATIONS}, got {representation!r}")
+        self.representation = str(representation)
+        if self.representation != "compact":
+            self.options["representation"] = self.representation
+            self._bundle_no = [0] * self.n                      # [Gen.3.7] S-REP-P 메타의 로봇별 묶음 번호(u16 순환)
+            #: 실제로 실은 지도 표현의 수(팔 식별자 대조 ``arm.check_arm_runtime``). S-REP-P에서만 만든다.
+            self.map_representations: Dict[str, int] = {}
         self._pos_view: Optional[np.ndarray] = None     # [Gen.3.7] S-I0b: [i, k, 2] 로봇 i가 아는 로봇 k의 위치(NaN = 미상)
         self._pos_rngs: Optional[List[np.random.Generator]] = None
         self.seen: Dict[Tuple[int, int], int] = {}                 # (i, j) -> log entries already queued for j
@@ -451,13 +464,28 @@ class RelayVariantPolicy(NeighborRelayPolicy):
                     payload.sort(key=lambda c: (c[1], c[0]))
                 env._msg_seq += 1
                 message = _comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, env._msg_seq, float(t_s), payload)
-                transport.enqueue(message)
+                if self.representation == "compact":
+                    transport.enqueue(message)
+                else:
+                    self._enqueue_shi_r(env, transport, message, i)
                 self.stats.sent(transport, message, len(payload))
                 if track:
                     self.outstanding[pair] = (transport._key(message), 0)
                     self.sent_idx[pair] = cand
                 else:
                     self._acknowledge(pair, cand)
+
+
+    def _enqueue_shi_r(self, env: Any, transport: Any, message: Any, i: int) -> None:
+        """[Gen.3.7] S-REP-P: Shi-R 표현으로 싣는다(명세 13.1절, 9.4절 부호기, 20.1절 메타 태그 5)."""
+        from .share_baselines.common import pack_meta
+        from .transport import COM3_REPR_SHI_R
+        if env.protocol.encoding != "compact":
+            raise ValueError("representation='shi_r' (S-REP-P) needs the compact encoding (COM3, spec 20.1)")
+        meta = pack_meta("shi_package", int(i), self._bundle_no[i] % 65536)
+        self._bundle_no[i] += 1
+        transport.enqueue(message, meta=meta, representation=COM3_REPR_SHI_R)
+        self.map_representations["com3:1"] = self.map_representations.get("com3:1", 0) + 1
 
 
 class SyncRelayPolicy(RelayVariantPolicy):
@@ -659,7 +687,9 @@ _LEGACY_OPTION_TYPES: Dict[str, Dict[str, tuple]] = {
 }
 for _n in _LEGACY_OPTION_TYPES:
     _LEGACY_OPTION_TYPES[_n].update({"i0_positions": (bool, False), "position_receive_prob": (float, False),
-                                     "sort_cells": (bool, False)})
+                                     "sort_cells": (bool, False), "representation": (str, False)})
+#: [Gen.3.7] 기존 정책의 열거 옵션이 받는 값(``validate_options``가 대조). 스키마 표는 (형, None 허용) 쌍을 유지한다.
+_LEGACY_OPTION_CHOICES: Dict[str, tuple] = {"representation": RELAY_REPRESENTATIONS}
 
 
 def option_schema(name: str) -> Dict[str, Any]:
@@ -714,6 +744,10 @@ def validate_options(name: str, options: Dict[str, Any]) -> Dict[str, Any]:
                 if isinstance(v, (bool, np.bool_)) or not float(v).is_integer():
                     raise ValueError
                 out[k] = int(float(v))
+            elif typ is str:
+                if not isinstance(v, str) or v not in _LEGACY_OPTION_CHOICES.get(k, (v,)):
+                    raise ValueError
+                out[k] = v
             else:
                 if isinstance(v, (bool, np.bool_)):
                     raise ValueError
@@ -721,6 +755,7 @@ def validate_options(name: str, options: Dict[str, Any]) -> Dict[str, Any]:
                 if not np.isfinite(out[k]):
                     raise ValueError
         except (TypeError, ValueError, OverflowError):
-            raise ValueError(f"option {k!r} of {name!r} must be {typ.__name__}"
+            choices = f" in {_LEGACY_OPTION_CHOICES[k]}" if k in _LEGACY_OPTION_CHOICES else ""
+            raise ValueError(f"option {k!r} of {name!r} must be {typ.__name__}{choices}"
                              f"{' or None' if nullable else ''}, got {v!r}") from None
     return out

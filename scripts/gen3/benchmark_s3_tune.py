@@ -403,51 +403,146 @@ def select_all(rows: Sequence[Any], prereg: Mapping[str, Any], source: str, fail
     return out
 
 
+#: RFC 6298 2.5의 권고 최대 RTO 하한(상한을 둔다면 60초 이상, 사전등록 5.3절).
+RFC6298_MAX_RTO_FLOOR_S = 60.0
+
+
+def tcp_advisory_flag(params: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
+    """사전등록 5.3절: TCP 선택값의 ``tcp_max_rto_s``가 60초 미만(격자의 10초, 2초)이면 결과에 "규격 권고 밖 조정"으로
+    표시한다(감사 A-I3 MINOR-3). 선택에는 영향이 없다."""
+    value = (params or {}).get("tcp_max_rto_s")
+    outside = value is not None and float(value) < RFC6298_MAX_RTO_FLOOR_S
+    out: Dict[str, Any] = {"rfc6298_outside_advisory": bool(outside)}
+    if outside:
+        out["note"] = "규격 권고 밖 조정(RFC 6298 2.5: 최대 RTO를 둔다면 60초 이상)"
+    return out
+
+
 def selected_record(result: Mapping[str, Any]) -> Dict[str, Any]:
     """``phase2_freeze.selected``에 쓰는 값. H는 공유 옵션, TCP·DDS·E2E는 규약 매개변수."""
     rec: Dict[str, Any] = {"status": result["status"], "arm_source_sha256": result["arm_source_sha256"]}
     for m, res in result.get("methods", {}).items():
         key = "share_options" if m == "H" else "protocol_params"
         rec[m] = {"candidate": res.get("chosen"), key: res.get("value")}
+        if m == "TCP":
+            rec[m].update(tcp_advisory_flag(res.get("value")))
     if "reason" in result:
         rec["reason"] = result["reason"]
     return rec
 
 
 # ------------------------------------------------------------------------------------------------ 출력 폴더 읽기
+def expected_unit(expect: Mapping[str, Any], cond_name: str, model: str) -> Dict[str, Any]:
+    """동결 기대값(``s3_expect[단계]``)에서 조건 x 정책의 실효 설정(정책, 규칙, 조건, 실행 기록, 규약 설정 전체)을 조립한다."""
+    bc, bm = expect["by_condition"][cond_name], expect["by_model"][model]
+    return {"policy": bm["policy"], "rules": bm["rules"],
+            "conditions": {**expect["conditions_common"], **bc["conditions"], **bm["conditions"]},
+            "env": {**expect["env"], "harness_sha256": expect["harness_sha256"]},
+            "protocol_config": bc["protocol_config"]}
+
+
+def tune_settings_problem(row: Any, unit: Mapping[str, Any], expect: Mapping[str, Any]) -> Optional[str]:
+    """조정 행의 실효 설정이 ``s3_expect["tune"]``과 같은지(사전등록 10절 6: 조정 단계도 같은 동결, 감사 A-I3 MINOR-1).
+    문제가 없으면 None."""
+    if not isinstance(row, dict):
+        return "row is not an object"
+    try:
+        want = expected_unit(expect, unit["condition"], unit["model"])
+    except KeyError as exc:
+        return f"no frozen expectation for {exc}"
+    if row.get("seed") != unit.get("seed"):
+        return f"seed {row.get('seed')!r} differs from the unit"
+    if row.get("policy") != want["policy"] or row.get("rules") != want["rules"]:
+        return "policy or rules differ from the frozen model"
+    cond = {k: v for k, v in (row.get("conditions") or {}).items() if k not in ("map_sha256", "map_content_sha256")}
+    if cond != want["conditions"]:
+        diff = sorted(k for k in set(cond) | set(want["conditions"]) if cond.get(k) != want["conditions"].get(k))
+        return f"effective conditions differ from s3_expect: {diff[:6]}"
+    if row.get("env") != want["env"]:
+        return "run record (env) differs from s3_expect"
+    if dig(row, "gen2", "protocol_config") != want["protocol_config"]:
+        return "protocol config differs from s3_expect"
+    return None
+
+
+#: ``phase2_freeze``의 필수 필드(사전등록 10절 1).
+PHASE2_FIELDS = ("selected", "plans", "s3_expect", "harness_sha256", "source_sha256", "arm_source_sha256")
+#: 값이 null이어도 되는 필드 이름(조건에 없는 공유 옵션과 규약 매개변수, 시간 기준 포기를 끈 TCP형, 선택 사유).
+NULLABLE_KEYS = frozenset({"share_options", "protocol_params", "tcp_give_up_s", "reason"})
+
+
+def null_paths(obj: Any, path: str = "", allow: Iterable[str] = NULLABLE_KEYS) -> List[str]:
+    """``obj`` 안의 null 위치(점 경로). ``allow`` 이름의 키 값은 null이어도 된다(감사 A-I3 MINOR-4)."""
+    allow = frozenset(allow)
+    if obj is None:
+        return [path or "(root)"]
+    out: List[str] = []
+    if isinstance(obj, Mapping):
+        for k, v in obj.items():
+            if v is None and str(k) in allow:
+                continue
+            out += null_paths(v, f"{path}.{k}" if path else str(k), allow)
+    elif isinstance(obj, (list, tuple)):
+        for k, v in enumerate(obj):
+            out += null_paths(v, f"{path}[{k}]", allow)
+    return out
+
+
 def read_stage_rows(out_root: Path, prereg: Mapping[str, Any], stage: str = "tune"
                     ) -> Tuple[List[Dict[str, Any]], Set[str], List[str]]:
     """대기열 출력 폴더의 결과 행, 최종 실패 조각의 후보 이름, 문제 목록. 대기열 종료 기록이 없으면 문제로 남긴다.
-    단위 메타의 계획 ID와 하네스 해시는 동결 값과 대조한다."""
+    조각의 계획 파일 내용(``plan_file_problems``), 단위 메타의 계획 ID·하네스 해시·지도 목록, 행의 실효 설정
+    (``s3_expect[단계]``)을 동결 값과 대조한다(감사 A-I3 MINOR-1). 소스 묶음 해시는 :func:`cmd_select`가 대조한다."""
     out_root = Path(out_root)
     problems: List[str] = []
     st_path = out_root / "queue_state.json"
     state = json.loads(st_path.read_text(encoding="utf-8")) if st_path.is_file() else {}
     if not state.get("ended"):
         problems.append("the queue has not ended (queue_state.json ended != true)")
-    plans = (prereg.get("phase2_freeze") or {}).get("plans") or {}
+    p2 = prereg.get("phase2_freeze") or {}
+    plans = p2.get("plans") or {}
     frozen = {q["shard"]: q for q in (plans.get(stage) or {}).get("shards", [])}
     if not frozen:
         problems.append(f"no frozen {stage} plans in phase2_freeze.plans")
-    harness = (prereg.get("phase2_freeze") or {}).get("harness_sha256")
+    expect = (p2.get("s3_expect") or {}).get(stage) or {}
+    if not expect:
+        problems.append(f"no frozen {stage} expectations in phase2_freeze.s3_expect")
+    maps = list((plans.get(stage) or {}).get("maps") or prereg["tuning"]["maps"]["ids"])
+    harness = p2.get("harness_sha256")
+    queue = _module("s3_queue", "scripts/gen3/benchmark_s3_queue.py")
     rows: List[Dict[str, Any]] = []
     for shard, q in sorted(frozen.items()):
         units = out_root / shard / "results" / "units"
+        if not units.is_dir():
+            continue
+        bad_plan = queue.plan_file_problems(q, out_root / shard / "plans" / f"{q['plan_id']}.json")
+        if bad_plan:
+            problems += bad_plan
+            continue
         for uid in sorted(q["units"]):
             path, meta_path = units / f"{uid}.jsonl", units / f"{uid}.meta.json"
             if not path.is_file():
                 continue
             try:
                 meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                lines = [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
             except (OSError, ValueError):
-                problems.append(f"{shard}/{uid}: unit meta missing or unreadable")
+                problems.append(f"{shard}/{uid}: unit meta or rows missing or unreadable")
                 continue
             if meta.get("plan_id") != q["plan_id"] or meta.get("harness_sha256") != harness:
                 problems.append(f"{shard}/{uid}: plan id or harness hash differs from the freeze")
                 continue
-            for ln in path.read_text(encoding="utf-8").splitlines():
-                if ln.strip():
-                    rows.append(json.loads(ln))
+            if list(meta.get("maps") or []) != maps:
+                problems.append(f"{shard}/{uid}: map list differs from the freeze")
+                continue
+            unit = dict(q["units"][uid], unit_id=uid)
+            for row in lines:
+                bad = tune_settings_problem(row, unit, expect) if expect else "no frozen expectations"
+                if bad:
+                    where = row.get("map_id") if isinstance(row, dict) else "?"
+                    problems.append(f"{shard}/{uid} {where}: {bad}")
+                    continue
+                rows.append(row)
     failed = {frozen[s]["candidate"] for s in state.get("failed_final", []) if s in frozen}
     return rows, failed, problems
 
@@ -464,6 +559,7 @@ def cmd_select(a) -> int:
               file=sys.stderr)
         return 3
     rows, failed, problems = read_stage_rows(out_root, prereg, "tune")
+    problems = _module("s3_queue", "scripts/gen3/benchmark_s3_queue.py").source_problems(prereg) + problems
     if problems:
         print("refused:\n  " + "\n  ".join(problems[:20]), file=sys.stderr)
         return 3

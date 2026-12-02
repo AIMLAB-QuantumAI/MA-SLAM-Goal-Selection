@@ -76,8 +76,26 @@ def test_g3_full_matrix_pass():
     assert set(c["per_policy"]) == {"R1", "R1+AB"} and c["excl_censored"]["maps"] == 30
     nh = cells["no_harm"]["wifi5_office|RS|pooled"]
     assert nh["pass"] and nh["p_ni"] == 1 / 10001 and nh["p_worse"] == 1.0 and nh["point"] < 1.0
+    assert nh["label"] == "5% 이상 빠름" and nh["censor_dependent"] is False and nh["remark"] is None
+    assert c["censor_dependent"] is False
     assert cells["bytes"]["loss30"]["bapp"]["point"] == 1.0 and cells["ablation"]["rate1e4"]["label"] == "A helps"
     assert res["b"] == 10000 and res["statement_scope"] == "개발 세트(val_v2) 비교"
+
+
+def test_g3_censor_dependent_remark():
+    """사전등록 7.7절(감사 A-I3 MINOR-2): 검열 지도를 뺀 비의 6단계 표시가 주 분석과 다르면 "검열 의존"을 붙인다."""
+    res = G3.decide_table(_table(cens=lambda a, c, p, mi, s: a == "H" and c == "wifi24_office" and mi < 6),
+                          MAPS, PRE, b=300)
+    cell = res["cells"]["no_harm"]["wifi24_office|CUR|pooled"]
+    assert cell["excl_censored"]["maps"] == 24 and cell["label"] == "느림"
+    assert cell["excl_censored"]["label"] == "5% 이상 빠름" and cell["censor_dependent"] is True
+    assert cell["remark"] == "검열 의존"
+    sup = res["cells"]["superiority"]["rate1e4|CUR"]
+    assert sup["censor_dependent"] is False and sup["remark"] is None
+    many = G3.decide_table(_table(cens=lambda a, c, p, mi, s: a == "H" and c == "wifi24_office" and mi < 7),
+                           MAPS, PRE, b=300)
+    gone = many["cells"]["no_harm"]["wifi24_office|CUR|pooled"]
+    assert gone["excl_censored"] == "계산 불가(남은 지도 부족)" and gone["censor_dependent"] is None
 
 
 def test_g3_noninferiority_three_conditions():
@@ -252,6 +270,7 @@ def test_g3_fail_injection(synth):
     pre, records = synth
     base = _judge(pre, records)
     assert base["state"] == "PASS", base["errors"][:5]
+    assert base["notes"] == ["TCP TCP03: 규격 권고 밖 조정(RFC 6298 2.5: 최대 RTO를 둔다면 60초 이상)"]   # MINOR-3
 
     def only(code, pre_=pre, recs=records, **kw):
         res = _judge(pre_, recs, **kw)
@@ -264,6 +283,17 @@ def test_g3_fail_injection(synth):
     p = copy.deepcopy(pre)
     p["phase2_freeze"]["source_sha256"] = None
     only("FAIL-FREEZE", pre_=p)
+    p = copy.deepcopy(pre)                                                   # MINOR-4: 필수 필드 누락
+    del p["phase2_freeze"]["harness_sha256"]
+    only("FAIL-FREEZE", pre_=p)
+    p = copy.deepcopy(pre)                                                   # MINOR-4: 중첩 null
+    p["phase2_freeze"]["selected"]["E2E"]["candidate"] = None
+    only("FAIL-FREEZE", pre_=p)
+    p = copy.deepcopy(pre)
+    p["phase2_freeze"]["plans"]["eval"]["shards"][0]["plan_id"] = None
+    assert "FAIL-FREEZE" in _judge(p, records)["codes"]
+    assert G3.phase2_problems(pre) == [] and "phase2_freeze.plans.eval.shards[0].plan_id is null" in \
+        G3.phase2_problems(p)
     recs = copy.deepcopy(records)
     recs[0]["rows"][0]["split"] = "test_id"
     only("FAIL-FREEZE", recs=recs)
@@ -301,6 +331,13 @@ def test_g3_fail_injection(synth):
     recs = [r for k, r in enumerate(records) if k != 5]
     only("FAIL-DATA", recs=recs)
     # FAIL-VALUE의 하위 경우(값 규칙은 34번에서 하나씩)
+    # MINOR-4: 객체가 아닌 행이 섞여도 나머지 행의 키가 어긋나지 않는다(빠진 키 1개와 값 오류만)
+    recs = copy.deepcopy(records)
+    rows = recs[7]["rows"]
+    rows[0] = [1, 2]
+    rows[3]["gen2"]["checkpoints"]["25"]["decision"] = 24
+    res = _judge(pre, recs)
+    assert res["codes"] == ["FAIL-DATA", "FAIL-VALUE"] and any("missing 1 priority-1 keys" in e for e in res["errors"])
     for mutate in (lambda r: r.__setitem__("censored", "no"),
                    lambda r: r["gen2"]["checkpoints"]["25"].__setitem__("decision", 24),
                    lambda r: r["gen2"]["checkpoints"]["25"].__setitem__("control_app_bytes", 10**9),
@@ -385,7 +422,17 @@ def test_g3_value_checks(synth):
         assert why is None and flat["d95"] == r["d95"] and flat["bapp25"] == r["gen2"]["checkpoints"]["25"]["app_bytes_generated"]
 
 
-def test_g3_priority_split(synth):
+def _write_unit(out, rec, text=None, unit_id=None):
+    uid = unit_id or rec["unit_id"]
+    units = out / rec["shard"] / "results" / "units"
+    units.mkdir(parents=True, exist_ok=True)
+    body = text if text is not None else "\n".join(json.dumps(r) for r in rec["rows"]) + "\n"
+    (units / f"{uid}.jsonl").write_text(body, encoding="utf-8")
+    (units / f"{uid}.meta.json").write_text(json.dumps(rec["meta"]), encoding="utf-8")
+    return units / f"{uid}.jsonl"
+
+
+def test_g3_priority_split(synth, tmp_path, monkeypatch):
     pre, records = synth
     p1 = [r for r in records if not any(r["shard"].startswith(f"s3e_{a}_") for a in ("TCP_P1", "DDS_P1", "HR", "HD"))]
     res = _judge(pre, p1)
@@ -398,6 +445,47 @@ def test_g3_priority_split(synth):
     assert any("auxiliary arm TCP_P1 omitted" in e for e in res["errors"]) and not any(
         k.endswith("|TCP_P1") for k in res["cells"]["auxiliary"])
     assert res["cells"]["mode_lock"] and len(res["cells"]["mode_lock"]) == 14     # HR, HD는 그대로 보고
+    # 보조 팔의 중복 키는 덮어쓰지 않고 그 보조 표만 생략한다(감사 A-I3 MINOR-4)
+    recs = copy.deepcopy(records)
+    hd = next(r for r in recs if r["shard"].startswith("s3e_HD_"))
+    hd["rows"].append(copy.deepcopy(hd["rows"][0]))
+    res = _judge(pre, recs)
+    assert res["state"] == "PASS" and any("auxiliary arm HD omitted: duplicate key" in e for e in res["errors"])
+    assert not any(k.startswith("HD|") for k in res["cells"]["mode_lock"]) and len(res["cells"]["mode_lock"]) == 7
+    # 디스크 로더 경로(감사 A-I3 MAJOR 1): 우선순위 2·3 조각의 읽기 오류와 계획 밖 단위는 그 보조 표만 생략한다
+    out = tmp_path / "s3_eval_x"
+    monkeypatch.setattr(G3.s3queue(), "plan_file_problems", lambda s, path: [])
+    p1rec = next(r for r in records if r["shard"].startswith("s3e_H_"))
+    hr = next(r for r in records if r["shard"].startswith("s3e_HR_"))
+    p2rec = next(r for r in records if r["shard"].startswith("s3e_TCP_P1_"))
+    _write_unit(out, p1rec)
+    _write_unit(out, hr, text="{not json\n")                                 # 우선순위 3: 읽기 오류
+    _write_unit(out, p2rec, unit_id="R1__unplanned__s0")                      # 우선순위 2: 계획 밖 단위
+    disk, problems = G3.read_records(out, pre)
+    assert [r["unit_id"] for r in disk] == [p1rec["unit_id"]]
+    assert sorted((p["arm"], p["priority"], p["code"]) for p in problems) == [("HR", 3, None), ("TCP_P1", 2, None)]
+    rest = [r for r in records if not (r["shard"] == p1rec["shard"] and r["unit_id"] == p1rec["unit_id"])]
+    res = _judge(pre, rest + disk, load_problems=problems)
+    assert res["state"] == "PASS" and res["codes"] == []
+    assert {e.split(":")[0] for e in res["errors"] if e.startswith("auxiliary arm")} == {
+        "auxiliary arm HR omitted", "auxiliary arm TCP_P1 omitted"}
+    assert len(res["cells"]["mode_lock"]) == 7 and not any(k.endswith("|TCP_P1") for k in res["cells"]["auxiliary"])
+    # judge(): 대기열 종료 기록, 디스크 로더, 판정의 연결(이전 결함: 보조 팔 읽기 오류를 FAIL-KEYS로 올림)
+    (out / "queue_state.json").write_text(json.dumps({"ended": True, "required_complete": True}), encoding="utf-8")
+    path = tmp_path / "prereg_phase2.json"
+    path.write_text(json.dumps(pre, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    real_read = G3.read_records
+    monkeypatch.setattr(G3, "read_records", lambda o, p: (lambda d, pr: (rest + d, pr))(*real_read(o, p)))
+    monkeypatch.setattr(G3.s3queue(), "source_problems", lambda prereg: [])
+    res = G3.judge(out, path, b=200)
+    assert res["state"] == "PASS" and res["first_line"] == "G3: PASS ()"
+    # 우선순위 1 조각의 계획 밖 단위는 FAIL-KEYS, 우선순위 1 단위의 읽기 오류는 그 키가 결측(FAIL-DATA)
+    extra = _write_unit(out, p1rec, unit_id="R1__unplanned_p1__s0")
+    assert G3.judge(out, path, b=200)["codes"] == ["FAIL-KEYS"]
+    extra.unlink()
+    _write_unit(out, p1rec, text="[1, 2\n")
+    res = G3.judge(out, path, b=200)
+    assert res["codes"] == ["FAIL-DATA"] and any("unreadable" in e for e in res["errors"])
 
 
 # ------------------------------------------------------------------------------------------------ 36, 37 조정 선택
@@ -456,6 +544,16 @@ def test_s3_tuning_selection_rule():
     # 현행 기준 팔이 재실행 뒤에도 실패하면 조정 무효(FAIL-INFEAS)
     out = T.select_all([], PRE, SRC, failed={"CUR"})
     assert out["status"] == "FAIL-INFEAS" and "CUR" in out["reason"]
+    # 사전등록 5.3절(감사 A-I3 MINOR-3): TCP 최대 RTO 10초·2초 선택은 "규격 권고 밖 조정"으로 표시한다
+    cands = dict(T.candidates(PRE, "TCP"))
+    for name, outside in (("TCP00", False), ("TCP01", False), ("TCP02", True), ("TCP05", True), ("TCP10", True)):
+        rec = T.selected_record({"status": "SELECTED", "arm_source_sha256": SRC,
+                                 "methods": {"TCP": {"chosen": name, "value": cands[name]}}})
+        assert rec["TCP"]["rfc6298_outside_advisory"] is outside and ("note" in rec["TCP"]) is outside, name
+        assert rec["TCP"]["candidate"] == name and rec["TCP"]["protocol_params"] == cands[name]
+    rec = T.selected_record({"status": "SELECTED", "arm_source_sha256": SRC,
+                             "methods": {"E2E": {"chosen": "E2E00", "value": {"ack_timeout_s": 10.0, "max_retries": 3}}}})
+    assert set(rec["E2E"]) == {"candidate", "protocol_params"}
 
 
 def test_s3_tuning_identity_paths():
@@ -491,6 +589,59 @@ def test_s3_tuning_identity_paths():
     assert len(errors) == 2 and "contract C9" in errors[0] and "not a tuning candidate" in errors[1]
     table = T.tuning_table(PRE, src)
     assert len(table) == 7 * (1 + 12 + 12 + 6 + 9)
+
+
+def test_s3_tune_rows_follow_the_tuning_freeze(tmp_path):
+    """감사 A-I3 MINOR-1: 조정 선택기는 조정 단계의 동결(계획 파일 내용, 메타의 지도 목록, ``s3_expect["tune"]``의 실효 설정,
+    소스 묶음 해시)을 대조한다. 실제 하네스 행 3개가 실행기가 만든 기대값과 같아야 한다."""
+    from sim2d_gen3.nbtools import benchmark as nbb
+    lay = Q.stage_layout(PRE, "tune")
+    shards = [sh for sh in lay["shards"] if sh["shard"] in ("s3t_CUR", "s3t_E2E00", "s3t_H00")]
+    plans = [(sh, Q.build_plan(Q.shard_spec(lay, sh, PRE))) for sh in shards]
+    now = Q.code_hashes()
+    pre = copy.deepcopy(PRE)
+    pre["phase2_freeze"].update(now, plans={"tune": Q.frozen_stage(lay, plans)},
+                                s3_expect={"tune": dict(Q.expectations(PRE, lay, plans, now["arm_source_sha256"]),
+                                                        harness_sha256=now["harness_sha256"])})
+    assert T.null_paths(pre["phase2_freeze"]) == ["selected"]                # 조정 동결 직후에는 선택만 비어 있다
+    real = {r["gen2"]["share"]["policy"] + str((r.get("protocol_params") or {}).get("max_retries", ""))
+            + str(r.get("share_options")): r for r in _real_rows()}
+    rows = {"s3t_CUR": real["all_pairsNone"], "s3t_E2E00": real["all_pairs3None"],
+            "s3t_H00": next(r for r in _real_rows() if r.get("share_options"))}
+    out = tmp_path / "s3_tune_x"
+    frozen = {q["shard"]: q for q in pre["phase2_freeze"]["plans"]["tune"]["shards"]}
+    for sh, plan in plans:
+        nbb.write_plan(plan, out / sh["shard"])
+        uid = next(u for u, v in frozen[sh["shard"]]["units"].items() if v["condition"].endswith("_r4") and v["seed"] == 0)
+        rec = {"shard": sh["shard"], "rows": [rows[sh["shard"]]],
+               "meta": {"plan_id": plan["plan_id"], "harness_sha256": now["harness_sha256"],
+                        "maps": list(PRE["tuning"]["maps"]["ids"])}}
+        _write_unit(out, rec, unit_id=uid)
+    (out / "queue_state.json").write_text(json.dumps({"ended": True, "required_complete": True}), encoding="utf-8")
+    got, failed, problems = T.read_stage_rows(out, pre)
+    assert problems == [] and len(got) == 3 and failed == set()
+    # 행의 실효 설정, 메타의 지도 목록, 계획 파일 내용이 바뀌면 문제로 남긴다(선택 거부)
+    unit = {"condition": "s3t_CUR_r4", "model": "R1", "seed": 0}
+    bad = copy.deepcopy(rows["s3t_CUR"])
+    bad["conditions"]["target_coverage"] = 0.9
+    assert "effective conditions differ" in T.tune_settings_problem(bad, unit, pre["phase2_freeze"]["s3_expect"]["tune"])
+    bad = copy.deepcopy(rows["s3t_CUR"])
+    bad["env"]["spawn_mode"] = "clustered"
+    assert "env" in T.tune_settings_problem(bad, unit, pre["phase2_freeze"]["s3_expect"]["tune"])
+    meta_path = next((out / "s3t_E2E00" / "results" / "units").glob("*.meta.json"))
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    meta_path.write_text(json.dumps(dict(meta, maps=meta["maps"][:5])), encoding="utf-8")
+    plan_path = next((out / "s3t_H00" / "plans").glob("*.json"))
+    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    plan_path.write_text(json.dumps(dict(plan, target_coverage=0.5)), encoding="utf-8")
+    got, _failed, problems = T.read_stage_rows(out, pre)
+    assert len(got) == 1 and len(problems) == 2
+    assert any("map list differs" in p for p in problems) and any("s3t_H00" in p for p in problems)
+    # 소스 묶음 해시가 동결 값과 다르면 선택을 거부한다(cmd_select)
+    path = tmp_path / "prereg.json"
+    pre["phase2_freeze"]["source_sha256"] = "0" * 64
+    path.write_text(json.dumps(pre, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    assert T.main(["select", "--out-root", str(out), "--prereg", str(path)]) == 3
 
 
 # ------------------------------------------------------------------------------------------------ 38 동결 대조

@@ -128,12 +128,19 @@ def flatten_row(row: Mapping[str, Any], arm: str, cond: str, policy: str, family
 
 # ------------------------------------------------------------------------------------------------ 동결 대조(10절)
 def phase2_problems(prereg: Mapping[str, Any]) -> List[str]:
+    """FAIL-FREEZE (1): ``phase``가 2, ``phase2_freeze``의 필수 필드 6개가 모두 있고 그 안 어디에도 null이 없음(조건에 없는
+    공유 옵션·규약 매개변수처럼 null이 뜻을 갖는 필드는 ``benchmark_s3_tune.NULLABLE_KEYS``, 감사 A-I3 MINOR-4)."""
+    T = s3tune()
     out = []
     if prereg.get("phase") != 2:
         out.append(f"prereg phase is {prereg.get('phase')!r}, not 2")
-    for k, v in (prereg.get("phase2_freeze") or {}).items():
-        if v is None:
-            out.append(f"phase2_freeze.{k} is null")
+    p2 = prereg.get("phase2_freeze")
+    if not isinstance(p2, Mapping):
+        return out + ["phase2_freeze is missing or not an object"]
+    for k in T.PHASE2_FIELDS:
+        if k not in p2:
+            out.append(f"phase2_freeze.{k} is missing")
+    out += [f"phase2_freeze.{path} is null" for path in T.null_paths(dict(p2))]
     return out
 
 
@@ -165,11 +172,8 @@ def identity_problem(row: Mapping[str, Any], expect_cond: Mapping[str, Any], sou
 
 
 def expected_unit(expect: Mapping[str, Any], cond_name: str, model: str) -> Dict[str, Any]:
-    bc, bm = expect["by_condition"][cond_name], expect["by_model"][model]
-    return {"policy": bm["policy"], "rules": bm["rules"],
-            "conditions": {**expect["conditions_common"], **bc["conditions"], **bm["conditions"]},
-            "env": {**expect["env"], "harness_sha256": expect["harness_sha256"]},
-            "protocol_config": bc["protocol_config"]}
+    """동결 기대값의 조건 x 정책 실효 설정(조정 도구 ``benchmark_s3_tune.expected_unit``과 같은 함수)."""
+    return s3tune().expected_unit(expect, cond_name, model)
 
 
 def settings_problem(row: Mapping[str, Any], unit: Mapping[str, Any], expect: Mapping[str, Any],
@@ -236,6 +240,7 @@ def decide_table(table: Sequence[Mapping[str, Any]], maps: Sequence[Tuple[str, s
     expected = {(a, c, p, m, s) for a in P1_ARMS for c in conds for p in POLICIES for m in map_ids for s in seeds}
     seen: Dict[tuple, Mapping[str, Any]] = {}
     aux: Dict[str, Dict[tuple, Mapping[str, Any]]] = {}
+    aux_bad: Dict[str, str] = dict(aux_errors or {})
     for k, r in enumerate(table):
         if not isinstance(r, Mapping) or set(r) != set(TABLE_KEYS):
             errors.append(f"table row {k}: keys")
@@ -243,7 +248,14 @@ def decide_table(table: Sequence[Mapping[str, Any]], maps: Sequence[Tuple[str, s
             continue
         key = (r["arm"], r["cond"], r["policy"], r["map_id"], int(r["seed"]))
         if r["arm"] in P2_ARMS + P3_ARMS:
-            aux.setdefault(r["arm"], {})[key] = r
+            got = aux.setdefault(r["arm"], {})
+            if key in got:
+                aux_bad.setdefault(r["arm"], f"duplicate key {key}")
+            elif (r["cond"] not in conds or r["policy"] not in POLICIES or int(r["seed"]) not in seeds
+                  or r["family"] != family_of.get(r["map_id"])):
+                aux_bad.setdefault(r["arm"], f"key {key} or family outside the plan")
+            else:
+                got[key] = r
             continue
         if key in seen or key not in expected or r["family"] != family_of.get(r["map_id"]):
             errors.append(f"table row {k}: key {key} duplicate or outside the plan")
@@ -257,7 +269,7 @@ def decide_table(table: Sequence[Mapping[str, Any]], maps: Sequence[Tuple[str, s
     codes = [c for c in FAIL_ORDER if c in codes]
     if codes:
         return _result(codes, {}, None, errors, {})
-    for arm, why in (aux_errors or {}).items():
+    for arm, why in aux_bad.items():
         aux.pop(arm, None)
         errors.append(f"auxiliary arm {arm} omitted: {why}")
     G = g2()
@@ -307,6 +319,10 @@ def decide_table(table: Sequence[Mapping[str, Any]], maps: Sequence[Tuple[str, s
         lo, hi = ci(dr)
         return {"maps": len(keep), "point": pt, "ci": [lo, hi], "label": _label_gain(lo, hi)}
 
+    def censor_dependent(main_label: str, sens: Any) -> Optional[bool]:
+        """7.7절: 검열 지도를 뺀 비의 표시가 주 분석과 다르면 "검열 의존"(계산 불가면 None)."""
+        return (sens["label"] != main_label) if isinstance(sens, dict) else None
+
     cells: Dict[str, Any] = {"superiority": {}, "no_harm": {}, "censoring": {}, "comparator_censoring": {},
                              "bytes": {}, "ablation": {}, "mode_lock": {}, "auxiliary": {}}
     # (a) 우위 12칸(풀링 p_sup ≤ 0.025, 정책별 점추정 ≤ 1.00)
@@ -321,9 +337,12 @@ def decide_table(table: Sequence[Mapping[str, Any]], maps: Sequence[Tuple[str, s
                 plo, phi = ci(pd)
                 per[p] = {"point": pp, "p_sup": G.p_at_least(pd, 1.0), "ci": [plo, phi], "label": _label_gain(plo, phi)}
             ok, p_sup = superiority_cell(draws, {p: per[p]["point"] for p in POLICIES})
+            main_label, sens = _label_gain(lo, hi), sensitivity("H", comp, cond, POLICIES)
+            dep = censor_dependent(main_label, sens)
             cells["superiority"][f"{cond}|{comp}"] = {"point": point, "ci": [lo, hi], "q975": hi, "p_sup": p_sup,
-                                                      "label": _label_gain(lo, hi), "per_policy": per, "pass": ok,
-                                                      "excl_censored": sensitivity("H", comp, cond, POLICIES)}
+                                                      "label": main_label, "per_policy": per, "pass": ok,
+                                                      "excl_censored": sens, "censor_dependent": dep,
+                                                      "remark": "검열 의존" if dep else None}
             sup_fail |= not ok
     # (b) 무악화 126칸
     neg_fail = False
@@ -335,10 +354,12 @@ def decide_table(table: Sequence[Mapping[str, Any]], maps: Sequence[Tuple[str, s
                 ok = no_harm_cell(p_ni, p_worse, point)
                 kp, kd = ratio("H", comp, cond, pols, "k25")
                 lo, hi = ci(draws)
+                main_label, sens = _label_gain(lo, hi), sensitivity("H", comp, cond, pols)
+                dep = censor_dependent(main_label, sens)
                 cells["no_harm"][f"{cond}|{comp}|{label}"] = {
                     "point": point, "ci": [lo, hi], "p_ni": p_ni, "p_worse": p_worse, "pass": ok,
-                    "k25_point": kp, "p_kni": G.p_at_most(kd, KNOW_MARGIN),
-                    "excl_censored": sensitivity("H", comp, cond, pols),
+                    "label": main_label, "k25_point": kp, "p_kni": G.p_at_most(kd, KNOW_MARGIN),
+                    "excl_censored": sens, "censor_dependent": dep, "remark": "검열 의존" if dep else None,
                     "followup": None if ok else ("반드시 해결(열세)" if lo > 1.0 else "다시 확인")}
                 neg_fail |= not ok
     # 검열 보호 84칸, 비교 상대 검열 과다 42칸
@@ -404,9 +425,13 @@ def _result(codes: List[str], cells: Mapping[str, Any], resample_sha: Optional[s
 
 # ------------------------------------------------------------------------------------------------ 입력 적재와 판정
 def judge_records(records: Sequence[Mapping[str, Any]], prereg: Mapping[str, Any], *, out_root: str = "",
-                  source_problems: Sequence[str] = (), b: int = B_DEFAULT) -> Dict[str, Any]:
+                  source_problems: Sequence[str] = (), load_problems: Sequence[Mapping[str, Any]] = (),
+                  b: int = B_DEFAULT) -> Dict[str, Any]:
     """``records``: 단위마다 ``{"shard", "unit_id", "unit": {condition, model, seed}, "meta", "rows", "plan_ok"}``.
-    동결 대조, 조정 결과, 값 규칙을 적용해 판정 행을 만든 뒤 :func:`decide_table`. 보조 팔의 문제는 그 팔만 뺀다."""
+    동결 대조, 조정 결과, 값 규칙을 적용해 판정 행을 만든 뒤 :func:`decide_table`. 보조 팔의 문제는 그 팔만 뺀다.
+    ``load_problems``는 :func:`read_records`의 읽기 문제(``{"arm", "priority", "code", "msg"}``)다. 우선순위 1(또는 팔을
+    모르는 계획 밖 조각)은 ``code``가 있으면 그 코드로, 없으면 오류 목록에만 적고(빠진 키는 FAIL-DATA로 잡힌다), 우선순위
+    2·3은 그 보조 표만 생략한다(사전등록 7.6절, 감사 A-I3 MAJOR 1)."""
     errors: List[str] = []
     pre: List[str] = []
     aux_bad: Dict[str, str] = {}
@@ -426,6 +451,13 @@ def judge_records(records: Sequence[Mapping[str, Any]], prereg: Mapping[str, Any
         errors.append(f"tuning status {selected.get('status')!r}: {selected.get('reason', '')}")
     table: List[Dict[str, Any]] = []
     present: set = set()
+    for lp in load_problems:
+        if lp.get("arm") is not None and int(lp.get("priority", 1)) >= 2:
+            aux_bad.setdefault(str(lp["arm"]), str(lp["msg"]))
+            continue
+        if lp.get("code"):
+            pre.append(str(lp["code"]))
+        errors.append(str(lp["msg"]))
 
     def problem(arm: str, code: str, msg: str, keys: Iterable[tuple] = ()) -> None:
         if arm in P1_ARMS:
@@ -435,8 +467,10 @@ def judge_records(records: Sequence[Mapping[str, Any]], prereg: Mapping[str, Any
         else:
             aux_bad.setdefault(arm, msg)
 
-    def row_keys(rows: Iterable[Mapping[str, Any]], arm: str, cond: str, model: str) -> List[tuple]:
-        return [(arm, cond, model, str(r.get("map_id")), r.get("seed")) for r in rows if isinstance(r, Mapping)]
+    def row_keys(rows: Iterable[Any], arm: str, cond: str, model: str) -> List[Optional[tuple]]:
+        """행마다 하나(객체가 아닌 행은 None)라 ``zip(rows, keys)``가 어긋나지 않는다(감사 A-I3 MINOR-4)."""
+        return [(arm, cond, model, str(r.get("map_id")), r.get("seed")) if isinstance(r, Mapping) else None
+                for r in rows]
     for rec in records:
         unit, shard = rec["unit"], rec["shard"]
         cname = unit["condition"]
@@ -445,7 +479,7 @@ def judge_records(records: Sequence[Mapping[str, Any]], prereg: Mapping[str, Any
             pre.append("FAIL-KEYS")
             errors.append(f"{shard}/{rec['unit_id']}: condition {cname!r} is not in the frozen plan")
             continue
-        all_keys = row_keys(rec["rows"], arm, cond, unit["model"])
+        all_keys = [k for k in row_keys(rec["rows"], arm, cond, unit["model"]) if k is not None]
         if TEST_PATH.search(shard) or not rec.get("plan_ok", True):
             problem(arm, "FAIL-FREEZE", f"{shard}: plan file or shard name differs from the freeze", all_keys)
             continue
@@ -455,7 +489,10 @@ def judge_records(records: Sequence[Mapping[str, Any]], prereg: Mapping[str, Any
             problem(arm, "FAIL-FREEZE", f"{shard}/{rec['unit_id']}: meta plan id, harness hash or maps differ", all_keys)
             continue
         fam = dict(maps)
-        for row, key in zip(rec["rows"], all_keys):
+        for row, key in zip(rec["rows"], row_keys(rec["rows"], arm, cond, unit["model"])):
+            if key is None:
+                problem(arm, "FAIL-VALUE", f"{shard}/{rec['unit_id']}: a row is not a JSON object")
+                continue
             where = f"{shard}/{rec['unit_id']} {row.get('map_id')}"
             if any(TEST_PATH.search(str(row.get(k, ""))) for k in ("split", "role")):
                 problem(arm, "FAIL-FREEZE", f"{where}: sealed split in the row", [key])
@@ -476,36 +513,48 @@ def judge_records(records: Sequence[Mapping[str, Any]], prereg: Mapping[str, Any
     if freeze:
         pre.append("FAIL-FREEZE")
         errors = freeze + errors
-    return decide_table(table, maps, prereg, b=b, pre_codes=pre, errors=errors, aux_errors=aux_bad,
-                        present_keys=present)
+    res = decide_table(table, maps, prereg, b=b, pre_codes=pre, errors=errors, aux_errors=aux_bad,
+                       present_keys=present)
+    tcp = (selected.get("TCP") or {}) if isinstance(selected, Mapping) else {}
+    flag = s3tune().tcp_advisory_flag(tcp.get("protocol_params"))
+    if flag["rfc6298_outside_advisory"]:                   # 사전등록 5.3절(감사 A-I3 MINOR-3)
+        res["notes"] = [f"TCP {tcp.get('candidate')}: {flag['note']}"]
+    return res
 
 
-def read_records(out_root: Path, prereg: Mapping[str, Any]) -> Tuple[List[Dict[str, Any]], List[str]]:
-    """평가 출력 폴더의 단위 기록(계획 밖 조각과 단위는 FAIL-KEYS로, 미완료·실패 기록은 무시하고 결측으로 남긴다)."""
+def read_records(out_root: Path, prereg: Mapping[str, Any]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """평가 출력 폴더의 단위 기록과 읽기 문제. 문제는 ``{"arm", "priority", "code", "msg"}``이며 우선순위를 여기서 나눈다
+    (사전등록 7.6절, 감사 A-I3 MAJOR 1): 계획 밖 조각 폴더(팔을 모름)와 우선순위 1 조각의 계획 밖 단위는 FAIL-KEYS,
+    우선순위 1 단위의 읽기 오류는 코드 없이 적고(그 키는 결측이 되어 FAIL-DATA), 우선순위 2·3 조각의 계획 밖 단위와 읽기
+    오류는 그 팔의 보조 표만 생략한다. 미완료·실패 기록은 읽지 않는다(결측)."""
     q = s3queue()
     plans = ((prereg.get("phase2_freeze") or {}).get("plans") or {}).get("eval") or {}
     frozen = {s["shard"]: s for s in plans.get("shards", [])}
+    arm_of = plans.get("condition_arm") or {}
     out: List[Dict[str, Any]] = []
-    problems: List[str] = []
+    problems: List[Dict[str, Any]] = []
     out_root = Path(out_root)
     for d in sorted(p for p in out_root.iterdir() if p.is_dir()) if out_root.is_dir() else []:
         if not (d / "results" / "units").is_dir():
             continue
         if d.name not in frozen:
-            problems.append(f"unplanned shard folder {d.name}")
+            problems.append({"arm": None, "priority": 1, "code": "FAIL-KEYS", "msg": f"unplanned shard folder {d.name}"})
             continue
         s = frozen[d.name]
+        arm = s.get("arm") or (arm_of.get(s["conditions"][0]) or [None])[0]
+        prio = int(s.get("priority", 1))
         plan_ok = not q.plan_file_problems(s, d / "plans" / f"{s['plan_id']}.json")
         for f in sorted((d / "results" / "units").glob("*.jsonl")):
             uid = f.name[:-len(".jsonl")]
             if uid not in s["units"]:
-                problems.append(f"unplanned unit {d.name}/{uid}")
+                problems.append({"arm": arm, "priority": prio, "code": "FAIL-KEYS" if prio == 1 else None,
+                                 "msg": f"unplanned unit {d.name}/{uid}"})
                 continue
             try:
                 meta = json.loads((f.parent / f"{uid}.meta.json").read_text(encoding="utf-8"))
                 rows = [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines() if x.strip()]
             except (OSError, ValueError) as exc:
-                problems.append(f"{d.name}/{uid}: unreadable ({exc})")
+                problems.append({"arm": arm, "priority": prio, "code": None, "msg": f"{d.name}/{uid}: unreadable ({exc})"})
                 continue
             out.append({"shard": d.name, "unit_id": uid, "unit": dict(s["units"][uid], unit_id=uid), "meta": meta,
                         "rows": rows, "plan_id": s["plan_id"], "plan_ok": plan_ok})
@@ -524,13 +573,7 @@ def judge(out_root: Path, prereg_path: Optional[Path] = None, b: int = B_DEFAULT
         raise RuntimeError("the evaluation queue has not ended; G3 is computed only after the queue end record")
     records, problems = read_records(Path(out_root), prereg)
     src = s3queue().source_problems(prereg)
-    res = judge_records(records, prereg, out_root=str(out_root), source_problems=src, b=b)
-    if problems:
-        res["codes"] = [c for c in FAIL_ORDER if c in set(res["codes"]) | {"FAIL-KEYS"}]
-        res["state"] = "FAIL"
-        res["first_line"] = f"G3: FAIL ({', '.join(res['codes'])})"
-        res["errors"] = problems + res["errors"]
-    return res
+    return judge_records(records, prereg, out_root=str(out_root), source_problems=src, load_problems=problems, b=b)
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

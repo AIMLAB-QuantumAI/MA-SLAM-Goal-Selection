@@ -310,6 +310,13 @@ def frozen_stage(layout: Mapping[str, Any], plans: Sequence[Tuple[Dict[str, Any]
             "condition_arm": layout["condition_arm"], "shards": shards}
 
 
+def refuse_nulls(fields: Mapping[str, Any]) -> None:
+    """동결 값에 뜻 없는 null이 있으면 쓰지 않는다(판정기의 FAIL-FREEZE (1)과 같은 검사, 감사 A-I3 MINOR-4)."""
+    bad = s3tune().null_paths(dict(fields))
+    if bad:
+        raise QueueError(f"freeze values contain null at {bad[:5]}")
+
+
 def cmd_freeze(a) -> int:
     T = s3tune()
     path = Path(a.prereg or T.PREREG_PATH)
@@ -323,6 +330,7 @@ def cmd_freeze(a) -> int:
         fields = dict(now, plans={"tune": frozen_stage(layout, plans)},
                       s3_expect={"tune": dict(expectations(prereg, layout, plans, now["arm_source_sha256"]),
                                               harness_sha256=now["harness_sha256"])})
+        refuse_nulls(fields)
         T.write_phase2(path, fields)
         print(f"froze {len(plans)} tuning shards; write and commit {path}")
         return 0
@@ -335,6 +343,7 @@ def cmd_freeze(a) -> int:
     fields = {"plans": dict(p2["plans"], eval=frozen_stage(layout, plans)),
               "s3_expect": dict(p2["s3_expect"], eval=dict(expectations(prereg, layout, plans, now["arm_source_sha256"]),
                                                            harness_sha256=now["harness_sha256"]))}
+    refuse_nulls(dict(p2, **fields))
     T.write_phase2(path, fields, phase=2)
     print(f"froze {len(plans)} evaluation shards and set phase 2; commit {path}")
     return 0

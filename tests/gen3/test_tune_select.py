@@ -232,7 +232,8 @@ def test_tune_select_not_in_grid_rejected():
 
 @pytest.mark.parametrize("case", ["d95_minus_one", "negative_app_bytes", "control_above_app", "censored_not_bool",
                                   "censored_disagrees", "float_seed", "foreign_map_hash", "wrong_split",
-                                  "duplicate_key", "missing_checkpoint", "options_mismatch"])
+                                  "duplicate_key", "missing_checkpoint", "options_mismatch", "short_censored_trace",
+                                  "trace_shorter_than_d95"])
 def test_tune_select_invalid_rows(case):
     """감사 반례(D95 -1, 음수 응용 바이트)와 형·범위·출처 검사: 하나라도 어기면 선택하지 않는다."""
     rows = _method_rows()
@@ -258,6 +259,10 @@ def test_tune_select_invalid_rows(case):
         rows.append(copy.deepcopy(r))
     elif case == "missing_checkpoint":
         del r["gen2"]["checkpoints"]
+    elif case == "short_censored_trace":                       # A-I2 M3: an early stop marked as censored
+        r["censored"], r["d95"], r["coverage_trace"] = True, 1200, [0.5] * 10
+    elif case == "trace_shorter_than_d95":
+        r["coverage_trace"] = r["coverage_trace"][:5]
     elif case == "options_mismatch":
         r["share_options"] = dict(r["share_options"], scope="component" if r["share_options"]["scope"] == "hop1"
                                   else "hop1")

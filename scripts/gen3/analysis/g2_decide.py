@@ -535,6 +535,10 @@ def _check_d95_censor(row: Dict[str, Any]) -> Optional[str]:
         return "coverage_trace missing or not finite numbers"
     if (int(d95), bool(cens)) != tuple(d95_with_censoring(trace, HORIZON, threshold=0.95)):
         return "d95 and censored disagree with coverage_trace at the horizon 1200"
+    if bool(cens) and len(trace) != HORIZON:                  # 감사 A-I2 M3: 조기 중단된 짧은 궤적의 검열 거부
+        return "censored row whose coverage_trace is not 1200 decisions long"
+    if not bool(cens) and len(trace) < int(d95):
+        return "coverage_trace is shorter than d95"
     return None
 
 

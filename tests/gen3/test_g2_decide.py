@@ -493,7 +493,8 @@ def _main_baseline(r):
     ("exchange_negative", "FAIL-VALUE"), ("exchange_nan", "FAIL-VALUE"), ("exchange_float", "FAIL-VALUE"),
     ("exchange_above_den", "FAIL-VALUE"), ("exchange_partial", "FAIL-VALUE"), ("exchange_missing", "FAIL-VALUE"),
     ("k25_missing", "FAIL-VALUE"), ("k25_out_of_range", "FAIL-VALUE"), ("k25_wrong_decision", "FAIL-VALUE"),
-    ("d95_minus_one", "FAIL-VALUE"), ("map_hash", "FAIL-KEYS"), ("split", "FAIL-KEYS"),
+    ("d95_minus_one", "FAIL-VALUE"), ("short_censored_trace", "FAIL-VALUE"), ("trace_shorter_than_d95", "FAIL-VALUE"),
+    ("map_hash", "FAIL-KEYS"), ("split", "FAIL-KEYS"),
     ("identity_source", "FAIL-KEYS"), ("identity_hash", "FAIL-KEYS"), ("protocol_params", "FAIL-KEYS"),
     ("duplicate", "FAIL-KEYS")])
 def test_g2_raw_row_counterexamples(plan, raw, case, code):
@@ -534,6 +535,10 @@ def test_g2_raw_row_counterexamples(plan, raw, case, code):
             cp["decision"] = 24
         elif case == "d95_minus_one":
             r["d95"] = -1
+        elif case == "short_censored_trace":                   # A-I2 M3: an early stop marked as censored
+            r["censored"], r["d95"], r["coverage_trace"] = True, 1200, [0.5] * 10
+        elif case == "trace_shorter_than_d95":
+            r["coverage_trace"] = r["coverage_trace"][:5]
         elif case == "map_hash":
             r["map_sha256"] = "0" * 64
         elif case == "split":

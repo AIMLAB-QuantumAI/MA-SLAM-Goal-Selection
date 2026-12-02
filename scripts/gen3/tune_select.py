@@ -342,7 +342,8 @@ def dig(row: Any, *path: str) -> Any:
 
 
 def check_d95_censor(row: Dict[str, Any], horizon: int = HORIZON) -> Optional[str]:
-    """D95(1~지평 정수), 검열(참거짓)과 탐색률 궤적의 일치. 문제가 없으면 None, 있으면 사유."""
+    """D95(1~지평 정수), 검열(참거짓)과 탐색률 궤적의 일치. 검열 행은 궤적 길이가 지평과 같고, 도달 행은 궤적 길이가 D95
+    이상이어야 한다(감사 A-I2 M3: ``d95_with_censoring``은 짧은 궤적도 검열로 돌려준다). 문제가 없으면 None, 있으면 사유."""
     from sim2d_gen3.metrics import d95_with_censoring
     d95, cens, trace = row.get("d95"), row.get("censored"), row.get("coverage_trace")
     if not is_int(d95) or not 1 <= int(d95) <= horizon:
@@ -353,6 +354,10 @@ def check_d95_censor(row: Dict[str, Any], horizon: int = HORIZON) -> Optional[st
         return "coverage_trace missing or not finite numbers"
     if (int(d95), bool(cens)) != tuple(d95_with_censoring(trace, horizon, threshold=0.95)):
         return "d95 and censored disagree with coverage_trace at the horizon"
+    if bool(cens) and len(trace) != horizon:                  # 감사 A-I2 M3: 조기 중단된 짧은 궤적의 검열 거부
+        return "censored row whose coverage_trace is not as long as the horizon"
+    if not bool(cens) and len(trace) < int(d95):
+        return "coverage_trace is shorter than d95"
     return None
 
 

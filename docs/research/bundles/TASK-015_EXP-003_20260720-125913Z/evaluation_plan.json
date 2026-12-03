@@ -1,0 +1,958 @@
+{
+  "bootstrap": {
+    "interval_level": 0.95,
+    "method": "deterministic percentile bootstrap of paired mean differences",
+    "resample_unit": "paired spawn scenario",
+    "resamples": 20000,
+    "seed": 2026072015
+  },
+  "counterbalance": {
+    "classification": "fixed design-control schedule; not randomized",
+    "exact_first_count": 8,
+    "exact_first_scenarios": [
+      "S00_baseline",
+      "S02",
+      "S04",
+      "S06",
+      "S08",
+      "S10",
+      "S12",
+      "S14"
+    ],
+    "greedy_first_count": 8,
+    "greedy_first_scenarios": [
+      "S01",
+      "S03",
+      "S05",
+      "S07",
+      "S09",
+      "S11",
+      "S13",
+      "S15"
+    ]
+  },
+  "descriptive_only_metrics": [
+    {
+      "direction": "higher",
+      "name": "real_selections"
+    },
+    {
+      "direction": "lower",
+      "name": "idle_selections"
+    },
+    {
+      "direction": "lower",
+      "name": "idle_fraction"
+    },
+    {
+      "direction": "lower",
+      "name": "all_idle_rounds"
+    },
+    {
+      "direction": "higher",
+      "name": "cumulative_exact_minus_greedy_assignment_utility"
+    },
+    {
+      "direction": "lower",
+      "name": "assignment_disagreement_rounds"
+    },
+    {
+      "direction": "lower",
+      "name": "robot_decision_assignment_differences"
+    },
+    {
+      "direction": "lower",
+      "name": "exact_solver_latency_seconds_total"
+    },
+    {
+      "direction": "lower",
+      "name": "greedy_solver_latency_seconds_total"
+    }
+  ],
+  "experiment_id": "EXP-003",
+  "fixed_protocol": {
+    "cell": 0.1,
+    "device": "cuda:0",
+    "device_type": "cuda",
+    "expected_candidate_count": 32,
+    "expected_robot_count": 4,
+    "greedy_robot_order": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "heading_policy": "all_zero",
+    "idle_utility": 0.0,
+    "information_gain_weight": 3.0,
+    "maximum_decisions": 60,
+    "num_envs": 1,
+    "path_cost_weight": 1.0,
+    "seed": 2026072010
+  },
+  "generated_only_sensitivity_set": [
+    "S01",
+    "S02",
+    "S03",
+    "S04",
+    "S05",
+    "S06",
+    "S07",
+    "S08",
+    "S09",
+    "S10",
+    "S11",
+    "S12",
+    "S13",
+    "S14",
+    "S15"
+  ],
+  "immutable_after_creation": true,
+  "interval_interpretation": "Descriptive paired scenario-resampling interval conditional on the deterministic POHANG-SPAWN-EVAL-V1 suite; not a population-generalization confidence interval.",
+  "limitations": [
+    "One fixed vendor map and a deterministic designed spawn suite.",
+    "S00 uses the TASK-014 suite-persisted canonical LoCoBot order and does not reuse EXP-002.",
+    "Initial fingerprints cover eight project-visible tensors, not hidden vendor state.",
+    "Exact tied-optimum selection remains implementation-defined.",
+    "Both solvers run on every decision and exact is evaluated before greedy inside the protected TASK-012 core. Process-order counterbalancing does not remove that intra-decision ordering, so solver and episode latency are descriptive only.",
+    "Process order is counterbalanced 8/8 as a design control, not randomized treatment assignment.",
+    "No training, learned policy, universal superiority, or population-generalization claim is planned."
+  ],
+  "map": {
+    "pgm": "environment/rrt_marl/map_pohang_open.pgm",
+    "pgm_sha256": "c63d32c5f10a47e49d659c9bca91a94d56342f7ae98bf87bc198f8d0a31cb45f",
+    "yaml": "environment/rrt_marl/map_pohang_open.yaml",
+    "yaml_sha256": "e47b53ec728e9e7e79aa4e954d0ca118438e5524c4ce8fe7f97233d5f53aa74b"
+  },
+  "primary_analysis_set": [
+    "S00_baseline",
+    "S01",
+    "S02",
+    "S03",
+    "S04",
+    "S05",
+    "S06",
+    "S07",
+    "S08",
+    "S09",
+    "S10",
+    "S11",
+    "S12",
+    "S13",
+    "S14",
+    "S15"
+  ],
+  "primary_endpoint": {
+    "direction": "higher",
+    "formula": "(sum(c_1..c_T) + (60 - T) * c_T) / 60",
+    "interpretation": "Restricted decision-index coverage mean through decision 60; not simulated-time AUC.",
+    "name": "restricted_coverage_auc_60",
+    "post_auto_reset_snapshot_used": false,
+    "terminal_carry_forward": true,
+    "transition_count_contract": "1 <= T <= 60"
+  },
+  "protected_code_sha256": {
+    "isaac_marl/isaac_marl/evaluation/assignment_strategy.py": "d53c661119b6c11725fdd4ae960c7e038d621d9f8863f1643df56f67dbf72a9c",
+    "isaac_marl/isaac_marl/evaluation/heuristic_rollout.py": "20371b1f83bb2d77c0a910ac80b0a03e9a2c0b54f5acf6c519f5038925e65254",
+    "isaac_marl/isaac_marl/evaluation/paired_qualification.py": "2ce281e864c0205bf483104f5825b33737672203034bfc93e4a86cf11cb32f6b",
+    "isaac_marl/isaac_marl/evaluation/spawn_suite.py": "3c43a63739d474cd96144865667b738f64d68218e27088d2c1285c2c75c7fef9",
+    "isaac_marl/isaac_marl/evaluation/spawn_suite_evaluation.py": "adfaeccc90620e8303b50c2d205323b6c6f5c420111f381f3e3d35b6cba07827",
+    "isaac_marl/isaac_marl/goal_assignment/exact_matching.py": "0a04af92032b3addb7e8776d60022519fd8ff8b352948a59f04cf8f63524567b",
+    "isaac_marl/isaac_marl/goal_assignment/greedy_sequential.py": "c1f7e4d56d01df1fd78524189a5388885bef4c57ad77b80f4428731211bfbe4b",
+    "isaac_marl/isaac_marl/goal_assignment/heuristic_utility.py": "b8faf486c3cdb8cc5742dc7b5ef1f32ddbcc427d84d7ee10fec28996ed7179f9",
+    "isaac_marl/isaac_marl/goal_assignment/matching_problem.py": "dfe85ad3c0c98fb902bf45751cbabe16bf20d76b3b4abd027ac21eb174af870d",
+    "isaac_marl/isaac_marl/integrations/rrt_marl_vendor/boundary.py": "0614c59360056750334aadc9dd6425e55807b57d5a8d17e8c2539e8ea7ef8050",
+    "isaac_marl/isaac_marl/integrations/rrt_marl_vendor/observation_snapshot.py": "2f6415db4b26060801f410a236bfe43db2f58985cafe0783f83d60482e552df6",
+    "isaac_marl/isaac_marl/integrations/rrt_marl_vendor/runtime_reset.py": "ba250bfad261e77eab0e5a99bf92d24822789d32ca1f2e134e42399730dc377e",
+    "isaac_marl/isaac_marl/integrations/rrt_marl_vendor/runtime_session.py": "5c95d7afa77b979ed722484199d9b327b895ffe54893f88af4d610e67ebcca32",
+    "isaac_marl/tools/aggregate_spawn_suite_evaluation.py": "7e2f0338e1ffcd96051bc9fa262a5c3bff7f5177ff9ef6f3cf6e82ecd6b3bddb",
+    "isaac_marl/tools/build_fixed_map_spawn_suite.py": "8849ed37a8e7b246b29fd76f1b289a4789c30a4a2a5baf3fb334f8d67b1f126e",
+    "isaac_marl/tools/build_spawn_suite_evaluation_plan.py": "5decadd08294e605ff0c85fe95d0dcfa2452c1db0b9c92b464856c9bef2a12c0",
+    "isaac_marl/tools/capture_spawn_scenario_reset.py": "a3e57e858283e6879278c0a8825e91f06e59ded5ba64898ce0b1810c46311d13",
+    "isaac_marl/tools/compare_assignment_strategy_pair.py": "cd88d591164675535ee74e863c10e8eb0a2e4e7bf347a8a93c655fa5ddb0e48b",
+    "isaac_marl/tools/compare_spawn_suite_pair.py": "114143e549d1495de0239f72d7ae07eb83f82275fe6c9c92571e553cae9a2da2",
+    "isaac_marl/tools/run_assignment_strategy_qualification.py": "7c9cfac2e6e55f3943c19d70de53a4a07801283c3fe84556be9264be066ac86d",
+    "isaac_marl/tools/run_heuristic_rollout.py": "9da47a2f44ff4d8c9ed42d3a3d4ae48e98088bb6e3cecb40fa06d034ad479b44",
+    "isaac_marl/tools/run_spawn_suite_strategy.py": "223d72c82029e1aaab25eebf5ee3bb741d191e191741e73e5244a9a57ad77ac2",
+    "isaac_marl/tools/validate_fixed_map_spawn_suite.py": "5c4966c310b37018a383d1a4a3e94e0108c94984dc9f432d55bb81a35450023e"
+  },
+  "result_root": "results/active_exploration/assignment_strategy_spawn_suite/EXP-003_20260720-125913Z",
+  "scenario_count": 16,
+  "scenario_ids": [
+    "S00_baseline",
+    "S01",
+    "S02",
+    "S03",
+    "S04",
+    "S05",
+    "S06",
+    "S07",
+    "S08",
+    "S09",
+    "S10",
+    "S11",
+    "S12",
+    "S13",
+    "S14",
+    "S15"
+  ],
+  "scenarios": [
+    {
+      "expected_field_fingerprints": {
+        "candidate_features": "741b287964d151ee996fd15ba8334be4e100e269903dd583f7fac5844c791d32",
+        "candidate_slot_mask": "e9993f319e3a7730a7afda99223ea9d49ae95f0b53dc1d7da1d02d9fe6033169",
+        "candidate_valid_mask": "4b5c1c92b31ce900d4a8286594dac1122b73a2f8801ca27fcba31a7769ba3563",
+        "map_features": "e22d272c156422b3b7772d9683fcc5113f01532b3006a9b2a7e3ed6b5f3c771a",
+        "pair_features": "8b00753c626e1f55128e4be16e1a4bde9a5df3bc08e0f8a7a9a06ae6975c497d",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "ad25719d161bbdc9b4cf1b7b661fe295929f7bda6b8cced18dfec02bd4cd9e30",
+        "scan": "224cdc47010a6a16fde5bf211404944fd4b82fdea3b2d9ddc435d6e3e2f58b47"
+      },
+      "expected_initial_decision_fingerprint": "c4b30e98ff64122b54439bc681a4a344795e03f96f04ebeba97716afbbd61496",
+      "process_order": [
+        "exact",
+        "greedy_sequential"
+      ],
+      "run_order_positions": {
+        "exact": 1,
+        "greedy_sequential": 2
+      },
+      "scenario_id": "S00_baseline",
+      "scenario_sha256": "597af3395bd394e7cdaa4c22f1b857a7b9aa9821e9ea9d493770b6079c7dca04",
+      "spawns": [
+        [
+          8.0,
+          -2.5
+        ],
+        [
+          8.0,
+          0.0
+        ],
+        [
+          8.0,
+          2.7
+        ],
+        [
+          8.0,
+          -5.0
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "stratum": "baseline"
+    },
+    {
+      "expected_field_fingerprints": {
+        "candidate_features": "cc0aa1181cba4209f0840d0402ca5cb6b577782f3038f847ac8ef9849410b7e2",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "87313cc68a040c67b3753bfa790ad625d26b04824894ca1793e9312f2fb00fd2",
+        "map_features": "f2577af6f1dff132768659ef314a8cca249f0591c35b909f12c9dd678e8fcec1",
+        "pair_features": "9f18c3ff09e0c1478338dbc1ed0f5fb40af0ccc64f635b99941698410091dcae",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "49a5b6dbc03d112840636a89f395ca7ce1d9871a13b24df48fd917ed2716a875",
+        "scan": "adf21ca2738dad264edbad4e96a7a98850fe26db24d4144b6f582518210eb310"
+      },
+      "expected_initial_decision_fingerprint": "104d708eb71691a6e2cc2716b1ae5795e7c8dfc6a8966fea9bb568f1fbc95611",
+      "process_order": [
+        "greedy_sequential",
+        "exact"
+      ],
+      "run_order_positions": {
+        "exact": 2,
+        "greedy_sequential": 1
+      },
+      "scenario_id": "S01",
+      "scenario_sha256": "0024e5605deb20ececb73eb9e45347d744991a69ff09e16bab7080e086be6aa6",
+      "spawns": [
+        [
+          -5.949999999999999,
+          -4.949999999999999
+        ],
+        [
+          -1.9499999999999993,
+          -6.949999999999999
+        ],
+        [
+          0.5500000000000007,
+          -7.449999999999999
+        ],
+        [
+          3.0500000000000007,
+          -6.949999999999999
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "stratum": "compact"
+    },
+    {
+      "expected_field_fingerprints": {
+        "candidate_features": "b225104f519e9c1e0afceae52d12e9344ffd516f4c07b3e038028ece0c8cc64e",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "3e3834baca533d76a81746da78ce0fde09e4bdb27a7e5d48dd046ac71fa55a33",
+        "map_features": "17d19d73edf1f584c1447bd5db0b3221472b0a0361c809d42cb4bf1d344e4036",
+        "pair_features": "bc942090e07a4f94b041c4a8c25a5a34c80fea14769428bd9a0568148639deac",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "caf2d086986249a1045d75aef7aa6d6f5695295f9b528c6be5fb2de7d2d3edc3",
+        "scan": "90ad28e775d7e9d24e7e4aaa4554462052373af7fe770c45abe08b2167bc192f"
+      },
+      "expected_initial_decision_fingerprint": "20efd028435185fc851a349307de3e9560da2cc77e9cf74c23226320f8ba2940",
+      "process_order": [
+        "exact",
+        "greedy_sequential"
+      ],
+      "run_order_positions": {
+        "exact": 1,
+        "greedy_sequential": 2
+      },
+      "scenario_id": "S02",
+      "scenario_sha256": "8a23238225d3e51e6cef75747977c4faab8d96c8260de3b5ef27b1a35cfb8328",
+      "spawns": [
+        [
+          4.550000000000001,
+          6.050000000000001
+        ],
+        [
+          6.050000000000001,
+          6.550000000000001
+        ],
+        [
+          9.05,
+          2.5500000000000007
+        ],
+        [
+          -6.449999999999999,
+          6.550000000000001
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "stratum": "compact"
+    },
+    {
+      "expected_field_fingerprints": {
+        "candidate_features": "2b7b58cd649121250fc195c09f1ef529d8d0b32ffacd8a1f03e3ac2ff6026099",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "dcca57c4faa57484a280ffc2f086da8afd95fa058631b696f6a292f56c931354",
+        "map_features": "781cbaf4138ef947df1fe69b15cb353509d40a9a726876a6b980a4637ff8d8c2",
+        "pair_features": "172e75b4fc0ba691a4ce2665b6b286a346f9b2ba58c825f2210a8cf6da60fb73",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "c285757403ebbb3a6765c242aa8c9b989f12b87ac84f14720a44698bce76179d",
+        "scan": "b3894f751aeab68c3154f02d708569b2fec1eed94275cac41ac975ed869c78d9"
+      },
+      "expected_initial_decision_fingerprint": "f8c5373ef7f6f3a35ed9ef56d3911ebd39013bf5f08dc0335bdabccdcfa1eecd",
+      "process_order": [
+        "greedy_sequential",
+        "exact"
+      ],
+      "run_order_positions": {
+        "exact": 2,
+        "greedy_sequential": 1
+      },
+      "scenario_id": "S03",
+      "scenario_sha256": "08b4309d043b4ae68f9e7870b7e499bae6de386ab4a217014b6a137a2e968e9d",
+      "spawns": [
+        [
+          -10.95,
+          -7.449999999999999
+        ],
+        [
+          -5.949999999999999,
+          5.550000000000001
+        ],
+        [
+          -2.4499999999999993,
+          6.050000000000001
+        ],
+        [
+          -10.95,
+          -1.4499999999999993
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "stratum": "compact"
+    },
+    {
+      "expected_field_fingerprints": {
+        "candidate_features": "8a1aa86e40028de7ef3209290722537b76b95165521dfd4d5721a4d3308563ac",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "f537d567830fd9d776cdfaba7836f0f503d92dc554467294d122fa9ad0c76348",
+        "map_features": "40f6deb5853582f51660ece156454384dfeb3ca219019cbbb93955a1e8a96e49",
+        "pair_features": "3d38e5cb99139ee663421022975f08e7af785c047079d584182d354679165ed7",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "229901190912553ab9a202a8c00be438e506ebe4f9211a5cc63f16e9c1c4c74f",
+        "scan": "1e4d30c2df5ec3180520a326c5914eb4a7688f8939e84cede5dcf1cbf71e965e"
+      },
+      "expected_initial_decision_fingerprint": "87dbee365f9f494df35952594ea700de09cca11506e02cc07bb348e5dbbef3e2",
+      "process_order": [
+        "exact",
+        "greedy_sequential"
+      ],
+      "run_order_positions": {
+        "exact": 1,
+        "greedy_sequential": 2
+      },
+      "scenario_id": "S04",
+      "scenario_sha256": "fd2a0e043a1a2ea0d9e6bad0189aec8b0d386b5beeef2cdab57c0e4604e7b3b3",
+      "spawns": [
+        [
+          -9.95,
+          -2.4499999999999993
+        ],
+        [
+          -9.45,
+          -0.9499999999999993
+        ],
+        [
+          -7.949999999999999,
+          -0.4499999999999993
+        ],
+        [
+          9.05,
+          -0.4499999999999993
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "stratum": "compact"
+    },
+    {
+      "expected_field_fingerprints": {
+        "candidate_features": "59ea2cd062148412d662a612287be2438a6553303c1098e359d316ff779ae641",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "5ee5e0c9d3f3b124d0741290eed6636acbc4e09e187a580250645e3d08347eb4",
+        "map_features": "f04f69df1b7fc976ade718dda9a6cf7a65bcaa5e0621d55fb32613ed0801543f",
+        "pair_features": "65e38cda1f5893fcf2d6e7410a702699630c4f3e5f15e63ee7881719b6d682bc",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "cfdbd0b009905e9f80137b59ce7790eaaa11b6138a18ea817c5dc0477607b987",
+        "scan": "90c33736e64c7077dd522e89b24cb73fb48f4106c462778010cb6189ba9e42b4"
+      },
+      "expected_initial_decision_fingerprint": "61fb567a03a3558d951e9baa09a544b5654bbe32f07de88ca9db7b46dd528971",
+      "process_order": [
+        "greedy_sequential",
+        "exact"
+      ],
+      "run_order_positions": {
+        "exact": 2,
+        "greedy_sequential": 1
+      },
+      "scenario_id": "S05",
+      "scenario_sha256": "1e160bcc594068d82dc854ee68fda479cd5ef4a7b368a23726425b1b65b37ecc",
+      "spawns": [
+        [
+          5.050000000000001,
+          -7.449999999999999
+        ],
+        [
+          7.050000000000001,
+          6.550000000000001
+        ],
+        [
+          11.05,
+          2.0500000000000007
+        ],
+        [
+          9.05,
+          -0.4499999999999993
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "stratum": "compact"
+    },
+    {
+      "expected_field_fingerprints": {
+        "candidate_features": "eaa1a3e7a34544aa6439bd828614d06415aeba527f442a124383759e7b6430b4",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "cbf320df75dc9c4d8db49c75d5ccd26bdea1de25e7ccc04181d0679bee74fcc9",
+        "map_features": "892d42065c4b2ef04b1d1a1b41218f27c1e0a0075637140ad082a18a6b4a21e2",
+        "pair_features": "3b413d43f21b4bdec9e9beba85d42a43d9bb34c3d8ad05c6e8f8435a74774fa3",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "6160cceae60401dfbf050ac5a022ed77ca1c4e6e17058034bd3ad2507bf33aae",
+        "scan": "0761c27e974a79ade3bc652954a951f5a720e7c9319d987e7f25cb5b73f5b2a6"
+      },
+      "expected_initial_decision_fingerprint": "bb2a9e7578bdf6a6d3f2ef4bf5b3cc9ec8035a98301f4df9a7468bd7b7d0417b",
+      "process_order": [
+        "exact",
+        "greedy_sequential"
+      ],
+      "run_order_positions": {
+        "exact": 1,
+        "greedy_sequential": 2
+      },
+      "scenario_id": "S06",
+      "scenario_sha256": "0031d5d323f3d92cf62287ce93def9efece6889e1279be1ecdac1ce74df9f9c9",
+      "spawns": [
+        [
+          -7.449999999999999,
+          -6.949999999999999
+        ],
+        [
+          5.050000000000001,
+          0.05000000000000071
+        ],
+        [
+          5.550000000000001,
+          -1.4499999999999993
+        ],
+        [
+          -7.449999999999999,
+          0.5500000000000007
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "stratum": "medium"
+    },
+    {
+      "expected_field_fingerprints": {
+        "candidate_features": "4eaf25c33c8ca0efdc4c0ba57371e70abc67577cd4993f89d97c334b2d3ce317",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "8f07e5c3a89cb128e65925fa5c1801394d17c45b2d499dac20ee02140ede3778",
+        "map_features": "141936f0784b24b35b3bc7acd6ce38ed3a4c0edb2a2911b41a8bbc4fe7ff1d1b",
+        "pair_features": "c9b17d0b57fe396cca0e3a54cd69224f7e2a367dcbf9b80dc8d6a4df64a5ee2e",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "4db1b3471886608a046ed8e17ea0b685bc85da892171772695d39e4626f3937a",
+        "scan": "757565e7222ae13bedbaade8f7664e7fff5dff1cda746572b050e037fadc4a94"
+      },
+      "expected_initial_decision_fingerprint": "be6829b28d47ccae550d0ec41ade4618fc635183993c7a286ce7271869d55bcc",
+      "process_order": [
+        "greedy_sequential",
+        "exact"
+      ],
+      "run_order_positions": {
+        "exact": 2,
+        "greedy_sequential": 1
+      },
+      "scenario_id": "S07",
+      "scenario_sha256": "e806624ed7c987c7e048da81af9bc93263e51061b8df9511883e85699060689c",
+      "spawns": [
+        [
+          -10.95,
+          -1.4499999999999993
+        ],
+        [
+          -10.45,
+          -2.4499999999999993
+        ],
+        [
+          -8.45,
+          2.5500000000000007
+        ],
+        [
+          10.05,
+          0.05000000000000071
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "stratum": "medium"
+    },
+    {
+      "expected_field_fingerprints": {
+        "candidate_features": "f3e9ad0d6baa2e96139a06c81c24c21360375abb0e1c55c938731a8b2ae3ef0c",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "f5f6b69bb4dc2dc26aa79bc558a6e3f4ed297712152cada6e81548e3a834c8a9",
+        "map_features": "383e2fb9dc141a00ce15a3de5ec4c1ce337b127047d1e4720a776f34c3dabf78",
+        "pair_features": "73f2e45139c303378f9eb4a52e4c955e6411cf62390f1d0d08ef7707cba20e89",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "22a330ad429c550b48c2b41fd9b7a7c1cfb395f428047e606f58ddf0a5da0481",
+        "scan": "9b78e36b31065b67dc2206aba04fbe07a5b60361454e67afad68a5f910d70f74"
+      },
+      "expected_initial_decision_fingerprint": "7418b74a853d59e067b37cdcbd21a46967e03d50fb8cc31e3f47aa3ce4ce206f",
+      "process_order": [
+        "exact",
+        "greedy_sequential"
+      ],
+      "run_order_positions": {
+        "exact": 1,
+        "greedy_sequential": 2
+      },
+      "scenario_id": "S08",
+      "scenario_sha256": "95dfb5f00050de2b8e74c024660006da107647148fcadd1f22faae79e548d953",
+      "spawns": [
+        [
+          5.550000000000001,
+          3.5500000000000007
+        ],
+        [
+          8.05,
+          -0.9499999999999993
+        ],
+        [
+          10.55,
+          2.0500000000000007
+        ],
+        [
+          -8.95,
+          -6.949999999999999
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "stratum": "medium"
+    },
+    {
+      "expected_field_fingerprints": {
+        "candidate_features": "6f2dd9b2e03e2e5b5675bc70bc0aa45d5c46a4bbf0c555038714aa89be51dc9c",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "41e833ec851ff86b532ae5666acb31e02cbbedd3b00b73d143e815f2906873c1",
+        "map_features": "7e3ce9e2bd53530a78b7cd8c5bd49be1996c0d2d6929474e33e4b0ecbe07779c",
+        "pair_features": "1872d4567e61fcf7e07466a61d97f55024e83a91a1d306c328ad6e327d1cd63b",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "b8f9ea26389cc066054c12808d1a7416e39711404cb8f2d5321f60316d425a0d",
+        "scan": "42c850136c4a6d0717c2e3e352be332ebb9c526d78f06de2fb1b09f6df9238f0"
+      },
+      "expected_initial_decision_fingerprint": "6fd597664a6d9d83300d25ed7c431ce95a6ebb781a29fc88c28c4c1795e2ebe8",
+      "process_order": [
+        "greedy_sequential",
+        "exact"
+      ],
+      "run_order_positions": {
+        "exact": 2,
+        "greedy_sequential": 1
+      },
+      "scenario_id": "S09",
+      "scenario_sha256": "37e0203a291647185409de6525fce9989e36d2c3e930a70a5585573a902ef748",
+      "spawns": [
+        [
+          -6.949999999999999,
+          5.550000000000001
+        ],
+        [
+          -2.9499999999999993,
+          -7.949999999999999
+        ],
+        [
+          3.5500000000000007,
+          6.050000000000001
+        ],
+        [
+          -9.45,
+          -0.9499999999999993
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "stratum": "medium"
+    },
+    {
+      "expected_field_fingerprints": {
+        "candidate_features": "7d1a601a4cba41c32585d01eb5bf3413d64de4469dabc03b99f0bb93f58ca990",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "f2ae271b893cd29320b7767e89ee969bcd1f3ab5ee492ce9bf0307a87aecf312",
+        "map_features": "541a0e39286c0e809272b80cde23dbdad28c5369c3815b72ee987aa3e6c8b1b5",
+        "pair_features": "a3aa6ebc1ed964d0f77759b85d0afd12238e59e5455c149c3cdbbacddb2a0326",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "c77ac15fe0e6bc92a204efb36d681413e0f91acd5913225e94af853c1c8f2229",
+        "scan": "5d34eefe8ce8029b07d83606302836c2d9a84f290fde570a761a4fec25f10fbd"
+      },
+      "expected_initial_decision_fingerprint": "fba656e148a1aba63f88cbf23932f81355ba843f7914592bdd851ec14f21aceb",
+      "process_order": [
+        "exact",
+        "greedy_sequential"
+      ],
+      "run_order_positions": {
+        "exact": 1,
+        "greedy_sequential": 2
+      },
+      "scenario_id": "S10",
+      "scenario_sha256": "44a6fcb043ff4af3997cf37ef244f642c260050cdd2661b6f315efe7b18d52d6",
+      "spawns": [
+        [
+          -9.45,
+          -6.949999999999999
+        ],
+        [
+          -9.45,
+          -2.9499999999999993
+        ],
+        [
+          10.05,
+          1.5500000000000007
+        ],
+        [
+          -4.949999999999999,
+          -5.45
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "stratum": "medium"
+    },
+    {
+      "expected_field_fingerprints": {
+        "candidate_features": "494c16b18a4bf3d22d4ed7e35c35e5602bd0b2eb5e5c27a63cc7f4ceb86a63e7",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "cfb1cc592daff37512bb1d6ff0194b123e7eeadf3d2f313cb2d3976f0137da8d",
+        "map_features": "904363b8304105132c13a29d6ce08399b8ef22f28e3f36b585894749905a8b59",
+        "pair_features": "ce4e80f74376ffb6d2176de15cf9a86b20d0dfa0e2e3ed64c5352a743d5974b0",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "217f07435859e628f42c6259252db0c433bcbee64b6c31ac1fb3e27f58d4b663",
+        "scan": "db70e212a163bd303919173e1cfc27c006e86798c2c273f4c7da222607fd5d38"
+      },
+      "expected_initial_decision_fingerprint": "74811ef1c82b5449f0a374c001ec06008a1c4580850e8c131d54ba32540d5094",
+      "process_order": [
+        "greedy_sequential",
+        "exact"
+      ],
+      "run_order_positions": {
+        "exact": 2,
+        "greedy_sequential": 1
+      },
+      "scenario_id": "S11",
+      "scenario_sha256": "003c5257e12e6d691a78a8978472a79977aafd6b055647ea8500aa5391e87c57",
+      "spawns": [
+        [
+          -5.949999999999999,
+          3.5500000000000007
+        ],
+        [
+          -4.949999999999999,
+          -1.4499999999999993
+        ],
+        [
+          8.55,
+          -7.949999999999999
+        ],
+        [
+          -9.45,
+          -5.45
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "stratum": "dispersed"
+    },
+    {
+      "expected_field_fingerprints": {
+        "candidate_features": "0c5fd0f9f964b38ef7c18537b0f89368d4bc939f386f861fe25fb03e4d23c34c",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "aa5ae67b38ac39cf4a6469e8f0e37e0053f0d36b2fbdd47f954390f25e5583fb",
+        "map_features": "29c9e99145eedec076717f2790819ad7ecea4574aa7df343da4f9e9d736fdf46",
+        "pair_features": "c257fb3ef7dcfd04e7235d6e2e5e372ba20390a382123415e3d8ff2d7d9224d5",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "8bcecc7febf512e4038ac913227729525b16fc1c7b6566484ff79e88d19ad883",
+        "scan": "a38d46d0c2fd458ac5acca16b9f36e8a7e579fa81e81f00014c077e66a83ef65"
+      },
+      "expected_initial_decision_fingerprint": "ec339db078703f45e02a5885e2ed62affbb7482834ebae399c093dc30adba67b",
+      "process_order": [
+        "exact",
+        "greedy_sequential"
+      ],
+      "run_order_positions": {
+        "exact": 1,
+        "greedy_sequential": 2
+      },
+      "scenario_id": "S12",
+      "scenario_sha256": "f76461d0188be8e96f0672a32a93307f7265b29d30b5723ff5a6876485c48a84",
+      "spawns": [
+        [
+          -10.45,
+          -6.449999999999999
+        ],
+        [
+          -5.949999999999999,
+          6.550000000000001
+        ],
+        [
+          3.5500000000000007,
+          -7.949999999999999
+        ],
+        [
+          10.55,
+          2.5500000000000007
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "stratum": "dispersed"
+    },
+    {
+      "expected_field_fingerprints": {
+        "candidate_features": "48134b7c7db9d4bedbf2521426b55b4bd040987e5579c9287e800ec1a433ce90",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "766f85d32a4908bd363e882a4f1a4848149f5c5f6ea4c2034107b779d5739ec6",
+        "map_features": "84c42f7a9e9da1a567e04730a8c55bbcb6187275e9dc5dd6df502f063aaaa1d9",
+        "pair_features": "ab765d54100443248b99aec48a782dfd25481502de78ea970b082e108e7edad7",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "62afc8c95de96af797aee7a60e6356a663406cd1405b094025c14faee175c416",
+        "scan": "f72ce079d654156065d2bf080816cb623d272e7215300e1d5970672b2fda68ef"
+      },
+      "expected_initial_decision_fingerprint": "edee8b49e676abfc59f15c95bc2f11e95febfbf0e9534dd352c504bc982e6ce7",
+      "process_order": [
+        "greedy_sequential",
+        "exact"
+      ],
+      "run_order_positions": {
+        "exact": 2,
+        "greedy_sequential": 1
+      },
+      "scenario_id": "S13",
+      "scenario_sha256": "5a288f77c34001931b948b79de333bccdcb232f35a62ec7395247d2b415ab92f",
+      "spawns": [
+        [
+          -10.45,
+          -6.449999999999999
+        ],
+        [
+          -9.45,
+          -6.449999999999999
+        ],
+        [
+          -6.949999999999999,
+          6.050000000000001
+        ],
+        [
+          2.5500000000000007,
+          6.550000000000001
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "stratum": "dispersed"
+    },
+    {
+      "expected_field_fingerprints": {
+        "candidate_features": "baf60ca73c38ca0b95cf473225925144756a4f9b1f4ff4dc1a5b632e241a14a9",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "2045641a9808eb0fc3dccfdc0731e23ed0866d54dcc8099751ebe535e7d87530",
+        "map_features": "7791a0b8e7a61628713ed4c9422fc111be3fa8365348382616d3991dcad2aad3",
+        "pair_features": "0ba45a15e292a3f0b61c1cc31b7925cb21195ee7ba352dc45f7bc3d97deb20d3",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "59d0c853d36cda14e4712fc0c78876e2ab1fc8b7537bc3f1c873f17e0ec9f88d",
+        "scan": "0b864c63c43a246bc72359bb5330e96a089d4fe4c654ef23924d409b7897ee21"
+      },
+      "expected_initial_decision_fingerprint": "0ae2994b4b714329f1047868fa0942074c8c4b4cb27fca1dee3ff3f566aabb07",
+      "process_order": [
+        "exact",
+        "greedy_sequential"
+      ],
+      "run_order_positions": {
+        "exact": 1,
+        "greedy_sequential": 2
+      },
+      "scenario_id": "S14",
+      "scenario_sha256": "7da78aead7c53e6538110fe7403f076759d8aab8d1cbb0ee7d93339172eb2969",
+      "spawns": [
+        [
+          7.050000000000001,
+          -7.949999999999999
+        ],
+        [
+          9.55,
+          1.0500000000000007
+        ],
+        [
+          11.05,
+          0.5500000000000007
+        ],
+        [
+          -10.95,
+          -6.949999999999999
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "stratum": "dispersed"
+    },
+    {
+      "expected_field_fingerprints": {
+        "candidate_features": "c73d4859db774c10a094f81186f59023c19f74e9f7a4e0b073795f981c5c42c0",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "fd12549aa2c00202f83674a87f441f7925cf20c5ac4fe60a27be8060913273e6",
+        "map_features": "c7a975c8b076b5d4f581fc65241c114ed54c9f947353d844d4e1089acf65e1de",
+        "pair_features": "3b6bdbe0e63b79a1b6bb5dacffead7c83ff2197861122976b84e3da9255418f3",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "9a60bf5f72fb4b2fcf8a10b672800a3cb78fcd0cfe5e1939949da104e7f329e4",
+        "scan": "50e085088b33d74218852ae49210dcfcd06266a9f764e717f96a6e7c89ad3b38"
+      },
+      "expected_initial_decision_fingerprint": "33252f10bde163e96a38411b67507b454f438c935fd262c6aa7733e0e6e3e2e2",
+      "process_order": [
+        "greedy_sequential",
+        "exact"
+      ],
+      "run_order_positions": {
+        "exact": 2,
+        "greedy_sequential": 1
+      },
+      "scenario_id": "S15",
+      "scenario_sha256": "300865cc14047f0dce7f3c1b8b120ba0b48abd16dda1aca194efc961faf3df0a",
+      "spawns": [
+        [
+          -9.45,
+          2.0500000000000007
+        ],
+        [
+          0.05000000000000071,
+          5.550000000000001
+        ],
+        [
+          10.55,
+          1.0500000000000007
+        ],
+        [
+          10.55,
+          2.5500000000000007
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "stratum": "dispersed"
+    }
+  ],
+  "schema_version": "task015.spawn-suite-evaluation-plan.v1",
+  "secondary_endpoints": [
+    {
+      "classification": "secondary",
+      "direction": "higher",
+      "name": "final_transition_coverage"
+    },
+    {
+      "classification": "secondary",
+      "direction": "higher",
+      "name": "maximum_transition_coverage"
+    },
+    {
+      "classification": "secondary",
+      "direction": "higher",
+      "name": "total_delta_area"
+    },
+    {
+      "classification": "secondary",
+      "direction": "higher",
+      "name": "cumulative_team_return"
+    },
+    {
+      "classification": "secondary",
+      "direction": "higher",
+      "name": "episode_success"
+    },
+    {
+      "classification": "secondary",
+      "direction": "lower",
+      "name": "restricted_decisions_to_95"
+    },
+    {
+      "classification": "secondary",
+      "direction": "lower",
+      "name": "total_distance"
+    },
+    {
+      "classification": "secondary",
+      "direction": "lower",
+      "name": "collision_robot_events"
+    },
+    {
+      "classification": "secondary",
+      "direction": "lower",
+      "name": "collision_rounds"
+    },
+    {
+      "classification": "secondary",
+      "direction": "lower",
+      "name": "decisions_executed"
+    }
+  ],
+  "statistical_test_policy": "No null-hypothesis tests, significance thresholds, or population claims are computed.",
+  "suite_id": "POHANG-SPAWN-EVAL-V1",
+  "suite_provenance": {
+    "canonical_sha256": "a50fd9918d8da0da72b167dffbf3d04cd669b5f9aa8c5e79efd55e6b90d47d24",
+    "classification": "held_out_evaluation",
+    "file_sha256": "a58e3a4c943e060600e49045ef5b05e4184fb51ce101936f026f87b919794cee",
+    "path": "isaac_marl/configs/active_exploration/fixed_map_spawn_suite_v1.json"
+  },
+  "suite_token": "20260720-125913Z",
+  "task014_validation_provenance": {
+    "path": "docs/research/audits/TASK-014_FIXED_MAP_SPAWN_SUITE_VALIDATION.json",
+    "sha256": "9b456f6c711819a5674a99f65eb48a98bb5f412591d94a250accff9c250b9def",
+    "validation_passed": true
+  },
+  "task_id": "TASK-015",
+  "vendor_snapshot_sha256": "7707ed4264ff6bdc705c0d08d5247641139ed9f80a2f7fde889dca60194d4277"
+}

@@ -1,0 +1,14 @@
+
+\begin{minipage}{17cm}\centering
+\textbf{Table 1. Common benchmark: 64-agent C0, last checkpoints}\par\medskip
+\begin{tabular}{lrrrr}\toprule
+Condition & Success & Mean decisions & Seed-mean range & Rejections/episode\\\midrule
+Ideal & 60/60 & 18.38 & 18.30--18.50 & 9.53 \\
+R0.5 & 60/60 & 20.43 & 20.15--20.80 & 139.30 \\
+LOS30 & 60/60 & 18.58 & 18.40--18.80 & 15.83 \\
+A & 60/60 & 18.85 & 18.70--19.05 & 11.50 \\
+S & 60/60 & 19.38 & 19.35--19.45 & 11.25 \\\bottomrule\end{tabular}\par\medskip
+\footnotesize Training seeds 7/13/29; the same 20 evaluation seeds (20000--20019) per checkpoint.
+Means pool 60 episodes; the range is across three training-seed means, not a confidence interval.
+Shared-map benchmark; communication restrictions do not imply component-specific map beliefs.
+\end{minipage}

@@ -1,0 +1,627 @@
+{
+  "date": "2026-10-22",
+  "files": [
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\archive\\papers\\access_limited_bibliography_20261022.json",
+      "bytes": 686,
+      "sha256": "f3e94600d235b2b052e7884e4830eb8df053b56eb603bbd3a943735bee664f6e"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\archive\\papers\\ACHORD - Communication-Aware Multi-Robot Coordination with Intermittent Connectivity.pdf",
+      "bytes": 1474973,
+      "sha256": "ad9df9ccc9be00543ae8e7e342b08e8e296de1db4a2719061752cdcb2f163e00"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\archive\\papers\\C2-Explorer - Contiguity-Driven Task Allocation with Connectivity-Aware Task Representation for Decentralized Multi-UAV Exploration.pdf",
+      "bytes": 5513854,
+      "sha256": "0c50667957b13e8b2bbcc639d67d7b12eb5e7f0d4e3f1d3e255a73e4ba23f0df"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\archive\\papers\\CARE - Cooperative Autonomy for Resilience and Efficiency of Robot Teams for Complete Coverage of Unknown Environments under Robot Failures.pdf",
+      "bytes": 9313395,
+      "sha256": "8282434b9ed7fee4b8b7d49f417869fe74ef0e95df29adad2a1a1da0735a74bb"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\archive\\papers\\Coordinated Multi-Robot Exploration.pdf",
+      "bytes": 760800,
+      "sha256": "f28bdeb0bcb48d4159524567e318515117964e2eefa3d4096ac91ea676e2421c"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\archive\\papers\\Deep Reinforcement Learning for Decentralized Multi-Robot Exploration With Macro Actions.pdf",
+      "bytes": 1687517,
+      "sha256": "bc0c5692bc1a81066f973d4b2bb75c2d66d703451046e0d146727e2f3c7c4ace"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\archive\\papers\\Exogenous Fault Detection And Recovery Solutions in Swarm Robotics.pdf",
+      "bytes": 25956854,
+      "sha256": "d729343bb192acc97df7f1fb12d99e3a200f1d8c8afb1915f497d799c7e99004"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\archive\\papers\\Graph Neural Network-based Multi-agent Reinforcement Learning for Resilient Distributed Coordination of Multi-Robot Systems.pdf",
+      "bytes": 1149172,
+      "sha256": "d4350083e062d9e75e4ad1c7e5a65b881659d685a9d44db62e024168ff467bf3"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\archive\\papers\\IR2 - Implicit Rendezvous for Robotic Exploration Teams under Sparse Intermittent Connectivity.pdf",
+      "bytes": 8768750,
+      "sha256": "d40fbc5061aa6855f42ac81e570e2f6c9ac64ec99667ed63e819844663d24d59"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\archive\\papers\\literature_manifest_20261022.json",
+      "bytes": 27438,
+      "sha256": "43b1f94924cadd1709238325ebdcd29c8f0a71474c4c2053c955cbac17c17ac2"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\archive\\papers\\PRoID - Predicted Rate of Information Delivery in Multi-Robot Exploration and Relaying.pdf",
+      "bytes": 2317776,
+      "sha256": "e0e6cddfb816001ac89f8bb974093d2edf72da347cda994e7227591f15ea9d26"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\archive\\papers\\R-FAC - Resilient Value Function Factorization for Multirobot Efficient Search With Individual Failure Probabilities.pdf",
+      "bytes": 4332022,
+      "sha256": "5e10f4dcd7aa9fa9c1c29c6638d79d8cfade3f215dfcaa2039ab60bbae8a963e"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\archive\\papers\\Scalable Bi-Level Reinforcement Learning for Multirobot Coverage Path Planning in Unseen Environments With Obstacles.pdf",
+      "bytes": 6056598,
+      "sha256": "f8d199be283c071cc38d6bf4ac2ac169d41f48faf058a92017b08235f61951e2"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\archive\\papers\\WiSER-X - Wireless Signals-based Efficient Decentralized Multi-Robot Exploration without Explicit Information Exchange.pdf",
+      "bytes": 3664708,
+      "sha256": "f5b6af00ed213e88b703178539fa68a08248b26afcb129769defff18365b7057"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\build_iotj_registry_20261022.py",
+      "bytes": 10856,
+      "sha256": "7eb54d07eb888e90168462aedab572cbe36013461fe5f9da40428c8b7fe8f6d6"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\current_research_audit_20261022.md",
+      "bytes": 17007,
+      "sha256": "b3b707818539d62c0381cbdef352ee23a109a85c48247b51271bc65c851b2aa4"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\01_train_2d_ippo_cell14_out1.png",
+      "bytes": 22372,
+      "sha256": "c99cd7c9441cd365043332a445f02a157f54506c07b289a0761520e33c79d160"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\01_train_2d_ippo_cell16_out1.png",
+      "bytes": 34768,
+      "sha256": "ad19262596b2724df9190f79f4d7676d6834e8623352cb6677b8b8c3f16191ef"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\01_train_2d_ippo_cell18_out1.png",
+      "bytes": 24767,
+      "sha256": "62c4902fdd9112cd8280c72514c5bea10c4ed487625e28890f012594f7bdd804"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\01_train_2d_ippo_cell20_out1.png",
+      "bytes": 55599,
+      "sha256": "0b4e2e9d8b74802dedbc320584b7d32be4cb3e42e130b261b30d86d6af51d34e"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\01_train_2d_ippo_cell26_out1.png",
+      "bytes": 71959,
+      "sha256": "8afcf55431bf5ec7b5b63d24c619f9838e0bf966f912a455c8848fb76c6a4bb6"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\01_train_2d_ippo_cell29_out2.png",
+      "bytes": 132371,
+      "sha256": "0bc6e3d13ca3e9b56685a5430c8351722fe9c975ca5d68a8c32a1164c89aef20"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\01_train_2d_ippo_cell29_out3.png",
+      "bytes": 47335,
+      "sha256": "2125b7e00adeb51b635fde61e776442625f2c7a1fc09b87b44a1ac1efd1d2bc3"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\01_train_2d_ippo_cell29_out4.png",
+      "bytes": 110906,
+      "sha256": "896052f7bde45d4cffd316280f60ef6ebf3e8a9c68267cd3bff9b5037329ef0d"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\01_train_2d_ippo_static.md",
+      "bytes": 159599,
+      "sha256": "6609fa6ccf43ce70eab1a27d46479f4307e7a6593595eacbbd6a0b3b648ef9a5"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\02_analyze_visualize_cell11_out1.png",
+      "bytes": 77501,
+      "sha256": "dfb90dd3d1cf56bb39a1a7614a3aa733815967af0c18cee566bab25c019d27b6"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\02_analyze_visualize_cell11_out2.png",
+      "bytes": 65511,
+      "sha256": "aa472a4f7b006ff27093f78d7b95e43814dca3819f0a3bd02ae33b9e7dfc5fb0"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\02_analyze_visualize_cell11_out3.png",
+      "bytes": 81478,
+      "sha256": "b9a634cfbdedd62aa60c21d1389abcb2dd6fbf4d03e68ce78f820fad4a6bbf75"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\02_analyze_visualize_cell11_out4.png",
+      "bytes": 70393,
+      "sha256": "9e04e0d33f31ab5c66596bb56385af3073c4257ddc4ff0c209836d07f47f5a37"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\02_analyze_visualize_cell13_out1.png",
+      "bytes": 155626,
+      "sha256": "7d58dd3bc9f2453933f80f74838ac00edc207c789bdc308f4f86191692e7b5d7"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\02_analyze_visualize_cell13_out2.png",
+      "bytes": 81879,
+      "sha256": "c1234f35cfdb8264f3e659db5fabb5fb82a2cbcc590109571453913d2e81816a"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\02_analyze_visualize_cell13_out3.png",
+      "bytes": 118686,
+      "sha256": "909628172185f6abfed1fc7f89ce166ec9531103fdab560e517b1f9111228b0e"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\02_analyze_visualize_cell13_out4.png",
+      "bytes": 123910,
+      "sha256": "f9f7788e854abf3e4a5f670933b27df8bfe198e713185f21fc5797096790e205"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\02_analyze_visualize_cell13_out5.png",
+      "bytes": 85046,
+      "sha256": "8b62ee941ff24f70bba447971704ab1be41f41a2b617a8c2228582e6c0ae0e10"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\02_analyze_visualize_cell13_out6.png",
+      "bytes": 117624,
+      "sha256": "ec55d50de9b3b1d62d27f21746f50e0d9c85d6b54bd7902a5d99a775725ce28a"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\02_analyze_visualize_cell21_out0.png",
+      "bytes": 81806,
+      "sha256": "14eaacd412af3b154548943d15441271dbd920014af2e5e4162be76061fae627"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\02_analyze_visualize_cell23_out2.png",
+      "bytes": 167758,
+      "sha256": "17bb5d5f7eb33decb3f4fbeed48546ab090ec46dc51868aeb20e8758bb102db1"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\02_analyze_visualize_cell23_out3.png",
+      "bytes": 42478,
+      "sha256": "ffb6dc6ac8dc97b35eca16890ed148cf3138637cd911ebce1a6c1341b01b2a3a"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\02_analyze_visualize_cell23_out4.png",
+      "bytes": 50163,
+      "sha256": "99147282e2331f7fe77b2ae547708b9b97c5f24dd28b60eb87b12819fd61b466"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\02_analyze_visualize_cell28_out0.png",
+      "bytes": 33704,
+      "sha256": "24d62ec2aaa9807c41c01caf81551acd71900bfcd0f8fe89594ce91da747c9ac"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\02_analyze_visualize_cell30_out0.png",
+      "bytes": 23487,
+      "sha256": "5e5096cdfa0b8f4d6bc6c2c8fef5d4f6bc63cc326730cba3bea60cb86df62789"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\02_analyze_visualize_cell32_out0.png",
+      "bytes": 68693,
+      "sha256": "fe00f4ec5a1686c7b2cb71e7c849af4438cc0f920a2a16fa9c8859f5f8bf29c6"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\02_analyze_visualize_cell34_out0.png",
+      "bytes": 128791,
+      "sha256": "d470835a71b7f84903ab52d8b758481023f43447c9db6336991c1527303d62a0"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\02_analyze_visualize_cell36_out0.png",
+      "bytes": 158171,
+      "sha256": "3eef543f65c1aacafeac416543af6a1aad0fd549c7e561837d2dfd8d1292cd6a"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\02_analyze_visualize_cell38_out0.png",
+      "bytes": 60027,
+      "sha256": "15ac1c514cc08bef236b6cba847bca511747d03dbf0ad0ae6f94d15772900bc4"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\02_analyze_visualize_cell40_out0.png",
+      "bytes": 176612,
+      "sha256": "0ccc3d8c00eb7136fe028d17434717afd0d990b7ef5db5e80f8445eaf75de534"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\02_analyze_visualize_static.md",
+      "bytes": 102212,
+      "sha256": "21f1e81eb894f444279d9ffba7874127ee53fec04b8340b5044f58e3eac177b8"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell13_out1.png",
+      "bytes": 235915,
+      "sha256": "81d031cabf3e06a6ab28ee914aaead8ca8445d73cdd11806efee8b7b8d26ec8b"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell13_out10.png",
+      "bytes": 234589,
+      "sha256": "a71c22a3c967f7a7d7943396d4620cfc6d0e628d3f747ae1e90abb11c86017a9"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell13_out11.png",
+      "bytes": 188030,
+      "sha256": "7d74593f9ece428a81a2ee4b66887568a51ae26349cf6329689d669ef4635088"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell13_out12.png",
+      "bytes": 287977,
+      "sha256": "a90e9c5cc7478d44339494d2d1f1181b4e64531314cdf103ce3c033c8cdcd85e"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell13_out13.png",
+      "bytes": 96881,
+      "sha256": "16913bdc2f636722e4ac1cf198fc16e13c18f79c2ee0af792ab8f520f152bf43"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell13_out14.png",
+      "bytes": 36983,
+      "sha256": "88aeedd6eb27ff04cdff6c84e847ea8fefb66d03420ff16c0b62aa233c38ba5b"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell13_out2.png",
+      "bytes": 81304,
+      "sha256": "3d519b14b49b9ef7993cf83e771292b55970969849b3158c335b0a066a7b4b27"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell13_out3.png",
+      "bytes": 151829,
+      "sha256": "4d0fe975b5b6c9755cc9b1ead9c558b4383016a8eac0e537dabaf37574b0ab70"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell13_out4.png",
+      "bytes": 96968,
+      "sha256": "52aac6481491a0d075d58cd28d6430d57bb1fa2e964e9c6207b29c9c4b592ab4"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell13_out5.png",
+      "bytes": 147288,
+      "sha256": "aabee294bff2c7727345463ad09ee8bea408d531f828645b9bf5dede7a1344b7"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell13_out6.png",
+      "bytes": 122927,
+      "sha256": "0408b761a688ffec9c691cc5a38235763588fd7a1a162391b12556b750d4d25e"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell13_out7.png",
+      "bytes": 64742,
+      "sha256": "0368df06e65bf6a298c3776b166ed8c98bd6c4a1a4de11bda2babf535f94d488"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell13_out8.png",
+      "bytes": 61578,
+      "sha256": "f36f8ebaef9b3e0f58f3e09bdc944e57a0437e3067ff9a03f99932d4b6d8915c"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell13_out9.png",
+      "bytes": 99645,
+      "sha256": "46885bf6969d8f4e34b7b25903c3c204d7e6e9fc3bea6a1082b89e1fb75f3bc6"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell45_out0.png",
+      "bytes": 174975,
+      "sha256": "6edb59567c592f194b88b6aff045a2b13f67b045a882165d7db5610fa543c116"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell46_out0.png",
+      "bytes": 799736,
+      "sha256": "61c30f2af0f2b49eb5e847daf383db573bc0de084a969a0df63c0eec2039dd4b"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell50_out0.png",
+      "bytes": 850927,
+      "sha256": "c5915b92487ea33ae8dd4b28760a6e36601ddf9e713308c900cebf9ee34cac1a"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell52_out0.png",
+      "bytes": 173958,
+      "sha256": "0c21eceea3714ab0c39bafdfbf5ded1509ec7cd4d2bf48e55ddd3a5d2d083ed1"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell54_out0.png",
+      "bytes": 220865,
+      "sha256": "a9a3d109fdb1e56daeff5482786c10a2c51843d748e883eb6f31002416298479"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell63_out1.png",
+      "bytes": 135970,
+      "sha256": "f84f71f08cbc5937b9f06770a9bcfaa116064f8bed921e4b071bf2935b45abbb"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell66_out0.png",
+      "bytes": 108005,
+      "sha256": "face0f8747c98dd5d547655dec68dbd86baedbf5bc5bd9f671135da1e10873cf"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell68_out0.png",
+      "bytes": 105910,
+      "sha256": "fc4422351091aead6efa003e51464da8038bff55c2a0ecc0c070b2952b8d6e02"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell70_out0.png",
+      "bytes": 63817,
+      "sha256": "57396cd604e76d8f2b64d95da5f3d4b89e7738c5322fcceab75b72426bb2baab"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell72_out0.png",
+      "bytes": 85891,
+      "sha256": "8f7f8f3a60c25b416d50b093040d3f0fb3a7a62ea8929d050b375b24662be066"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell74_out0.png",
+      "bytes": 88520,
+      "sha256": "b6e45dcf03154d75e9a37afd78008f0c5cab5daa16010188dcff9dc073af7128"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell76_out0.png",
+      "bytes": 30096,
+      "sha256": "78c74a1de7b6a1ebb090d08cd3e2d8a9452f98e6ca9657508fac2ebc5be1f332"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell80_out0.png",
+      "bytes": 35968,
+      "sha256": "780f8a44decb5cefd2c8399c107b07410e15655ea855cdf150795843dc47610c"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell82_out0.png",
+      "bytes": 362160,
+      "sha256": "13b54c72e317e1a2eb432270ceb8f46e916ace7edd788f876f7b028dc8e5d322"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell84_out0.png",
+      "bytes": 578444,
+      "sha256": "fef59353516fdf3658e12eef5aae393fec0b2f7d04f7b5627b4a10ab11589853"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell86_out0.png",
+      "bytes": 280797,
+      "sha256": "25e700a1290bc98a565ac3036f7e2ba9dafeb2415457bc11c850fca1a4567853"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell86_out1.png",
+      "bytes": 102211,
+      "sha256": "8b21bd51898337aaa47a431432621c1d5805dcaacbdf4baf7baa4a2cfcf9eb9c"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell88_out0.png",
+      "bytes": 719295,
+      "sha256": "0a1aad189d4963927a117386a4fec2d0dec0418ef7f66a2c84a4f2eda0b6485f"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_cell88_out1.png",
+      "bytes": 142920,
+      "sha256": "336e4f0ab40c4a54c7eddfebdafa513a19317928d3036ab62a0c6ad571f1136c"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\04_benchmark_models_static.md",
+      "bytes": 273026,
+      "sha256": "0c0fb57f792b9c21d69b16176d742c8ce0717b190a9f9a89fc7c379384f84172"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\05_simul_mockup_cell47_out0.png",
+      "bytes": 72165,
+      "sha256": "2abc39dca2f31d7c7cd78285d00f4cf145fc9e561fdf0246dea25bc11b630176"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\05_simul_mockup_static.md",
+      "bytes": 83116,
+      "sha256": "a49f3c0c23f9f1bcc067a7a49d7e679e9c505216cb3221cff1ecafaddce37df0"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\notebook_inventory.json",
+      "bytes": 73088,
+      "sha256": "050f4d6bf734299f5d55ba1562cfcb4c371aca72c9066f5559511ffe91181742"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\P01_fulltext.md",
+      "bytes": 66563,
+      "sha256": "ba74050d33d56aefb91be87ed95f00be790e4297b9d0d09f63fc645fb104d291"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\P02_fulltext.md",
+      "bytes": 97513,
+      "sha256": "79bcef4bb8618057ba959d3dfaf4962e4cbfffd84852d1f042ca44801b9a786c"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\P03_fulltext.md",
+      "bytes": 92183,
+      "sha256": "fd765f67b9583a46720ee85230b274ccac904e0c0a659057e28672a05db025be"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\P04_fulltext.md",
+      "bytes": 40455,
+      "sha256": "3cdeac0c6259b8cfc765b850dfce44660cf07fa325c30c53c7ef4ad7da88da36"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\P05_fulltext.md",
+      "bytes": 47407,
+      "sha256": "9f651c689088487c76933f134c93078774102b8f82b2cc021f2e07783a0b5847"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\P06_fulltext.md",
+      "bytes": 44424,
+      "sha256": "ccd98cb8df19125892448d63772c04e664755ccdd5b31d2a9135ac9cea625142"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\P07_fulltext.md",
+      "bytes": 51563,
+      "sha256": "d9ee376e26db5709a15b6c900460c3a85990b3ec4c12c3ce389519863d235e58"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\P08_fulltext.md",
+      "bytes": 45124,
+      "sha256": "dee72006259a59807dae71bcacbf5bb120b4752b0422c016721c528c93af4ae9"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\P09_fulltext.md",
+      "bytes": 43605,
+      "sha256": "f7978d9abb7cf88a4ef0b741f7e75e313952fa805ce3cf16c5823bf75b022ec4"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\P10_fulltext.md",
+      "bytes": 50181,
+      "sha256": "11048929207860ec1212fd64eabfd0b8c86a456f316e9943f0343bdffb5a1369"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\P11_fulltext.md",
+      "bytes": 85320,
+      "sha256": "ccbe4ae501a9cd4d5e51a4e6936bd3054c3a3554d451801c2bedf28aee92b9a8"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\P11_institutional_metadata.html",
+      "bytes": 50969,
+      "sha256": "52913864faa2ac777b83a5027a86c3f95059aa67eb2ff980f2cf5194f73a0ad3"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\P12_fulltext.md",
+      "bytes": 353392,
+      "sha256": "71e0b0883138c64e9dd79ea42f15436d9167b5310e7687ce667fbd17e89aaec4"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\package_verification.json",
+      "bytes": 1592,
+      "sha256": "6d71eceeb38242328a0861b1f0dda6850bf9193e5e80a1695f412392f529c978"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\preexisting_inventory.json",
+      "bytes": 7902415,
+      "sha256": "3da0409211805638d1e6787322db35eb518a4fb73068812567cfc7af64a30fb1"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\evidence_20261022\\preexisting_text_sha256.json",
+      "bytes": 141151,
+      "sha256": "761bde1abbf7febb18bc8c5729637c3914c839438d953f9b1d0647582d45841e"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\iotj_official_check_20261022.md",
+      "bytes": 4437,
+      "sha256": "2f81987030de601d20e7198008e291a8c86e9979b4abf86eeeb20071e1c32dff"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\literature_review_iotj_20261022.md",
+      "bytes": 13726,
+      "sha256": "f5c0c17112eff94e25b3302d5653a2cfccad1d45c2d38a134c644e4a5c477b07"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\notebook_review_20261022.md",
+      "bytes": 20363,
+      "sha256": "005dee2c8ab3e5eda1ad42e15255a1dabae16a594d585ce693a7298450fd8dd8"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\prepare_iotj_evidence_20261022.py",
+      "bytes": 7991,
+      "sha256": "b72db63c835bce0b4ac5e11fe1f9ac44ec9537fc11daf06d9f03f86f233ee162"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\proposal_feedback_iotj_20261022.md",
+      "bytes": 18673,
+      "sha256": "68053aa644659ab3a8a49f9ee7323014829b13b4966e66f27491852667fc5823"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\research_proposal_iotj_20261022.md",
+      "bytes": 32515,
+      "sha256": "449a67eeb2614167e294b77cfcfaaaa7fb272401b0dde27243b4098ba60d7a21"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\SESSION_CONTEXT_IOTJ_20261022.md",
+      "bytes": 2901,
+      "sha256": "882c5937cb1b24490801f3b8129959de9ebbaf39323888ed58b81aab233fb34f"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\task_record_iotj_20261022.md",
+      "bytes": 8186,
+      "sha256": "a6b8d4a9315a7db8f1c7846fbe1aaac3113abc59537b770a68c9bc1591c7ccdc"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\verify_iotj_package_20261022.py",
+      "bytes": 3427,
+      "sha256": "da560d93a04273df2a9c99f7b3b1bcebcfab4b584fb4b288a088f2beb000fec9"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\thesis\\00_IoTJ_Literature_Hub_20261022.md",
+      "bytes": 3800,
+      "sha256": "a3ad7aa9e4bddb634d02f7645a4a100f3beca4fd38a91446e8f8b5210ae3ce6b"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\thesis\\P01_Coordinated_Multi-Robot_Exploration.md",
+      "bytes": 3755,
+      "sha256": "ff3ebc855fb867659fca859e627f8ba1b07357964c618bc2ee62f8e2f98452b5"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\thesis\\P02_CARE_Cooperative_Autonomy.md",
+      "bytes": 4015,
+      "sha256": "be62422576575f7693edbc51c2c5baea3753de9a654007c0d4d3038a399b95e9"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\thesis\\P03_R-FAC_V2DN.md",
+      "bytes": 3484,
+      "sha256": "0e9a11073fc36bfb75845849039579b619d583665ffc67be0f7994674616420f"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\thesis\\P04_ACHORD.md",
+      "bytes": 3605,
+      "sha256": "00d2038a098f4c192dc428ad19369ce78b98cb6daa1619fdc423e1fc9add7896"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\thesis\\P05_IR2.md",
+      "bytes": 4593,
+      "sha256": "938d30c61ab95a44fa696ea07e836353874f7170421feb9ec50c8712b817efb9"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\thesis\\P06_PRoID.md",
+      "bytes": 4253,
+      "sha256": "371affadda556dc1e6852561e0c40e7a0d8029a316f7c263b718865cd536fafc"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\thesis\\P07_WiSER-X.md",
+      "bytes": 4557,
+      "sha256": "286e9938e5cbb44838462e76838b15b09951e8b93fa02fc57f13bbd084c52846"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\thesis\\P08_C2-Explorer.md",
+      "bytes": 4853,
+      "sha256": "73e4b6687301f865cd1b86b98fae947ea4bfffdad1252de8d1b89b360d0329c9"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\thesis\\P09_MAGEC.md",
+      "bytes": 3513,
+      "sha256": "fe0801cc1331933714b87192cfba5ada2b8383f728f4ea48b8a7c9bd1a6f679c"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\thesis\\P10_MADE-Net.md",
+      "bytes": 4414,
+      "sha256": "e2d2102e72fef425c24b8c451490461c851ec21e78667ecf1ef4c5d9ca11b9e5"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\thesis\\P11_BiRL_IoTJ.md",
+      "bytes": 4333,
+      "sha256": "ed884dd41e5fcf7682b6cddb4a4808038ca8aed33f804fe4ebfa8ae7fadfacb5"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\thesis\\P12_Khadidos_Failed_Robot_Relays.md",
+      "bytes": 5287,
+      "sha256": "87c9476c735ea4bad785304420ff1c619146c4934d5862b569b0e2144d2f6c58"
+    },
+    {
+      "path": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\deliverables_manifest_20261022.json",
+      "bytes": null,
+      "sha256": null,
+      "note": "self manifest; hash intentionally omitted"
+    }
+  ],
+  "file_count": 123,
+  "only_new_output_roots": [
+    "docs/documents",
+    "archive/papers",
+    "thesis"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "date": "2026-10-22",
+  "prepared_maps_checked": 336,
+  "map_encoding": "int8: -1 occupied, 0 free; separate unknown and scoring masks",
+  "upstream_files_checked": 165,
+  "reference_pdfs_checked": 4,
+  "authored_wikilinks_checked": 11,
+  "exact_d4_train_leak_groups": [],
+  "preexisting_text_hashes_checked": 1096,
+  "preexisting_text_changes": [],
+  "preexisting_notebook_changes": [],
+  "prior_deliverable_files_checked": 123,
+  "prior_deliverable_changes": [],
+  "source_issues_retained": [
+    {
+      "source": "raw/explore_bench/exploration_benchmark/blueprints/loop.yaml",
+      "issue": "upstream YAML refers to unavailable image",
+      "image": "square_loop.pgm",
+      "action": "excluded from prepared set; source retained unchanged"
+    },
+    {
+      "source": "raw/explore_bench/exploration_benchmark/blueprints/loop_with_corridor.yaml",
+      "issue": "upstream YAML refers to unavailable image",
+      "image": "loop_with_corridor_sym.pgm",
+      "action": "excluded from prepared set; source retained unchanged"
+    },
+    {
+      "source": "raw/explore_bench/exploration_benchmark/blueprints/room.yaml",
+      "issue": "upstream YAML refers to unavailable image",
+      "image": "room1_modified.pgm",
+      "action": "excluded from prepared set; source retained unchanged"
+    }
+  ],
+  "errors": [],
+  "run_training": false,
+  "run_rollout": false,
+  "runtime_integration_tested": false
+}

@@ -1,0 +1,880 @@
+{
+  "candidate_contract_failure_reasons": [
+    "robot_0_zero_valid_real_candidates"
+  ],
+  "candidate_contract_passed": false,
+  "candidate_information_gain": {
+    "maximum": 0.682539701461792,
+    "mean": 0.45131802558898926,
+    "minimum": 0.14058956503868103
+  },
+  "candidate_openness": {
+    "maximum": 0.9115044474601746,
+    "mean": 0.631360650062561,
+    "minimum": 0.3893805146217346
+  },
+  "candidate_slot_count": 32,
+  "candidate_table": [
+    {
+      "information_gain": 0.3174603283405304,
+      "openness": 0.7345132827758789,
+      "reachable_robot_indices": [
+        1,
+        2
+      ],
+      "real": true,
+      "slot_index": 0,
+      "valid_robot_indices": [
+        1,
+        2
+      ]
+    },
+    {
+      "information_gain": 0.5102040767669678,
+      "openness": 0.6371681690216064,
+      "reachable_robot_indices": [
+        1,
+        2
+      ],
+      "real": true,
+      "slot_index": 1,
+      "valid_robot_indices": [
+        1,
+        2
+      ]
+    },
+    {
+      "information_gain": 0.47165533900260925,
+      "openness": 0.6991150379180908,
+      "reachable_robot_indices": [
+        1,
+        2
+      ],
+      "real": true,
+      "slot_index": 2,
+      "valid_robot_indices": [
+        1,
+        2
+      ]
+    },
+    {
+      "information_gain": 0.557823121547699,
+      "openness": 0.5575221180915833,
+      "reachable_robot_indices": [
+        1,
+        2
+      ],
+      "real": true,
+      "slot_index": 3,
+      "valid_robot_indices": [
+        1,
+        2
+      ]
+    },
+    {
+      "information_gain": 0.31292515993118286,
+      "openness": 0.6725663542747498,
+      "reachable_robot_indices": [
+        1,
+        2
+      ],
+      "real": true,
+      "slot_index": 4,
+      "valid_robot_indices": [
+        1,
+        2
+      ]
+    },
+    {
+      "information_gain": 0.5918367505073547,
+      "openness": 0.5398229956626892,
+      "reachable_robot_indices": [
+        1,
+        2
+      ],
+      "real": true,
+      "slot_index": 5,
+      "valid_robot_indices": [
+        1,
+        2
+      ]
+    },
+    {
+      "information_gain": 0.5374149680137634,
+      "openness": 0.6902654767036438,
+      "reachable_robot_indices": [
+        1,
+        2,
+        3
+      ],
+      "real": true,
+      "slot_index": 6,
+      "valid_robot_indices": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.460317462682724,
+      "openness": 0.6106194853782654,
+      "reachable_robot_indices": [
+        1,
+        2
+      ],
+      "real": true,
+      "slot_index": 7,
+      "valid_robot_indices": [
+        1,
+        2
+      ]
+    },
+    {
+      "information_gain": 0.5328798294067383,
+      "openness": 0.5044247508049011,
+      "reachable_robot_indices": [
+        1,
+        2
+      ],
+      "real": true,
+      "slot_index": 8,
+      "valid_robot_indices": [
+        1,
+        2
+      ]
+    },
+    {
+      "information_gain": 0.5759637355804443,
+      "openness": 0.48672565817832947,
+      "reachable_robot_indices": [
+        1,
+        2
+      ],
+      "real": true,
+      "slot_index": 9,
+      "valid_robot_indices": [
+        1,
+        2
+      ]
+    },
+    {
+      "information_gain": 0.24263039231300354,
+      "openness": 0.7256637215614319,
+      "reachable_robot_indices": [
+        1,
+        2,
+        3
+      ],
+      "real": true,
+      "slot_index": 10,
+      "valid_robot_indices": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.41496598720550537,
+      "openness": 0.7079645991325378,
+      "reachable_robot_indices": [
+        1,
+        2
+      ],
+      "real": true,
+      "slot_index": 11,
+      "valid_robot_indices": [
+        1,
+        2
+      ]
+    },
+    {
+      "information_gain": 0.6167800426483154,
+      "openness": 0.45132744312286377,
+      "reachable_robot_indices": [
+        1,
+        2
+      ],
+      "real": true,
+      "slot_index": 12,
+      "valid_robot_indices": [
+        1,
+        2
+      ]
+    },
+    {
+      "information_gain": 0.21995465457439423,
+      "openness": 0.7876105904579163,
+      "reachable_robot_indices": [
+        1,
+        2
+      ],
+      "real": true,
+      "slot_index": 13,
+      "valid_robot_indices": [
+        1,
+        2
+      ]
+    },
+    {
+      "information_gain": 0.3650793731212616,
+      "openness": 0.7433628439903259,
+      "reachable_robot_indices": [
+        1,
+        2,
+        3
+      ],
+      "real": true,
+      "slot_index": 14,
+      "valid_robot_indices": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.4036281108856201,
+      "openness": 0.752212405204773,
+      "reachable_robot_indices": [
+        1,
+        2
+      ],
+      "real": true,
+      "slot_index": 15,
+      "valid_robot_indices": [
+        1,
+        2
+      ]
+    },
+    {
+      "information_gain": 0.6598639488220215,
+      "openness": 0.3893805146217346,
+      "reachable_robot_indices": [
+        1,
+        2
+      ],
+      "real": true,
+      "slot_index": 16,
+      "valid_robot_indices": [
+        1,
+        2
+      ]
+    },
+    {
+      "information_gain": 0.682539701461792,
+      "openness": 0.40707963705062866,
+      "reachable_robot_indices": [
+        1,
+        2
+      ],
+      "real": true,
+      "slot_index": 17,
+      "valid_robot_indices": [
+        1,
+        2
+      ]
+    },
+    {
+      "information_gain": 0.6666666865348816,
+      "openness": 0.4336283206939697,
+      "reachable_robot_indices": [
+        1,
+        2
+      ],
+      "real": true,
+      "slot_index": 18,
+      "valid_robot_indices": [
+        1,
+        2
+      ]
+    },
+    {
+      "information_gain": 0.637188196182251,
+      "openness": 0.44247788190841675,
+      "reachable_robot_indices": [
+        1,
+        2
+      ],
+      "real": true,
+      "slot_index": 19,
+      "valid_robot_indices": [
+        1,
+        2
+      ]
+    },
+    {
+      "information_gain": 0.43083900213241577,
+      "openness": 0.5663716793060303,
+      "reachable_robot_indices": [
+        1,
+        2
+      ],
+      "real": true,
+      "slot_index": 20,
+      "valid_robot_indices": [
+        1,
+        2
+      ]
+    },
+    {
+      "information_gain": 0.2857142984867096,
+      "openness": 0.6725663542747498,
+      "reachable_robot_indices": [
+        1,
+        2,
+        3
+      ],
+      "real": true,
+      "slot_index": 21,
+      "valid_robot_indices": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.646258533000946,
+      "openness": 0.5132743120193481,
+      "reachable_robot_indices": [
+        1,
+        2,
+        3
+      ],
+      "real": true,
+      "slot_index": 22,
+      "valid_robot_indices": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.32199546694755554,
+      "openness": 0.8495575189590454,
+      "reachable_robot_indices": [
+        1,
+        2,
+        3
+      ],
+      "real": true,
+      "slot_index": 23,
+      "valid_robot_indices": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.4195011258125305,
+      "openness": 0.6548672318458557,
+      "reachable_robot_indices": [
+        1,
+        2,
+        3
+      ],
+      "real": true,
+      "slot_index": 24,
+      "valid_robot_indices": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.5374149680137634,
+      "openness": 0.4601770043373108,
+      "reachable_robot_indices": [
+        1,
+        2,
+        3
+      ],
+      "real": true,
+      "slot_index": 25,
+      "valid_robot_indices": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.3424036204814911,
+      "openness": 0.7876105904579163,
+      "reachable_robot_indices": [
+        1,
+        2,
+        3
+      ],
+      "real": true,
+      "slot_index": 26,
+      "valid_robot_indices": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.1972789168357849,
+      "openness": 0.8495575189590454,
+      "reachable_robot_indices": [
+        1,
+        2,
+        3
+      ],
+      "real": true,
+      "slot_index": 27,
+      "valid_robot_indices": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.600907027721405,
+      "openness": 0.47787609696388245,
+      "reachable_robot_indices": [
+        1,
+        2
+      ],
+      "real": true,
+      "slot_index": 28,
+      "valid_robot_indices": [
+        1,
+        2
+      ]
+    },
+    {
+      "information_gain": 0.31972789764404297,
+      "openness": 0.8318583965301514,
+      "reachable_robot_indices": [
+        1,
+        2,
+        3
+      ],
+      "real": true,
+      "slot_index": 29,
+      "valid_robot_indices": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "information_gain": 0.4217687249183655,
+      "openness": 0.6548672318458557,
+      "reachable_robot_indices": [
+        1,
+        2
+      ],
+      "real": true,
+      "slot_index": 30,
+      "valid_robot_indices": [
+        1,
+        2
+      ]
+    },
+    {
+      "information_gain": 0.14058956503868103,
+      "openness": 0.9115044474601746,
+      "reachable_robot_indices": [
+        1,
+        2
+      ],
+      "real": true,
+      "slot_index": 31,
+      "valid_robot_indices": [
+        1,
+        2
+      ]
+    }
+  ],
+  "candidate_valid_edge_count": 75,
+  "candidate_valid_for_all_robots_count": 0,
+  "candidate_valid_for_any_robot_count": 32,
+  "capture_id": "TR150-a",
+  "cleanup": {
+    "MARL_BASE_restored": true,
+    "bytecode_state_restored": true,
+    "runtime_parent_removed_if_empty": true,
+    "sandbox_removed": true,
+    "sys_path_restored": true,
+    "vendor_modules_after_close": []
+  },
+  "field_fingerprints": {
+    "candidate_features": "cc9bafefc2ba465aad0d8410df2cf3efc48ca335a4b1430b2ebe5052a6080728",
+    "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+    "candidate_valid_mask": "649e2d76979c882df04cbab632d50f6781c22dfb1dc13f11338fac8351c20fca",
+    "map_features": "08333b7846541e0655869c27b9e53a21d44205fc7ef49dd5aab0159d8166a586",
+    "pair_features": "7a58c4c095c1668df9c3d77d219b7a164905ce63106a14a4f73ae147f8aab779",
+    "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+    "scalars": "ac8acb5a880fdae692f18dcf67f96e24eee7e40e089909bc471770102984483c",
+    "scan": "225531603a66ff3bbe2ca87233d089c908668077b9dbba01ba3537464e538992"
+  },
+  "initial_decision_fingerprint": "5cfd1a1e862b41206f2da09bb3fa8ccb81389249c214baeb19d0fad020a2a47e",
+  "map_provenance": {
+    "pgm": "environment/rrt_marl/map_pohang_open.pgm",
+    "pgm_sha256": "c63d32c5f10a47e49d659c9bca91a94d56342f7ae98bf87bc198f8d0a31cb45f",
+    "vendor_snapshot_sha256": "7707ed4264ff6bdc705c0d08d5247641139ed9f80a2f7fde889dca60194d4277",
+    "yaml": "environment/rrt_marl/map_pohang_open.yaml",
+    "yaml_sha256": "e47b53ec728e9e7e79aa4e954d0ca118438e5524c4ce8fe7f97233d5f53aa74b"
+  },
+  "module_origins": [
+    {
+      "module": "marl_explore",
+      "origin": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3\\environment\\rrt_marl\\marl_explore\\__init__.py"
+    },
+    {
+      "module": "marl_explore.config",
+      "origin": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3\\environment\\rrt_marl\\marl_explore\\config.py"
+    },
+    {
+      "module": "marl_explore.connected",
+      "origin": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3\\environment\\rrt_marl\\marl_explore\\connected.py"
+    },
+    {
+      "module": "marl_explore.env",
+      "origin": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3\\environment\\rrt_marl\\marl_explore\\env.py"
+    },
+    {
+      "module": "marl_explore.frontier",
+      "origin": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3\\environment\\rrt_marl\\marl_explore\\frontier.py"
+    },
+    {
+      "module": "marl_explore.gridworld",
+      "origin": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3\\environment\\rrt_marl\\marl_explore\\gridworld.py"
+    },
+    {
+      "module": "marl_explore.planner",
+      "origin": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3\\environment\\rrt_marl\\marl_explore\\planner.py"
+    },
+    {
+      "module": "marl_explore.sensing",
+      "origin": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3\\environment\\rrt_marl\\marl_explore\\sensing.py"
+    }
+  ],
+  "normalized_path_cost_per_robot": {
+    "count_at_normalized_cap": [
+      32,
+      0,
+      0,
+      21
+    ],
+    "minimum_maximum": [
+      {
+        "maximum": 1.0,
+        "minimum": 1.0
+      },
+      {
+        "maximum": 0.7923740148544312,
+        "minimum": 0.3774506151676178
+      },
+      {
+        "maximum": 0.8249176740646362,
+        "minimum": 0.35443878173828125
+      },
+      {
+        "maximum": 1.0,
+        "minimum": 0.2869825065135956
+      }
+    ]
+  },
+  "per_candidate_reachable_robot_count_histogram": {
+    "0": 0,
+    "1": 0,
+    "2": 21,
+    "3": 11,
+    "4": 0
+  },
+  "per_candidate_valid_robot_count_histogram": {
+    "0": 0,
+    "1": 0,
+    "2": 21,
+    "3": 11,
+    "4": 0
+  },
+  "projected_snapshot_schema": {
+    "candidate_features": {
+      "device": "cuda:0",
+      "dtype": "torch.float32",
+      "shape": [
+        1,
+        32,
+        4
+      ]
+    },
+    "candidate_slot_mask": {
+      "device": "cuda:0",
+      "dtype": "torch.bool",
+      "shape": [
+        1,
+        32
+      ]
+    },
+    "candidate_valid_mask": {
+      "device": "cuda:0",
+      "dtype": "torch.bool",
+      "shape": [
+        1,
+        4,
+        32
+      ]
+    },
+    "map_features": {
+      "device": "cuda:0",
+      "dtype": "torch.float32",
+      "shape": [
+        1,
+        4,
+        128,
+        128
+      ]
+    },
+    "pair_features": {
+      "device": "cuda:0",
+      "dtype": "torch.float32",
+      "shape": [
+        1,
+        4,
+        32,
+        6
+      ]
+    },
+    "robot_type": {
+      "device": "cuda:0",
+      "dtype": "torch.float32",
+      "shape": [
+        1,
+        4,
+        2
+      ]
+    },
+    "scalars": {
+      "device": "cuda:0",
+      "dtype": "torch.float32",
+      "shape": [
+        1,
+        4,
+        3
+      ]
+    },
+    "scan": {
+      "device": "cuda:0",
+      "dtype": "torch.float32",
+      "shape": [
+        1,
+        4,
+        16
+      ]
+    }
+  },
+  "protected_code_sha256": {
+    "assignment_strategy.py": "d53c661119b6c11725fdd4ae960c7e038d621d9f8863f1643df56f67dbf72a9c",
+    "boundary.py": "0614c59360056750334aadc9dd6425e55807b57d5a8d17e8c2539e8ea7ef8050",
+    "candidate_availability_audit.py": "9a26d671920a90d2e9bfacfe85a1af949a94c40c270bd4d186e552ee003e597c",
+    "capture_failed_spawn_candidate_diagnostic.py": "307d39c924a6695de9e1974b936b801ea4e37e186062a6f095baf8ee165cbd3c",
+    "observation_snapshot.py": "2f6415db4b26060801f410a236bfe43db2f58985cafe0783f83d60482e552df6",
+    "runtime_reset.py": "ba250bfad261e77eab0e5a99bf92d24822789d32ca1f2e134e42399730dc377e"
+  },
+  "protocol": {
+    "cell": 0.1,
+    "constructor_internal_resets": 1,
+    "device": "cuda:0",
+    "device_type": "cuda",
+    "expected_candidate_count": 32,
+    "expected_robot_count": 4,
+    "explicit_resets": 0,
+    "external_steps": 0,
+    "get_obs_calls": 1,
+    "headings": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "num_envs": 1,
+    "robot_types": [
+      "LoCoBot",
+      "LoCoBot",
+      "LoCoBot",
+      "Stretch"
+    ],
+    "scenario_id": "TR150",
+    "seed": 2026072010,
+    "spawns": [
+      [
+        -4.949999999999999,
+        -3.4499999999999993
+      ],
+      [
+        6.550000000000001,
+        6.550000000000001
+      ],
+      [
+        7.550000000000001,
+        6.550000000000001
+      ],
+      [
+        -4.449999999999999,
+        0.5500000000000007
+      ]
+    ],
+    "split": "training",
+    "stratum": "medium"
+  },
+  "reachable_cache": {
+    "area_m2": 222.68,
+    "artifact_metadata": [
+      {
+        "bytes": 48586,
+        "path": "cache/reach_0e9284ee444c3066.pt",
+        "sha256": "4a8a2b9fa9864a8723d0b6ef4c29ae4a34e5e5b068d683dcc6dea111a4024d22"
+      }
+    ],
+    "cell_count": 22268,
+    "shape": [
+      180,
+      260
+    ],
+    "tensor_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067"
+  },
+  "reachable_candidate_count_per_robot": [
+    0,
+    32,
+    32,
+    11
+  ],
+  "real_candidate_slot_count": 32,
+  "reset_ban_state_expectation": {
+    "consistent_with_no_active_ban": true,
+    "mask_difference_count": 0,
+    "source_expected_active_ban_count": 0
+  },
+  "runtime": {
+    "MKL_NUM_THREADS": null,
+    "OMP_NUM_THREADS": null,
+    "PYTHONHASHSEED": "2026072010",
+    "bytecode_disabled": true,
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 5070 Ti",
+    "python_executable": "C:\\Users\\minjs\\anaconda3\\envs\\env_isaaclab\\python.exe",
+    "python_version": "3.11.15",
+    "pytorch_version": "2.7.0+cu128",
+    "selected_device": "cuda:0",
+    "torch_num_interop_threads": 12,
+    "torch_num_threads": 12
+  },
+  "scenario_id": "TR150",
+  "scenario_sha256": "531ab1d654034978413e32f1e7d90cb0bfda641c511e1c9555016aec01564204",
+  "schema_version": "task016a-candidate-availability-diagnostic-v1",
+  "source_observation_schema": {
+    "device": "cuda:0",
+    "dtypes": {
+      "cand": "torch.float32",
+      "global_map": "torch.float32",
+      "mask": "torch.bool",
+      "robot_type": "torch.float32",
+      "scalars": "torch.float32",
+      "scan": "torch.float32"
+    },
+    "shapes": {
+      "cand": [
+        1,
+        4,
+        32,
+        13
+      ],
+      "global_map": [
+        1,
+        5,
+        128,
+        128
+      ],
+      "mask": [
+        1,
+        4,
+        33
+      ],
+      "robot_type": [
+        1,
+        4,
+        2
+      ],
+      "scalars": [
+        1,
+        4,
+        3
+      ],
+      "scan": [
+        1,
+        4,
+        16
+      ]
+    }
+  },
+  "spawns": [
+    [
+      -4.949999999999999,
+      -3.4499999999999993
+    ],
+    [
+      6.550000000000001,
+      6.550000000000001
+    ],
+    [
+      7.550000000000001,
+      6.550000000000001
+    ],
+    [
+      -4.449999999999999,
+      0.5500000000000007
+    ]
+  ],
+  "split": "training",
+  "split_file_sha256": "6084da5328ac4306fd625a6186d616ee3360c289930bfbafc6a010744370b082",
+  "split_id": "POHANG-SPAWN-TRAIN-VAL-V1",
+  "split_sha256": "8c874244b1bb0db409da863bed53b2cd97725c17dacb47796b761db6036b3025",
+  "stratum": "medium",
+  "task_id": "TASK-016A",
+  "unreachable_real_candidate_count_per_robot": [
+    32,
+    0,
+    0,
+    21
+  ],
+  "valid_candidate_count_per_robot": [
+    0,
+    32,
+    32,
+    11
+  ],
+  "valid_mask_equals_real_and_reachable_check": {
+    "matches": true,
+    "mismatch_count": 0
+  },
+  "vendor_post_integrity": {
+    "duplicate_count": 0,
+    "extra_count": 0,
+    "file_count": 207,
+    "issue_count": 0,
+    "malformed_count": 0,
+    "mismatch_count": 0,
+    "missing_count": 0,
+    "snapshot_sha256": "7707ed4264ff6bdc705c0d08d5247641139ed9f80a2f7fde889dca60194d4277",
+    "total_bytes": 190884990
+  },
+  "vendor_pre_integrity": {
+    "duplicate_count": 0,
+    "extra_count": 0,
+    "file_count": 207,
+    "issue_count": 0,
+    "malformed_count": 0,
+    "mismatch_count": 0,
+    "missing_count": 0,
+    "snapshot_sha256": "7707ed4264ff6bdc705c0d08d5247641139ed9f80a2f7fde889dca60194d4277",
+    "total_bytes": 190884990
+  },
+  "zero_reachable_robot_indices": [
+    0
+  ],
+  "zero_valid_robot_indices": [
+    0
+  ]
+}

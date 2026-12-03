@@ -1,0 +1,34 @@
+\documentclass[border=6pt]{standalone}
+\usepackage{pgfplots,booktabs,array,graphicx}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{compat=1.18,every axis/.append style={font=\small,axis line style={black},tick style={black},label style={black},legend style={draw=none,font=\footnotesize},grid style={gray!20},major grid style={gray!20},width=7.2cm,height=5.4cm}}
+\definecolor{pblue}{RGB}{112,162,193}
+\definecolor{ppeach}{RGB}{227,172,123}
+\begin{document}
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=3 by 1,horizontal sep=1.3cm},ymajorgrids=true]
+\nextgroupplot[title={(a) Saved training record},xlabel={PPO update},ylabel={Coverage (\%)},xmin=0,xmax=2000,ymin=0,ymax=100,legend pos=south east]
+\addplot[gray!40,thin] table[x=update,y=coverage,col sep=comma]{data/training.csv};\addlegendentry{Train (raw)}
+\addplot[black,thick] table[x=update,y=coverage,col sep=comma]{data/evaluation.csv};\addlegendentry{Saved evaluation}
+\nextgroupplot[title={(b) One saved replay},xlabel={Decision},ylabel={Coverage (\%)},xmin=0,xmax=90,ymin=0,ymax=100]
+\addplot[black,thick] table[x=step,y=coverage,col sep=comma]{data/replay.csv};
+\addplot[gray,dashed,domain=0:90]{95};
+\nextgroupplot[title={(c) Recorded robot positions},xlabel={Map x},ylabel={Map y},xmin=0,xmax=246,ymin=0,ymax=146,y dir=reverse,axis equal image,grid=none]
+\addplot[thin,black] table[x=x0,y=y0,col sep=comma]{data/paths.csv};
+\addplot[thin,pblue] table[x=x1,y=y1,col sep=comma]{data/paths.csv};
+\addplot[thin,ppeach] table[x=x2,y=y2,col sep=comma]{data/paths.csv};
+\addplot[thin,black] table[x=x3,y=y3,col sep=comma]{data/paths.csv};
+\addplot[thin,pblue] table[x=x4,y=y4,col sep=comma]{data/paths.csv};
+\addplot[thin,ppeach] table[x=x5,y=y5,col sep=comma]{data/paths.csv};
+\addplot[thin,black] table[x=x6,y=y6,col sep=comma]{data/paths.csv};
+\addplot[thin,pblue] table[x=x7,y=y7,col sep=comma]{data/paths.csv};
+\addplot[thin,ppeach] table[x=x8,y=y8,col sep=comma]{data/paths.csv};
+\addplot[thin,black] table[x=x9,y=y9,col sep=comma]{data/paths.csv};
+\addplot[thin,pblue] table[x=x10,y=y10,col sep=comma]{data/paths.csv};
+\addplot[thin,ppeach] table[x=x11,y=y11,col sep=comma]{data/paths.csv};
+\addplot[thin,black] table[x=x12,y=y12,col sep=comma]{data/paths.csv};
+\addplot[thin,pblue] table[x=x13,y=y13,col sep=comma]{data/paths.csv};
+\addplot[thin,ppeach] table[x=x14,y=y14,col sep=comma]{data/paths.csv};
+\addplot[thin,black] table[x=x15,y=y15,col sep=comma]{data/paths.csv};
+\end{groupplot}\end{tikzpicture}
+\end{document}

@@ -1,0 +1,86 @@
+{
+  "checkpoint": {
+    "probe_seed": 2026072122,
+    "schema_version": "factorized-joint-q-smoke-checkpoint-v1",
+    "single_final_checkpoint": true
+  },
+  "environment": {
+    "candidate_count": 32,
+    "cell": 0.1,
+    "device": "cuda:0",
+    "num_envs": 1,
+    "robot_count": 4
+  },
+  "epsilon": {
+    "decay_transitions": 64,
+    "end": 0.2,
+    "scope": "per_environment_joint_matching",
+    "start": 1.0
+  },
+  "experiment_id": "EXP-004",
+  "held_out_policy": "forbidden",
+  "model_id": "FACTORIZED-MATCHING-JOINT-Q-V1",
+  "optimizer": {
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "epsilon": 1e-08,
+    "gradient_clip_global_norm": 10.0,
+    "learning_rate": 0.0001,
+    "maximum_updates": 48,
+    "name": "torch.optim.Adam",
+    "weight_decay": 0.0
+  },
+  "replay": {
+    "batch_size": 16,
+    "capacity": 256,
+    "replacement": "FIFO",
+    "sample_replacement": false,
+    "sampling": "uniform",
+    "storage_device": "cpu",
+    "warmup_transitions": 16
+  },
+  "scenario_protocol": {
+    "collector_horizon": 12,
+    "cycles": 3,
+    "schedule_symbols": [
+      "TC0",
+      "TM0",
+      "TD0",
+      "TC1",
+      "TM1",
+      "TD1"
+    ],
+    "training_episode_count": 18,
+    "training_unique_scenarios": 6,
+    "validation_episode_count": 3,
+    "validation_symbols": [
+      "VC0",
+      "VM0",
+      "VD0"
+    ]
+  },
+  "schema_version": "factorized-joint-q-smoke-v1",
+  "seed_roles": {
+    "environment_reset": 2026072010,
+    "exploration": 2026072119,
+    "model_initialization": 2026072118,
+    "probe": 2026072122,
+    "replay": 2026072120,
+    "validation_inference": 2026072121
+  },
+  "smoke_id": "FACTORIZED-JOINT-Q-SMOKE-V1",
+  "target": {
+    "double_dqn": false,
+    "expected_hard_syncs": 6,
+    "gamma": 0.99,
+    "hard_sync_interval_updates": 8,
+    "loss": "mean_squared_td_error",
+    "n_step": 1,
+    "reward_clipping": false,
+    "reward_normalization": false,
+    "target_clipping": false,
+    "target_method": "standard_target_network_max"
+  }
+}

@@ -1,0 +1,2388 @@
+{
+  "sha": "be62a6b11e98dc75ed3afd274b2ca67c3dc97595",
+  "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/be62a6b11e98dc75ed3afd274b2ca67c3dc97595",
+  "tree": [
+    {
+      "path": ".github",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "77c762e12aab9cebf014e716db68af40cec636ed",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/77c762e12aab9cebf014e716db68af40cec636ed"
+    },
+    {
+      "path": ".github/workflows",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "8ae1eed12c33981026dcb84e538eb970d895029e",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/8ae1eed12c33981026dcb84e538eb970d895029e"
+    },
+    {
+      "path": ".github/workflows/build.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c90d0d3e2c97e055eedd33741209e787924067bd",
+      "size": 500,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/c90d0d3e2c97e055eedd33741209e787924067bd"
+    },
+    {
+      "path": ".github/workflows/style.yml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6c220b0b91ed19d686d596f48cc3c41b8dcc71c5",
+      "size": 460,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/6c220b0b91ed19d686d596f48cc3c41b8dcc71c5"
+    },
+    {
+      "path": ".github/workflows/triage.yml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2ff18d89ade33abcc276e43f169980bd6b489662",
+      "size": 399,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/2ff18d89ade33abcc276e43f169980bd6b489662"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cfba094dace53df09974dc9bf5bb9e3c2c677e97",
+      "size": 915,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/cfba094dace53df09974dc9bf5bb9e3c2c677e97"
+    },
+    {
+      "path": "LICENSE",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+      "size": 11357,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+    },
+    {
+      "path": "README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d3367f96a59a55928e52ed2cbb389be4a1923a9b",
+      "size": 16047,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/d3367f96a59a55928e52ed2cbb389be4a1923a9b"
+    },
+    {
+      "path": "docs",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "4906e5ada8c32dabc6873f6ad6571bb003182a60",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/4906e5ada8c32dabc6873f6ad6571bb003182a60"
+    },
+    {
+      "path": "docs/faq.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "43605384feeafe032f6a57c68af51d02d7cb7f42",
+      "size": 6717,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/43605384feeafe032f6a57c68af51d02d7cb7f42"
+    },
+    {
+      "path": "docs/ignition.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d12e2a4cf3262afc18a6d21447e2d0c159cde3d7",
+      "size": 2483,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/d12e2a4cf3262afc18a6d21447e2d0c159cde3d7"
+    },
+    {
+      "path": "docs/secure_office_world.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "086bae2ffe003689fe433e54bb9c14fba5296c10",
+      "size": 6434,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/086bae2ffe003689fe433e54bb9c14fba5296c10"
+    },
+    {
+      "path": "rmf_demos",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "195207ea80eeca0f4ab976af45640a5b83d6d91b",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/195207ea80eeca0f4ab976af45640a5b83d6d91b"
+    },
+    {
+      "path": "rmf_demos/CHANGELOG.rst",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fa7bb8fb48ce73007d1a1c5f304ee98f3c9e21d0",
+      "size": 5948,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/fa7bb8fb48ce73007d1a1c5f304ee98f3c9e21d0"
+    },
+    {
+      "path": "rmf_demos/CMakeLists.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "248c68cb723307e7e45aa3efaee7fd016b221f1e",
+      "size": 194,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/248c68cb723307e7e45aa3efaee7fd016b221f1e"
+    },
+    {
+      "path": "rmf_demos/QUALITY_DECLARATION.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "eed9504c0882cf581c1758b6456ba72b6b158c00",
+      "size": 5993,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/eed9504c0882cf581c1758b6456ba72b6b158c00"
+    },
+    {
+      "path": "rmf_demos/README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6e444add2a35d9a7bffa0b3d1731df761ca0e10c",
+      "size": 291,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/6e444add2a35d9a7bffa0b3d1731df761ca0e10c"
+    },
+    {
+      "path": "rmf_demos/config",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "ea22812f7a08b98dd79cdc7b1bf903c51c071c98",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/ea22812f7a08b98dd79cdc7b1bf903c51c071c98"
+    },
+    {
+      "path": "rmf_demos/config/airport_terminal",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "5709539403456792584b5e58a0c06de59b06851c",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/5709539403456792584b5e58a0c06de59b06851c"
+    },
+    {
+      "path": "rmf_demos/config/airport_terminal/cleanerBotA_config.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0f5ba6d38fa1a6d069356752d8aac7d15ca560b8",
+      "size": 3291,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/0f5ba6d38fa1a6d069356752d8aac7d15ca560b8"
+    },
+    {
+      "path": "rmf_demos/config/airport_terminal/cleanerBotE_config.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b160afd5a45d8b29b7f18e4e5a77f94bdc697978",
+      "size": 2830,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/b160afd5a45d8b29b7f18e4e5a77f94bdc697978"
+    },
+    {
+      "path": "rmf_demos/config/airport_terminal/deliveryRobot_config.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "80d865e13a2d76dcb5ea25c9ee1e615568765728",
+      "size": 1708,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/80d865e13a2d76dcb5ea25c9ee1e615568765728"
+    },
+    {
+      "path": "rmf_demos/config/airport_terminal/tinyRobot_config.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "000845838e8582c32f0fdf6fb403eefd794ed10f",
+      "size": 1657,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/000845838e8582c32f0fdf6fb403eefd794ed10f"
+    },
+    {
+      "path": "rmf_demos/config/battle_royale",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "72b65d5bd40c3fd56eb79b9311da0270f3d04251",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/72b65d5bd40c3fd56eb79b9311da0270f3d04251"
+    },
+    {
+      "path": "rmf_demos/config/battle_royale/tinyRobot_config.yaml",
+      "mode": "100755",
+      "type": "blob",
+      "sha": "ba5db57d4c1494df5ae8277ec3f974bdf5044d15",
+      "size": 1783,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/ba5db57d4c1494df5ae8277ec3f974bdf5044d15"
+    },
+    {
+      "path": "rmf_demos/config/campus",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "d69ee36691c6bc2de506ddbecd0e4170e687f83a",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/d69ee36691c6bc2de506ddbecd0e4170e687f83a"
+    },
+    {
+      "path": "rmf_demos/config/campus/deliveryRobot_config.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "209ad0c9cbcd2e80b0247dd03e2f50cfa15b02ad",
+      "size": 1827,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/209ad0c9cbcd2e80b0247dd03e2f50cfa15b02ad"
+    },
+    {
+      "path": "rmf_demos/config/clinic",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "0be03e0e8d1edab07dd3aa867f15974e72b18c11",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/0be03e0e8d1edab07dd3aa867f15974e72b18c11"
+    },
+    {
+      "path": "rmf_demos/config/clinic/deliveryRobot_config.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "20cbe065438d4960b58ec84f386ad9d8bc9bdc16",
+      "size": 1724,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/20cbe065438d4960b58ec84f386ad9d8bc9bdc16"
+    },
+    {
+      "path": "rmf_demos/config/clinic/tinyRobot_config.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "568efe9087b8faaee45e6c4d3b569c0491c43236",
+      "size": 1613,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/568efe9087b8faaee45e6c4d3b569c0491c43236"
+    },
+    {
+      "path": "rmf_demos/config/hotel",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "91bbc4634bf18f094f8efd5ad87dc2ad4de624c5",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/91bbc4634bf18f094f8efd5ad87dc2ad4de624c5"
+    },
+    {
+      "path": "rmf_demos/config/hotel/cleanerBotA_config.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4535c61e6021335ced3ac17bd7a50bcb08531448",
+      "size": 2551,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/4535c61e6021335ced3ac17bd7a50bcb08531448"
+    },
+    {
+      "path": "rmf_demos/config/hotel/deliveryRobot_config.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a8125a50de5070346e8ac7f90f8bc58601839d4f",
+      "size": 1618,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/a8125a50de5070346e8ac7f90f8bc58601839d4f"
+    },
+    {
+      "path": "rmf_demos/config/hotel/meals_to_master_suites.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "167e7a71e7f9432066ca8e6f1717ea492aea4aa4",
+      "size": 365,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/167e7a71e7f9432066ca8e6f1717ea492aea4aa4"
+    },
+    {
+      "path": "rmf_demos/config/hotel/tinyRobot_config.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "688da9bfa5101373fcee0d4f384cf9ef09aa2d45",
+      "size": 1516,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/688da9bfa5101373fcee0d4f384cf9ef09aa2d45"
+    },
+    {
+      "path": "rmf_demos/config/office",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "59881b3e5d530567d95e44b2649133bf6e6c9104",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/59881b3e5d530567d95e44b2649133bf6e6c9104"
+    },
+    {
+      "path": "rmf_demos/config/office/tinyRobot_config.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "359624924029a27e287844bcd1595fa1dbfad4bf",
+      "size": 3059,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/359624924029a27e287844bcd1595fa1dbfad4bf"
+    },
+    {
+      "path": "rmf_demos/config/office_mock_traffic_light",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "39846c7e4874de97d00c09e70803d01fcfe0c5f5",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/39846c7e4874de97d00c09e70803d01fcfe0c5f5"
+    },
+    {
+      "path": "rmf_demos/config/office_mock_traffic_light/tinyRobot1_config.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d8c23ac04fda8ae53f15fb9d29a003f6c465c7dd",
+      "size": 1427,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/d8c23ac04fda8ae53f15fb9d29a003f6c465c7dd"
+    },
+    {
+      "path": "rmf_demos/launch",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "6b0c83ccc006e09d07539be2caffe5d4869e3ed0",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/6b0c83ccc006e09d07539be2caffe5d4869e3ed0"
+    },
+    {
+      "path": "rmf_demos/launch/airport_terminal.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e6ac712f8938db2773f710585e1a47af7ee0c2c4",
+      "size": 3108,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/e6ac712f8938db2773f710585e1a47af7ee0c2c4"
+    },
+    {
+      "path": "rmf_demos/launch/battle_royale.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8507b23b2b735c6d3625ace6f009d97a1a4638ac",
+      "size": 1905,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/8507b23b2b735c6d3625ace6f009d97a1a4638ac"
+    },
+    {
+      "path": "rmf_demos/launch/campus.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d377b2bdd9e61d3fff46563c5f97a717ff8642bd",
+      "size": 1095,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/d377b2bdd9e61d3fff46563c5f97a717ff8642bd"
+    },
+    {
+      "path": "rmf_demos/launch/clinic.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ed8256030a44e657ff820c1839c1115653834ace",
+      "size": 1320,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/ed8256030a44e657ff820c1839c1115653834ace"
+    },
+    {
+      "path": "rmf_demos/launch/common.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8654553ec747ba46f73911d7e64bc69d330fe3e3",
+      "size": 3532,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/8654553ec747ba46f73911d7e64bc69d330fe3e3"
+    },
+    {
+      "path": "rmf_demos/launch/hotel.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "437be4bc2ef5e387be98e6b0c912245df27c57cf",
+      "size": 2490,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/437be4bc2ef5e387be98e6b0c912245df27c57cf"
+    },
+    {
+      "path": "rmf_demos/launch/include",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "f48692de7344d9c15b8049f070f794debe0fc6b0",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/f48692de7344d9c15b8049f070f794debe0fc6b0"
+    },
+    {
+      "path": "rmf_demos/launch/include/adapters",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "e08d1eb59a709d3664d41c54d6046b7ed9542c29",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/e08d1eb59a709d3664d41c54d6046b7ed9542c29"
+    },
+    {
+      "path": "rmf_demos/launch/include/adapters/caddy_adapter.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "552ce18a4c3512971b21a84a43a21b10d6ee2f6b",
+      "size": 1811,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/552ce18a4c3512971b21a84a43a21b10d6ee2f6b"
+    },
+    {
+      "path": "rmf_demos/launch/include/adapters/tinyRobot_mock_traffic_light.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e0de8ed6122d5f9c1c7a403673934fbe58c2d1dd",
+      "size": 2888,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/e0de8ed6122d5f9c1c7a403673934fbe58c2d1dd"
+    },
+    {
+      "path": "rmf_demos/launch/include/airport_terminal",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "1fc1b935d390e8a61d80eaf315e37c2074cbd3e9",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/1fc1b935d390e8a61d80eaf315e37c2074cbd3e9"
+    },
+    {
+      "path": "rmf_demos/launch/include/airport_terminal/airport_terminal.rviz",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7b56beca432d5e4496d1665280084e7e946ae51c",
+      "size": 7720,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/7b56beca432d5e4496d1665280084e7e946ae51c"
+    },
+    {
+      "path": "rmf_demos/launch/include/battle_royale",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "a6620cf04aac861818cc693366536e85b2eec092",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/a6620cf04aac861818cc693366536e85b2eec092"
+    },
+    {
+      "path": "rmf_demos/launch/include/battle_royale/battle_go.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6c9aae751e26ecf01d7898220e128e102f79bdc2",
+      "size": 618,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/6c9aae751e26ecf01d7898220e128e102f79bdc2"
+    },
+    {
+      "path": "rmf_demos/launch/include/battle_royale/rviz.rviz",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a156d85a97300222c8b874436479ab9ae6c0e073",
+      "size": 6445,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/a156d85a97300222c8b874436479ab9ae6c0e073"
+    },
+    {
+      "path": "rmf_demos/launch/include/campus",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "360f4b97e024632dab636d2c29e51d465c39dcc1",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/360f4b97e024632dab636d2c29e51d465c39dcc1"
+    },
+    {
+      "path": "rmf_demos/launch/include/campus/campus.rviz",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "81c72cd2b1a1cc418a9f53d015c5560b825a41a4",
+      "size": 7028,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/81c72cd2b1a1cc418a9f53d015c5560b825a41a4"
+    },
+    {
+      "path": "rmf_demos/launch/include/clinic",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "72069eecda4f8b553a0ccf20c1dee0495506c51a",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/72069eecda4f8b553a0ccf20c1dee0495506c51a"
+    },
+    {
+      "path": "rmf_demos/launch/include/clinic/clinic.rviz",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4c49a020c473bcae42f2c70debb36bfe2fe7707b",
+      "size": 7642,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/4c49a020c473bcae42f2c70debb36bfe2fe7707b"
+    },
+    {
+      "path": "rmf_demos/launch/include/hotel",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "9bec070123fa6ed465a837044702e1b80e05100a",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/9bec070123fa6ed465a837044702e1b80e05100a"
+    },
+    {
+      "path": "rmf_demos/launch/include/hotel/experimental_clear_lift.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "db906b30ec54fdf72caa7058a7a314ed825f310f",
+      "size": 155,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/db906b30ec54fdf72caa7058a7a314ed825f310f"
+    },
+    {
+      "path": "rmf_demos/launch/include/hotel/experimental_crowded_lift.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "14e1b0387df35bd523def7f0445951951f17882d",
+      "size": 156,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/14e1b0387df35bd523def7f0445951951f17882d"
+    },
+    {
+      "path": "rmf_demos/launch/include/hotel/hotel.rviz",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e773e1773fbe06d62f09c8221f99134c93342e77",
+      "size": 7793,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/e773e1773fbe06d62f09c8221f99134c93342e77"
+    },
+    {
+      "path": "rmf_demos/launch/include/office",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "8b58e0553c9f177a4183b911c27810c2579b1949",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/8b58e0553c9f177a4183b911c27810c2579b1949"
+    },
+    {
+      "path": "rmf_demos/launch/include/office/office.rviz",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "031e18f9d9437cc2a878d52b25d8bb83b6239249",
+      "size": 7047,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/031e18f9d9437cc2a878d52b25d8bb83b6239249"
+    },
+    {
+      "path": "rmf_demos/launch/include/office/office_conflict.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "74742a9f1c2765f17918f28c5567d3d18733c661",
+      "size": 271,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/74742a9f1c2765f17918f28c5567d3d18733c661"
+    },
+    {
+      "path": "rmf_demos/launch/include/office/office_loop.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "138b0ca4c4c2db78213e767f3ec67f27c8fb360e",
+      "size": 275,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/138b0ca4c4c2db78213e767f3ec67f27c8fb360e"
+    },
+    {
+      "path": "rmf_demos/launch/include/office/office_patrol.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4e4ba7c920489f7c49466544f1d009d58f03a15a",
+      "size": 374,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/4e4ba7c920489f7c49466544f1d009d58f03a15a"
+    },
+    {
+      "path": "rmf_demos/launch/include/office/office_teleop_robot.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "92028d1e46ca14df2aba759b819498efa55af61f",
+      "size": 221,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/92028d1e46ca14df2aba759b819498efa55af61f"
+    },
+    {
+      "path": "rmf_demos/launch/include/office_mock_traffic_light",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "ee2d84c721b3082b37b992f4587661af2b956476",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/ee2d84c721b3082b37b992f4587661af2b956476"
+    },
+    {
+      "path": "rmf_demos/launch/include/office_mock_traffic_light/office_traffic_light_test.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c364547fb64aff28826ce07b5c16bf98d094bb8d",
+      "size": 159,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/c364547fb64aff28826ce07b5c16bf98d094bb8d"
+    },
+    {
+      "path": "rmf_demos/launch/include/triple_H",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "388fe74e5a8900f0b40c5aa09b37d023f839aac4",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/388fe74e5a8900f0b40c5aa09b37d023f839aac4"
+    },
+    {
+      "path": "rmf_demos/launch/include/triple_H/rviz.rviz",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0e6e46e9684773d71dc96f9c36ddf8e37fb626de",
+      "size": 6295,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/0e6e46e9684773d71dc96f9c36ddf8e37fb626de"
+    },
+    {
+      "path": "rmf_demos/launch/include/triple_H/the_pedigree.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c419b6a4fa47b16309bba910d96ed6f034c8d4d2",
+      "size": 548,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/c419b6a4fa47b16309bba910d96ed6f034c8d4d2"
+    },
+    {
+      "path": "rmf_demos/launch/office.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "263178429a3dba173335a3bdb1140cc2bd73e2de",
+      "size": 940,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/263178429a3dba173335a3bdb1140cc2bd73e2de"
+    },
+    {
+      "path": "rmf_demos/launch/office_mock_traffic_light.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "61b784380b9d54b5a4f92c7c03037c002417edcb",
+      "size": 1583,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/61b784380b9d54b5a4f92c7c03037c002417edcb"
+    },
+    {
+      "path": "rmf_demos/launch/triple_H.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8fd587190636b156f51ef69f185e991137e66c43",
+      "size": 1247,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/8fd587190636b156f51ef69f185e991137e66c43"
+    },
+    {
+      "path": "rmf_demos/package.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b45f71ce75bf042feead3f7c5e11e209556c20a9",
+      "size": 1148,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/b45f71ce75bf042feead3f7c5e11e209556c20a9"
+    },
+    {
+      "path": "rmf_demos/sros2",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "5f428bae9630b448be3f178c4eb05feecc458471",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/5f428bae9630b448be3f178c4eb05feecc458471"
+    },
+    {
+      "path": "rmf_demos/sros2/office.params.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "353d9fbaee41e8bd10f30c45be3c8a2d35ac4d7d",
+      "size": 1486,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/353d9fbaee41e8bd10f30c45be3c8a2d35ac4d7d"
+    },
+    {
+      "path": "rmf_demos/sros2/office_deploy.bash",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f120b1ca23204fbe0f6e6388e978883da7ff6eab",
+      "size": 4883,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/f120b1ca23204fbe0f6e6388e978883da7ff6eab"
+    },
+    {
+      "path": "rmf_demos/sros2/policies",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "acedc0f4c0df2cbf82c1cecba9c3e65dc7258013",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/acedc0f4c0df2cbf82c1cecba9c3e65dc7258013"
+    },
+    {
+      "path": "rmf_demos/sros2/policies/node.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c39e1170807335a2aa8033981f5a2826d19d6ffd",
+      "size": 331,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/c39e1170807335a2aa8033981f5a2826d19d6ffd"
+    },
+    {
+      "path": "rmf_demos/sros2/policies/node",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "367743a3574a51002f793f613d40db1ee09f9723",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/367743a3574a51002f793f613d40db1ee09f9723"
+    },
+    {
+      "path": "rmf_demos/sros2/policies/node/logging.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c7fb80ae5edc949dd73e87bf0f27f9afb564de0b",
+      "size": 126,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/c7fb80ae5edc949dd73e87bf0f27f9afb564de0b"
+    },
+    {
+      "path": "rmf_demos/sros2/policies/node/parameters.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "dbed939e47dfb30678266058a46484313f3c4ef6",
+      "size": 475,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/dbed939e47dfb30678266058a46484313f3c4ef6"
+    },
+    {
+      "path": "rmf_demos/sros2/policies/node/time.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2b36c72d395f60d08a11142bd9b2b0908a11e40b",
+      "size": 128,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/2b36c72d395f60d08a11142bd9b2b0908a11e40b"
+    },
+    {
+      "path": "rmf_demos/sros2/policies/office.policy.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "de5828e94c08c746808034d5dc1d055713fdcf1e",
+      "size": 14582,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/de5828e94c08c746808034d5dc1d055713fdcf1e"
+    },
+    {
+      "path": "rmf_demos_assets",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "c11252f4fcb1e4128bda28cc52335959cf9ce5f7",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/c11252f4fcb1e4128bda28cc52335959cf9ce5f7"
+    },
+    {
+      "path": "rmf_demos_assets/CHANGELOG.rst",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0954001e3db18d90b82a6db45d6c4aab08b36742",
+      "size": 2954,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/0954001e3db18d90b82a6db45d6c4aab08b36742"
+    },
+    {
+      "path": "rmf_demos_assets/CMakeLists.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "513b4ddd8b85d360fcc2ae635b2fc2dfb2f45608",
+      "size": 269,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/513b4ddd8b85d360fcc2ae635b2fc2dfb2f45608"
+    },
+    {
+      "path": "rmf_demos_assets/hooks",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "d6e7a2d9016e0e66cd12945e2d4837fae9b53eb0",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/d6e7a2d9016e0e66cd12945e2d4837fae9b53eb0"
+    },
+    {
+      "path": "rmf_demos_assets/hooks/rmf_demos_assets.dsv.in",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d606dbe8f91a590aeaace33c7dceed4fc1eddb2f",
+      "size": 73,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/d606dbe8f91a590aeaace33c7dceed4fc1eddb2f"
+    },
+    {
+      "path": "rmf_demos_assets/models",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "a55706b777aed75916e9506b99b9dd1bbbf2cd7b",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/a55706b777aed75916e9506b99b9dd1bbbf2cd7b"
+    },
+    {
+      "path": "rmf_demos_assets/models/Caddy",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "47c97a1aa724e0b9cebad5c13e293d9d27ebf501",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/47c97a1aa724e0b9cebad5c13e293d9d27ebf501"
+    },
+    {
+      "path": "rmf_demos_assets/models/Caddy/materials",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "cc8a2c5b8332d3f8cb26213e2919cccca42acb6f",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/cc8a2c5b8332d3f8cb26213e2919cccca42acb6f"
+    },
+    {
+      "path": "rmf_demos_assets/models/Caddy/materials/scripts",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "808ee142d033b5b22dbf2c662265c80e13fa8e59",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/808ee142d033b5b22dbf2c662265c80e13fa8e59"
+    },
+    {
+      "path": "rmf_demos_assets/models/Caddy/materials/scripts/polaris.material",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bae7e91cd88fc48f4d55d7eec1a25559fd22a3f9",
+      "size": 645,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/bae7e91cd88fc48f4d55d7eec1a25559fd22a3f9"
+    },
+    {
+      "path": "rmf_demos_assets/models/Caddy/materials/textures",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "79e652787c1225b7d2401719166352e830b6677c",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/79e652787c1225b7d2401719166352e830b6677c"
+    },
+    {
+      "path": "rmf_demos_assets/models/Caddy/materials/textures/FNR_switch_F.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ebf6369dfd05c9df94986545c7e146ae5006838f",
+      "size": 1188,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/ebf6369dfd05c9df94986545c7e146ae5006838f"
+    },
+    {
+      "path": "rmf_demos_assets/models/Caddy/materials/textures/FNR_switch_R.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4c6804267953fdcd2987f1b9fe893f9173c8f165",
+      "size": 3184,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/4c6804267953fdcd2987f1b9fe893f9173c8f165"
+    },
+    {
+      "path": "rmf_demos_assets/models/Caddy/materials/textures/Ranger_Diffuse.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "026d5fe1062f0da86fede29f769fe71cd8f38f3a",
+      "size": 1753617,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/026d5fe1062f0da86fede29f769fe71cd8f38f3a"
+    },
+    {
+      "path": "rmf_demos_assets/models/Caddy/materials/textures/Ranger_Spec.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2a5a908ce2cb92d92c42fd139e2d8fbadb7a4ac0",
+      "size": 1953373,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/2a5a908ce2cb92d92c42fd139e2d8fbadb7a4ac0"
+    },
+    {
+      "path": "rmf_demos_assets/models/Caddy/meshes",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "b99b12f0d3cdffb5137e9067e50daaaa975036bc",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/b99b12f0d3cdffb5137e9067e50daaaa975036bc"
+    },
+    {
+      "path": "rmf_demos_assets/models/Caddy/meshes/polaris.dae",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3b21ea6c139d328efdced76486c8b4159dd3e458",
+      "size": 1292275,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/3b21ea6c139d328efdced76486c8b4159dd3e458"
+    },
+    {
+      "path": "rmf_demos_assets/models/Caddy/model-1_3.sdf",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bd45d1a7b67a12cbca437a969b31ec106d16317c",
+      "size": 17765,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/bd45d1a7b67a12cbca437a969b31ec106d16317c"
+    },
+    {
+      "path": "rmf_demos_assets/models/Caddy/model-1_4.sdf",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3d8eb71df5a60b347f4e21e99b50bed34549dde5",
+      "size": 31615,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/3d8eb71df5a60b347f4e21e99b50bed34549dde5"
+    },
+    {
+      "path": "rmf_demos_assets/models/Caddy/model.config",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c08daf567db648258461e06560ab6c67789d3205",
+      "size": 585,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/c08daf567db648258461e06560ab6c67789d3205"
+    },
+    {
+      "path": "rmf_demos_assets/models/Caddy/model.sdf",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2c7dc0fd92b7d06b8af811b179c52e9ea06ae548",
+      "size": 38555,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/2c7dc0fd92b7d06b8af811b179c52e9ea06ae548"
+    },
+    {
+      "path": "rmf_demos_assets/models/CleanerBotA",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "58f9e800a8bcd78f6d449cde19563b94ce28e1ff",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/58f9e800a8bcd78f6d449cde19563b94ce28e1ff"
+    },
+    {
+      "path": "rmf_demos_assets/models/CleanerBotA/meshes",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "367b631e59888dce0e202423f3cc738fbe830318",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/367b631e59888dce0e202423f3cc738fbe830318"
+    },
+    {
+      "path": "rmf_demos_assets/models/CleanerBotA/meshes/CleanerBotA.mtl",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "38de33c2b2d4ffd58259e804122bb77686a2f69c",
+      "size": 272,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/38de33c2b2d4ffd58259e804122bb77686a2f69c"
+    },
+    {
+      "path": "rmf_demos_assets/models/CleanerBotA/meshes/CleanerBotA.obj",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f7432c54da5b13c6a208713fd6c04c5ec28fd8a0",
+      "size": 280937,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/f7432c54da5b13c6a208713fd6c04c5ec28fd8a0"
+    },
+    {
+      "path": "rmf_demos_assets/models/CleanerBotA/meshes/CleanerBotA_Diffuse.png",
+      "mode": "100755",
+      "type": "blob",
+      "sha": "fc5b5c31f1731e3ecc183516149cbef63c40b228",
+      "size": 762362,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/fc5b5c31f1731e3ecc183516149cbef63c40b228"
+    },
+    {
+      "path": "rmf_demos_assets/models/CleanerBotA/meshes/CleanerBotA_WheelBack.mtl",
+      "mode": "100755",
+      "type": "blob",
+      "sha": "3ab361181556b0c370558a0cc37c6a39689c102a",
+      "size": 274,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/3ab361181556b0c370558a0cc37c6a39689c102a"
+    },
+    {
+      "path": "rmf_demos_assets/models/CleanerBotA/meshes/CleanerBotA_WheelBack.obj",
+      "mode": "100755",
+      "type": "blob",
+      "sha": "a98efdc127e5269e86a58dda06a59e268576927a",
+      "size": 3133,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/a98efdc127e5269e86a58dda06a59e268576927a"
+    },
+    {
+      "path": "rmf_demos_assets/models/CleanerBotA/meshes/CleanerBotA_WheelFront.mtl",
+      "mode": "100755",
+      "type": "blob",
+      "sha": "da4e42cd5cc2c71f8efcacac4a057e22cb7e635e",
+      "size": 276,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/da4e42cd5cc2c71f8efcacac4a057e22cb7e635e"
+    },
+    {
+      "path": "rmf_demos_assets/models/CleanerBotA/meshes/CleanerBotA_WheelFront.obj",
+      "mode": "100755",
+      "type": "blob",
+      "sha": "e298556c72803811dcf403715ba3dac1a95f1eb4",
+      "size": 9791,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/e298556c72803811dcf403715ba3dac1a95f1eb4"
+    },
+    {
+      "path": "rmf_demos_assets/models/CleanerBotA/model.config",
+      "mode": "100755",
+      "type": "blob",
+      "sha": "ec4b3ea2f4c9e1b8852e91ae214868489182947e",
+      "size": 281,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/ec4b3ea2f4c9e1b8852e91ae214868489182947e"
+    },
+    {
+      "path": "rmf_demos_assets/models/CleanerBotA/model.sdf",
+      "mode": "100755",
+      "type": "blob",
+      "sha": "829d8a5eb7aec79666acc20c5fad3c1c7e962fbb",
+      "size": 5465,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/829d8a5eb7aec79666acc20c5fad3c1c7e962fbb"
+    },
+    {
+      "path": "rmf_demos_assets/models/CleanerBotE",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "c4fc66379ebf5c2d6acc0674d83efec0a892c479",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/c4fc66379ebf5c2d6acc0674d83efec0a892c479"
+    },
+    {
+      "path": "rmf_demos_assets/models/CleanerBotE/meshes",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "b7fe3b7cc8f9e067efdb0bff9f0d27b7939f028d",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/b7fe3b7cc8f9e067efdb0bff9f0d27b7939f028d"
+    },
+    {
+      "path": "rmf_demos_assets/models/CleanerBotE/meshes/CleanerBotE.mtl",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "52c494a89bd1f580cc12a86e23eda5f615fe3e94",
+      "size": 277,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/52c494a89bd1f580cc12a86e23eda5f615fe3e94"
+    },
+    {
+      "path": "rmf_demos_assets/models/CleanerBotE/meshes/CleanerBotE.obj",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "10d5504974369cca175733a60c2d70548a0a74e5",
+      "size": 278221,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/10d5504974369cca175733a60c2d70548a0a74e5"
+    },
+    {
+      "path": "rmf_demos_assets/models/CleanerBotE/meshes/CleanerBotE_Col.mtl",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "755dcd9e955d9f7f63376ed63f2fe2ef4a766650",
+      "size": 138,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/755dcd9e955d9f7f63376ed63f2fe2ef4a766650"
+    },
+    {
+      "path": "rmf_demos_assets/models/CleanerBotE/meshes/CleanerBotE_Col.obj",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3e023312542d798ad9b2903b3295da01c3b846a4",
+      "size": 973,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/3e023312542d798ad9b2903b3295da01c3b846a4"
+    },
+    {
+      "path": "rmf_demos_assets/models/CleanerBotE/meshes/CleanerBotE_Diffuse.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "03a229eca8c40937a34afc99f38fd33c2ae03176",
+      "size": 765013,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/03a229eca8c40937a34afc99f38fd33c2ae03176"
+    },
+    {
+      "path": "rmf_demos_assets/models/CleanerBotE/meshes/CleanerBotE_Wheel.mtl",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "52c494a89bd1f580cc12a86e23eda5f615fe3e94",
+      "size": 277,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/52c494a89bd1f580cc12a86e23eda5f615fe3e94"
+    },
+    {
+      "path": "rmf_demos_assets/models/CleanerBotE/meshes/CleanerBotE_Wheel.obj",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bc970969d67a577f83960c073bab0e14d21d0c95",
+      "size": 2786,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/bc970969d67a577f83960c073bab0e14d21d0c95"
+    },
+    {
+      "path": "rmf_demos_assets/models/CleanerBotE/model.config",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7929b7577d06ee2d1e513cb124bed3a6d63d0a26",
+      "size": 328,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/7929b7577d06ee2d1e513cb124bed3a6d63d0a26"
+    },
+    {
+      "path": "rmf_demos_assets/models/CleanerBotE/model.sdf",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e34e47b331488f4ab56f67ef3139d0241a0812bf",
+      "size": 5490,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/e34e47b331488f4ab56f67ef3139d0241a0812bf"
+    },
+    {
+      "path": "rmf_demos_assets/models/DeliveryRobot",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "3d6a59978d8beb62c7aa80553a73750986ba5303",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/3d6a59978d8beb62c7aa80553a73750986ba5303"
+    },
+    {
+      "path": "rmf_demos_assets/models/DeliveryRobot/meshes",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "93daa3fec0e86e6e57ea8455ebc99fce8f3355bb",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/93daa3fec0e86e6e57ea8455ebc99fce8f3355bb"
+    },
+    {
+      "path": "rmf_demos_assets/models/DeliveryRobot/meshes/DeliveryRobot_Diffuse.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "92b06deb09e4e4fcde0e240c3a5db08605928493",
+      "size": 727811,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/92b06deb09e4e4fcde0e240c3a5db08605928493"
+    },
+    {
+      "path": "rmf_demos_assets/models/DeliveryRobot/meshes/WheelMain.mtl",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "25d879052d0e19a96b6996f7c674e1ed95ca4f12",
+      "size": 277,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/25d879052d0e19a96b6996f7c674e1ed95ca4f12"
+    },
+    {
+      "path": "rmf_demos_assets/models/DeliveryRobot/meshes/WheelMain.obj",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5f0619fc57096c6a33922beedc40d125a5012ef7",
+      "size": 10666,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/5f0619fc57096c6a33922beedc40d125a5012ef7"
+    },
+    {
+      "path": "rmf_demos_assets/models/DeliveryRobot/meshes/WheelSide.mtl",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2a19bc40fb7071cdabaffa86bc70c9405cd9b049",
+      "size": 277,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/2a19bc40fb7071cdabaffa86bc70c9405cd9b049"
+    },
+    {
+      "path": "rmf_demos_assets/models/DeliveryRobot/meshes/WheelSide.obj",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "11648389e0b8e2c0621c80a7331ec5407fb4ccec",
+      "size": 10580,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/11648389e0b8e2c0621c80a7331ec5407fb4ccec"
+    },
+    {
+      "path": "rmf_demos_assets/models/DeliveryRobot/meshes/body.mtl",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "dfc160c33f84783b43cc7ec1147f926f91b8b276",
+      "size": 272,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/dfc160c33f84783b43cc7ec1147f926f91b8b276"
+    },
+    {
+      "path": "rmf_demos_assets/models/DeliveryRobot/meshes/body.obj",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5ea22579ce76ed01dc853fe1749a087679063de7",
+      "size": 49911,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/5ea22579ce76ed01dc853fe1749a087679063de7"
+    },
+    {
+      "path": "rmf_demos_assets/models/DeliveryRobot/model.config",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b8c4d0595bf0ce5163ea8ffba1de993672690c6c",
+      "size": 304,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/b8c4d0595bf0ce5163ea8ffba1de993672690c6c"
+    },
+    {
+      "path": "rmf_demos_assets/models/DeliveryRobot/model.sdf",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3cbc76c8af828aa935b664f90abc44d14851e074",
+      "size": 10985,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/3cbc76c8af828aa935b664f90abc44d14851e074"
+    },
+    {
+      "path": "rmf_demos_assets/models/HospitalRobot",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "5ef5a98dccbe48dc8b5c68acb15917a1f8d71b0d",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/5ef5a98dccbe48dc8b5c68acb15917a1f8d71b0d"
+    },
+    {
+      "path": "rmf_demos_assets/models/HospitalRobot/meshes",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "96ed7eb4644336347a28e077af543183053ed119",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/96ed7eb4644336347a28e077af543183053ed119"
+    },
+    {
+      "path": "rmf_demos_assets/models/HospitalRobot/meshes/FatWheel.mtl",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8e1d402388749d4fbfbc9031341991c478e9b129",
+      "size": 276,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/8e1d402388749d4fbfbc9031341991c478e9b129"
+    },
+    {
+      "path": "rmf_demos_assets/models/HospitalRobot/meshes/FatWheel.obj",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e210df104cc486101cd9c0247b566b3325b07ac4",
+      "size": 24853,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/e210df104cc486101cd9c0247b566b3325b07ac4"
+    },
+    {
+      "path": "rmf_demos_assets/models/HospitalRobot/meshes/HospitalRobot.mtl",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "84e21646a0970f533574e38ec4714393b66aa51e",
+      "size": 286,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/84e21646a0970f533574e38ec4714393b66aa51e"
+    },
+    {
+      "path": "rmf_demos_assets/models/HospitalRobot/meshes/HospitalRobot.obj",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "25cdc92399d61ca1b810d6080318c3292fbfee06",
+      "size": 212494,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/25cdc92399d61ca1b810d6080318c3292fbfee06"
+    },
+    {
+      "path": "rmf_demos_assets/models/HospitalRobot/meshes/HospitalRobot_Diffuse.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d0288dccb69ff35c91d71baecf6e2ddd92d10a36",
+      "size": 141188,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/d0288dccb69ff35c91d71baecf6e2ddd92d10a36"
+    },
+    {
+      "path": "rmf_demos_assets/models/HospitalRobot/meshes/SmallWheel.mtl",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "47cb23bd0a85d9a8eb439836c29308a5280148dc",
+      "size": 278,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/47cb23bd0a85d9a8eb439836c29308a5280148dc"
+    },
+    {
+      "path": "rmf_demos_assets/models/HospitalRobot/meshes/SmallWheel.obj",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "17e4c4462fc6171fdd232583a078c3e4056e4bb2",
+      "size": 16005,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/17e4c4462fc6171fdd232583a078c3e4056e4bb2"
+    },
+    {
+      "path": "rmf_demos_assets/models/HospitalRobot/model.config",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "047022e4757e232bf365fb92ef23ad6cbea8dca9",
+      "size": 294,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/047022e4757e232bf365fb92ef23ad6cbea8dca9"
+    },
+    {
+      "path": "rmf_demos_assets/models/HospitalRobot/model.sdf",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "67a1159640f84272fc7fbfa82e102dc2ab833436",
+      "size": 7318,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/67a1159640f84272fc7fbfa82e102dc2ab833436"
+    },
+    {
+      "path": "rmf_demos_assets/models/HospitalRobot/thumbnails",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "06138a17a84a3c5c5c6c58efa312e4fb85922ec1",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/06138a17a84a3c5c5c6c58efa312e4fb85922ec1"
+    },
+    {
+      "path": "rmf_demos_assets/models/HospitalRobot/thumbnails/1.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "65d04b271ceb958672fcb206bb72a7760f2bdb1d",
+      "size": 42473,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/65d04b271ceb958672fcb206bb72a7760f2bdb1d"
+    },
+    {
+      "path": "rmf_demos_assets/models/HospitalRobot/thumbnails/2.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "84c166ba6b15fd62284d4277f59066d226fe57e1",
+      "size": 26864,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/84c166ba6b15fd62284d4277f59066d226fe57e1"
+    },
+    {
+      "path": "rmf_demos_assets/models/HospitalRobot/thumbnails/3.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "165b643e3ac03396357537106b91b8573c15b008",
+      "size": 43336,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/165b643e3ac03396357537106b91b8573c15b008"
+    },
+    {
+      "path": "rmf_demos_assets/models/HospitalRobot/thumbnails/4.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6e11705a58b85e675f860e5e5a86a38d25f05117",
+      "size": 34698,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/6e11705a58b85e675f860e5e5a86a38d25f05117"
+    },
+    {
+      "path": "rmf_demos_assets/models/HospitalRobot/thumbnails/5.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "591a3cfdbed3b8db264dfd273e40ad9c936e63ee",
+      "size": 15984,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/591a3cfdbed3b8db264dfd273e40ad9c936e63ee"
+    },
+    {
+      "path": "rmf_demos_assets/models/RobotPlaceholder",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "c29f1abe39dad94c06a6bea101b674159126b025",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/c29f1abe39dad94c06a6bea101b674159126b025"
+    },
+    {
+      "path": "rmf_demos_assets/models/RobotPlaceholder/model.config",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "44a60bc55c214e89d5fbe839f92f77a44bd48867",
+      "size": 340,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/44a60bc55c214e89d5fbe839f92f77a44bd48867"
+    },
+    {
+      "path": "rmf_demos_assets/models/RobotPlaceholder/model.sdf",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e96aa373b6f1cca6916e69c4a956e8416b888617",
+      "size": 537,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/e96aa373b6f1cca6916e69c4a956e8416b888617"
+    },
+    {
+      "path": "rmf_demos_assets/models/TeleportDispenser",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "4c7e2e6097b407e35d76cc859d188b7307b1e8a1",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/4c7e2e6097b407e35d76cc859d188b7307b1e8a1"
+    },
+    {
+      "path": "rmf_demos_assets/models/TeleportDispenser/model.config",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f1e8b7b67358674e86f66373637e24cfd4317330",
+      "size": 341,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/f1e8b7b67358674e86f66373637e24cfd4317330"
+    },
+    {
+      "path": "rmf_demos_assets/models/TeleportDispenser/model.sdf",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3701296dba505742be655a808114988c410d8cc9",
+      "size": 628,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/3701296dba505742be655a808114988c410d8cc9"
+    },
+    {
+      "path": "rmf_demos_assets/models/TeleportIngestor",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "990a0f3311ac80b88fe3cb19d4983fd378c509f5",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/990a0f3311ac80b88fe3cb19d4983fd378c509f5"
+    },
+    {
+      "path": "rmf_demos_assets/models/TeleportIngestor/model.config",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e14b71647d91668b1e05514edad81c2cd91b151e",
+      "size": 340,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/e14b71647d91668b1e05514edad81c2cd91b151e"
+    },
+    {
+      "path": "rmf_demos_assets/models/TeleportIngestor/model.sdf",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6ce347926cbd2cb6ed2a1a8b3088ab87c1f02a9c",
+      "size": 625,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/6ce347926cbd2cb6ed2a1a8b3088ab87c1f02a9c"
+    },
+    {
+      "path": "rmf_demos_assets/models/TinyRobot",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "3897c8e3116637140dfb7bf026d7e2cbfac5996d",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/3897c8e3116637140dfb7bf026d7e2cbfac5996d"
+    },
+    {
+      "path": "rmf_demos_assets/models/TinyRobot/meshes",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "e477cd61660031fa16eb4a9b0d20dab2dff48ddf",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/e477cd61660031fa16eb4a9b0d20dab2dff48ddf"
+    },
+    {
+      "path": "rmf_demos_assets/models/TinyRobot/meshes/caster_wheel.dae",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "78204dbf1ecc0f55ab763cfa42a1e9769e35e517",
+      "size": 386012,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/78204dbf1ecc0f55ab763cfa42a1e9769e35e517"
+    },
+    {
+      "path": "rmf_demos_assets/models/TinyRobot/meshes/front_wheel.dae",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "84d82958443f6ec5983a0739e809080225c81db4",
+      "size": 378484,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/84d82958443f6ec5983a0739e809080225c81db4"
+    },
+    {
+      "path": "rmf_demos_assets/models/TinyRobot/meshes/sensors",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "7a0d655a8280d383023c55c62e64a45a42bf800d",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/7a0d655a8280d383023c55c62e64a45a42bf800d"
+    },
+    {
+      "path": "rmf_demos_assets/models/TinyRobot/meshes/sensors/raspi_camera.dae",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d7f671dfc522746ae74253924f22cf17ae76fa7e",
+      "size": 162525,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/d7f671dfc522746ae74253924f22cf17ae76fa7e"
+    },
+    {
+      "path": "rmf_demos_assets/models/TinyRobot/meshes/sensors/sonar_hc-sr04.dae",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7765643da6eb8b00c95c9fca665268f55430d15a",
+      "size": 92225,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/7765643da6eb8b00c95c9fca665268f55430d15a"
+    },
+    {
+      "path": "rmf_demos_assets/models/TinyRobot/meshes/tinyRobot_body.dae",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3c7ab9f1c3e34bb897d3e76536f77d6da15ecee7",
+      "size": 254411,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/3c7ab9f1c3e34bb897d3e76536f77d6da15ecee7"
+    },
+    {
+      "path": "rmf_demos_assets/models/TinyRobot/model.config",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4d54652807adc6cba3a000665c8a443d0ca1e67c",
+      "size": 288,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/4d54652807adc6cba3a000665c8a443d0ca1e67c"
+    },
+    {
+      "path": "rmf_demos_assets/models/TinyRobot/model.sdf",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4be96a18ed62a65c76f6dbd6c6cdd494363233d7",
+      "size": 11183,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/4be96a18ed62a65c76f6dbd6c6cdd494363233d7"
+    },
+    {
+      "path": "rmf_demos_assets/package.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "02ed4f730c8f5fc2598760e42c0445093dea3519",
+      "size": 610,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/02ed4f730c8f5fc2598760e42c0445093dea3519"
+    },
+    {
+      "path": "rmf_demos_bridges",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "0dc1580c947e92fded95027e923b0081318a50d4",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/0dc1580c947e92fded95027e923b0081318a50d4"
+    },
+    {
+      "path": "rmf_demos_bridges/CHANGELOG.rst",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "65568c08d4d98ccb49361c847e3cebbe2e234b92",
+      "size": 1545,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/65568c08d4d98ccb49361c847e3cebbe2e234b92"
+    },
+    {
+      "path": "rmf_demos_bridges/package.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1cc0d7b8f39dc04bb82e5d52cd1663119e93771d",
+      "size": 866,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/1cc0d7b8f39dc04bb82e5d52cd1663119e93771d"
+    },
+    {
+      "path": "rmf_demos_bridges/resource",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "6689d0896c3efddf9b2a08921fca60835c4b07f2",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/6689d0896c3efddf9b2a08921fca60835c4b07f2"
+    },
+    {
+      "path": "rmf_demos_bridges/resource/rmf_demos_bridges",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "size": 0,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "rmf_demos_bridges/rmf_demos_bridges",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "514ecf6129f7011c9369aa4170555a21d6316dac",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/514ecf6129f7011c9369aa4170555a21d6316dac"
+    },
+    {
+      "path": "rmf_demos_bridges/rmf_demos_bridges/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "size": 0,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "rmf_demos_bridges/rmf_demos_bridges/fleet_robotmanager_mqtt_bridge.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ca893462c40dfcd6957c128f6e578409b7767ffa",
+      "size": 6980,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/ca893462c40dfcd6957c128f6e578409b7767ffa"
+    },
+    {
+      "path": "rmf_demos_bridges/rmf_demos_bridges/fleet_socketio_bridge.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0294dd9daad6dae545fb7e70a9be03c1e250d869",
+      "size": 7197,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/0294dd9daad6dae545fb7e70a9be03c1e250d869"
+    },
+    {
+      "path": "rmf_demos_bridges/rmf_demos_bridges/test",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "3d7cd3bac485aec023f82fa29e85d1470f9d10bb",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/3d7cd3bac485aec023f82fa29e85d1470f9d10bb"
+    },
+    {
+      "path": "rmf_demos_bridges/rmf_demos_bridges/test/socketio_subscribe.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "94b4a4ee1fe76378a2c73758fd168ad25f68a4d9",
+      "size": 368,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/94b4a4ee1fe76378a2c73758fd168ad25f68a4d9"
+    },
+    {
+      "path": "rmf_demos_bridges/setup.cfg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f90bcedb9245a93478a39df0f70a068a355b3fe8",
+      "size": 103,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/f90bcedb9245a93478a39df0f70a068a355b3fe8"
+    },
+    {
+      "path": "rmf_demos_bridges/setup.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1a9b7580ddffefe8270df2a49629b4c7a69702e3",
+      "size": 944,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/1a9b7580ddffefe8270df2a49629b4c7a69702e3"
+    },
+    {
+      "path": "rmf_demos_fleet_adapter",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "8c76dde9665f591126de4cf952f49b2aa700aa7d",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/8c76dde9665f591126de4cf952f49b2aa700aa7d"
+    },
+    {
+      "path": "rmf_demos_fleet_adapter/CHANGELOG.rst",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "01b3ae85c6402cff1519d43b0a3c9f377627cea7",
+      "size": 3470,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/01b3ae85c6402cff1519d43b0a3c9f377627cea7"
+    },
+    {
+      "path": "rmf_demos_fleet_adapter/README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a53918c3bb66672f727da6637177c800db9a52dd",
+      "size": 5141,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/a53918c3bb66672f727da6637177c800db9a52dd"
+    },
+    {
+      "path": "rmf_demos_fleet_adapter/config.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "22738f2317d96a94d43781261732c41aa61a3e3f",
+      "size": 1908,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/22738f2317d96a94d43781261732c41aa61a3e3f"
+    },
+    {
+      "path": "rmf_demos_fleet_adapter/launch",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "680455cfc693361c078b60244c4bd9e7f82a8f09",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/680455cfc693361c078b60244c4bd9e7f82a8f09"
+    },
+    {
+      "path": "rmf_demos_fleet_adapter/launch/fleet_adapter.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7efc0da03d2709bbc4f8253a6265a9c2570a8ed3",
+      "size": 1543,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/7efc0da03d2709bbc4f8253a6265a9c2570a8ed3"
+    },
+    {
+      "path": "rmf_demos_fleet_adapter/package.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "63238a534b186ca2eaec663ba0b4fde4def33611",
+      "size": 1312,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/63238a534b186ca2eaec663ba0b4fde4def33611"
+    },
+    {
+      "path": "rmf_demos_fleet_adapter/resource",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "41286eded56f49cd2e67a1facabab65e7cd82c24",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/41286eded56f49cd2e67a1facabab65e7cd82c24"
+    },
+    {
+      "path": "rmf_demos_fleet_adapter/resource/rmf_demos_fleet_adapter",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "size": 0,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "rmf_demos_fleet_adapter/rmf_demos_fleet_adapter",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "c0f0f1040505cb686a508d2dd400e6269331dce8",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/c0f0f1040505cb686a508d2dd400e6269331dce8"
+    },
+    {
+      "path": "rmf_demos_fleet_adapter/rmf_demos_fleet_adapter/RobotClientAPI.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e17f6fd24c137d2110f547e46f6b87122a05b84e",
+      "size": 8991,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/e17f6fd24c137d2110f547e46f6b87122a05b84e"
+    },
+    {
+      "path": "rmf_demos_fleet_adapter/rmf_demos_fleet_adapter/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "size": 0,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "rmf_demos_fleet_adapter/rmf_demos_fleet_adapter/fleet_adapter.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0bf8c32ec40db9fae830306e3d57eca808c7e62f",
+      "size": 17482,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/0bf8c32ec40db9fae830306e3d57eca808c7e62f"
+    },
+    {
+      "path": "rmf_demos_fleet_adapter/rmf_demos_fleet_adapter/fleet_manager.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d22eeaaebdc2a49770637c0944269edd156c5c42",
+      "size": 22028,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/d22eeaaebdc2a49770637c0944269edd156c5c42"
+    },
+    {
+      "path": "rmf_demos_fleet_adapter/rmf_demos_fleet_adapter/manage_lane.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e3073e964cda84bb6a7851a1dbc17786ecee58f7",
+      "size": 4468,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/e3073e964cda84bb6a7851a1dbc17786ecee58f7"
+    },
+    {
+      "path": "rmf_demos_fleet_adapter/setup.cfg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "092a17c39fe78dec1b9aedf0496b9c16f92af990",
+      "size": 115,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/092a17c39fe78dec1b9aedf0496b9c16f92af990"
+    },
+    {
+      "path": "rmf_demos_fleet_adapter/setup.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b90a4b0688a5ffd8b8efa5d38f85d9fd6ae6a78a",
+      "size": 1243,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/b90a4b0688a5ffd8b8efa5d38f85d9fd6ae6a78a"
+    },
+    {
+      "path": "rmf_demos_fleet_adapter/test",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "0da50e63f947778a4e2673cc54cb181aa8406381",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/0da50e63f947778a4e2673cc54cb181aa8406381"
+    },
+    {
+      "path": "rmf_demos_fleet_adapter/test/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "size": 0,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "rmf_demos_fleet_adapter/test/test_copyright.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cc8ff03f79abb8eb061827a24f2a331e052c5c37",
+      "size": 790,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/cc8ff03f79abb8eb061827a24f2a331e052c5c37"
+    },
+    {
+      "path": "rmf_demos_fleet_adapter/test/test_flake8.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "26030113cce493c1f4d1411d9071a77ede1a46bc",
+      "size": 878,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/26030113cce493c1f4d1411d9071a77ede1a46bc"
+    },
+    {
+      "path": "rmf_demos_fleet_adapter/test/test_pep257.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b234a3840f4c5bd38f043638c8622b8f240e1185",
+      "size": 803,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/b234a3840f4c5bd38f043638c8622b8f240e1185"
+    },
+    {
+      "path": "rmf_demos_gz",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "34d1ef7a1bee41c5be5848831b7aa9472cd9c421",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/34d1ef7a1bee41c5be5848831b7aa9472cd9c421"
+    },
+    {
+      "path": "rmf_demos_gz/CHANGELOG.rst",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "604638bac83c3b11895f198a181a1c8362371b65",
+      "size": 2855,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/604638bac83c3b11895f198a181a1c8362371b65"
+    },
+    {
+      "path": "rmf_demos_gz/CMakeLists.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "509f5edd875d9d077255bdb83368dd12f936c796",
+      "size": 180,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/509f5edd875d9d077255bdb83368dd12f936c796"
+    },
+    {
+      "path": "rmf_demos_gz/QUALITY_DECLARATION.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "891055d009ec4df2f05b60e3e7416111df4f2a6e",
+      "size": 5616,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/891055d009ec4df2f05b60e3e7416111df4f2a6e"
+    },
+    {
+      "path": "rmf_demos_gz/README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3cb495618f882444e54fa2a04108c9afb1d8f821",
+      "size": 306,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/3cb495618f882444e54fa2a04108c9afb1d8f821"
+    },
+    {
+      "path": "rmf_demos_gz/launch",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "ed526c43a45cbc1736942a34c2a580d56136f2ef",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/ed526c43a45cbc1736942a34c2a580d56136f2ef"
+    },
+    {
+      "path": "rmf_demos_gz/launch/airport_terminal.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "86e552f838c13a08e2d8108f07c94132614532b5",
+      "size": 647,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/86e552f838c13a08e2d8108f07c94132614532b5"
+    },
+    {
+      "path": "rmf_demos_gz/launch/battle_royale.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b2fd625a969b903d7471f6dd669d7597610e1680",
+      "size": 653,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/b2fd625a969b903d7471f6dd669d7597610e1680"
+    },
+    {
+      "path": "rmf_demos_gz/launch/campus.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e7147e681be4e4722c813862f2bb8221d31d938e",
+      "size": 627,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/e7147e681be4e4722c813862f2bb8221d31d938e"
+    },
+    {
+      "path": "rmf_demos_gz/launch/clinic.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7bc1dc25f6ae157310c0dc68358ddb80618870ef",
+      "size": 612,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/7bc1dc25f6ae157310c0dc68358ddb80618870ef"
+    },
+    {
+      "path": "rmf_demos_gz/launch/hotel.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a51d7c617b700c25682f4f111c7bfee2d293ae16",
+      "size": 624,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/a51d7c617b700c25682f4f111c7bfee2d293ae16"
+    },
+    {
+      "path": "rmf_demos_gz/launch/include",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "f982c2d2ff3319629a913e7dacc710237af35ee5",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/f982c2d2ff3319629a913e7dacc710237af35ee5"
+    },
+    {
+      "path": "rmf_demos_gz/launch/include/airport_terminal",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "8a462ac866df40cfd10fe252d8fb15f0f3b7275e",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/8a462ac866df40cfd10fe252d8fb15f0f3b7275e"
+    },
+    {
+      "path": "rmf_demos_gz/launch/include/airport_terminal/airport_terminal_caddy.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a6696eac6c49f2bfe7af83707a106bb8c629db24",
+      "size": 698,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/a6696eac6c49f2bfe7af83707a106bb8c629db24"
+    },
+    {
+      "path": "rmf_demos_gz/launch/office.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3d24392d3eb50c3cbf9f8cd3fc76c6cbdd5d1fd2",
+      "size": 627,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/3d24392d3eb50c3cbf9f8cd3fc76c6cbdd5d1fd2"
+    },
+    {
+      "path": "rmf_demos_gz/launch/office_mock_traffic_light.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "806bbf911549199d4e33f78199d938e885d0e140",
+      "size": 474,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/806bbf911549199d4e33f78199d938e885d0e140"
+    },
+    {
+      "path": "rmf_demos_gz/launch/simulation.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fd6818ebd21a37a2f96c5c4e20ef57eba775b248",
+      "size": 1576,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/fd6818ebd21a37a2f96c5c4e20ef57eba775b248"
+    },
+    {
+      "path": "rmf_demos_gz/launch/triple_H.launch.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "523cb49134fce145d637fe85a632c3fcb341546a",
+      "size": 524,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/523cb49134fce145d637fe85a632c3fcb341546a"
+    },
+    {
+      "path": "rmf_demos_gz/package.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6eb8c68dbc03b128e392b11e534368f456aed3a2",
+      "size": 1060,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/6eb8c68dbc03b128e392b11e534368f456aed3a2"
+    },
+    {
+      "path": "rmf_demos_maps",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "c5b0f82a83b484ec0d54411f5c18f7e24b49f8a3",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/c5b0f82a83b484ec0d54411f5c18f7e24b49f8a3"
+    },
+    {
+      "path": "rmf_demos_maps/CHANGELOG.rst",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "786e79729f57e03fc3d24d2a450542c7ede5cdd6",
+      "size": 4864,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/786e79729f57e03fc3d24d2a450542c7ede5cdd6"
+    },
+    {
+      "path": "rmf_demos_maps/CMakeLists.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a1ce1715c617dd21323313afd8a5c9314ee570bb",
+      "size": 2903,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/a1ce1715c617dd21323313afd8a5c9314ee570bb"
+    },
+    {
+      "path": "rmf_demos_maps/QUALITY_DECLARATION.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c8e9fe2ced15d2379403320557d6b508b12ffcb3",
+      "size": 4662,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/c8e9fe2ced15d2379403320557d6b508b12ffcb3"
+    },
+    {
+      "path": "rmf_demos_maps/README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9f6c0f4de0f42932725de7ff4dd86ff2d655941c",
+      "size": 227,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/9f6c0f4de0f42932725de7ff4dd86ff2d655941c"
+    },
+    {
+      "path": "rmf_demos_maps/maps",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "3694bb95910b364e10e5ba67307e8f0c5fef5a9d",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/3694bb95910b364e10e5ba67307e8f0c5fef5a9d"
+    },
+    {
+      "path": "rmf_demos_maps/maps/airport_terminal",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "5a29311e5ad752ce46953e523a9236f390ef0ecc",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/5a29311e5ad752ce46953e523a9236f390ef0ecc"
+    },
+    {
+      "path": "rmf_demos_maps/maps/airport_terminal/airport_terminal.building.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "547f4f894772e71369db9c01011249853461ed7a",
+      "size": 177402,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/547f4f894772e71369db9c01011249853461ed7a"
+    },
+    {
+      "path": "rmf_demos_maps/maps/airport_terminal/airport_terminal.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "47327e59408eba8bd31cc5ce8404c5e0f3337fff",
+      "size": 361614,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/47327e59408eba8bd31cc5ce8404c5e0f3337fff"
+    },
+    {
+      "path": "rmf_demos_maps/maps/battle_royale",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "2ac766b75a276b654273ec527eff5b72981ed123",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/2ac766b75a276b654273ec527eff5b72981ed123"
+    },
+    {
+      "path": "rmf_demos_maps/maps/battle_royale/battle_royale.building.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "46150eb5b0fc4bec6b0f6f490000fd9d07a02923",
+      "size": 11482,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/46150eb5b0fc4bec6b0f6f490000fd9d07a02923"
+    },
+    {
+      "path": "rmf_demos_maps/maps/battle_royale/battle_royale.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "afe17d467ac81e5f9c4c6c22cbd367932439f320",
+      "size": 18275,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/afe17d467ac81e5f9c4c6c22cbd367932439f320"
+    },
+    {
+      "path": "rmf_demos_maps/maps/battle_royale/battle_royale.svg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "aac454bf74131d8b40a5f1041c5a496c5c40c4d2",
+      "size": 24865,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/aac454bf74131d8b40a5f1041c5a496c5c40c4d2"
+    },
+    {
+      "path": "rmf_demos_maps/maps/campus",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "abb83fa16e72a8b8cc1de24461aa026ffda5dd4e",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/abb83fa16e72a8b8cc1de24461aa026ffda5dd4e"
+    },
+    {
+      "path": "rmf_demos_maps/maps/campus/campus.building.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a8f09428d0f668793b34f429d635131f3376a2cc",
+      "size": 36477,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/a8f09428d0f668793b34f429d635131f3376a2cc"
+    },
+    {
+      "path": "rmf_demos_maps/maps/campus/campus_reference.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0ca4643f757511d588c55add673f776f7885f332",
+      "size": 70676,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/0ca4643f757511d588c55add673f776f7885f332"
+    },
+    {
+      "path": "rmf_demos_maps/maps/campus/campus_sim.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5e21f04b50e318ad48ba70666cd11f771d7a85ba",
+      "size": 1130202,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/5e21f04b50e318ad48ba70666cd11f771d7a85ba"
+    },
+    {
+      "path": "rmf_demos_maps/maps/clinic",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "6021340818c7f51d20902f9d0659b46f48d311e4",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/6021340818c7f51d20902f9d0659b46f48d311e4"
+    },
+    {
+      "path": "rmf_demos_maps/maps/clinic/clinic.building.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "14a230a632df735e9e7510da21f047c58b4d6bcb",
+      "size": 273820,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/14a230a632df735e9e7510da21f047c58b4d6bcb"
+    },
+    {
+      "path": "rmf_demos_maps/maps/clinic/clinic.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d70b19db0db3ab9df87c84a4cacfbde63066ec73",
+      "size": 985699,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/d70b19db0db3ab9df87c84a4cacfbde63066ec73"
+    },
+    {
+      "path": "rmf_demos_maps/maps/hotel",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "cae1154f0c37c3715b323bf4f78e4bacf22fc2d3",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/cae1154f0c37c3715b323bf4f78e4bacf22fc2d3"
+    },
+    {
+      "path": "rmf_demos_maps/maps/hotel/hotel.building.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "15b36cf775198aafd6094c004c0b28d2f71cb37c",
+      "size": 101708,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/15b36cf775198aafd6094c004c0b28d2f71cb37c"
+    },
+    {
+      "path": "rmf_demos_maps/maps/hotel/hotel_L1.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3608e6b6b79e585328deb84fe5f68822e3fddd33",
+      "size": 39941,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/3608e6b6b79e585328deb84fe5f68822e3fddd33"
+    },
+    {
+      "path": "rmf_demos_maps/maps/hotel/hotel_L2.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e75d6857767038a255271d8e411d479457c079b8",
+      "size": 47811,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/e75d6857767038a255271d8e411d479457c079b8"
+    },
+    {
+      "path": "rmf_demos_maps/maps/hotel/hotel_L3.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "dfdf292ea72e46c024b8658e55f3f38aeb6db39a",
+      "size": 47951,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/dfdf292ea72e46c024b8658e55f3f38aeb6db39a"
+    },
+    {
+      "path": "rmf_demos_maps/maps/office",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "4216c398863398a1c22206585a661d25f05c3a49",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/4216c398863398a1c22206585a661d25f05c3a49"
+    },
+    {
+      "path": "rmf_demos_maps/maps/office/office.building.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d0a49db1e6a69460c8bbc8b7f1227d99c52fa1b2",
+      "size": 34135,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/d0a49db1e6a69460c8bbc8b7f1227d99c52fa1b2"
+    },
+    {
+      "path": "rmf_demos_maps/maps/office/office.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2d76e6cdf7788745fcdce5462ed3d1a4fd739477",
+      "size": 1794169,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/2d76e6cdf7788745fcdce5462ed3d1a4fd739477"
+    },
+    {
+      "path": "rmf_demos_maps/maps/office/office_scan.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ce2b6d973f96bf2cbbf34c290e074a64c22a553a",
+      "size": 9111,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/ce2b6d973f96bf2cbbf34c290e074a64c22a553a"
+    },
+    {
+      "path": "rmf_demos_maps/maps/triple_H",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "0ea44ebab61d0f26a6274cbe90c955c3e6392898",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/0ea44ebab61d0f26a6274cbe90c955c3e6392898"
+    },
+    {
+      "path": "rmf_demos_maps/maps/triple_H/triple_H.building.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7a6a179f77555f17d3e12bb749713bb41dbd6939",
+      "size": 7936,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/7a6a179f77555f17d3e12bb749713bb41dbd6939"
+    },
+    {
+      "path": "rmf_demos_maps/maps/triple_H/triple_H.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ad8963dc43b3c696f3ac9df058e44112305a2734",
+      "size": 5390,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/ad8963dc43b3c696f3ac9df058e44112305a2734"
+    },
+    {
+      "path": "rmf_demos_maps/package.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4c8f5f7a46bdf3f24103e34b7edb3d5e02ec2d01",
+      "size": 784,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/4c8f5f7a46bdf3f24103e34b7edb3d5e02ec2d01"
+    },
+    {
+      "path": "rmf_demos_tasks",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "affc75761fd4094ea98d2023eb6baa57a010d248",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/affc75761fd4094ea98d2023eb6baa57a010d248"
+    },
+    {
+      "path": "rmf_demos_tasks/.gitignore",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "eeb8a6ec40875917aba8a4d6a6a335d2011e6253",
+      "size": 15,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/eeb8a6ec40875917aba8a4d6a6a335d2011e6253"
+    },
+    {
+      "path": "rmf_demos_tasks/CHANGELOG.rst",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9ab753b99441f2d314d7f75f6072d23ad1082035",
+      "size": 4347,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/9ab753b99441f2d314d7f75f6072d23ad1082035"
+    },
+    {
+      "path": "rmf_demos_tasks/QUALITY_DECLARATION.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "085c8e4d98248dd45602f53775a6f03ad520ce54",
+      "size": 5514,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/085c8e4d98248dd45602f53775a6f03ad520ce54"
+    },
+    {
+      "path": "rmf_demos_tasks/README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6bd24307384322755ea7292fa302d788f2d76bd8",
+      "size": 6003,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/6bd24307384322755ea7292fa302d788f2d76bd8"
+    },
+    {
+      "path": "rmf_demos_tasks/package.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "44cfac95e2e8a4cc5879478f5659da6cf0006b03",
+      "size": 919,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/44cfac95e2e8a4cc5879478f5659da6cf0006b03"
+    },
+    {
+      "path": "rmf_demos_tasks/resource",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "b07d38a10b2124360be6e98d9e218054083669d3",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/b07d38a10b2124360be6e98d9e218054083669d3"
+    },
+    {
+      "path": "rmf_demos_tasks/resource/rmf_demos_tasks",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "size": 0,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "de609585ae64a0a66f5b84997b45d3ac9b548ac0",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/de609585ae64a0a66f5b84997b45d3ac9b548ac0"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "366e431378add59526319352fc97fe0bce9eaae5",
+      "size": 668,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/366e431378add59526319352fc97fe0bce9eaae5"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/airport_docker_config.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f326e6faa6cce2269c80fa06a28acf2917b1b617",
+      "size": 2775,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/f326e6faa6cce2269c80fa06a28acf2917b1b617"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/api_request.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a656e918e423e56f612ed055629b480145fc3e77",
+      "size": 3420,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/a656e918e423e56f612ed055629b480145fc3e77"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/cancel_robot_task.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "09be630ed2a9058dc87b7683db06892ab154e90d",
+      "size": 4124,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/09be630ed2a9058dc87b7683db06892ab154e90d"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/cancel_task.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "153a9c0a7ec2c2d941d2097bf2e3db5c3a480968",
+      "size": 3199,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/153a9c0a7ec2c2d941d2097bf2e3db5c3a480968"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/dispatch_action.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "afb380a880bf05a98a66b176464ddc159edd30e5",
+      "size": 7367,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/afb380a880bf05a98a66b176464ddc159edd30e5"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/dispatch_cart_delivery.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "41b044f192c3ce634f6cb43b57e5e788ae9ed84d",
+      "size": 6779,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/41b044f192c3ce634f6cb43b57e5e788ae9ed84d"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/dispatch_clean.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "595b2b0e1eb6848a992a792a05c8e5aa2c8f568a",
+      "size": 6610,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/595b2b0e1eb6848a992a792a05c8e5aa2c8f568a"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/dispatch_delivery.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "208f8a0f62ad72c14de228cf7300cbf8f217ce6e",
+      "size": 10387,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/208f8a0f62ad72c14de228cf7300cbf8f217ce6e"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/dispatch_dynamic_event.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "45885edafbe43a4d0a771f10f5bb98681fb99696",
+      "size": 9148,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/45885edafbe43a4d0a771f10f5bb98681fb99696"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/dispatch_go_to_place.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "96b59db6099e21a415d08a53a1f00aa887db12da",
+      "size": 7684,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/96b59db6099e21a415d08a53a1f00aa887db12da"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/dispatch_json.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bfc4b8fb2c2030eabe3fa22c3f2331eb627278b0",
+      "size": 6361,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/bfc4b8fb2c2030eabe3fa22c3f2331eb627278b0"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/dispatch_loop.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "af552026916023cd56b427a2040914bff0920399",
+      "size": 4886,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/af552026916023cd56b427a2040914bff0920399"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/dispatch_patrol.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4975cdac514d5c798a5376de9bc9a7bf5fc8fc10",
+      "size": 5922,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/4975cdac514d5c798a5376de9bc9a7bf5fc8fc10"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/dispatch_teleop.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e509f47b8743cc66197e6b8f9f1e95b5ea210e15",
+      "size": 6209,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/e509f47b8743cc66197e6b8f9f1e95b5ea210e15"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/dynamic_event_client.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a4d25b5a0925cf30fabc62d13a5ae160df14f9eb",
+      "size": 8532,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/a4d25b5a0925cf30fabc62d13a5ae160df14f9eb"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/emergency_signal.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0aa8bb410f4d6537cfcb22f124dc593fab54e3b5",
+      "size": 3380,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/0aa8bb410f4d6537cfcb22f124dc593fab54e3b5"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/get_robot_location.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c32f209b3655e23b84e9709f9c4618d31a0f8b0d",
+      "size": 5417,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/c32f209b3655e23b84e9709f9c4618d31a0f8b0d"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/hotel_cleaner_config.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9d14e22711d0f10f19e656330b722b578184e9ec",
+      "size": 1543,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/9d14e22711d0f10f19e656330b722b578184e9ec"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/mock_docker.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9f93ffa7fac99ad86b6ca507b32c208a12a520b7",
+      "size": 8302,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/9f93ffa7fac99ad86b6ca507b32c208a12a520b7"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/request_lift.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4ae0ad89dca5d211f921dffb3e541b175633e660",
+      "size": 2064,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/4ae0ad89dca5d211f921dffb3e541b175633e660"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/request_loop.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "26d02d3fc157f3c09a174edcd7522f9f53cd4b2a",
+      "size": 2946,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/26d02d3fc157f3c09a174edcd7522f9f53cd4b2a"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/teleop_robot.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3842cac4977a7a72678246c3d536358586fc3df2",
+      "size": 3301,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/3842cac4977a7a72678246c3d536358586fc3df2"
+    },
+    {
+      "path": "rmf_demos_tasks/rmf_demos_tasks/wait_for_task_complete.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b90988d51a768d36e9e57b3cf4f2ed2014510495",
+      "size": 2951,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/b90988d51a768d36e9e57b3cf4f2ed2014510495"
+    },
+    {
+      "path": "rmf_demos_tasks/setup.cfg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3784190cb3070e9cb72fd130f224e9928728e9db",
+      "size": 99,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/3784190cb3070e9cb72fd130f224e9928728e9db"
+    },
+    {
+      "path": "rmf_demos_tasks/setup.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "00bec268e352511f44c3e6af8fcdec1db7a13711",
+      "size": 2377,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/00bec268e352511f44c3e6af8fcdec1db7a13711"
+    },
+    {
+      "path": "rmf_demos_tasks/test",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "6c886aa351cae2dd6013b060529e81a3311ba733",
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/trees/6c886aa351cae2dd6013b060529e81a3311ba733"
+    },
+    {
+      "path": "rmf_demos_tasks/test/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6627fabbe618803abcfea190a7a32e521bb912b6",
+      "size": 628,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/6627fabbe618803abcfea190a7a32e521bb912b6"
+    },
+    {
+      "path": "rmf_demos_tasks/test/test_copyright.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "56ad44f9ebea07cec5d69ce1219bc474bde8429c",
+      "size": 853,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/56ad44f9ebea07cec5d69ce1219bc474bde8429c"
+    },
+    {
+      "path": "rmf_demos_tasks/test/test_flake8.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "47249e0ebca7161ef4a8f13a42d47cfb1a628507",
+      "size": 935,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/47249e0ebca7161ef4a8f13a42d47cfb1a628507"
+    },
+    {
+      "path": "rmf_demos_tasks/test/test_future.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "abab0238e80d70668944aced45da2b97bc3b6b0e",
+      "size": 1326,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/abab0238e80d70668944aced45da2b97bc3b6b0e"
+    },
+    {
+      "path": "rmf_demos_tasks/test/test_pep257.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "892c8a66d1366433ecde6496150f631cc7ef6e28",
+      "size": 862,
+      "url": "https://api.github.com/repos/open-rmf/rmf_demos/git/blobs/892c8a66d1366433ecde6496150f631cc7ef6e28"
+    }
+  ],
+  "truncated": false
+}

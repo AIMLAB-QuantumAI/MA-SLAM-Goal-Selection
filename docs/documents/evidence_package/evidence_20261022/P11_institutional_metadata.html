@@ -1,0 +1,1124 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!DOCTYPE html>
+<html>
+    <head>
+	<script async src="https://www.googletagmanager.com/gtag/js?id=UA-57343146-1"></script>
+        <script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'UA-57343146-1');
+</script>
+
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-GL4E4LH3XG"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-GL4E4LH3XG');
+</script>
+        <title>Scalable bi-level reinforcement learning for multirobot coverage path planning in unseen environments with obstacles | PolyU Institutional Research Archive</title>
+        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+        <meta http-equiv="X-UA-Compatible" content="IE=edge"/>
+        <meta name="Generator" content="DSpace CRIS-5.8.0" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">		
+        <!--<link rel="resourcesync sitemap" href="/resourcesync.xml" type="application/xml"/>-->
+        <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon"/>
+	    <link rel="stylesheet" href="/static/css/jquery-ui-1.10.3.custom/redmond/jquery-ui-1.10.3.custom.css" type="text/css" />
+	    <link href="/css/researcher.css" type="text/css" rel="stylesheet" />
+       <link href="/css/jdyna.css" type="text/css" rel="stylesheet" />
+	    <link rel="stylesheet" href="/static/css/bootstrap/bootstrap.min.css" type="text/css" />
+	    <link rel="stylesheet" href="/static/css/bootstrap/bootstrap-theme.min.css" type="text/css" />
+	    <link href="/static/css/font-awesome/css/font-awesome.min.css" rel="stylesheet">
+		<link href="/static/css/jstree/themes/default/style.min.css" rel="stylesheet"/>
+	    <link rel="stylesheet" href="/static/css/bootstrap/dspace-theme.css" type="text/css" />
+	    <link rel="stylesheet" href="/css/orcid.css" type="text/css" />
+	    <link rel="stylesheet" type="text/css" href="/static/css/dataTables.bootstrap.min.css"/>
+		<link rel="stylesheet" type="text/css" href="/static/css/buttons.bootstrap.min.css"/>
+		<link rel="stylesheet" type="text/css" href="/static/css/responsive.bootstrap.min.css"/>
+		<link rel="stylesheet" href="/static/css/bootstrap/dspace-theme.css" type="text/css" />
+		<link rel="stylesheet" type="text/css" href="/css/bootstrap-datetimepicker.min.css" />
+			<link rel="stylesheet" type="text/css" href="/static/css/select.dataTables.min.css" />
+			<link rel="stylesheet" type="text/css" href="/static/css/bootstrap/pira-theme.css" />
+
+        <link rel="search" type="application/opensearchdescription+xml" href="/open-search/description.xml" title="DSpace"/>
+
+			
+		
+		
+		
+		
+		
+		
+		
+		
+			
+			
+			
+			
+<link rel="schema.DCTERMS" href="http://purl.org/dc/terms/" />
+<link rel="schema.DC" href="http://purl.org/dc/elements/1.1/" />
+<meta name="DC.contributor" content="Department of Aeronautical and Aviation Engineering" xml:lang="en_US" />
+<meta name="DC.contributor" content="Mainland Development Office" xml:lang="en_US" />
+<meta name="DC.creator" content="Qu, C" xml:lang="en_US" />
+<meta name="DC.creator" content="Xu, G" xml:lang="en_US" />
+<meta name="DC.creator" content="Wan, P" xml:lang="en_US" />
+<meta name="DCTERMS.dateAccepted" content="2026-09-15T06:43:00Z" scheme="DCTERMS.W3CDTF" />
+<meta name="DCTERMS.available" content="2026-09-15T06:43:00Z" scheme="DCTERMS.W3CDTF" />
+<meta name="DC.identifier" content="http://hdl.handle.net/10397/121084" scheme="DCTERMS.URI" />
+<meta name="DC.language" content="en" xml:lang="en_US" scheme="DCTERMS.RFC1766" />
+<meta name="DC.publisher" content="Institute of Electrical and Electronics Engineers" xml:lang="en_US" />
+<meta name="DC.rights" content="© 2026 IEEE. Personal use of this material is permitted. Permission from IEEE must be obtained for all other uses, in any current or future media, including reprinting/republishing this material for advertising or promotional purposes, creating new collective works, for resale or redistribution to servers or lists, or reuse of any copyrighted component of this work in other works." xml:lang="en_US" />
+<meta name="DC.rights" content="The following publication C. Qu, G. Xu and P. Wan, 'Scalable Bi-Level Reinforcement Learning for Multirobot Coverage Path Planning in Unseen Environments With Obstacles,' in IEEE Internet of Things Journal, vol. 13, no. 17, pp. 39641-39655, 1 Sept. 2026 is available at https://doi.org/10.1109/JIOT.2026.3708006." xml:lang="en_US" />
+<meta name="DC.subject" content="Bi-level reinforcement Learning (BiRL)" xml:lang="en_US" />
+<meta name="DC.subject" content="Multirobot coverage path planning (MCPP)" xml:lang="en_US" />
+<meta name="DC.subject" content="Scalable algorithm" xml:lang="en_US" />
+<meta name="DC.subject" content="Sequential asynchronous training strategy" xml:lang="en_US" />
+<meta name="DC.title" content="Scalable bi-level reinforcement learning for multirobot coverage path planning in unseen environments with obstacles" xml:lang="en_US" />
+<meta name="DC.type" content="Journal/Magazine Article" xml:lang="en_US" />
+<meta name="DC.identifier" content="39641" xml:lang="en_US" />
+<meta name="DC.identifier" content="39655" xml:lang="en_US" />
+<meta name="DC.identifier" content="13" xml:lang="en_US" />
+<meta name="DC.identifier" content="17" xml:lang="en_US" />
+<meta name="DC.identifier" content="10.1109/JIOT.2026.3708006" xml:lang="en_US" />
+<meta name="DC.identifier" content="2-s2.0-105043683980" />
+<meta name="DC.identifier" content="2327-4662" xml:lang="en_US" />
+<meta name="DC.description" content="202609 bcjz" xml:lang="en_US" />
+<meta name="DC.description" content="Accepted Manuscript" xml:lang="en_US" />
+<meta name="DC.identifier" content="G002366/2026-08" />
+<meta name="DC.description" content="Others" xml:lang="en_US" />
+<meta name="DC.description" content="This work was supported in part by the National Natural Science Foundation of China under Grant 72174042, in part by the Environment and Conservation Fund under Grant 55/2023, in part by the Natural Science Foundation of Guangdong Province under Grant 2023A1515011402, and in part by the Science and Technology Innovation Commission of Shenzhen Municipality under Grant JCYJ20230807140406013." xml:lang="en_US" />
+<meta name="DC.description" content="Published" xml:lang="en_US" />
+<meta name="DC.description" content="Green (AAM)" xml:lang="en_US" />
+
+<meta name="citation_keywords" content="Bi-level reinforcement Learning (BiRL); Multirobot coverage path planning (MCPP); Scalable algorithm; Sequential asynchronous training strategy; Journal/Magazine Article" />
+<meta name="citation_title" content="Scalable bi-level reinforcement learning for multirobot coverage path planning in unseen environments with obstacles" />
+<meta name="citation_publisher" content="Institute of Electrical and Electronics Engineers" />
+<meta name="citation_journal_title" content="IEEE internet of things journal" />
+<meta name="citation_abstract" content="Multi-robot Coverage Path Planning (MCPP) is a foundational problem in many real-world applications, including robot-based disaster assessment, crop harvesting, infrastructure monitoring, etc. Despite recent advancements in solving MCPP, they suffer from low efficiency in facing large-scale complex scenarios, that cannot well cope with time-sensitive scenarios. Resource constraints and environmental diversity further complicate the problem in unseen environments. To address these issues, a novel Bi-level Reinforcement Learning (BiRL) algorithm is proposed for MCPP in the environments with different map sizes, obstacle densities, and robot numbers without fine-tuning. It decomposes MCPP into two coupled optimization problems, not only to simplify the problem, but also improve its scalability. The upper-level leverages a Graph Convolutional Network (GCN) and Gated Recurrent Unit (GRU) to assign temporary goals to robots. The lower-level path planner guides each robot’s movements based on the assigned goals and filtered environmental information. This bi-level structure is optimized by two distinct but mutual effected reinforcement learning algorithms, and a sequential asynchronous training strategy is designed to stable the training process. The experiment results show that our algorithm outperforms the state-of-the-art methods and demonstrate the advantages of the bi-level framework and training strategy. Model training was conducted within a standardized experimental framework. A margin of improvement exceeding 6% in mean coverage rate was achieved by the proposed method compared with state-of-art baselines. Furthermore, superior performance is consistently maintained across map scales ranging from 5×5 to 45×45, obstacle densities from 20% to 80%, and robot numbers from 2 to 8 without further fine-tuning." />
+<meta name="citation_author" content="Qu, C" />
+<meta name="citation_author" content="Xu, G" />
+<meta name="citation_author" content="Wan, P" />
+<meta name="citation_date" content="2026"><meta name="citation_abstract_html_url" content="http://ira.lib.polyu.edu.hk/handle/10397/121084" />
+<meta name="citation_issue" content="17" />
+<meta name="citation_firstpage" content="39641" />
+<meta name="citation_doi" content="10.1109/JIOT.2026.3708006" />
+<meta name="citation_language" content="en" />
+<meta name="citation_pdf_url" content="http://ira.lib.polyu.edu.hk/bitstream/10397/121084/1/Qu_Scalable_Bi-level_Reinforcement.pdf" />
+<meta name="citation_volume" content="13" />
+<meta name="citation_lastpage" content="39655" />
+
+		
+		
+		
+			
+		
+		
+
+        
+      
+
+   	<script type='text/javascript' src="/static/js/jquery/jquery-1.11.3.min.js"></script>
+	<script type='text/javascript' src='/static/js/jquery/jquery-ui-1.11.4.min.js'></script>
+	<script type="text/javascript" src="/js/moment.js"></script>
+	<script type='text/javascript' src='/static/js/bootstrap/bootstrap.min.js'></script>
+	<script type='text/javascript' src='/static/js/holder.js'></script>
+	<script type="text/javascript" src="/utils.js"></script>
+	<script type='text/javascript' src='/static/js/custom-functions.js'></script>
+    <script type="text/javascript" src="/static/js/choice-support.js"> </script>
+    <script type="text/javascript" src="/js/jdyna/jdyna.js"></script>    
+    <script type="text/javascript" src="/js/jquery.dataTables.min.js"></script>
+	<script type="text/javascript" src="/js/dataTables.bootstrap.min.js"></script>
+	<script type="text/javascript" src="/js/dataTables.buttons.min.js"></script>
+	<script type="text/javascript" src="/js/buttons.bootstrap.min.js"></script>
+	<script type="text/javascript" src="/js/buttons.html5.min.js"></script>
+	<script type="text/javascript" src="/js/dataTables.responsive.min.js"></script>	
+	<script type="text/javascript" src="/js/bootstrap-datetimepicker.min.js"></script>
+	<script type="text/javascript" src="/static/js/dataTables.select.min.js"></script>
+	<script type="text/javascript" src="/js/jszip.min.js"></script>
+	<script type='text/javascript'>
+		var j = jQuery.noConflict();
+		var $ = jQuery.noConflict();
+		var JQ = j;
+		dspaceContextPath = "";
+		jQuery(document).ready(function ($) {
+			  $('span[data-toggle="tooltip"]').tooltip();
+			  $('i[data-toggle="tooltip"]').tooltip();
+		});
+	</script>
+	
+    
+
+        <script>
+
+
+
+
+
+		
+        $( document ).ready(function() {
+                console.log( "ready!" );
+		try {
+                $("#downloadPdf").click(function(){
+                        console.log("download pdf click");
+                        //ga('send',{hitType: 'event', eventCategory: 'PIRA', eventAction: 'Fulltext download', eventLabel: $("#downloadPdf")[0].href, transport: 'beacon'});
+			gtag('event', 'Fulltext download', {'event_category': 'PIRA','event_label': $("#downloadPdf")[0].href,'transport_type': 'beacon'});
+                });
+		} catch (err) {
+			console.log(err);
+		}
+
+		try {
+			$("#researcheridDiv > a").attr("href", "https://www.webofscience.com/wos/author/record/"+$("#researcheridDiv > a").attr('href').split("rid/")[1]);
+		} catch (errwos) {
+			
+		}
+
+        });
+	</script>
+    
+		<script type='text/javascript' src='https://d1bxh8uas1mnw7.cloudfront.net/assets/embed.js'></script>
+
+<script type="text/javascript"><!--
+j(document).ready(function() {
+
+	
+	j(function () {
+	    j('div.altmetric-embed').on('altmetric:hide ', function () {
+	    	j('div.altmetric').hide();
+	    });
+	});
+	
+	
+	
+	
+
+
+if (document.getElementById("backToSearch")){
+	if((document.referrer)&&(document.referrer.search("-search")>0)){
+		document.getElementById("backToSearch").style.display = "block";
+	}
+}
+});
+--></script>
+		
+    
+
+	<!-- HTML5 shiv and Respond.js IE8 support of HTML5 elements and media queries -->
+	<!--[if lt IE 9]>  
+	  <script src="/static/js/html5shiv.js"></script>
+	  <script src="/static/js/selectivizr-min.js"></script>
+	  <script src="/static/js/respond.min.js"></script>
+	  <link rel="stylesheet" href="/static/css/bootstrap/dspace-theme-IElte9.css" type="text/css" />
+	<![endif]-->
+    </head>
+
+    
+    
+    <body class="undernavigation" dir="ltr">
+<a class="sr-only" href="#content">Skip navigation</a>
+<div class="container">
+<header class="navbarhead navbar-red">
+       <div class="container-fluid">
+			<div id="logo-top-menu" class="logo-header">
+
+				<div class="logo-div-large container">
+<div class="row justify-content-md-center logoW" id="logoW" style="
+    justify-content: center!important;
+    display: flex;
+    -ms-flex-wrap: wrap;
+    flex-wrap: wrap;
+">
+    <div class="col" style="
+    flex-basis: 0;
+    -ms-flex-positive: 1;
+    flex-grow: 1;
+    /* max-width: 33%; */
+    flex-grow: 1;
+    /* position: relative; */
+">
+<a href="https://www.polyu.edu.hk"><img class="logo-lib-large" src="/image/logo_polyu.png" alt="PolyU logo"></a>
+</div>
+					<div class="col-md-auto" style="
+    flex: 0 0 auto;
+    width: auto;
+    /* max-width: 33%; */
+    /* position: relative; */
+">
+<a href="/"><img class="logo-ira" src="/image/polyu_ira.png" alt="PIRA logo"></a>
+</div>
+<div class="col" style="
+    flex-basis: 0;
+    -ms-flex-positive: 1;
+    flex-grow: 1;
+    /* max-width: 33%; */
+    /* position: relative; */
+    /* float: right; */
+">
+<a href="https://www.lib.polyu.edu.hk/" style="
+    text-align: right;
+"><img class="logo-lib-large" src="/image/lib_logo.png" alt="PolyU Library logo" style="
+    float: right;
+"></a>
+</div>
+					
+				</div>
+</div>
+				<!--<div class="logo-div-large">
+					<a href="https://www.polyu.edu.hk"><img class="logo-lib-large" src="/image/logo_polyu.png" alt="PolyU logo" /></a>
+                                        <a href="https://www.lib.polyu.edu.hk/"><img class="logo-lib-large" src="/image/lib_logo.png" alt="PolyU Library logo" /></a>
+                                        <a href=""><img class="logo-ira" src="/image/polyu_ira.png" alt="PIRA logo" /></a>
+					
+				</div>-->
+				<div class="logo-div-small" style="background-color:white;">
+                                        <a href="https://www.polyu.edu.hk"><img class="logo-lib-large" src="/image/logo_polyu.png" alt="PolyU logo" /></a>
+                                        <a href="https://www.lib.polyu.edu.hk/"><img class="logo-lib-large" src="/image/lib_logo.png" alt="PolyU Library logo" /></a>
+                                        <a href=""><img class="logo-ira" src="/image/polyu_ira.png" alt="PIRA logo" /></a>
+                                        <!--<a href=""><svg style="width: 200px;vertical-align: middle;max-height: 35px;" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="Layer_1" data-name="Layer 1" viewBox="0 0 420 77">$
+                                        -->
+                                </div>
+
+				<!--
+				<div class="logo-div-small" style="margin-top:30px">
+					<img src="/image/lib_log_mob.png" alt="PolyU Library logo" usemap="#mmap" />
+					<a href=""><svg style="width: 130px;vertical-align: middle;max-height: 35px;" xmlns="http://www.w3.org/2000/svg" id="Layer_1" data-name="Layer 1" viewBox="0 0 95.17 29.05"><defs><style>.cls-1{fill:#fff;}.cls-2{fill:#ffd15c;}.cls-3{fill:#cdd6e0;}.cls-4{fill:#84dbff;}.cls-5{fill:#4cdbc4;}.cls-6{fill:#54c0eb;}</style></defs><title>2019_open_archive_logo_final</title><path class="cls-1" d="M42.26,1.93c-2.38,0-3.45,1.69-3.45,5.48s1.07,5.48,3.45,5.48,3.45-1.69,3.45-5.48S44.64,1.93,42.26,1.93Zm0,9.92c-1,0-2-.55-2-4.48,0-3.12.58-4.39,2-4.39s2,1.27,2,4.39C44.24,11.3,43.29,11.85,42.26,11.85Z"/><path class="cls-1" d="M51.92,2.14H48.63V12.68H50.1V8.22h1.64a2.8,2.8,0,0,0,3-3.06C54.78,3.22,53.76,2.14,51.92,2.14Zm-.47,5H50.1v-4h1.23a1.75,1.75,0,0,1,2,2A1.76,1.76,0,0,1,51.45,7.18Z"/><polygon class="cls-1" points="58.8 7.78 62.68 7.78 62.68 6.59 58.8 6.59 58.8 3.34 62.92 3.34 62.92 2.15 57.34 2.15 57.34 12.68 63.05 12.68 63.05 11.48 58.8 11.48 58.8 7.78"/><polygon class="cls-1" points="65.75 2.15 65.75 12.68 67.13 12.68 67.13 4.43 67.35 4.43 67.41 4.51 70.52 12.68 72.41 12.68 72.41 2.15 71.03 2.15 71.03 10.18 70.81 10.18 70.75 10.1 67.64 2.15 65.75 2.15"/><path class="cls-1" d="M41.33,16.37l-3,10.53h1.53l.7-2.64h3.36l.67,2.64h1.54L43.35,16.37Zm-.52,6.77,1.35-5.57h.21l.05.09,1.28,5.48Z"/><path class="cls-1" d="M54.51,24.22v-.31c-.06-1.38-.51-2-1.58-2.09h-.12v-.22l.11-.05c1.06-.16,1.69-1.1,1.69-2.52A2.38,2.38,0,0,0,52,16.37H48.31V26.9h1.47V22.22h1.54C52.69,22.22,53,23,53,24c0,.28,0,.54,0,.78,0,.45,0,.83.06,1.25a1.82,1.82,0,0,0,.22.83h1.55a1.3,1.3,0,0,1-.3-.8C54.54,25.54,54.53,24.84,54.51,24.22Zm-3.22-3H49.78V17.41h1.6c1.17,0,1.76.64,1.76,1.89A1.72,1.72,0,0,1,51.29,21.18Z"/><path class="cls-1" d="M58.79,21.59c0-3.28.5-4.39,2-4.39a1.43,1.43,0,0,1,1.08.38,2.61,2.61,0,0,1,.59,1.85v.05h1.47v-.06c0-.81,0-3.26-3.13-3.26-2.52,0-3.46,1.48-3.46,5.48s.94,5.47,3.45,5.47c2.79,0,3.2-2.33,3.2-3.72v-.1H62.5v.05c0,1.81-.58,2.73-1.73,2.73C59.31,26.07,58.79,24.9,58.79,21.59Z"/><polygon class="cls-1" points="68.05 16.37 66.58 16.37 66.58 26.9 68.05 26.9 68.05 21.89 71.48 21.89 71.48 26.9 72.95 26.9 72.95 16.37 71.48 16.37 71.48 20.69 68.05 20.69 68.05 16.37"/><rect class="cls-1" x="76.06" y="16.37" width="1.47" height="10.53"/><polygon class="cls-1" points="83.11 24.98 83.06 24.88 81.24 16.37 79.68 16.37 82.16 26.9 84.16 26.9 86.82 16.37 85.25 16.37 83.31 24.98 83.11 24.98"/><polygon class="cls-1" points="90.52 22.01 94.4 22.01 94.4 20.81 90.52 20.81 90.52 17.57 94.64 17.57 94.64 16.37 89.05 16.37 89.05 26.9 94.76 26.9 94.76 25.71 90.52 25.71 90.52 22.01"/><path class="cls-1" d="M81,8.63H79.73V12.8h.58V11H81a1.11,1.11,0,0,0,1.21-1.21A1,1,0,0,0,81,8.63Zm-.19,2h-.54V9h.49a.7.7,0,0,1,.79.79A.69.69,0,0,1,80.85,10.62Z"/><path class="cls-1" d="M84.3,8.54c-.94,0-1.37.67-1.37,2.18s.43,2.17,1.37,2.17,1.37-.67,1.37-2.17S85.25,8.54,84.3,8.54Zm0,3.94c-.41,0-.79-.22-.79-1.78,0-1.24.23-1.75.79-1.75s.79.51.79,1.75C85.09,12.26,84.71,12.48,84.3,12.48Z"/><polygon class="cls-1" points="87.18 8.63 86.6 8.63 86.6 12.8 88.84 12.8 88.84 12.34 87.18 12.34 87.18 8.63"/><polygon class="cls-1" points="89.39 8.63 88.75 8.63 89.83 11.18 89.83 12.8 90.41 12.8 90.41 11.16 91.53 8.63 90.93 8.63 90.15 10.57 89.39 8.63"/><path class="cls-1" d="M92.82,11.65v-3h-.58v3c0,.89.4,1.3,1.26,1.3s1.26-.41,1.26-1.3v-3h-.58v3c0,.55-.23.83-.68.83S92.82,12.2,92.82,11.65Z"/><path class="cls-1" d="M36.05,14h0L28.58,1.21a1,1,0,0,0-.91-.52,1,1,0,0,0-.91.52L25.48,3.4,24.2,1.21a1.07,1.07,0,0,0-.93-.52,1,1,0,0,0-.88.52l-2.52,4.3,1,.57L23.29,1.9l.09.17,7.29,12.45L23.3,27.14,20.85,23l-1,.58,2.52,4.3a1,1,0,0,0,.91.52,1.08,1.08,0,0,0,.9-.51l1.28-2.2,1.28,2.19a1,1,0,0,0,.91.52,1.08,1.08,0,0,0,.91-.51l7.47-12.8a.93.93,0,0,0,.14-.52A1,1,0,0,0,36.05,14ZM27.67,27.14l-1.53-2.62,5.53-9.47a.93.93,0,0,0,.14-.52,1,1,0,0,0-.14-.53L26.14,4.53l1.53-2.62L35,14.52Z"/><path class="cls-1" d="M22.91,13.66a1.87,1.87,0,0,0-2.62,0,1.82,1.82,0,0,0-.48.87l0,.13h-.21l-4.13,0v-.17A4.45,4.45,0,0,0,14.68,12l0,0v-.12l0-.05.71-.73h.17a1.82,1.82,0,0,0,1,.28,1.87,1.87,0,0,0,1.32-.54,1.92,1.92,0,0,0,.54-1.31,1.85,1.85,0,0,0-.54-1.31,1.91,1.91,0,0,0-1.31-.54,1.85,1.85,0,0,0-1.32.54A1.82,1.82,0,0,0,15,10.45l.07.12-.83.84-.13-.12a4.45,4.45,0,0,0-2.73-1.21h-.16V7.58l.13,0a1.71,1.71,0,0,0,.82-.46,1.85,1.85,0,0,0,0-2.61,1.78,1.78,0,0,0-1.28-.54h0a1.89,1.89,0,0,0-1.3.53A1.92,1.92,0,0,0,9,5.78a1.83,1.83,0,0,0,.55,1.29,1.85,1.85,0,0,0,.91.5l.13,0v2.5l-.14,0a4.37,4.37,0,0,0-3.74,3.7l0,.14H4.1l0-.13c-.07-.37-.1,1.2,0,.89l0-.13H6.61v.16a4.28,4.28,0,0,0,1.19,2.72l.11.12,0,0-.8.79L7,18.36a1.84,1.84,0,0,0-1-.27,1.86,1.86,0,0,0-1.31.55A1.83,1.83,0,0,0,4.16,20,1.86,1.86,0,0,0,6,21.79,1.84,1.84,0,0,0,7.6,19l0,0v-.12l0,0L8.39,18l.12.08a4.42,4.42,0,0,0,2.48.78h.17v4.29l-.13,0a1.75,1.75,0,0,0-.86.48,1.86,1.86,0,0,0,0,2.62,1.8,1.8,0,0,0,1.3.53,1.85,1.85,0,0,0,1.31-3.16,1.76,1.76,0,0,0-.87-.47l-.13,0V18.8l.13,0a4.41,4.41,0,0,0,3.42-3.38l0-.14h4.41l0,.13a1.75,1.75,0,0,0,.49.87,1.85,1.85,0,0,0,2.62,0A1.86,1.86,0,0,0,22.91,13.66ZM11,17.55a3.09,3.09,0,1,1,3.1-3.09A3.09,3.09,0,0,1,11,17.55Z"/><circle class="cls-2" cx="10.82" cy="5.77" r="1.86"/><circle class="cls-3" cx="16.55" cy="9.5" r="1.86"/><circle class="cls-4" cx="21.6" cy="14.96" r="1.86"/><circle class="cls-5" cx="11.48" cy="24.99" r="1.86"/><circle class="cls-6" cx="6.01" cy="19.94" r="1.86"/><circle class="cls-1" cx="2.27" cy="14.25" r="1.86"/></svg></a>
+					<map name="mmap">
+						<area target="" id="logoWLink" alt="PolyU" title="PolyU" href="https://www.polyu.edu.hk" coords="1,0,88,33" shape="rect">
+						<area target="" id="logoWLink2" alt="PolyU Library" title="PolyU Library" href="https://www.lib.polyu.edu.hk" coords="88,0,166,33" shape="rect">
+					</map>
+				</div>-->
+			</div>
+
+			
+				<!--<div id="search-top-menu" class="search-menu">  
+					
+					<form id="formsearch-top-menu" method="get" action="/global-search" class="navbar-form navbar-right" scope="search">		
+						<div class="form-group">
+							<input type="text" class="form-control" placeholder="Search&nbsp;PolyU Open Archive" name="query" id="tequery" size="25"/>
+						</div>
+						<button type="submit" class="btn btn-red"><span class="glyphicon glyphicon-search"></span></button>
+					</form>
+				</div>-->
+					<div id="nav-browse" class="collapse-menu">
+						
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+       <div class="navbar-header">
+         <button type="button" class="navbar-toggle navbar-toggle-collapse" data-toggle="collapse" data-target=".navbar-collapse">
+           <span class="icon-bar"></span>
+           <span class="icon-bar"></span>
+           <span class="icon-bar"></span>
+         </button>
+       </div>
+       
+       
+       <nav class="collapse navbar-collapse bs-navbar-collapse" role="navigation">
+       <div class="nav navbar-nav navbar-right">
+		<ul class="nav navbar-nav navbar-right">
+
+          </ul>
+	</div>
+    </nav>
+
+					</div>
+			
+		</div>
+</header>
+</div>
+
+<main id="content" role="main">
+
+        
+<div class="container fullheight">
+
+
+
+
+
+<style>
+
+.dropdown-submenu{position:relative;}
+.dropdown-submenu>.dropdown-menu{top:0;left:100%;margin-top:-6px;margin-left:-1px;-webkit-border-radius:0 6px 6px 6px;-moz-border-radius:0 6px 6px 6px;border-radius:0 6px 6px 6px;}
+.dropdown-submenu:hover>.dropdown-menu{display:block;}
+@media (min-width:768px) {
+.dropdown-menu li>a{color:darkslategrey;}
+}
+.dropdown-submenu>a:after{display:block;content:" ";float:right;width:0;height:0;border-color:transparent;border-style:solid;border-width:5px 0 5px 5px;border-left-color:#cccccc;margin-top:5px;margin-right:-10px;}
+.dropdown-submenu:hover>a:after{border-left-color:#ffffff; color:white}
+.dropdown-submenu.pull-left{float:none;}.dropdown-submenu.pull-left>.dropdown-menu{left:-100%;margin-left:10px;-webkit-border-radius:6px 0 6px 6px;-moz-border-radius:6px 0 6px 6px;border-radius:6px 0 6px 6px;}
+
+
+.dropdown-menu {
+    /*position: absolute;*/
+    top: 100%;
+    left: 0;
+    z-index: 1000;
+    /*display: none;*/
+    float: unset;
+    min-width: 160px;
+    padding: 5px 0;
+    margin: 2px 0 0;
+    font-size: 14px;
+    list-style: none;
+    background-color: #fff;
+    /*-webkit-box-shadow: 0 6px 12px rgb(0 0 0 / 18%);*/
+    box-shadow: unset;
+    background-clip: unset;
+}
+
+.dropdown-menu.polyu-menu {
+	
+	    border: unset;
+    border-radius: unset;
+}
+
+</style>
+
+
+
+<nav class="collapse navbar-collapse bs-navbar-collapse" role="navigation" style="background-color: currentcolor;">
+         <ul id="top-menu" class="nav navbar-nav">
+	 
+           <li class="active"><a href="/">Home</a></li>
+           <!--
+           <li class="dropdown">
+                <a href="#" class="dropdown-toggle" data-toggle="dropdown">Collections<b class="caret"></b></a>
+                <ul class="dropdown-menu">
+                      <li class=""><a href="/cris/explore/dspaceitem">Research Outputs</a></li>
+                      <li class=""><a href="/cris/explore/dspacepatent">Patents</a></li>
+                      <li class=""><a href="/cris/explore/dspacethesis">Theses</a></li>
+		      <li class=""><a href="/cris/explore/dspaceoer">Open Educational Resources</a></li>
+                      <li class=""><a href="/cris/explore/dspaceoaps">Outstanding Work by Students</a></li>
+					  <li class=""><a href="/cris/explore/dspaceris">Research Impact Stories</a></li>
+                </ul>
+           </li>-->
+   
+			<li class="dropdown">
+                <a href="#" class="dropdown-toggle" data-toggle="dropdown">Collections<b class="caret"></b></a>
+                <ul class="dropdown-menu">
+                      <li class=""><a href="/cris/explore/dspaceitem">Research Outputs</a></li>
+                      <li class=""><a href="/cris/explore/dspacepatent">Patents</a></li>
+                      <li class=""><a href="/cris/explore/dspacethesis">Theses</a></li>
+					  <li class=""><a href="/cris/explore/dspaceoer">Open Educational Resources</a></li>
+			<li class=""><a href="/cris/explore/dspaceoaps">Outstanding Work by Students</a></li>
+			<li class=""><a href="/cris/explore/dspaceris">Research Impact Stories</a></li>
+				<!--	  <ul class="dropdown-menu polyu-menu" role="menu" aria-labelledby="dropdownMenu" style="display: block; position: static; margin-bottom: 5px; *width: 180px;"> 
+						<li class="dropdown-submenu">
+							<a tabindex="-1" href="#">Distinguished Student Projects</a>
+							<ul class="dropdown-menu"> 
+								<li><a tabindex="-1" href="/cris/explore/dspaceoaps">Outstanding Work by Students</a></li>
+								<li><a tabindex="-1" href="/cris/explore/dspacesrw">Student Research Works</a></li>
+								<li><a tabindex="-1" href="/cris/explore/dspacesp">Student Projects</a></li> 
+							</ul> 
+						</li>
+					  </ul>-->
+				</ul>
+           </li>
+       
+           
+           <li class=""><a href="/cris/explore/crisou">Departments and Schools</a></li>
+           <li class=""><a href="/cris/explore/dspacerf">Facilities</a></li>
+        
+          <li class=""><a href="/userhelp.jsp">About</a></li>
+       </ul>
+
+        <div class="nav navbar-nav navbar-right">
+	
+	<form method="get" action="/global-search" class="navbar-form navbar-right" scope="search">		
+	    <div class="form-group">
+          <input type="text" class="form-control" placeholder="Search terms..." name="query" id="tequery" size="25"/>
+        </div>
+        <button type="submit" class="btn btn-primary"><span class="glyphicon glyphicon-search"></span> Search</button>
+
+	</form></div>
+	</nav>
+
+
+
+		
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+		<a id="backToSearch" class="btn btn-default" href="javascript:history.back()" style="margin-bottom: 18px; display: none; width: 200px">
+			Back to results list
+		</a>
+
+	<div class="row">
+		<div class="col-sm-12 col-md-12 col-lg-12">
+		
+		
+		
+		
+
+                
+                <div class="well">Please use this identifier to cite or link to this item:
+                <code>http://hdl.handle.net/10397/121084</code>
+				
+				</div>
+				
+				<div class="panel-group">
+    <div class="panel panel-primary" style="border-color:white;">
+      <div class="panel-heading" style="padding-bottom: 20px;border-bottom: 0px;border-bottom: 0px;
+    background-color: white;
+    background-image: -webkit-gradient(linear,left 0,left 100%,from(#ffff),to(#ffff));"><a href="#downloadFile" id="viewDownload" style="color:black;background-color: skyblue;
+    padding: 15px;
+    border-radius: 10px;"><svg width="30" height="20" id="Layer_1" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56.17 50"><defs><style>.cls-1{fill:#010101;}</style></defs><title>PIRA download icon_1.1</title><polygon class="cls-1" points="49.42 37.15 49.42 43.25 6.75 43.25 6.75 37.15 0.59 37.15 0.59 49.28 55.45 49.28 55.45 37.15 49.42 37.15"></polygon><path class="cls-1" d="M153.28,165.09v6.1l0.66-.66H111.27l0.66,0.66v-6.1a0.7,0.7,0,0,0-.66-0.66h-6.1a0.7,0.7,0,0,0-.66.66v12.19a0.7,0.7,0,0,0,.66.66H160a0.7,0.7,0,0,0,.66-0.66V165.09a0.7,0.7,0,0,0-.66-0.66h-6.1a0.66,0.66,0,0,0,0,1.31H160l-0.66-.66v12.19l0.66-.66H105.17l0.66,0.66V165.09l-0.66.66h6.1l-0.66-.66v6.1a0.7,0.7,0,0,0,.66.66h42.67a0.7,0.7,0,0,0,.66-0.66v-6.1A0.66,0.66,0,0,0,153.28,165.09Z" transform="translate(-104.52 -127.93)"></path><polygon class="cls-1" points="18.88 0.59 18.88 18.8 6.75 18.8 28.05 37.15 49.42 18.8 37.23 18.8 37.23 0.59 18.88 0.59"></polygon><path class="cls-1" d="M122.74,128.52v18.21l0.66-.66H111.2a0.66,0.66,0,0,0-.46,1.11c7.14,6.16,14.22,12.26,21.37,18.35a0.63,0.63,0,0,0,.92,0q10.62-9.14,21.37-18.29a0.66,0.66,0,0,0-.46-1.11H141.75l0.66,0.66V128.59a0.7,0.7,0,0,0-.66-0.66H123.46a0.66,0.66,0,0,0,0,1.31h18.29l-0.66-.66V146.8a0.7,0.7,0,0,0,.66.66h12.19c-0.13-.39-0.33-0.72-0.46-1.11q-10.72,9-21.37,18.22H133c-7.08-6.1-14.22-12.19-21.3-18.29-0.13.39-.33,0.72-0.46,1.11h12.19a0.7,0.7,0,0,0,.66-0.66V128.52C124.05,127.74,122.74,127.74,122.74,128.52Z" transform="translate(-104.52 -127.93)"></path></svg>View/Download Full Text</a>
+	  <script>
+		$('#viewDownload').click(function(){
+			$('#downloadToolTip').fadeIn();
+		});
+	  </script>
+		</div>
+
+</div>
+</div>
+				
+
+
+       </div>         
+
+
+</div>
+
+
+
+<style>
+
+	.RS-title {
+		font-size: 130%;
+	}
+	
+	.RS-description {
+		margin-top: 5%;
+		font-size: 100%;
+	}
+	
+	.RS-link {
+		margin-top: 5%;
+		font-size: 100%;
+	}
+
+	svg.bi.bi-caret-down-fill.adown {
+    display: none;
+}
+
+			.collapsed>h3>svg.bi.bi-caret-down-fill.adown {
+    display: inline;
+}
+
+h3>svg.bi.bi-caret-up-fill.aup {
+    display: inline;
+}
+
+.collapsed>h3>svg.bi.bi-caret-up-fill.aup {
+    display: none;
+}
+
+
+@keyframes tonext {
+  75% {
+    left: 0;
+  }
+  95% {
+    left: 100%;
+  }
+  98% {
+    left: 100%;
+  }
+  99% {
+    left: 0;
+  }
+}
+
+@keyframes tostart {
+  75% {
+    left: 0;
+  }
+  95% {
+    left: -300%;
+  }
+  98% {
+    left: -300%;
+  }
+  99% {
+    left: 0;
+  }
+}
+
+@keyframes snap {
+  96% {
+    scroll-snap-align: center;
+  }
+  97% {
+    scroll-snap-align: none;
+  }
+  99% {
+    scroll-snap-align: none;
+  }
+  100% {
+    scroll-snap-align: center;
+  }
+}
+
+
+
+* {
+  box-sizing: border-box;
+  scrollbar-color: transparent transparent; /* thumb and track color */
+  scrollbar-width: 0px;
+}
+
+*::-webkit-scrollbar {
+  /*width: 0;*/
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: transparent;
+  border: none;
+}
+
+* {
+  -ms-overflow-style: none;
+}
+
+ol, li {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.carousel {
+  position: relative;
+  padding-top: 75%;
+ /* filter: drop-shadow(0 0 10px #0003);*/
+  perspective: 100px;
+}
+
+.carousel__viewport {
+  position: absolute;
+  /*top: 0;*/
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  overflow-x: scroll;
+  counter-reset: item;
+  scroll-behavior: smooth;
+  scroll-snap-type: x mandatory;
+  max-height: -webkit-fill-available;
+}
+
+.carousel__viewport li img{
+	max-height: 100%;
+}
+
+.carousel__slide {
+  position: relative;
+  flex: 0 0 100%;
+  width: 100%;
+ /* background-color: #f99;
+  counter-increment: item;*/
+}
+
+.carousel__slide:nth-child(even) {
+  /*background-color: #99f;*/
+}
+
+/*.carousel__slide:before {
+  content: counter(item);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate3d(-50%,-40%,70px);
+  color: #fff;
+  font-size: 2em;
+}
+*/
+.carousel__snapper {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  scroll-snap-align: center;
+}
+
+@media (hover: hover) {
+  .carousel__snapper {
+    animation-name: tonext, snap;
+    animation-timing-function: ease;
+    animation-duration: 10s;
+    animation-iteration-count: infinite;
+  }
+
+  .carousel__slide:last-child .carousel__snapper {
+    animation-name: tostart, snap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carousel__snapper {
+    animation-name: none;
+  }
+}
+
+.carousel:hover .carousel__snapper,
+.carousel:focus-within .carousel__snapper {
+  animation-name: none;
+}
+
+.carousel__navigation {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  text-align: center;
+}
+
+.carousel__navigation-list,
+.carousel__navigation-item {
+  display: inline-block;
+}
+
+.carousel__navigation-button {
+  display: inline-block;
+  width: 1.5rem;
+  height: 1.5rem;
+  background-color: #333;
+  background-clip: content-box;
+  border: 0.25rem solid transparent;
+  border-radius: 50%;
+  font-size: 0;
+  transition: transform 0.1s;
+}
+
+.carousel::before,
+.carousel::after,
+.carousel__prev,
+.carousel__next {
+  position: absolute;
+  top: 0;
+  margin-top: 37.5%;
+  width: 4rem;
+  height: 4rem;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  font-size: 0;
+  outline:
+}
+</style>
+
+
+<div class="row">
+
+
+
+
+<div id="wrapperDisplayItem" class="col-lg-9">
+
+
+
+
+
+
+
+
+    
+    <table class="table itemDisplayTable">
+<td class="metadataFieldLabel">Title:&nbsp;</td><td class="metadataFieldValue">Scalable&#x20;bi-level&#x20;reinforcement&#x20;learning&#x20;for&#x20;multirobot&#x20;coverage&#x20;path&#x20;planning&#x20;in&#x20;unseen&#x20;environments&#x20;with&#x20;obstacles</td></tr>
+<td class="metadataFieldLabel">Authors:&nbsp;</td><td class="metadataFieldValue"><a href="/browse?type=author&amp;authority=rp06424&amp;authority_lang=en_US" class="authority author">Qu,&#x20;C</a>&nbsp;<span data-toggle="tooltip" data-placement="top" title="" class="fa fa-user noprofile" style="color:#ccc"></span><br /><a href="/browse?type=author&amp;authority=rp06629&amp;authority_lang=en_US" class="authority author">Xu,&#x20;G</a>&nbsp;<a href="/cris/rp/rp06629" class="authority"><span data-toggle="tooltip" data-placement="top" title="Researcher Profile" class="fa fa-user staff"></span></a><br /><a href="/browse?type=author&amp;authority=rp06424&amp;authority_lang=en_US" class="authority author">Wan,&#x20;P</a>&nbsp;<span data-toggle="tooltip" data-placement="top" title="" class="fa fa-user noprofile" style="color:#ccc"></span></td></tr>
+<td class="metadataFieldLabel">Issue Date:&nbsp;</td><td class="metadataFieldValue">1-Sep-2026</td></tr>
+<td class="metadataFieldLabel">Source:&nbsp;</td><td class="metadataFieldValue">IEEE&#x20;internet&#x20;of&#x20;things&#x20;journal,&#x20;1&#x20;Sept&#x20;2026,&#x20;v.&#x20;13,&#x20;no.&#x20;17,&#x20;p.&#x20;39641-39655</td></tr>
+<td class="metadataFieldLabel">Abstract:&nbsp;</td><td class="metadataFieldValue">Multi-robot&#x20;Coverage&#x20;Path&#x20;Planning&#x20;(MCPP)&#x20;is&#x20;a&#x20;foundational&#x20;problem&#x20;in&#x20;many&#x20;real-world&#x20;applications,&#x20;including&#x20;robot-based&#x20;disaster&#x20;assessment,&#x20;crop&#x20;harvesting,&#x20;infrastructure&#x20;monitoring,&#x20;etc.&#x20;Despite&#x20;recent&#x20;advancements&#x20;in&#x20;solving&#x20;MCPP,&#x20;they&#x20;suffer&#x20;from&#x20;low&#x20;efficiency&#x20;in&#x20;facing&#x20;large-scale&#x20;complex&#x20;scenarios,&#x20;that&#x20;cannot&#x20;well&#x20;cope&#x20;with&#x20;time-sensitive&#x20;scenarios.&#x20;Resource&#x20;constraints&#x20;and&#x20;environmental&#x20;diversity&#x20;further&#x20;complicate&#x20;the&#x20;problem&#x20;in&#x20;unseen&#x20;environments.&#x20;To&#x20;address&#x20;these&#x20;issues,&#x20;a&#x20;novel&#x20;Bi-level&#x20;Reinforcement&#x20;Learning&#x20;(BiRL)&#x20;algorithm&#x20;is&#x20;proposed&#x20;for&#x20;MCPP&#x20;in&#x20;the&#x20;environments&#x20;with&#x20;different&#x20;map&#x20;sizes,&#x20;obstacle&#x20;densities,&#x20;and&#x20;robot&#x20;numbers&#x20;without&#x20;fine-tuning.&#x20;It&#x20;decomposes&#x20;MCPP&#x20;into&#x20;two&#x20;coupled&#x20;optimization&#x20;problems,&#x20;not&#x20;only&#x20;to&#x20;simplify&#x20;the&#x20;problem,&#x20;but&#x20;also&#x20;improve&#x20;its&#x20;scalability.&#x20;The&#x20;upper-level&#x20;leverages&#x20;a&#x20;Graph&#x20;Convolutional&#x20;Network&#x20;(GCN)&#x20;and&#x20;Gated&#x20;Recurrent&#x20;Unit&#x20;(GRU)&#x20;to&#x20;assign&#x20;temporary&#x20;goals&#x20;to&#x20;robots.&#x20;The&#x20;lower-level&#x20;path&#x20;planner&#x20;guides&#x20;each&#x20;robot’s&#x20;movements&#x20;based&#x20;on&#x20;the&#x20;assigned&#x20;goals&#x20;and&#x20;filtered&#x20;environmental&#x20;information.&#x20;This&#x20;bi-level&#x20;structure&#x20;is&#x20;optimized&#x20;by&#x20;two&#x20;distinct&#x20;but&#x20;mutual&#x20;effected&#x20;reinforcement&#x20;learning&#x20;algorithms,&#x20;and&#x20;a&#x20;sequential&#x20;asynchronous&#x20;training&#x20;strategy&#x20;is&#x20;designed&#x20;to&#x20;stable&#x20;the&#x20;training&#x20;process.&#x20;The&#x20;experiment&#x20;results&#x20;show&#x20;that&#x20;our&#x20;algorithm&#x20;outperforms&#x20;the&#x20;state-of-the-art&#x20;methods&#x20;and&#x20;demonstrate&#x20;the&#x20;advantages&#x20;of&#x20;the&#x20;bi-level&#x20;framework&#x20;and&#x20;training&#x20;strategy.&#x20;Model&#x20;training&#x20;was&#x20;conducted&#x20;within&#x20;a&#x20;standardized&#x20;experimental&#x20;framework.&#x20;A&#x20;margin&#x20;of&#x20;improvement&#x20;exceeding&#x20;6%&#x20;in&#x20;mean&#x20;coverage&#x20;rate&#x20;was&#x20;achieved&#x20;by&#x20;the&#x20;proposed&#x20;method&#x20;compared&#x20;with&#x20;state-of-art&#x20;baselines.&#x20;Furthermore,&#x20;superior&#x20;performance&#x20;is&#x20;consistently&#x20;maintained&#x20;across&#x20;map&#x20;scales&#x20;ranging&#x20;from&#x20;5×5&#x20;to&#x20;45×45,&#x20;obstacle&#x20;densities&#x20;from&#x20;20%&#x20;to&#x20;80%,&#x20;and&#x20;robot&#x20;numbers&#x20;from&#x20;2&#x20;to&#x20;8&#x20;without&#x20;further&#x20;fine-tuning.</td></tr>
+<td class="metadataFieldLabel">Keywords:&nbsp;</td><td class="metadataFieldValue">Bi-level&#x20;reinforcement&#x20;Learning&#x20;(BiRL)<br />Multirobot&#x20;coverage&#x20;path&#x20;planning&#x20;(MCPP)<br />Scalable&#x20;algorithm<br />Sequential&#x20;asynchronous&#x20;training&#x20;strategy</td></tr>
+<td class="metadataFieldLabel">Publisher:&nbsp;</td><td class="metadataFieldValue">Institute&#x20;of&#x20;Electrical&#x20;and&#x20;Electronics&#x20;Engineers</td></tr>
+<td class="metadataFieldLabel">Journal:&nbsp;</td><td class="metadataFieldValue"><a href="/cris/journal/journal07508" class="authority">IEEE&#x20;internet&#x20;of&#x20;things&#x20;journal&nbsp;</a></td></tr>
+<td class="metadataFieldLabel">EISSN:&nbsp;</td><td class="metadataFieldValue">2327-4662</td></tr>
+<td class="metadataFieldLabel">DOI:&nbsp;</td><td class="metadataFieldValue"><a href="http://dx.doi.org/10.1109%2FJIOT.2026.3708006">10.1109&#x2F;JIOT.2026.3708006</a></td></tr>
+<td class="metadataFieldLabel">Rights:&nbsp;</td><td class="metadataFieldValue">©&#x20;2026&#x20;IEEE.&#x20;Personal&#x20;use&#x20;of&#x20;this&#x20;material&#x20;is&#x20;permitted.&#x20;Permission&#x20;from&#x20;IEEE&#x20;must&#x20;be&#x20;obtained&#x20;for&#x20;all&#x20;other&#x20;uses,&#x20;in&#x20;any&#x20;current&#x20;or&#x20;future&#x20;media,&#x20;including&#x20;reprinting&#x2F;republishing&#x20;this&#x20;material&#x20;for&#x20;advertising&#x20;or&#x20;promotional&#x20;purposes,&#x20;creating&#x20;new&#x20;collective&#x20;works,&#x20;for&#x20;resale&#x20;or&#x20;redistribution&#x20;to&#x20;servers&#x20;or&#x20;lists,&#x20;or&#x20;reuse&#x20;of&#x20;any&#x20;copyrighted&#x20;component&#x20;of&#x20;this&#x20;work&#x20;in&#x20;other&#x20;works.<br />The&#x20;following&#x20;publication&#x20;C.&#x20;Qu,&#x20;G.&#x20;Xu&#x20;and&#x20;P.&#x20;Wan,&#x20;&#39;Scalable&#x20;Bi-Level&#x20;Reinforcement&#x20;Learning&#x20;for&#x20;Multirobot&#x20;Coverage&#x20;Path&#x20;Planning&#x20;in&#x20;Unseen&#x20;Environments&#x20;With&#x20;Obstacles,&#39;&#x20;in&#x20;IEEE&#x20;Internet&#x20;of&#x20;Things&#x20;Journal,&#x20;vol.&#x20;13,&#x20;no.&#x20;17,&#x20;pp.&#x20;39641-39655,&#x20;1&#x20;Sept.&#x20;2026&#x20;is&#x20;available&#x20;at&#x20;https:&#x2F;&#x2F;doi.org&#x2F;10.1109&#x2F;JIOT.2026.3708006.</td></tr>
+<tr><td class="metadataFieldLabel">Appears in Collections:</td><td class="metadataFieldValue"><a href="/handle/10397/7700">Journal/Magazine Article</a><br/></td></tr>
+</table><br/>
+<div class="speech-bubble" style="display:none;" id="downloadToolTip"><div style="padding:20px"><svg width="30" height="20" id="Layer_1" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56.17 50"><defs><style>.cls-1{fill:#010101;}</style></defs><title>PIRA download icon_1.1</title><polygon class="cls-1" points="49.42 37.15 49.42 43.25 6.75 43.25 6.75 37.15 0.59 37.15 0.59 49.28 55.45 49.28 55.45 37.15 49.42 37.15"/><path class="cls-1" d="M153.28,165.09v6.1l0.66-.66H111.27l0.66,0.66v-6.1a0.7,0.7,0,0,0-.66-0.66h-6.1a0.7,0.7,0,0,0-.66.66v12.19a0.7,0.7,0,0,0,.66.66H160a0.7,0.7,0,0,0,.66-0.66V165.09a0.7,0.7,0,0,0-.66-0.66h-6.1a0.66,0.66,0,0,0,0,1.31H160l-0.66-.66v12.19l0.66-.66H105.17l0.66,0.66V165.09l-0.66.66h6.1l-0.66-.66v6.1a0.7,0.7,0,0,0,.66.66h42.67a0.7,0.7,0,0,0,.66-0.66v-6.1A0.66,0.66,0,0,0,153.28,165.09Z" transform="translate(-104.52 -127.93)"/><polygon class="cls-1" points="18.88 0.59 18.88 18.8 6.75 18.8 28.05 37.15 49.42 18.8 37.23 18.8 37.23 0.59 18.88 0.59"/><path class="cls-1" d="M122.74,128.52v18.21l0.66-.66H111.2a0.66,0.66,0,0,0-.46,1.11c7.14,6.16,14.22,12.26,21.37,18.35a0.63,0.63,0,0,0,.92,0q10.62-9.14,21.37-18.29a0.66,0.66,0,0,0-.46-1.11H141.75l0.66,0.66V128.59a0.7,0.7,0,0,0-.66-0.66H123.46a0.66,0.66,0,0,0,0,1.31h18.29l-0.66-.66V146.8a0.7,0.7,0,0,0,.66.66h12.19c-0.13-.39-0.33-0.72-0.46-1.11q-10.72,9-21.37,18.22H133c-7.08-6.1-14.22-12.19-21.3-18.29-0.13.39-.33,0.72-0.46,1.11h12.19a0.7,0.7,0,0,0,.66-0.66V128.52C124.05,127.74,122.74,127.74,122.74,128.52Z" transform="translate(-104.52 -127.93)"/></svg>View/Download Full Text</div></div><style>.speech-bubble {position: relative;background: #d9edf7;border-radius: .4em;}.speech-bubble:after {content: '';position: absolute;bottom: 0;left: 50%;width: 0;height: 0;border: 29px solid transparent;border-top-color: #d9edf7;border-bottom: 0;border-left: 0;margin-left: -14.5px;margin-bottom: -29px;}</style><div class="panel panel-default"  id="downloadFile"><div class="panel-heading"><h6 class="panel-title">Files in This Item:</h6></div>
+<table class="table panel-body"><tr><th id="t1" class="standard">File</th>
+<th id="t2" class="standard">Description</th>
+<th id="t3" class="standard">Size</th><th id="t4" class="standard">Format</th><th>&nbsp;</th></tr>
+<tr><td headers="t1overlay" class="standard"><a target="_blank" href="/bitstream/10397/121084/1/Qu_Scalable_Bi-level_Reinforcement.pdf">Qu_Scalable_Bi-level_Reinforcement.pdf</a></td><td headers="t2" class="standard">Pre-Published version</td><td headers="t3" class="standard">5.91 MB</td><td headers="t4" class="standard">Adobe PDF</td><td class="standard" align="center"><a id="downloadPdf" class="btn btn-primary" target="_blank" href="/bitstream/10397/121084/1/Qu_Scalable_Bi-level_Reinforcement.pdf">View/Open</a></td></tr></table>
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="panel panel-default">
+<div class="panel-heading"><h6 class="panel-title">Open Access Information<a href="/userhelp.jsp" target="_blank"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 00 50 50" width="25px" height="25px" style="
+    margin-bottom: -5px;
+"><path fill="#2196f3" d="M44,24c0,11.045-8.955,20-20,20S4,35.045,4,24S12.955,4,24,4S44,12.955,44,24z"></path><path fill="#fff" d="M22 22h4v11h-4V22zM26.5 16.5c0 1.379-1.121 2.5-2.5 2.5s-2.5-1.121-2.5-2.5S22.621 14 24 14 26.5 15.121 26.5 16.5z"></path></svg></a></h6></div>
+<div class="panel-body" style="padding:0px;">
+<table class="table panel-body"  style="padding:0px;margin-bottom:0px;"><tbody>
+<tr>
+	<td headers="t1" class="standard" style="width:25%;    border-top: 0px solid #ddd;"><b>Status</b></td>
+	<td headers="t2" class="standard"  style="width:75%;border-top: 0px solid #ddd;">open access</td>
+</tr>
+
+
+<tr>
+	<td headers="t1" class="standard"><b>File Version</b></td>
+	<td headers="t2" class="standard">
+	
+		Final Accepted Manuscript
+	
+	</td>
+</tr>
+
+
+
+</tbody></table>
+</div>
+</div>
+
+
+
+
+
+	    
+		
+				<div class="panel panel-default">
+					<div class="panel-heading"><h6 class="panel-title">Access</h6></div>
+					<div class="panel-body">
+					
+					
+				        View full-text via PolyU eLinks <a href="https://julac.hosted.exlibrisgroup.com/openurl/HKPU_ALMA/HKPU_SERVICES_PAGE?rft_id=info:doi/10.1109%2FJIOT.2026.3708006" target="_blank" ><img src="https://www.lib.polyu.edu.hk/images/elinks.gif" border="0" alt="SFX Query" /></a>
+				    </div>
+				</div>       
+		
+
+
+
+
+
+
+    <a class="btn btn-default" href="/handle/10397/121084?mode=full">
+        Show full item record
+    </a>
+
+	
+</div>
+
+
+
+ 
+
+
+
+
+
+
+<div class="col-lg-3">
+<div class="row">
+
+<!-- PolyU modification -->
+
+
+
+<div class="col-lg-12 col-md-4 col-sm-6">
+<!--
+<div class="panel-group">
+    <div class="panel panel-primary" style="border-color:white;">
+      <div class="panel-heading" style="border-bottom: 0px;border-bottom: 0px;
+    background-color: white;
+    background-image: -webkit-gradient(linear,left 0,left 100%,from(#ffff),to(#ffff));"><a href="#downloadFile" id="viewDownload" style="color:black" ><svg width="30" height="20" id="Layer_1" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56.17 50"><defs><style>.cls-1{fill:#010101;}</style></defs><title>PIRA download icon_1.1</title><polygon class="cls-1" points="49.42 37.15 49.42 43.25 6.75 43.25 6.75 37.15 0.59 37.15 0.59 49.28 55.45 49.28 55.45 37.15 49.42 37.15"/><path class="cls-1" d="M153.28,165.09v6.1l0.66-.66H111.27l0.66,0.66v-6.1a0.7,0.7,0,0,0-.66-0.66h-6.1a0.7,0.7,0,0,0-.66.66v12.19a0.7,0.7,0,0,0,.66.66H160a0.7,0.7,0,0,0,.66-0.66V165.09a0.7,0.7,0,0,0-.66-0.66h-6.1a0.66,0.66,0,0,0,0,1.31H160l-0.66-.66v12.19l0.66-.66H105.17l0.66,0.66V165.09l-0.66.66h6.1l-0.66-.66v6.1a0.7,0.7,0,0,0,.66.66h42.67a0.7,0.7,0,0,0,.66-0.66v-6.1A0.66,0.66,0,0,0,153.28,165.09Z" transform="translate(-104.52 -127.93)"/><polygon class="cls-1" points="18.88 0.59 18.88 18.8 6.75 18.8 28.05 37.15 49.42 18.8 37.23 18.8 37.23 0.59 18.88 0.59"/><path class="cls-1" d="M122.74,128.52v18.21l0.66-.66H111.2a0.66,0.66,0,0,0-.46,1.11c7.14,6.16,14.22,12.26,21.37,18.35a0.63,0.63,0,0,0,.92,0q10.62-9.14,21.37-18.29a0.66,0.66,0,0,0-.46-1.11H141.75l0.66,0.66V128.59a0.7,0.7,0,0,0-.66-0.66H123.46a0.66,0.66,0,0,0,0,1.31h18.29l-0.66-.66V146.8a0.7,0.7,0,0,0,.66.66h12.19c-0.13-.39-0.33-0.72-0.46-1.11q-10.72,9-21.37,18.22H133c-7.08-6.1-14.22-12.19-21.3-18.29-0.13.39-.33,0.72-0.46,1.11h12.19a0.7,0.7,0,0,0,.66-0.66V128.52C124.05,127.74,122.74,127.74,122.74,128.52Z" transform="translate(-104.52 -127.93)"/></svg>View/Download Full Text</a>
+	  <script>
+		$('#viewDownload').click(function(){
+			$('#downloadToolTip').fadeIn();
+		});
+	  </script>
+		</div>
+
+</div>
+</div>-->
+</div>
+
+<!-- End PolyU modification -->
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    
+<div class="col-lg-12 col-md-4 col-sm-6">
+<div class="media google">
+	<div class="media-left">
+			<img src="/image/google_scholar.jpg"/>
+	</div>
+	<div id="googleCitedResult" class="media-body text-center">
+		<h4 class="media-heading">Google Scholar<sup>TM</sup><br/></h4>
+		
+		
+   		    <span class="metric-counter"><a data-toggle="tooltip" target="_blank" title="See more details" href="https://scholar.google.com/scholar?as_q=&as_epq=Scalable bi-level reinforcement learning for multirobot coverage path planning in unseen environments with obstacles&as_occt=any">Check</a></span>
+	</div>
+</div>	
+</div>
+<br class="visible-lg" />
+    
+<div class="col-lg-12 col-md-4 col-sm-6">
+<div class="media altmetric">
+	<div class="media-left">
+      		<div class='altmetric-embed' data-hide-no-mentions="true" data-badge-popover="right" data-badge-type="donut" data-link-target='_blank' data-doi="10.1109/JIOT.2026.3708006"></div>
+	</div>
+	<div class="media-body media-middle text-center">
+		<h4 class="media-heading">Altmetric</h4>
+	</div>
+</div>
+</div>
+
+    </div>
+</div>
+
+
+
+
+
+
+<div class="modal fade" id="dialogPMC" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+
+    </div>
+  </div>
+</div>
+
+
+</div>
+</div>
+<div class="container">
+    
+
+<br/>
+    
+
+    <p class="text-center alert alert-info">Items in DSpace are protected by copyright, with all rights reserved, unless otherwise indicated.</p>
+
+	</div>
+    
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+            
+
+</div>
+<br/>
+</main>
+            
+<div class="container">
+        <footer class="navbarfooter navbar-grey navbar-square">
+			<div class="container-fluid">
+				<div style="margin-left:5%;margin-right:5%;padding:10px">
+				<a style="color: white;" href="/userhelp.jsp">About</a>&nbsp;<b>|</b>&nbsp;<a style="color: white;" href="https://www.lib.polyu.edu.hk/about-us/library/regulations/privacy-policy-personal-information-collection-statement" target="_blank">Privacy Policy Statement</a>&nbsp;<b>|</b>&nbsp;<a style="color: white;" href="/copyright.jsp">Copyright & Restrictions</a><br>@Pao Yue-kong Library, The Hong Kong Polytechnic University. All Rights Reserved.
+				</div>
+			</div>
+	    </footer>
+	<script>
+  /*window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'UA-57343146-1');*/
+</script>
+</div>
+    </body>
+</html>
+

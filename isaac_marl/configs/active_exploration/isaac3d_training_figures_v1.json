@@ -1,0 +1,18 @@
+{
+  "description": "Frozen mandatory PNG figure contract for future Isaac 3D active-exploration training runs. TensorBoard is supplementary only.",
+  "figure_manifest": "figure_manifest.json",
+  "format": "png",
+  "required_figures": [
+    "loss_td.png",
+    "q_target_td_error.png",
+    "gradient_norm.png",
+    "episode_return_coverage.png",
+    "distance_collision.png",
+    "epsilon_replay.png",
+    "validation_metrics.png",
+    "trajectory_xy.png",
+    "occupancy_frontiers.png"
+  ],
+  "schema_version": "isaac3d-training-figures-v1",
+  "tensorboard_may_replace_png": false
+}

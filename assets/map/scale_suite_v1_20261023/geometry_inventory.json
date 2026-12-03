@@ -1,0 +1,116 @@
+[
+  {
+    "agents": 4,
+    "maps": 16,
+    "shape_hw": [
+      100,
+      120
+    ],
+    "min_free_area_m2": 1541.2800000000002,
+    "max_free_area_m2": 1689.2800000000004,
+    "min_m2_per_robot": 385.32000000000005,
+    "rooms_range": [
+      5,
+      28
+    ],
+    "doors_range": [
+      8,
+      47
+    ]
+  },
+  {
+    "agents": 8,
+    "maps": 16,
+    "shape_hw": [
+      120,
+      160
+    ],
+    "min_free_area_m2": 2485.1200000000003,
+    "max_free_area_m2": 2724.3200000000006,
+    "min_m2_per_robot": 310.64000000000004,
+    "rooms_range": [
+      5,
+      45
+    ],
+    "doors_range": [
+      8,
+      80
+    ]
+  },
+  {
+    "agents": 16,
+    "maps": 16,
+    "shape_hw": [
+      160,
+      240
+    ],
+    "min_free_area_m2": 4963.680000000001,
+    "max_free_area_m2": 5459.200000000001,
+    "min_m2_per_robot": 310.2300000000001,
+    "rooms_range": [
+      14,
+      83
+    ],
+    "doors_range": [
+      26,
+      149
+    ]
+  },
+  {
+    "agents": 32,
+    "maps": 16,
+    "shape_hw": [
+      240,
+      320
+    ],
+    "min_free_area_m2": 10122.880000000003,
+    "max_free_area_m2": 10970.240000000002,
+    "min_m2_per_robot": 316.3400000000001,
+    "rooms_range": [
+      29,
+      166
+    ],
+    "doors_range": [
+      56,
+      308
+    ]
+  },
+  {
+    "agents": 64,
+    "maps": 16,
+    "shape_hw": [
+      320,
+      480
+    ],
+    "min_free_area_m2": 20331.360000000004,
+    "max_free_area_m2": 21922.880000000005,
+    "min_m2_per_robot": 317.67750000000007,
+    "rooms_range": [
+      60,
+      342
+    ],
+    "doors_range": [
+      118,
+      629
+    ]
+  },
+  {
+    "agents": 128,
+    "maps": 16,
+    "shape_hw": [
+      480,
+      640
+    ],
+    "min_free_area_m2": 40671.04000000001,
+    "max_free_area_m2": 43945.600000000006,
+    "min_m2_per_robot": 317.74250000000006,
+    "rooms_range": [
+      123,
+      706
+    ],
+    "doors_range": [
+      244,
+      1289
+    ]
+  }
+]

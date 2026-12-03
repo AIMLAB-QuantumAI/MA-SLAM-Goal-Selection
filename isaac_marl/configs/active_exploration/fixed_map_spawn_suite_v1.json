@@ -1,0 +1,1320 @@
+{
+  "cell": 0.1,
+  "classification": "held_out_evaluation",
+  "generation": {
+    "candidate_pool_size": 3000,
+    "candidate_pool_target": 3000,
+    "candidate_stride_cells": 5,
+    "candidate_stride_m": 0.5,
+    "descriptor_fields": [
+      "canonical_spawn_coordinates",
+      "team_centroid",
+      "minimum_pairwise_distance",
+      "mean_pairwise_distance",
+      "maximum_pairwise_distance",
+      "rms_spread",
+      "stretch_to_locobot_centroid_distance",
+      "minimum_locobot_clearance",
+      "stretch_clearance",
+      "bounding_box_width",
+      "bounding_box_height"
+    ],
+    "generation_attempt_limit": 100000,
+    "generator_seed": 2026072014,
+    "mean_pairwise_quantiles": {
+      "one_third": 10.256505676987873,
+      "two_thirds": 12.005209612959716
+    },
+    "rejected_candidate_counts": {
+      "duplicate_coordinate": 7,
+      "duplicate_hash": 0,
+      "pairwise_distance": 205,
+      "static_validation": 0
+    },
+    "selection": "stable-hash anchor then normalized-descriptor farthest-point",
+    "stratum_pool_counts": {
+      "compact": 1000,
+      "dispersed": 1000,
+      "medium": 1000
+    },
+    "unselected_candidate_counts": {
+      "compact": 995,
+      "dispersed": 995,
+      "medium": 995
+    }
+  },
+  "heading_policy": "all_zero",
+  "limitations": [
+    "This suite validates fixed-map spawn geometry and reset-only observations, not full-episode behavior.",
+    "The three homogeneous LoCoBot coordinates are canonicalized lexicographically for persistence and hashing.",
+    "The transferred TASK-013 baseline world coordinates are retained exactly even though they are not resampled grid-cell centers; generated variants use cell centers.",
+    "The suite is held-out evaluation material and must be excluded from future training spawn generation by scenario hash."
+  ],
+  "map": {
+    "free_downsample_threshold": 0.75,
+    "free_threshold": 0.9,
+    "image": "map_pohang_open.pgm",
+    "native_resolution": 0.05,
+    "native_shape": [
+      361,
+      521
+    ],
+    "negate": 0,
+    "occupied_threshold": 0.95,
+    "origin": [
+      -13.0,
+      -10.0,
+      0.0
+    ],
+    "pgm": "environment/rrt_marl/map_pohang_open.pgm",
+    "pgm_sha256": "c63d32c5f10a47e49d659c9bca91a94d56342f7ae98bf87bc198f8d0a31cb45f",
+    "resampled_shape": [
+      180,
+      260
+    ],
+    "yaml": "environment/rrt_marl/map_pohang_open.yaml",
+    "yaml_sha256": "e47b53ec728e9e7e79aa4e954d0ca118438e5524c4ce8fe7f97233d5f53aa74b"
+  },
+  "robot_types": [
+    "LoCoBot",
+    "LoCoBot",
+    "LoCoBot",
+    "Stretch"
+  ],
+  "scenario_count": 16,
+  "scenarios": [
+    {
+      "bounding_box_height": 7.7,
+      "bounding_box_width": 0.0,
+      "clearance_per_robot": [
+        1.1,
+        1.1,
+        0.5,
+        1.1
+      ],
+      "component_area_m2": 222.68000000000004,
+      "component_cell_count": 22268,
+      "component_id": 2,
+      "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "maximum_pairwise_distance": 7.7,
+      "mean_pairwise_distance": 4.266666666666667,
+      "minimum_pairwise_distance": 2.5,
+      "pairwise_distance_matrix": [
+        [
+          0.0,
+          2.5,
+          5.2,
+          2.5
+        ],
+        [
+          2.5,
+          0.0,
+          2.7,
+          5.0
+        ],
+        [
+          5.2,
+          2.7,
+          0.0,
+          7.7
+        ],
+        [
+          2.5,
+          5.0,
+          7.7,
+          0.0
+        ]
+      ],
+      "reset_validation": {
+        "capture_id": "S00_baseline",
+        "status": "pending"
+      },
+      "rms_spread": 2.8626910416599274,
+      "scenario_id": "S00_baseline",
+      "scenario_sha256": "597af3395bd394e7cdaa4c22f1b857a7b9aa9821e9ea9d493770b6079c7dca04",
+      "spawns": [
+        [
+          8.0,
+          -2.5
+        ],
+        [
+          8.0,
+          0.0
+        ],
+        [
+          8.0,
+          2.7
+        ],
+        [
+          8.0,
+          -5.0
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "static_validation_passed": true,
+      "stratum": "baseline",
+      "stretch_to_locobot_centroid_distance": 5.066666666666666,
+      "team_centroid": [
+        8.0,
+        -1.2
+      ]
+    },
+    {
+      "bounding_box_height": 2.5,
+      "bounding_box_width": 9.0,
+      "clearance_per_robot": [
+        0.7000000000000001,
+        0.9,
+        1.0,
+        0.9
+      ],
+      "component_area_m2": 222.68000000000004,
+      "component_cell_count": 22268,
+      "component_id": 2,
+      "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "maximum_pairwise_distance": 9.219544457292887,
+      "mean_pairwise_distance": 5.125815677412885,
+      "minimum_pairwise_distance": 2.5495097567963922,
+      "pairwise_distance_matrix": [
+        [
+          0.0,
+          4.47213595499958,
+          6.96419413859206,
+          9.219544457292887
+        ],
+        [
+          4.47213595499958,
+          0.0,
+          2.5495097567963922,
+          5.0
+        ],
+        [
+          6.96419413859206,
+          2.5495097567963922,
+          0.0,
+          2.5495097567963922
+        ],
+        [
+          9.219544457292887,
+          5.0,
+          2.5495097567963922,
+          0.0
+        ]
+      ],
+      "reset_validation": {
+        "capture_id": "S01",
+        "status": "pending"
+      },
+      "rms_spread": 3.459588125774512,
+      "scenario_id": "S01",
+      "scenario_sha256": "0024e5605deb20ececb73eb9e45347d744991a69ff09e16bab7080e086be6aa6",
+      "spawns": [
+        [
+          -5.949999999999999,
+          -4.949999999999999
+        ],
+        [
+          -1.9499999999999993,
+          -6.949999999999999
+        ],
+        [
+          0.5500000000000007,
+          -7.449999999999999
+        ],
+        [
+          3.0500000000000007,
+          -6.949999999999999
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "static_validation_passed": true,
+      "stratum": "compact",
+      "stretch_to_locobot_centroid_distance": 5.522680508593631,
+      "team_centroid": [
+        -1.0749999999999993,
+        -6.574999999999999
+      ]
+    },
+    {
+      "bounding_box_height": 4.0,
+      "bounding_box_width": 15.5,
+      "clearance_per_robot": [
+        0.8544003745317531,
+        0.7000000000000001,
+        0.5,
+        0.7000000000000001
+      ],
+      "component_area_m2": 222.68000000000004,
+      "component_cell_count": 22268,
+      "component_id": 2,
+      "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "maximum_pairwise_distance": 16.00781059358212,
+      "mean_pairwise_distance": 8.633530720322437,
+      "minimum_pairwise_distance": 1.5811388300841898,
+      "pairwise_distance_matrix": [
+        [
+          0.0,
+          1.5811388300841898,
+          5.70087712549569,
+          11.01135777277262
+        ],
+        [
+          1.5811388300841898,
+          0.0,
+          5.0,
+          12.5
+        ],
+        [
+          5.70087712549569,
+          5.0,
+          0.0,
+          16.00781059358212
+        ],
+        [
+          11.01135777277262,
+          12.5,
+          16.00781059358212,
+          0.0
+        ]
+      ],
+      "reset_validation": {
+        "capture_id": "S02",
+        "status": "pending"
+      },
+      "rms_spread": 6.091746465505603,
+      "scenario_id": "S02",
+      "scenario_sha256": "8a23238225d3e51e6cef75747977c4faab8d96c8260de3b5ef27b1a35cfb8328",
+      "spawns": [
+        [
+          4.550000000000001,
+          6.050000000000001
+        ],
+        [
+          6.050000000000001,
+          6.550000000000001
+        ],
+        [
+          9.05,
+          2.5500000000000007
+        ],
+        [
+          -6.449999999999999,
+          6.550000000000001
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "static_validation_passed": true,
+      "stratum": "compact",
+      "stretch_to_locobot_centroid_distance": 13.0862523283024,
+      "team_centroid": [
+        3.3000000000000007,
+        5.425000000000001
+      ]
+    },
+    {
+      "bounding_box_height": 13.5,
+      "bounding_box_width": 8.5,
+      "clearance_per_robot": [
+        0.8,
+        0.8,
+        1.2000000000000002,
+        0.8
+      ],
+      "component_area_m2": 222.68000000000004,
+      "component_cell_count": 22268,
+      "component_id": 2,
+      "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "maximum_pairwise_distance": 15.953056133543816,
+      "mean_pairwise_distance": 9.892514605409657,
+      "minimum_pairwise_distance": 3.5355339059327378,
+      "pairwise_distance_matrix": [
+        [
+          0.0,
+          13.92838827718412,
+          15.953056133543816,
+          6.0
+        ],
+        [
+          13.92838827718412,
+          0.0,
+          3.5355339059327378,
+          8.602325267042627
+        ],
+        [
+          15.953056133543816,
+          3.5355339059327378,
+          0.0,
+          11.335784048754634
+        ],
+        [
+          6.0,
+          8.602325267042627,
+          11.335784048754634,
+          0.0
+        ]
+      ],
+      "reset_validation": {
+        "capture_id": "S03",
+        "status": "pending"
+      },
+      "rms_spread": 6.612015577719097,
+      "scenario_id": "S03",
+      "scenario_sha256": "08b4309d043b4ae68f9e7870b7e499bae6de386ab4a217014b6a137a2e968e9d",
+      "spawns": [
+        [
+          -10.95,
+          -7.449999999999999
+        ],
+        [
+          -5.949999999999999,
+          5.550000000000001
+        ],
+        [
+          -2.4499999999999993,
+          6.050000000000001
+        ],
+        [
+          -10.95,
+          -1.4499999999999993
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "static_validation_passed": true,
+      "stratum": "compact",
+      "stretch_to_locobot_centroid_distance": 5.317685377847939,
+      "team_centroid": [
+        -7.574999999999999,
+        0.6750000000000007
+      ]
+    },
+    {
+      "bounding_box_height": 2.0,
+      "bounding_box_width": 19.0,
+      "clearance_per_robot": [
+        1.8,
+        2.3000000000000003,
+        1.1,
+        2.039607805437114
+      ],
+      "component_area_m2": 222.68000000000004,
+      "component_cell_count": 22268,
+      "component_id": 2,
+      "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "maximum_pairwise_distance": 19.1049731745428,
+      "mean_pairwise_distance": 10.100405580463187,
+      "minimum_pairwise_distance": 1.5811388300841898,
+      "pairwise_distance_matrix": [
+        [
+          0.0,
+          1.5811388300841898,
+          2.8284271247461903,
+          19.1049731745428
+        ],
+        [
+          1.5811388300841898,
+          0.0,
+          1.5811388300841898,
+          18.506755523321747
+        ],
+        [
+          2.8284271247461903,
+          1.5811388300841898,
+          0.0,
+          17.0
+        ],
+        [
+          19.1049731745428,
+          18.506755523321747,
+          17.0,
+          0.0
+        ]
+      ],
+      "reset_validation": {
+        "capture_id": "S04",
+        "status": "pending"
+      },
+      "rms_spread": 7.943157432658627,
+      "scenario_id": "S04",
+      "scenario_sha256": "fd2a0e043a1a2ea0d9e6bad0189aec8b0d386b5beeef2cdab57c0e4604e7b3b3",
+      "spawns": [
+        [
+          -9.95,
+          -2.4499999999999993
+        ],
+        [
+          -9.45,
+          -0.9499999999999993
+        ],
+        [
+          -7.949999999999999,
+          -0.4499999999999993
+        ],
+        [
+          9.05,
+          -0.4499999999999993
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "static_validation_passed": true,
+      "stratum": "compact",
+      "stretch_to_locobot_centroid_distance": 18.18576977260578,
+      "team_centroid": [
+        -4.574999999999999,
+        -1.0749999999999993
+      ]
+    },
+    {
+      "bounding_box_height": 14.0,
+      "bounding_box_width": 6.0,
+      "clearance_per_robot": [
+        1.0,
+        0.7000000000000001,
+        0.6403124237432849,
+        2.039607805437114
+      ],
+      "component_area_m2": 222.68000000000004,
+      "component_cell_count": 22268,
+      "component_id": 2,
+      "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "maximum_pairwise_distance": 14.142135623730951,
+      "mean_pairwise_distance": 8.32382753275745,
+      "minimum_pairwise_distance": 3.2015621187164243,
+      "pairwise_distance_matrix": [
+        [
+          0.0,
+          14.142135623730951,
+          11.236102527122116,
+          8.06225774829855
+        ],
+        [
+          14.142135623730951,
+          0.0,
+          6.020797289396148,
+          7.280109889280518
+        ],
+        [
+          11.236102527122116,
+          6.020797289396148,
+          0.0,
+          3.2015621187164243
+        ],
+        [
+          8.06225774829855,
+          7.280109889280518,
+          3.2015621187164243,
+          0.0
+        ]
+      ],
+      "reset_validation": {
+        "capture_id": "S05",
+        "status": "pending"
+      },
+      "rms_spread": 5.53821947921893,
+      "scenario_id": "S05",
+      "scenario_sha256": "1e160bcc594068d82dc854ee68fda479cd5ef4a7b368a23726425b1b65b37ecc",
+      "spawns": [
+        [
+          5.050000000000001,
+          -7.449999999999999
+        ],
+        [
+          7.050000000000001,
+          6.550000000000001
+        ],
+        [
+          11.05,
+          2.0500000000000007
+        ],
+        [
+          9.05,
+          -0.4499999999999993
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "static_validation_passed": true,
+      "stratum": "compact",
+      "stretch_to_locobot_centroid_distance": 1.5723301886761003,
+      "team_centroid": [
+        8.05,
+        0.1750000000000007
+      ]
+    },
+    {
+      "bounding_box_height": 7.5,
+      "bounding_box_width": 13.0,
+      "clearance_per_robot": [
+        1.140175425099138,
+        0.7000000000000001,
+        0.7000000000000001,
+        0.6000000000000001
+      ],
+      "component_area_m2": 222.68000000000004,
+      "component_cell_count": 22268,
+      "component_id": 2,
+      "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "maximum_pairwise_distance": 14.326548781894402,
+      "mean_pairwise_distance": 10.531037377772401,
+      "minimum_pairwise_distance": 1.5811388300841898,
+      "pairwise_distance_matrix": [
+        [
+          0.0,
+          14.326548781894402,
+          14.115594213493104,
+          7.5
+        ],
+        [
+          14.326548781894402,
+          0.0,
+          1.5811388300841898,
+          12.509996003196804
+        ],
+        [
+          14.115594213493104,
+          1.5811388300841898,
+          0.0,
+          13.152946437965905
+        ],
+        [
+          7.5,
+          12.509996003196804,
+          13.152946437965905,
+          0.0
+        ]
+      ],
+      "reset_validation": {
+        "capture_id": "S06",
+        "status": "pending"
+      },
+      "rms_spread": 7.0389541126505435,
+      "scenario_id": "S06",
+      "scenario_sha256": "0031d5d323f3d92cf62287ce93def9efece6889e1279be1ecdac1ce74df9f9c9",
+      "spawns": [
+        [
+          -7.449999999999999,
+          -6.949999999999999
+        ],
+        [
+          5.050000000000001,
+          0.05000000000000071
+        ],
+        [
+          5.550000000000001,
+          -1.4499999999999993
+        ],
+        [
+          -7.449999999999999,
+          0.5500000000000007
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "static_validation_passed": true,
+      "stratum": "medium",
+      "stretch_to_locobot_centroid_distance": 9.130230616534892,
+      "team_centroid": [
+        -1.0749999999999993,
+        -1.9499999999999993
+      ]
+    },
+    {
+      "bounding_box_height": 5.0,
+      "bounding_box_width": 21.0,
+      "clearance_per_robot": [
+        0.8,
+        1.3,
+        0.5,
+        1.8
+      ],
+      "component_area_m2": 222.68000000000004,
+      "component_cell_count": 22268,
+      "component_id": 2,
+      "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "maximum_pairwise_distance": 21.0535032714273,
+      "mean_pairwise_distance": 11.932287293999641,
+      "minimum_pairwise_distance": 1.118033988749895,
+      "pairwise_distance_matrix": [
+        [
+          0.0,
+          1.118033988749895,
+          4.716990566028302,
+          21.0535032714273
+        ],
+        [
+          1.118033988749895,
+          0.0,
+          5.385164807134504,
+          20.65187642806338
+        ],
+        [
+          4.716990566028302,
+          5.385164807134504,
+          0.0,
+          18.66815470259447
+        ],
+        [
+          21.0535032714273,
+          20.65187642806338,
+          18.66815470259447,
+          0.0
+        ]
+      ],
+      "reset_validation": {
+        "capture_id": "S07",
+        "status": "pending"
+      },
+      "rms_spread": 8.911895140765514,
+      "scenario_id": "S07",
+      "scenario_sha256": "e806624ed7c987c7e048da81af9bc93263e51061b8df9511883e85699060689c",
+      "spawns": [
+        [
+          -10.95,
+          -1.4499999999999993
+        ],
+        [
+          -10.45,
+          -2.4499999999999993
+        ],
+        [
+          -8.45,
+          2.5500000000000007
+        ],
+        [
+          10.05,
+          0.05000000000000071
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "static_validation_passed": true,
+      "stratum": "medium",
+      "stretch_to_locobot_centroid_distance": 20.006249023742555,
+      "team_centroid": [
+        -4.949999999999999,
+        -0.3249999999999993
+      ]
+    },
+    {
+      "bounding_box_height": 10.5,
+      "bounding_box_width": 19.5,
+      "clearance_per_robot": [
+        1.0,
+        1.1,
+        1.0,
+        1.5
+      ],
+      "component_area_m2": 222.68000000000004,
+      "component_cell_count": 22268,
+      "component_id": 2,
+      "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "maximum_pairwise_distance": 21.47673159491453,
+      "mean_pairwise_distance": 11.946682487517457,
+      "minimum_pairwise_distance": 3.905124837953327,
+      "pairwise_distance_matrix": [
+        [
+          0.0,
+          5.1478150704935,
+          5.220153254455275,
+          17.902513789968157
+        ],
+        [
+          5.1478150704935,
+          0.0,
+          3.905124837953327,
+          18.027756377319946
+        ],
+        [
+          5.220153254455275,
+          3.905124837953327,
+          0.0,
+          21.47673159491453
+        ],
+        [
+          17.902513789968157,
+          18.027756377319946,
+          21.47673159491453,
+          0.0
+        ]
+      ],
+      "reset_validation": {
+        "capture_id": "S08",
+        "status": "pending"
+      },
+      "rms_spread": 8.572302782799964,
+      "scenario_id": "S08",
+      "scenario_sha256": "95dfb5f00050de2b8e74c024660006da107647148fcadd1f22faae79e548d953",
+      "spawns": [
+        [
+          5.550000000000001,
+          3.5500000000000007
+        ],
+        [
+          8.05,
+          -0.9499999999999993
+        ],
+        [
+          10.55,
+          2.0500000000000007
+        ],
+        [
+          -8.95,
+          -6.949999999999999
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "static_validation_passed": true,
+      "stratum": "medium",
+      "stretch_to_locobot_centroid_distance": 19.00657780874821,
+      "team_centroid": [
+        3.8000000000000007,
+        -0.5749999999999993
+      ]
+    },
+    {
+      "bounding_box_height": 14.0,
+      "bounding_box_width": 13.0,
+      "clearance_per_robot": [
+        0.8544003745317531,
+        0.5,
+        0.8544003745317531,
+        2.3000000000000003
+      ],
+      "component_area_m2": 222.68000000000004,
+      "component_cell_count": 22268,
+      "component_id": 2,
+      "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "maximum_pairwise_distance": 15.435349040433131,
+      "mean_pairwise_distance": 11.884813114612172,
+      "minimum_pairwise_distance": 6.96419413859206,
+      "pairwise_distance_matrix": [
+        [
+          0.0,
+          14.080127840328723,
+          10.51189802081432,
+          6.96419413859206
+        ],
+        [
+          14.080127840328723,
+          0.0,
+          15.435349040433131,
+          9.5524865872714
+        ],
+        [
+          10.51189802081432,
+          15.435349040433131,
+          0.0,
+          14.7648230602334
+        ],
+        [
+          6.96419413859206,
+          9.5524865872714,
+          14.7648230602334,
+          0.0
+        ]
+      ],
+      "reset_validation": {
+        "capture_id": "S09",
+        "status": "pending"
+      },
+      "rms_spread": 7.519765621347516,
+      "scenario_id": "S09",
+      "scenario_sha256": "37e0203a291647185409de6525fce9989e36d2c3e930a70a5585573a902ef748",
+      "spawns": [
+        [
+          -6.949999999999999,
+          5.550000000000001
+        ],
+        [
+          -2.9499999999999993,
+          -7.949999999999999
+        ],
+        [
+          3.5500000000000007,
+          6.050000000000001
+        ],
+        [
+          -9.45,
+          -0.9499999999999993
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "static_validation_passed": true,
+      "stratum": "medium",
+      "stretch_to_locobot_centroid_distance": 7.646713164636308,
+      "team_centroid": [
+        -3.9499999999999993,
+        0.6750000000000007
+      ]
+    },
+    {
+      "bounding_box_height": 8.5,
+      "bounding_box_width": 19.5,
+      "clearance_per_robot": [
+        1.5,
+        2.3000000000000003,
+        1.4000000000000001,
+        0.6403124237432849
+      ],
+      "component_area_m2": 222.68000000000004,
+      "component_cell_count": 22268,
+      "component_id": 2,
+      "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "maximum_pairwise_distance": 21.27204738618265,
+      "mean_pairwise_distance": 11.954786733394178,
+      "minimum_pairwise_distance": 4.0,
+      "pairwise_distance_matrix": [
+        [
+          0.0,
+          4.0,
+          21.27204738618265,
+          4.743416490252569
+        ],
+        [
+          4.0,
+          0.0,
+          20.0124960961895,
+          5.1478150704935
+        ],
+        [
+          21.27204738618265,
+          20.0124960961895,
+          0.0,
+          16.55294535724685
+        ],
+        [
+          4.743416490252569,
+          5.1478150704935,
+          16.55294535724685,
+          0.0
+        ]
+      ],
+      "reset_validation": {
+        "capture_id": "S10",
+        "status": "pending"
+      },
+      "rms_spread": 8.631338250816034,
+      "scenario_id": "S10",
+      "scenario_sha256": "44a6fcb043ff4af3997cf37ef244f642c260050cdd2661b6f315efe7b18d52d6",
+      "spawns": [
+        [
+          -9.45,
+          -6.949999999999999
+        ],
+        [
+          -9.45,
+          -2.9499999999999993
+        ],
+        [
+          10.05,
+          1.5500000000000007
+        ],
+        [
+          -4.949999999999999,
+          -5.45
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "static_validation_passed": true,
+      "stratum": "medium",
+      "stretch_to_locobot_centroid_distance": 3.333333333333334,
+      "team_centroid": [
+        -3.4499999999999993,
+        -3.4499999999999993
+      ]
+    },
+    {
+      "bounding_box_height": 11.5,
+      "bounding_box_width": 18.0,
+      "clearance_per_robot": [
+        0.7000000000000001,
+        0.7000000000000001,
+        0.5,
+        2.3000000000000003
+      ],
+      "component_area_m2": 222.68000000000004,
+      "component_cell_count": 22268,
+      "component_id": 2,
+      "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "maximum_pairwise_distance": 18.506755523321747,
+      "mean_pairwise_distance": 12.073213698897101,
+      "minimum_pairwise_distance": 5.0990195135927845,
+      "pairwise_distance_matrix": [
+        [
+          0.0,
+          5.0990195135927845,
+          18.506755523321747,
+          9.656603957913983
+        ],
+        [
+          5.0990195135927845,
+          0.0,
+          14.983324063771697,
+          6.020797289396148
+        ],
+        [
+          18.506755523321747,
+          14.983324063771697,
+          0.0,
+          18.172781845386247
+        ],
+        [
+          9.656603957913983,
+          6.020797289396148,
+          18.172781845386247,
+          0.0
+        ]
+      ],
+      "reset_validation": {
+        "capture_id": "S11",
+        "status": "pending"
+      },
+      "rms_spread": 8.111527291453811,
+      "scenario_id": "S11",
+      "scenario_sha256": "003c5257e12e6d691a78a8978472a79977aafd6b055647ea8500aa5391e87c57",
+      "spawns": [
+        [
+          -5.949999999999999,
+          3.5500000000000007
+        ],
+        [
+          -4.949999999999999,
+          -1.4499999999999993
+        ],
+        [
+          8.55,
+          -7.949999999999999
+        ],
+        [
+          -9.45,
+          -5.45
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "static_validation_passed": true,
+      "stratum": "dispersed",
+      "stretch_to_locobot_centroid_distance": 9.346716595206635,
+      "team_centroid": [
+        -2.9499999999999993,
+        -2.8249999999999993
+      ]
+    },
+    {
+      "bounding_box_height": 14.5,
+      "bounding_box_width": 21.0,
+      "clearance_per_robot": [
+        1.3,
+        0.7000000000000001,
+        0.5,
+        0.5
+      ],
+      "component_area_m2": 222.68000000000004,
+      "component_cell_count": 22268,
+      "component_id": 2,
+      "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "maximum_pairwise_distance": 22.847319317591726,
+      "mean_pairwise_distance": 16.269425963991896,
+      "minimum_pairwise_distance": 12.619429464123963,
+      "pairwise_distance_matrix": [
+        [
+          0.0,
+          13.756816492197604,
+          14.080127840328723,
+          22.847319317591726
+        ],
+        [
+          13.756816492197604,
+          0.0,
+          17.334935823359714,
+          16.977926846349646
+        ],
+        [
+          14.080127840328723,
+          17.334935823359714,
+          0.0,
+          12.619429464123963
+        ],
+        [
+          22.847319317591726,
+          16.977926846349646,
+          12.619429464123963,
+          0.0
+        ]
+      ],
+      "reset_validation": {
+        "capture_id": "S12",
+        "status": "pending"
+      },
+      "rms_spread": 10.178101492911141,
+      "scenario_id": "S12",
+      "scenario_sha256": "f76461d0188be8e96f0672a32a93307f7265b29d30b5723ff5a6876485c48a84",
+      "spawns": [
+        [
+          -10.45,
+          -6.449999999999999
+        ],
+        [
+          -5.949999999999999,
+          6.550000000000001
+        ],
+        [
+          3.5500000000000007,
+          -7.949999999999999
+        ],
+        [
+          10.55,
+          2.5500000000000007
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "static_validation_passed": true,
+      "stratum": "dispersed",
+      "stretch_to_locobot_centroid_distance": 15.707393871111215,
+      "team_centroid": [
+        -0.5749999999999993,
+        -1.3249999999999993
+      ]
+    },
+    {
+      "bounding_box_height": 13.0,
+      "bounding_box_width": 13.0,
+      "clearance_per_robot": [
+        1.3,
+        2.0,
+        1.2000000000000002,
+        0.7000000000000001
+      ],
+      "component_area_m2": 222.68000000000004,
+      "component_cell_count": 22268,
+      "component_id": 2,
+      "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "maximum_pairwise_distance": 18.384776310850235,
+      "mean_pairwise_distance": 12.053005814792286,
+      "minimum_pairwise_distance": 1.0,
+      "pairwise_distance_matrix": [
+        [
+          0.0,
+          1.0,
+          12.98075498574717,
+          18.384776310850235
+        ],
+        [
+          1.0,
+          0.0,
+          12.747548783981962,
+          17.69180601295413
+        ],
+        [
+          12.98075498574717,
+          12.747548783981962,
+          0.0,
+          9.513148795220223
+        ],
+        [
+          18.384776310850235,
+          17.69180601295413,
+          9.513148795220223,
+          0.0
+        ]
+      ],
+      "reset_validation": {
+        "capture_id": "S13",
+        "status": "pending"
+      },
+      "rms_spread": 8.191077462702937,
+      "scenario_id": "S13",
+      "scenario_sha256": "5a288f77c34001931b948b79de333bccdcb232f35a62ec7395247d2b415ab92f",
+      "spawns": [
+        [
+          -10.45,
+          -6.449999999999999
+        ],
+        [
+          -9.45,
+          -6.449999999999999
+        ],
+        [
+          -6.949999999999999,
+          6.050000000000001
+        ],
+        [
+          2.5500000000000007,
+          6.550000000000001
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "static_validation_passed": true,
+      "stratum": "dispersed",
+      "stretch_to_locobot_centroid_distance": 14.500957822770804,
+      "team_centroid": [
+        -6.074999999999999,
+        -0.07499999999999929
+      ]
+    },
+    {
+      "bounding_box_height": 9.0,
+      "bounding_box_width": 22.0,
+      "clearance_per_robot": [
+        0.5,
+        1.91049731745428,
+        0.7810249675906654,
+        0.8
+      ],
+      "component_area_m2": 222.68000000000004,
+      "component_cell_count": 22268,
+      "component_id": 2,
+      "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "maximum_pairwise_distance": 23.243278598338918,
+      "mean_pairwise_distance": 13.932128808428518,
+      "minimum_pairwise_distance": 1.5811388300841898,
+      "pairwise_distance_matrix": [
+        [
+          0.0,
+          9.340770846134703,
+          9.394147114027968,
+          18.027756377319946
+        ],
+        [
+          9.340770846134703,
+          0.0,
+          1.5811388300841898,
+          22.005681084665387
+        ],
+        [
+          9.394147114027968,
+          1.5811388300841898,
+          0.0,
+          23.243278598338918
+        ],
+        [
+          18.027756377319946,
+          22.005681084665387,
+          23.243278598338918,
+          0.0
+        ]
+      ],
+      "reset_validation": {
+        "capture_id": "S14",
+        "status": "pending"
+      },
+      "rms_spread": 9.770811122931402,
+      "scenario_id": "S14",
+      "scenario_sha256": "7da78aead7c53e6538110fe7403f076759d8aab8d1cbb0ee7d93339172eb2969",
+      "spawns": [
+        [
+          7.050000000000001,
+          -7.949999999999999
+        ],
+        [
+          9.55,
+          1.0500000000000007
+        ],
+        [
+          11.05,
+          0.5500000000000007
+        ],
+        [
+          -10.95,
+          -6.949999999999999
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "static_validation_passed": true,
+      "stratum": "dispersed",
+      "stretch_to_locobot_centroid_distance": 20.73778087345788,
+      "team_centroid": [
+        4.175000000000001,
+        -3.3249999999999993
+      ]
+    },
+    {
+      "bounding_box_height": 4.5,
+      "bounding_box_width": 20.0,
+      "clearance_per_robot": [
+        1.0,
+        0.8,
+        0.9219544457292888,
+        0.5
+      ],
+      "component_area_m2": 222.68000000000004,
+      "component_cell_count": 22268,
+      "component_id": 2,
+      "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "maximum_pairwise_distance": 20.024984394500787,
+      "mean_pairwise_distance": 12.333214379436379,
+      "minimum_pairwise_distance": 1.5,
+      "pairwise_distance_matrix": [
+        [
+          0.0,
+          10.124228365658293,
+          20.024984394500787,
+          20.006249023742555
+        ],
+        [
+          10.124228365658293,
+          0.0,
+          11.423659658795863,
+          10.920164833920778
+        ],
+        [
+          20.024984394500787,
+          11.423659658795863,
+          0.0,
+          1.5
+        ],
+        [
+          20.006249023742555,
+          10.920164833920778,
+          1.5,
+          0.0
+        ]
+      ],
+      "reset_validation": {
+        "capture_id": "S15",
+        "status": "pending"
+      },
+      "rms_spread": 8.499080832654787,
+      "scenario_id": "S15",
+      "scenario_sha256": "300865cc14047f0dce7f3c1b8b120ba0b48abd16dda1aca194efc961faf3df0a",
+      "spawns": [
+        [
+          -9.45,
+          2.0500000000000007
+        ],
+        [
+          0.05000000000000071,
+          5.550000000000001
+        ],
+        [
+          10.55,
+          1.0500000000000007
+        ],
+        [
+          10.55,
+          2.5500000000000007
+        ]
+      ],
+      "split": "held_out_evaluation",
+      "static_validation_passed": true,
+      "stratum": "dispersed",
+      "stretch_to_locobot_centroid_distance": 10.172129679778086,
+      "team_centroid": [
+        2.9250000000000007,
+        2.8000000000000007
+      ]
+    }
+  ],
+  "schema_version": "fixed-map-spawn-suite-v1",
+  "static_validation_contract": {
+    "additional_margin_m": 0.05,
+    "baseline_coordinates_retained_from_task013": true,
+    "collision_pair_margin_m": 0.1,
+    "connectivity": 8,
+    "generated_coordinates_are_cell_centers": true,
+    "largest_component_required": true,
+    "locobot_clearance_radius_cells": 3,
+    "locobot_radius_m": 0.198,
+    "map_boundary_treated_as_occupied": true,
+    "minimum_pairwise_center_distance_m": 1.0,
+    "stretch_clearance_radius_cells": 4,
+    "stretch_radius_m": 0.28
+  },
+  "suite_id": "POHANG-SPAWN-EVAL-V1",
+  "suite_sha256": "a50fd9918d8da0da72b167dffbf3d04cd669b5f9aa8c5e79efd55e6b90d47d24"
+}

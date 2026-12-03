@@ -1,0 +1,12 @@
+
+\begin{minipage}{17cm}\centering
+\textbf{Table 2. Component-map fault comparison}\par\medskip
+\begin{tabular}{rrrrl}\toprule
+Range (cells) & Actuator (A) & Shutdown (S) & S minus A & Paired 95\% CI\\\midrule
+20 & 149.3 & 165.5 & +16.2 & [+6.30, +26.90] \\
+40 & 128.5 & 129.5 & +1.0 & [-4.15, +6.10] \\\bottomrule\end{tabular}\par\medskip
+\footnotesize 16 robots; four scheduled failures at decision 40; 20 matched evaluation seeds.
+Metric: first decision at which the surviving-robot map union reaches 95\%; horizon used if unreached.
+Paired percentile bootstrap: 20,000 resamples, RNG seed 20261026.
+Sensing and radio both differ between arms; this is not an isolated relay-only effect.
+\end{minipage}

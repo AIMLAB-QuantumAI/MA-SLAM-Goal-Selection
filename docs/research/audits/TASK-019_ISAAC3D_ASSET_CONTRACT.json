@@ -1,0 +1,1777 @@
+{
+  "assets": {
+    "locobot": {
+      "byte_size": 1462,
+      "path": "environment/rrt_marl/usd/locobot_wx250s.usd",
+      "resolved_path": "C:/research/active_slam_rl_v3_with_viz_logs/active_slam_rl_v3_codex/environment/rrt_marl/usd/locobot_wx250s.usd",
+      "sha256": "84c1d71eba36fbd8f1470680f42bc134cf2cbed9d2f48ada2e57ba0e555f7cbd"
+    },
+    "stretch": {
+      "byte_size": 1456,
+      "path": "environment/rrt_marl/usd/stretch.usd",
+      "resolved_path": "C:/research/active_slam_rl_v3_with_viz_logs/active_slam_rl_v3_codex/environment/rrt_marl/usd/stretch.usd",
+      "sha256": "30d75deeb95d7627f15a1de6e3907e332bdcd2a6171f7841547be2b57d172ace"
+    },
+    "world_collision": {
+      "byte_size": 36514,
+      "path": "environment/rrt_marl/usd/tesla_world.usd",
+      "resolved_path": "C:/research/active_slam_rl_v3_with_viz_logs/active_slam_rl_v3_codex/environment/rrt_marl/usd/tesla_world.usd",
+      "sha256": "1e4d4003e3daa490ddc9db858454630da06dbc0d9b71fff3a19400d7785ddcad"
+    },
+    "world_textured": {
+      "byte_size": 65682,
+      "path": "environment/rrt_marl/usd/tesla_world_textured.usd",
+      "resolved_path": "C:/research/active_slam_rl_v3_with_viz_logs/active_slam_rl_v3_codex/environment/rrt_marl/usd/tesla_world_textured.usd",
+      "sha256": "ef53f468f57d9c5b2c95849d8f427921b2d01b3aa4c064469e9196eaa2b74bf0"
+    }
+  },
+  "checks": {
+    "robots_valid": true,
+    "runtime_valid": true,
+    "worlds_valid": true
+  },
+  "experiment_id": "EXP-005",
+  "robots": {
+    "locobot": {
+      "articulation_root_prim": "/locobot/locobot_base_footprint",
+      "articulation_root_prims": [
+        "/locobot/locobot_base_footprint"
+      ],
+      "base_body_candidates": [
+        {
+          "name": "locobot_base_link",
+          "path": "/locobot/locobot_base_link"
+        },
+        {
+          "name": "locobot_arm_base_link",
+          "path": "/locobot/locobot_arm_base_link"
+        },
+        {
+          "name": "locobot_base_footprint",
+          "path": "/locobot/locobot_base_footprint"
+        }
+      ],
+      "byte_size": 1462,
+      "collision_api_present": true,
+      "collision_prim_count": 27,
+      "collision_prim_paths": [
+        "/locobot/locobot_ar_tag_link/collisions/mobile_wx250s_11_ar_tag/node_STL_BINARY_",
+        "/locobot/locobot_arm_base_link/collisions/mobile_wx250s_1_base/node_STL_BINARY_",
+        "/locobot/locobot_arm_stand_link/collisions/locobot_arm_stand/node_STL_BINARY_",
+        "/locobot/locobot_base_link/collisions/create3_base_collision/cylinder",
+        "/locobot/locobot_battery_link/collisions/locobot_battery/node_STL_BINARY_",
+        "/locobot/locobot_bump_caster_link/collisions/bump_caster/node_STL_BINARY_",
+        "/locobot/locobot_bump_front_center/collisions/bumper_collision/Scene",
+        "/locobot/locobot_camera_link/collisions/locobot_camera/node_STL_BINARY_",
+        "/locobot/locobot_camera_tower_link/collisions/locobot_camera_tower_large_simple/node_STL_BINARY_",
+        "/locobot/locobot_front_caster_link/collisions/mesh_0/sphere",
+        "/locobot/locobot_gripper_bar_link/collisions/mobile_wx250s_9_gripper_bar/node_STL_BINARY_",
+        "/locobot/locobot_gripper_link/collisions/mobile_wx250s_7_gripper/node_STL_BINARY_",
+        "/locobot/locobot_gripper_prop_link/collisions/mobile_wx250s_8_gripper_prop/node_STL_BINARY_",
+        "/locobot/locobot_laser_frame_link/collisions/mesh_0/cylinder",
+        "/locobot/locobot_left_finger_link/collisions/mobile_wx250s_10_gripper_finger/node_STL_BINARY_",
+        "/locobot/locobot_left_wheel/collisions/mesh_0/cylinder",
+        "/locobot/locobot_lidar_tower_link/collisions/locobot_lidar_tower_simple/node_STL_BINARY_",
+        "/locobot/locobot_lower_forearm_link/collisions/mobile_wx250s_5_lower_forearm/node_STL_BINARY_",
+        "/locobot/locobot_pan_link/collisions/locobot_pan/node_STL_BINARY_",
+        "/locobot/locobot_plate_link/collisions/locobot_base_plate/node_STL_BINARY_",
+        "/locobot/locobot_right_finger_link/collisions/mobile_wx250s_10_gripper_finger/node_STL_BINARY_",
+        "/locobot/locobot_right_wheel/collisions/mesh_0/cylinder",
+        "/locobot/locobot_shoulder_link/collisions/mobile_wx250s_2_shoulder/node_STL_BINARY_",
+        "/locobot/locobot_tilt_link/collisions/locobot_tilt/node_STL_BINARY_",
+        "/locobot/locobot_upper_arm_link/collisions/mobile_wx250s_3_upper_arm/node_STL_BINARY_",
+        "/locobot/locobot_upper_forearm_link/collisions/mobile_wx250s_4_upper_forearm/node_STL_BINARY_",
+        "/locobot/locobot_wrist_link/collisions/mobile_wx250s_6_wrist/node_STL_BINARY_"
+      ],
+      "default_prim": "/locobot",
+      "dependency_query_error": null,
+      "drive_api_present": true,
+      "drive_prim_count": 13,
+      "drive_prim_paths": [
+        "/locobot/joints/elbow",
+        "/locobot/joints/forearm_roll",
+        "/locobot/joints/gripper",
+        "/locobot/joints/left_finger",
+        "/locobot/joints/left_wheel_joint",
+        "/locobot/joints/pan",
+        "/locobot/joints/right_finger",
+        "/locobot/joints/right_wheel_joint",
+        "/locobot/joints/shoulder",
+        "/locobot/joints/tilt",
+        "/locobot/joints/waist",
+        "/locobot/joints/wrist_angle",
+        "/locobot/joints/wrist_rotate"
+      ],
+      "joint_names": [
+        "base_joint",
+        "bump_caster",
+        "bump_front_center_joint",
+        "camera_tower",
+        "lidar_tower",
+        "lidar",
+        "pan",
+        "tilt",
+        "camera",
+        "cliff_front_left_joint",
+        "cliff_front_right_joint",
+        "cliff_side_left_joint",
+        "cliff_side_right_joint",
+        "front_caster_joint",
+        "imu_joint",
+        "ir_intensity_front_center_left_joint",
+        "ir_intensity_front_center_right_joint",
+        "ir_intensity_front_left_joint",
+        "ir_intensity_front_right_joint",
+        "ir_intensity_left_joint",
+        "ir_intensity_right_joint",
+        "ir_intensity_side_left_joint",
+        "locobot_ir_omni_joint",
+        "locobot_mouse_joint",
+        "plate",
+        "arm_stand_link_joint",
+        "arm_base_link_joint",
+        "waist",
+        "shoulder",
+        "elbow",
+        "forearm_roll",
+        "wrist_angle",
+        "wrist_rotate",
+        "ee_arm",
+        "ar_tag",
+        "gripper",
+        "gripper_bar",
+        "ee_bar",
+        "ee_gripper",
+        "left_finger",
+        "right_finger",
+        "battery",
+        "wheel_drop_left_joint",
+        "left_wheel_joint",
+        "wheel_drop_right_joint",
+        "right_wheel_joint"
+      ],
+      "joint_records": [
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "base_joint",
+          "path": "/locobot/joints/base_joint",
+          "usd_joint_index": 0
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "bump_caster",
+          "path": "/locobot/joints/bump_caster",
+          "usd_joint_index": 1
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "bump_front_center_joint",
+          "path": "/locobot/joints/bump_front_center_joint",
+          "usd_joint_index": 2
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "camera_tower",
+          "path": "/locobot/joints/camera_tower",
+          "usd_joint_index": 3
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "lidar_tower",
+          "path": "/locobot/joints/lidar_tower",
+          "usd_joint_index": 4
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "lidar",
+          "path": "/locobot/joints/lidar",
+          "usd_joint_index": 5
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "revolute",
+          "movable_joint_index": 0,
+          "name": "pan",
+          "path": "/locobot/joints/pan",
+          "usd_joint_index": 6
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "revolute",
+          "movable_joint_index": 1,
+          "name": "tilt",
+          "path": "/locobot/joints/tilt",
+          "usd_joint_index": 7
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "camera",
+          "path": "/locobot/joints/camera",
+          "usd_joint_index": 8
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "cliff_front_left_joint",
+          "path": "/locobot/joints/cliff_front_left_joint",
+          "usd_joint_index": 9
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "cliff_front_right_joint",
+          "path": "/locobot/joints/cliff_front_right_joint",
+          "usd_joint_index": 10
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "cliff_side_left_joint",
+          "path": "/locobot/joints/cliff_side_left_joint",
+          "usd_joint_index": 11
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "cliff_side_right_joint",
+          "path": "/locobot/joints/cliff_side_right_joint",
+          "usd_joint_index": 12
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "front_caster_joint",
+          "path": "/locobot/joints/front_caster_joint",
+          "usd_joint_index": 13
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "imu_joint",
+          "path": "/locobot/joints/imu_joint",
+          "usd_joint_index": 14
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "ir_intensity_front_center_left_joint",
+          "path": "/locobot/joints/ir_intensity_front_center_left_joint",
+          "usd_joint_index": 15
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "ir_intensity_front_center_right_joint",
+          "path": "/locobot/joints/ir_intensity_front_center_right_joint",
+          "usd_joint_index": 16
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "ir_intensity_front_left_joint",
+          "path": "/locobot/joints/ir_intensity_front_left_joint",
+          "usd_joint_index": 17
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "ir_intensity_front_right_joint",
+          "path": "/locobot/joints/ir_intensity_front_right_joint",
+          "usd_joint_index": 18
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "ir_intensity_left_joint",
+          "path": "/locobot/joints/ir_intensity_left_joint",
+          "usd_joint_index": 19
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "ir_intensity_right_joint",
+          "path": "/locobot/joints/ir_intensity_right_joint",
+          "usd_joint_index": 20
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "ir_intensity_side_left_joint",
+          "path": "/locobot/joints/ir_intensity_side_left_joint",
+          "usd_joint_index": 21
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "locobot_ir_omni_joint",
+          "path": "/locobot/joints/locobot_ir_omni_joint",
+          "usd_joint_index": 22
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "locobot_mouse_joint",
+          "path": "/locobot/joints/locobot_mouse_joint",
+          "usd_joint_index": 23
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "plate",
+          "path": "/locobot/joints/plate",
+          "usd_joint_index": 24
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "arm_stand_link_joint",
+          "path": "/locobot/joints/arm_stand_link_joint",
+          "usd_joint_index": 25
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "arm_base_link_joint",
+          "path": "/locobot/joints/arm_base_link_joint",
+          "usd_joint_index": 26
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "revolute",
+          "movable_joint_index": 2,
+          "name": "waist",
+          "path": "/locobot/joints/waist",
+          "usd_joint_index": 27
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "revolute",
+          "movable_joint_index": 3,
+          "name": "shoulder",
+          "path": "/locobot/joints/shoulder",
+          "usd_joint_index": 28
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "revolute",
+          "movable_joint_index": 4,
+          "name": "elbow",
+          "path": "/locobot/joints/elbow",
+          "usd_joint_index": 29
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "revolute",
+          "movable_joint_index": 5,
+          "name": "forearm_roll",
+          "path": "/locobot/joints/forearm_roll",
+          "usd_joint_index": 30
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "revolute",
+          "movable_joint_index": 6,
+          "name": "wrist_angle",
+          "path": "/locobot/joints/wrist_angle",
+          "usd_joint_index": 31
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "revolute",
+          "movable_joint_index": 7,
+          "name": "wrist_rotate",
+          "path": "/locobot/joints/wrist_rotate",
+          "usd_joint_index": 32
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "ee_arm",
+          "path": "/locobot/joints/ee_arm",
+          "usd_joint_index": 33
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "ar_tag",
+          "path": "/locobot/joints/ar_tag",
+          "usd_joint_index": 34
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "revolute",
+          "movable_joint_index": 8,
+          "name": "gripper",
+          "path": "/locobot/joints/gripper",
+          "usd_joint_index": 35
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "gripper_bar",
+          "path": "/locobot/joints/gripper_bar",
+          "usd_joint_index": 36
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "ee_bar",
+          "path": "/locobot/joints/ee_bar",
+          "usd_joint_index": 37
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "ee_gripper",
+          "path": "/locobot/joints/ee_gripper",
+          "usd_joint_index": 38
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "prismatic",
+          "movable_joint_index": 9,
+          "name": "left_finger",
+          "path": "/locobot/joints/left_finger",
+          "usd_joint_index": 39
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "prismatic",
+          "movable_joint_index": 10,
+          "name": "right_finger",
+          "path": "/locobot/joints/right_finger",
+          "usd_joint_index": 40
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "battery",
+          "path": "/locobot/joints/battery",
+          "usd_joint_index": 41
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "wheel_drop_left_joint",
+          "path": "/locobot/joints/wheel_drop_left_joint",
+          "usd_joint_index": 42
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "revolute",
+          "movable_joint_index": 11,
+          "name": "left_wheel_joint",
+          "path": "/locobot/joints/left_wheel_joint",
+          "usd_joint_index": 43
+        },
+        {
+          "drive_api_present": false,
+          "joint_type": "fixed",
+          "name": "wheel_drop_right_joint",
+          "path": "/locobot/joints/wheel_drop_right_joint",
+          "usd_joint_index": 44
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "revolute",
+          "movable_joint_index": 12,
+          "name": "right_wheel_joint",
+          "path": "/locobot/joints/right_wheel_joint",
+          "usd_joint_index": 45
+        }
+      ],
+      "joint_types": [
+        "fixed",
+        "fixed",
+        "fixed",
+        "fixed",
+        "fixed",
+        "fixed",
+        "revolute",
+        "revolute",
+        "fixed",
+        "fixed",
+        "fixed",
+        "fixed",
+        "fixed",
+        "fixed",
+        "fixed",
+        "fixed",
+        "fixed",
+        "fixed",
+        "fixed",
+        "fixed",
+        "fixed",
+        "fixed",
+        "fixed",
+        "fixed",
+        "fixed",
+        "fixed",
+        "fixed",
+        "revolute",
+        "revolute",
+        "revolute",
+        "revolute",
+        "revolute",
+        "revolute",
+        "fixed",
+        "fixed",
+        "revolute",
+        "fixed",
+        "fixed",
+        "fixed",
+        "prismatic",
+        "prismatic",
+        "fixed",
+        "fixed",
+        "revolute",
+        "fixed",
+        "revolute"
+      ],
+      "lidar_sensor_link_candidates": [
+        {
+          "name": "lidar",
+          "path": "/locobot/joints/lidar",
+          "type_name": "PhysicsFixedJoint"
+        },
+        {
+          "name": "lidar_tower",
+          "path": "/locobot/joints/lidar_tower",
+          "type_name": "PhysicsFixedJoint"
+        },
+        {
+          "name": "locobot_laser_frame_link",
+          "path": "/locobot/locobot_laser_frame_link",
+          "type_name": "Xform"
+        },
+        {
+          "name": "locobot_lidar_tower_link",
+          "path": "/locobot/locobot_lidar_tower_link",
+          "type_name": "Xform"
+        }
+      ],
+      "meters_per_unit": 1.0,
+      "minimum_contract_valid": true,
+      "missing_references": [
+        "OmniPBR.mdl"
+      ],
+      "movable_joint_names": [
+        "pan",
+        "tilt",
+        "waist",
+        "shoulder",
+        "elbow",
+        "forearm_roll",
+        "wrist_angle",
+        "wrist_rotate",
+        "gripper",
+        "left_finger",
+        "right_finger",
+        "left_wheel_joint",
+        "right_wheel_joint"
+      ],
+      "path": "environment/rrt_marl/usd/locobot_wx250s.usd",
+      "payload_prims": [
+        {
+          "loaded": true,
+          "prim_path": "/locobot"
+        }
+      ],
+      "requirements": {
+        "collision_api_present": true,
+        "drive_api_present": true,
+        "no_missing_references": false,
+        "no_unresolved_payloads": true,
+        "one_articulation_root": true,
+        "two_independent_wheel_joints": true,
+        "usable_root_base_body": true
+      },
+      "resolved_path": "C:/research/active_slam_rl_v3_with_viz_logs/active_slam_rl_v3_codex/environment/rrt_marl/usd/locobot_wx250s.usd",
+      "rigid_body_prim_paths": [
+        "/locobot/locobot_ar_tag_link",
+        "/locobot/locobot_arm_base_link",
+        "/locobot/locobot_arm_stand_link",
+        "/locobot/locobot_base_footprint",
+        "/locobot/locobot_base_link",
+        "/locobot/locobot_battery_link",
+        "/locobot/locobot_bump_caster_link",
+        "/locobot/locobot_bump_front_center",
+        "/locobot/locobot_camera_link",
+        "/locobot/locobot_camera_tower_link",
+        "/locobot/locobot_cliff_front_left",
+        "/locobot/locobot_cliff_front_right",
+        "/locobot/locobot_cliff_side_left",
+        "/locobot/locobot_cliff_side_right",
+        "/locobot/locobot_ee_arm_link",
+        "/locobot/locobot_ee_gripper_link",
+        "/locobot/locobot_fingers_link",
+        "/locobot/locobot_front_caster_link",
+        "/locobot/locobot_gripper_bar_link",
+        "/locobot/locobot_gripper_link",
+        "/locobot/locobot_gripper_prop_link",
+        "/locobot/locobot_imu_link",
+        "/locobot/locobot_ir_intensity_front_center_left",
+        "/locobot/locobot_ir_intensity_front_center_right",
+        "/locobot/locobot_ir_intensity_front_left",
+        "/locobot/locobot_ir_intensity_front_right",
+        "/locobot/locobot_ir_intensity_left",
+        "/locobot/locobot_ir_intensity_right",
+        "/locobot/locobot_ir_intensity_side_left",
+        "/locobot/locobot_ir_omni",
+        "/locobot/locobot_laser_frame_link",
+        "/locobot/locobot_left_finger_link",
+        "/locobot/locobot_left_wheel",
+        "/locobot/locobot_lidar_tower_link",
+        "/locobot/locobot_lower_forearm_link",
+        "/locobot/locobot_mouse",
+        "/locobot/locobot_pan_link",
+        "/locobot/locobot_plate_link",
+        "/locobot/locobot_right_finger_link",
+        "/locobot/locobot_right_wheel",
+        "/locobot/locobot_shoulder_link",
+        "/locobot/locobot_tilt_link",
+        "/locobot/locobot_upper_arm_link",
+        "/locobot/locobot_upper_forearm_link",
+        "/locobot/locobot_wheel_drop_left",
+        "/locobot/locobot_wheel_drop_right",
+        "/locobot/locobot_wrist_link"
+      ],
+      "rigid_body_prims": [
+        {
+          "name": "locobot_ar_tag_link",
+          "path": "/locobot/locobot_ar_tag_link"
+        },
+        {
+          "name": "locobot_arm_base_link",
+          "path": "/locobot/locobot_arm_base_link"
+        },
+        {
+          "name": "locobot_arm_stand_link",
+          "path": "/locobot/locobot_arm_stand_link"
+        },
+        {
+          "name": "locobot_base_footprint",
+          "path": "/locobot/locobot_base_footprint"
+        },
+        {
+          "name": "locobot_base_link",
+          "path": "/locobot/locobot_base_link"
+        },
+        {
+          "name": "locobot_battery_link",
+          "path": "/locobot/locobot_battery_link"
+        },
+        {
+          "name": "locobot_bump_caster_link",
+          "path": "/locobot/locobot_bump_caster_link"
+        },
+        {
+          "name": "locobot_bump_front_center",
+          "path": "/locobot/locobot_bump_front_center"
+        },
+        {
+          "name": "locobot_camera_link",
+          "path": "/locobot/locobot_camera_link"
+        },
+        {
+          "name": "locobot_camera_tower_link",
+          "path": "/locobot/locobot_camera_tower_link"
+        },
+        {
+          "name": "locobot_cliff_front_left",
+          "path": "/locobot/locobot_cliff_front_left"
+        },
+        {
+          "name": "locobot_cliff_front_right",
+          "path": "/locobot/locobot_cliff_front_right"
+        },
+        {
+          "name": "locobot_cliff_side_left",
+          "path": "/locobot/locobot_cliff_side_left"
+        },
+        {
+          "name": "locobot_cliff_side_right",
+          "path": "/locobot/locobot_cliff_side_right"
+        },
+        {
+          "name": "locobot_ee_arm_link",
+          "path": "/locobot/locobot_ee_arm_link"
+        },
+        {
+          "name": "locobot_ee_gripper_link",
+          "path": "/locobot/locobot_ee_gripper_link"
+        },
+        {
+          "name": "locobot_fingers_link",
+          "path": "/locobot/locobot_fingers_link"
+        },
+        {
+          "name": "locobot_front_caster_link",
+          "path": "/locobot/locobot_front_caster_link"
+        },
+        {
+          "name": "locobot_gripper_bar_link",
+          "path": "/locobot/locobot_gripper_bar_link"
+        },
+        {
+          "name": "locobot_gripper_link",
+          "path": "/locobot/locobot_gripper_link"
+        },
+        {
+          "name": "locobot_gripper_prop_link",
+          "path": "/locobot/locobot_gripper_prop_link"
+        },
+        {
+          "name": "locobot_imu_link",
+          "path": "/locobot/locobot_imu_link"
+        },
+        {
+          "name": "locobot_ir_intensity_front_center_left",
+          "path": "/locobot/locobot_ir_intensity_front_center_left"
+        },
+        {
+          "name": "locobot_ir_intensity_front_center_right",
+          "path": "/locobot/locobot_ir_intensity_front_center_right"
+        },
+        {
+          "name": "locobot_ir_intensity_front_left",
+          "path": "/locobot/locobot_ir_intensity_front_left"
+        },
+        {
+          "name": "locobot_ir_intensity_front_right",
+          "path": "/locobot/locobot_ir_intensity_front_right"
+        },
+        {
+          "name": "locobot_ir_intensity_left",
+          "path": "/locobot/locobot_ir_intensity_left"
+        },
+        {
+          "name": "locobot_ir_intensity_right",
+          "path": "/locobot/locobot_ir_intensity_right"
+        },
+        {
+          "name": "locobot_ir_intensity_side_left",
+          "path": "/locobot/locobot_ir_intensity_side_left"
+        },
+        {
+          "name": "locobot_ir_omni",
+          "path": "/locobot/locobot_ir_omni"
+        },
+        {
+          "name": "locobot_laser_frame_link",
+          "path": "/locobot/locobot_laser_frame_link"
+        },
+        {
+          "name": "locobot_left_finger_link",
+          "path": "/locobot/locobot_left_finger_link"
+        },
+        {
+          "name": "locobot_left_wheel",
+          "path": "/locobot/locobot_left_wheel"
+        },
+        {
+          "name": "locobot_lidar_tower_link",
+          "path": "/locobot/locobot_lidar_tower_link"
+        },
+        {
+          "name": "locobot_lower_forearm_link",
+          "path": "/locobot/locobot_lower_forearm_link"
+        },
+        {
+          "name": "locobot_mouse",
+          "path": "/locobot/locobot_mouse"
+        },
+        {
+          "name": "locobot_pan_link",
+          "path": "/locobot/locobot_pan_link"
+        },
+        {
+          "name": "locobot_plate_link",
+          "path": "/locobot/locobot_plate_link"
+        },
+        {
+          "name": "locobot_right_finger_link",
+          "path": "/locobot/locobot_right_finger_link"
+        },
+        {
+          "name": "locobot_right_wheel",
+          "path": "/locobot/locobot_right_wheel"
+        },
+        {
+          "name": "locobot_shoulder_link",
+          "path": "/locobot/locobot_shoulder_link"
+        },
+        {
+          "name": "locobot_tilt_link",
+          "path": "/locobot/locobot_tilt_link"
+        },
+        {
+          "name": "locobot_upper_arm_link",
+          "path": "/locobot/locobot_upper_arm_link"
+        },
+        {
+          "name": "locobot_upper_forearm_link",
+          "path": "/locobot/locobot_upper_forearm_link"
+        },
+        {
+          "name": "locobot_wheel_drop_left",
+          "path": "/locobot/locobot_wheel_drop_left"
+        },
+        {
+          "name": "locobot_wheel_drop_right",
+          "path": "/locobot/locobot_wheel_drop_right"
+        },
+        {
+          "name": "locobot_wrist_link",
+          "path": "/locobot/locobot_wrist_link"
+        }
+      ],
+      "root_base_body_name": "locobot_base_link",
+      "root_base_body_prim": "/locobot/locobot_base_link",
+      "sha256": "84c1d71eba36fbd8f1470680f42bc134cf2cbed9d2f48ada2e57ba0e555f7cbd",
+      "unresolved_payloads": [],
+      "up_axis": "Z",
+      "used_layers": [
+        {
+          "byte_size": 7594200,
+          "identifier": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3_codex\\environment\\rrt_marl\\usd\\configuration\\locobot_wx250s_base.usd",
+          "path": "environment/rrt_marl/usd/configuration/locobot_wx250s_base.usd",
+          "sha256": "daf436dda52b0ca75c7840bf092a52ae8c2cc3febd63c95caf8de67e98c56873"
+        },
+        {
+          "byte_size": 13229,
+          "identifier": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3_codex\\environment\\rrt_marl\\usd\\configuration\\locobot_wx250s_physics.usd",
+          "path": "environment/rrt_marl/usd/configuration/locobot_wx250s_physics.usd",
+          "sha256": "b3147245af0bc30defd2f4c3c97d61276e5dd37d4d0b732de0cc13a06f72de1a"
+        },
+        {
+          "byte_size": 3468,
+          "identifier": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3_codex\\environment\\rrt_marl\\usd\\configuration\\locobot_wx250s_robot.usd",
+          "path": "environment/rrt_marl/usd/configuration/locobot_wx250s_robot.usd",
+          "sha256": "c94fad7eb875ff61765f0d849166b84058e6eeb0003e0da0c7a3d18a73f1fc12"
+        },
+        {
+          "byte_size": 647,
+          "identifier": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3_codex\\environment\\rrt_marl\\usd\\configuration\\locobot_wx250s_sensor.usd",
+          "path": "environment/rrt_marl/usd/configuration/locobot_wx250s_sensor.usd",
+          "sha256": "596537eb1d537202a63aae666adea8d9722cb895f88bcdd50f1396681111a86c"
+        },
+        {
+          "byte_size": 1462,
+          "identifier": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3_codex\\environment\\rrt_marl\\usd\\locobot_wx250s.usd",
+          "path": "environment/rrt_marl/usd/locobot_wx250s.usd",
+          "sha256": "84c1d71eba36fbd8f1470680f42bc134cf2cbed9d2f48ada2e57ba0e555f7cbd"
+        },
+        {
+          "identifier": "anon:0000015E327904E0:locobot_wx250s-session.usda",
+          "missing": true
+        }
+      ],
+      "wheel_joint_indices": {
+        "left": 11,
+        "right": 12
+      },
+      "wheel_joint_names": {
+        "left": "left_wheel_joint",
+        "right": "right_wheel_joint"
+      }
+    },
+    "stretch": {
+      "articulation_root_prim": "/stretch/base_link",
+      "articulation_root_prims": [
+        "/stretch/base_link"
+      ],
+      "base_body_candidates": [
+        {
+          "name": "base_link",
+          "path": "/stretch/base_link"
+        }
+      ],
+      "byte_size": 1456,
+      "collision_api_present": true,
+      "collision_prim_count": 29,
+      "collision_prim_paths": [
+        "/stretch/base_link/collisions/base_imu/node_STL_BINARY_",
+        "/stretch/base_link/collisions/base_link/node_STL_BINARY_",
+        "/stretch/base_link/collisions/laser/node_STL_BINARY_",
+        "/stretch/base_link/collisions/link_aruco_left_base/node_STL_BINARY_",
+        "/stretch/base_link/collisions/link_aruco_right_base/node_STL_BINARY_",
+        "/stretch/base_link/collisions/link_head/node_STL_BINARY_",
+        "/stretch/base_link/collisions/link_mast/node_STL_BINARY_",
+        "/stretch/base_link/collisions/mesh_1/sphere",
+        "/stretch/base_link/collisions/respeaker_base/node_STL_BINARY_",
+        "/stretch/link_arm_l0/collisions/link_arm_l0/node_STL_BINARY_",
+        "/stretch/link_arm_l0/collisions/link_aruco_inner_wrist/node_STL_BINARY_",
+        "/stretch/link_arm_l0/collisions/link_aruco_top_wrist/node_STL_BINARY_",
+        "/stretch/link_arm_l1/collisions/link_arm_l1/node_STL_BINARY_",
+        "/stretch/link_arm_l2/collisions/link_arm_l2/node_STL_BINARY_",
+        "/stretch/link_arm_l3/collisions/link_arm_l3/node_STL_BINARY_",
+        "/stretch/link_gripper_finger_left/collisions/link_gripper_finger_left/node_STL_BINARY_",
+        "/stretch/link_gripper_finger_left/collisions/link_gripper_fingertip_left/node_STL_BINARY_",
+        "/stretch/link_gripper_finger_right/collisions/link_gripper_finger_right/node_STL_BINARY_",
+        "/stretch/link_gripper_finger_right/collisions/link_gripper_fingertip_right/node_STL_BINARY_",
+        "/stretch/link_head_pan/collisions/link_head_pan/node_STL_BINARY_",
+        "/stretch/link_head_tilt/collisions/link_head_tilt/node_STL_BINARY_",
+        "/stretch/link_head_tilt/collisions/mesh_1/box",
+        "/stretch/link_left_wheel/collisions/link_left_wheel/node_STL_BINARY_",
+        "/stretch/link_lift/collisions/link_arm_l4/node_STL_BINARY_",
+        "/stretch/link_lift/collisions/link_aruco_shoulder/node_STL_BINARY_",
+        "/stretch/link_lift/collisions/link_lift/node_STL_BINARY_",
+        "/stretch/link_right_wheel/collisions/link_right_wheel/node_STL_BINARY_",
+        "/stretch/link_wrist_yaw/collisions/link_gripper/node_STL_BINARY_",
+        "/stretch/link_wrist_yaw/collisions/link_wrist_yaw/node_STL_BINARY_"
+      ],
+      "default_prim": "/stretch",
+      "dependency_query_error": null,
+      "drive_api_present": true,
+      "drive_prim_count": 12,
+      "drive_prim_paths": [
+        "/stretch/joints/joint_arm_l0",
+        "/stretch/joints/joint_arm_l1",
+        "/stretch/joints/joint_arm_l2",
+        "/stretch/joints/joint_arm_l3",
+        "/stretch/joints/joint_gripper_finger_left",
+        "/stretch/joints/joint_gripper_finger_right",
+        "/stretch/joints/joint_head_pan",
+        "/stretch/joints/joint_head_tilt",
+        "/stretch/joints/joint_left_wheel",
+        "/stretch/joints/joint_lift",
+        "/stretch/joints/joint_right_wheel",
+        "/stretch/joints/joint_wrist_yaw"
+      ],
+      "joint_names": [
+        "joint_head_pan",
+        "joint_head_tilt",
+        "joint_left_wheel",
+        "joint_lift",
+        "joint_arm_l3",
+        "joint_arm_l2",
+        "joint_arm_l1",
+        "joint_arm_l0",
+        "joint_wrist_yaw",
+        "joint_gripper_finger_left",
+        "joint_gripper_finger_right",
+        "joint_right_wheel"
+      ],
+      "joint_records": [
+        {
+          "drive_api_present": true,
+          "joint_type": "revolute",
+          "movable_joint_index": 0,
+          "name": "joint_head_pan",
+          "path": "/stretch/joints/joint_head_pan",
+          "usd_joint_index": 0
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "revolute",
+          "movable_joint_index": 1,
+          "name": "joint_head_tilt",
+          "path": "/stretch/joints/joint_head_tilt",
+          "usd_joint_index": 1
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "revolute",
+          "movable_joint_index": 2,
+          "name": "joint_left_wheel",
+          "path": "/stretch/joints/joint_left_wheel",
+          "usd_joint_index": 2
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "prismatic",
+          "movable_joint_index": 3,
+          "name": "joint_lift",
+          "path": "/stretch/joints/joint_lift",
+          "usd_joint_index": 3
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "prismatic",
+          "movable_joint_index": 4,
+          "name": "joint_arm_l3",
+          "path": "/stretch/joints/joint_arm_l3",
+          "usd_joint_index": 4
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "prismatic",
+          "movable_joint_index": 5,
+          "name": "joint_arm_l2",
+          "path": "/stretch/joints/joint_arm_l2",
+          "usd_joint_index": 5
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "prismatic",
+          "movable_joint_index": 6,
+          "name": "joint_arm_l1",
+          "path": "/stretch/joints/joint_arm_l1",
+          "usd_joint_index": 6
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "prismatic",
+          "movable_joint_index": 7,
+          "name": "joint_arm_l0",
+          "path": "/stretch/joints/joint_arm_l0",
+          "usd_joint_index": 7
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "revolute",
+          "movable_joint_index": 8,
+          "name": "joint_wrist_yaw",
+          "path": "/stretch/joints/joint_wrist_yaw",
+          "usd_joint_index": 8
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "revolute",
+          "movable_joint_index": 9,
+          "name": "joint_gripper_finger_left",
+          "path": "/stretch/joints/joint_gripper_finger_left",
+          "usd_joint_index": 9
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "revolute",
+          "movable_joint_index": 10,
+          "name": "joint_gripper_finger_right",
+          "path": "/stretch/joints/joint_gripper_finger_right",
+          "usd_joint_index": 10
+        },
+        {
+          "drive_api_present": true,
+          "joint_type": "revolute",
+          "movable_joint_index": 11,
+          "name": "joint_right_wheel",
+          "path": "/stretch/joints/joint_right_wheel",
+          "usd_joint_index": 11
+        }
+      ],
+      "joint_types": [
+        "revolute",
+        "revolute",
+        "revolute",
+        "prismatic",
+        "prismatic",
+        "prismatic",
+        "prismatic",
+        "prismatic",
+        "revolute",
+        "revolute",
+        "revolute",
+        "revolute"
+      ],
+      "lidar_sensor_link_candidates": [
+        {
+          "name": "laser",
+          "path": "/stretch/base_link/laser",
+          "type_name": "Xform"
+        }
+      ],
+      "meters_per_unit": 1.0,
+      "minimum_contract_valid": true,
+      "missing_references": [
+        "OmniPBR.mdl"
+      ],
+      "movable_joint_names": [
+        "joint_head_pan",
+        "joint_head_tilt",
+        "joint_left_wheel",
+        "joint_lift",
+        "joint_arm_l3",
+        "joint_arm_l2",
+        "joint_arm_l1",
+        "joint_arm_l0",
+        "joint_wrist_yaw",
+        "joint_gripper_finger_left",
+        "joint_gripper_finger_right",
+        "joint_right_wheel"
+      ],
+      "path": "environment/rrt_marl/usd/stretch.usd",
+      "payload_prims": [
+        {
+          "loaded": true,
+          "prim_path": "/stretch"
+        }
+      ],
+      "requirements": {
+        "collision_api_present": true,
+        "drive_api_present": true,
+        "no_missing_references": false,
+        "no_unresolved_payloads": true,
+        "one_articulation_root": true,
+        "two_independent_wheel_joints": true,
+        "usable_root_base_body": true
+      },
+      "resolved_path": "C:/research/active_slam_rl_v3_with_viz_logs/active_slam_rl_v3_codex/environment/rrt_marl/usd/stretch.usd",
+      "rigid_body_prim_paths": [
+        "/stretch/base_link",
+        "/stretch/link_arm_l0",
+        "/stretch/link_arm_l1",
+        "/stretch/link_arm_l2",
+        "/stretch/link_arm_l3",
+        "/stretch/link_gripper_finger_left",
+        "/stretch/link_gripper_finger_right",
+        "/stretch/link_head_pan",
+        "/stretch/link_head_tilt",
+        "/stretch/link_left_wheel",
+        "/stretch/link_lift",
+        "/stretch/link_right_wheel",
+        "/stretch/link_wrist_yaw"
+      ],
+      "rigid_body_prims": [
+        {
+          "name": "base_link",
+          "path": "/stretch/base_link"
+        },
+        {
+          "name": "link_arm_l0",
+          "path": "/stretch/link_arm_l0"
+        },
+        {
+          "name": "link_arm_l1",
+          "path": "/stretch/link_arm_l1"
+        },
+        {
+          "name": "link_arm_l2",
+          "path": "/stretch/link_arm_l2"
+        },
+        {
+          "name": "link_arm_l3",
+          "path": "/stretch/link_arm_l3"
+        },
+        {
+          "name": "link_gripper_finger_left",
+          "path": "/stretch/link_gripper_finger_left"
+        },
+        {
+          "name": "link_gripper_finger_right",
+          "path": "/stretch/link_gripper_finger_right"
+        },
+        {
+          "name": "link_head_pan",
+          "path": "/stretch/link_head_pan"
+        },
+        {
+          "name": "link_head_tilt",
+          "path": "/stretch/link_head_tilt"
+        },
+        {
+          "name": "link_left_wheel",
+          "path": "/stretch/link_left_wheel"
+        },
+        {
+          "name": "link_lift",
+          "path": "/stretch/link_lift"
+        },
+        {
+          "name": "link_right_wheel",
+          "path": "/stretch/link_right_wheel"
+        },
+        {
+          "name": "link_wrist_yaw",
+          "path": "/stretch/link_wrist_yaw"
+        }
+      ],
+      "root_base_body_name": "base_link",
+      "root_base_body_prim": "/stretch/base_link",
+      "sha256": "30d75deeb95d7627f15a1de6e3907e332bdcd2a6171f7841547be2b57d172ace",
+      "unresolved_payloads": [],
+      "up_axis": "Z",
+      "used_layers": [
+        {
+          "byte_size": 35662347,
+          "identifier": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3_codex\\environment\\rrt_marl\\usd\\configuration\\stretch_base.usd",
+          "path": "environment/rrt_marl/usd/configuration/stretch_base.usd",
+          "sha256": "cd139d99f936f8a9979c7b615a321b4a1d91bdd4a80d51595d1f7becfe31ddad"
+        },
+        {
+          "byte_size": 7129,
+          "identifier": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3_codex\\environment\\rrt_marl\\usd\\configuration\\stretch_physics.usd",
+          "path": "environment/rrt_marl/usd/configuration/stretch_physics.usd",
+          "sha256": "b8c1170266ad8f417abe36946fa1ad6f6b24ddd167268e35a902d20124ffa3df"
+        },
+        {
+          "byte_size": 1987,
+          "identifier": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3_codex\\environment\\rrt_marl\\usd\\configuration\\stretch_robot.usd",
+          "path": "environment/rrt_marl/usd/configuration/stretch_robot.usd",
+          "sha256": "036c268ce6ffc3364640e6886bde4c5c8bbb3b280a0bbc1b88ed93b3f1640b8a"
+        },
+        {
+          "byte_size": 647,
+          "identifier": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3_codex\\environment\\rrt_marl\\usd\\configuration\\stretch_sensor.usd",
+          "path": "environment/rrt_marl/usd/configuration/stretch_sensor.usd",
+          "sha256": "79d2e1bb7c73d89259c3f54ac885076b1cf3132218d26936cc5004d84c90b08c"
+        },
+        {
+          "byte_size": 1456,
+          "identifier": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3_codex\\environment\\rrt_marl\\usd\\stretch.usd",
+          "path": "environment/rrt_marl/usd/stretch.usd",
+          "sha256": "30d75deeb95d7627f15a1de6e3907e332bdcd2a6171f7841547be2b57d172ace"
+        },
+        {
+          "identifier": "anon:0000015E51631060:stretch-session.usda",
+          "missing": true
+        }
+      ],
+      "wheel_joint_indices": {
+        "left": 2,
+        "right": 11
+      },
+      "wheel_joint_names": {
+        "left": "joint_left_wheel",
+        "right": "joint_right_wheel"
+      }
+    }
+  },
+  "runtime": {
+    "cuda_available": true,
+    "cuda_device": "cuda:0",
+    "cuda_device_name": "NVIDIA GeForce RTX 5070 Ti",
+    "isaac_sim_launched": true,
+    "physx_error": null,
+    "physx_interface_available": true,
+    "python_executable": "C:\\Users\\minjs\\anaconda3\\envs\\env_isaaclab\\python.exe",
+    "torch_version": "2.7.0+cu128"
+  },
+  "schema_version": "task019-isaac3d-asset-contract-v1",
+  "status": "PASS",
+  "task_id": "TASK-019",
+  "worlds": {
+    "collision": {
+      "byte_size": 36514,
+      "collision_api_present": true,
+      "collision_prim_count": 221,
+      "collision_prim_paths": [
+        "/World/Wall_40_copy_model/Wall_40_copy_Wall_40_copy_Collision",
+        "/World/Wall_40_copy_model_2/Wall_40_copy_2_Wall_40_copy_Collision_2",
+        "/World/Wall_40_copy_model_3/Wall_40_copy_3_Wall_40_copy_Collision_3",
+        "/World/Wall_40_copy_model_4/Wall_40_copy_4_Wall_40_copy_Collision_4",
+        "/World/door_steel_round_clone/door_leaf_door_col",
+        "/World/door_steel_round_clone/frame_trim_left_col",
+        "/World/door_steel_round_clone/frame_trim_right_col",
+        "/World/door_steel_round_clone/frame_trim_top_col",
+        "/World/door_steel_round_clone_0/door_leaf_door_col",
+        "/World/door_steel_round_clone_0/frame_trim_left_col",
+        "/World/door_steel_round_clone_0/frame_trim_right_col",
+        "/World/door_steel_round_clone_0/frame_trim_top_col",
+        "/World/door_steel_round_clone_1_clone/door_leaf_door_col",
+        "/World/door_steel_round_clone_1_clone/frame_trim_left_col",
+        "/World/door_steel_round_clone_1_clone/frame_trim_right_col",
+        "/World/door_steel_round_clone_1_clone/frame_trim_top_col",
+        "/World/door_steel_round_clone_1_clone_0/door_leaf_door_col",
+        "/World/door_steel_round_clone_1_clone_0/frame_trim_left_col",
+        "/World/door_steel_round_clone_1_clone_0/frame_trim_right_col",
+        "/World/door_steel_round_clone_1_clone_0/frame_trim_top_col",
+        "/World/door_steel_round_clone_1_clone_0_clone/door_leaf_door_col",
+        "/World/door_steel_round_clone_1_clone_0_clone/frame_trim_left_col",
+        "/World/door_steel_round_clone_1_clone_0_clone/frame_trim_right_col",
+        "/World/door_steel_round_clone_1_clone_0_clone/frame_trim_top_col",
+        "/World/door_steel_round_clone_1_clone_2_clone/door_leaf_door_col",
+        "/World/door_steel_round_clone_1_clone_2_clone/frame_trim_left_col",
+        "/World/door_steel_round_clone_1_clone_2_clone/frame_trim_right_col",
+        "/World/door_steel_round_clone_1_clone_2_clone/frame_trim_top_col",
+        "/World/door_steel_round_clone_1_clone_2_clone_clone/door_leaf_door_col",
+        "/World/door_steel_round_clone_1_clone_2_clone_clone/frame_trim_left_col",
+        "/World/door_steel_round_clone_1_clone_2_clone_clone/frame_trim_right_col",
+        "/World/door_steel_round_clone_1_clone_2_clone_clone/frame_trim_top_col",
+        "/World/door_steel_round_clone_clone/door_leaf_door_col",
+        "/World/door_steel_round_clone_clone/frame_trim_left_col",
+        "/World/door_steel_round_clone_clone/frame_trim_right_col",
+        "/World/door_steel_round_clone_clone/frame_trim_top_col",
+        "/World/door_steel_round_clone_clone_clone/door_leaf_door_col",
+        "/World/door_steel_round_clone_clone_clone/frame_trim_left_col",
+        "/World/door_steel_round_clone_clone_clone/frame_trim_right_col",
+        "/World/door_steel_round_clone_clone_clone/frame_trim_top_col",
+        "/World/floor_with_holes/center_panel_bottom_collision",
+        "/World/floor_with_holes/center_panel_left_collision",
+        "/World/floor_with_holes/center_panel_right_collision",
+        "/World/floor_with_holes/center_panel_top_collision",
+        "/World/floor_with_holes/left_strip_collision",
+        "/World/floor_with_holes/top_right_strip_collision",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone/guardrail_link_col_bottom_rail",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone/guardrail_link_col_foot_left",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone/guardrail_link_col_foot_mid",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone/guardrail_link_col_foot_right",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone/guardrail_link_col_post_left",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone/guardrail_link_col_post_mid",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone/guardrail_link_col_post_right",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone/guardrail_link_col_top_rail",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone_clone/guardrail_link_col_bottom_rail",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone_clone/guardrail_link_col_foot_left",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone_clone/guardrail_link_col_foot_mid",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone_clone/guardrail_link_col_foot_right",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone_clone/guardrail_link_col_post_left",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone_clone/guardrail_link_col_post_mid",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone_clone/guardrail_link_col_post_right",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone_clone/guardrail_link_col_top_rail",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone/guardrail_link_col_bottom_rail",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone/guardrail_link_col_foot_left",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone/guardrail_link_col_foot_right",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone/guardrail_link_col_post_left",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone/guardrail_link_col_post_right",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone/guardrail_link_col_top_rail",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_0/guardrail_link_col_bottom_rail",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_0/guardrail_link_col_foot_left",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_0/guardrail_link_col_foot_right",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_0/guardrail_link_col_post_left",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_0/guardrail_link_col_post_right",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_0/guardrail_link_col_top_rail",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone/guardrail_link_col_bottom_rail",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone/guardrail_link_col_foot_left",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone/guardrail_link_col_foot_right",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone/guardrail_link_col_post_left",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone/guardrail_link_col_post_right",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone/guardrail_link_col_top_rail",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone_0_clone/guardrail_link_col_bottom_rail",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone_0_clone/guardrail_link_col_foot_left",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone_0_clone/guardrail_link_col_foot_right",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone_0_clone/guardrail_link_col_post_left",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone_0_clone/guardrail_link_col_post_right",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone_0_clone/guardrail_link_col_top_rail",
+        "/World/return_stair_1_6m_down_clone/flight1_step_10_c",
+        "/World/return_stair_1_6m_down_clone/flight1_step_11_c",
+        "/World/return_stair_1_6m_down_clone/flight1_step_1_c",
+        "/World/return_stair_1_6m_down_clone/flight1_step_2_c",
+        "/World/return_stair_1_6m_down_clone/flight1_step_3_c",
+        "/World/return_stair_1_6m_down_clone/flight1_step_4_c",
+        "/World/return_stair_1_6m_down_clone/flight1_step_5_c",
+        "/World/return_stair_1_6m_down_clone/flight1_step_6_c",
+        "/World/return_stair_1_6m_down_clone/flight1_step_7_c",
+        "/World/return_stair_1_6m_down_clone/flight1_step_8_c",
+        "/World/return_stair_1_6m_down_clone/flight1_step_9_c",
+        "/World/return_stair_1_6m_down_clone/flight2_step_10_c",
+        "/World/return_stair_1_6m_down_clone/flight2_step_11_c",
+        "/World/return_stair_1_6m_down_clone/flight2_step_1_c",
+        "/World/return_stair_1_6m_down_clone/flight2_step_2_c",
+        "/World/return_stair_1_6m_down_clone/flight2_step_3_c",
+        "/World/return_stair_1_6m_down_clone/flight2_step_4_c",
+        "/World/return_stair_1_6m_down_clone/flight2_step_5_c",
+        "/World/return_stair_1_6m_down_clone/flight2_step_6_c",
+        "/World/return_stair_1_6m_down_clone/flight2_step_7_c",
+        "/World/return_stair_1_6m_down_clone/flight2_step_8_c",
+        "/World/return_stair_1_6m_down_clone/flight2_step_9_c",
+        "/World/return_stair_1_6m_down_clone/stair_landing_c",
+        "/World/return_stair_1_6m_down_mirror_clone/flight1_step_10_c",
+        "/World/return_stair_1_6m_down_mirror_clone/flight1_step_11_c",
+        "/World/return_stair_1_6m_down_mirror_clone/flight1_step_1_c",
+        "/World/return_stair_1_6m_down_mirror_clone/flight1_step_2_c",
+        "/World/return_stair_1_6m_down_mirror_clone/flight1_step_3_c",
+        "/World/return_stair_1_6m_down_mirror_clone/flight1_step_4_c",
+        "/World/return_stair_1_6m_down_mirror_clone/flight1_step_5_c",
+        "/World/return_stair_1_6m_down_mirror_clone/flight1_step_6_c",
+        "/World/return_stair_1_6m_down_mirror_clone/flight1_step_7_c",
+        "/World/return_stair_1_6m_down_mirror_clone/flight1_step_8_c",
+        "/World/return_stair_1_6m_down_mirror_clone/flight1_step_9_c",
+        "/World/return_stair_1_6m_down_mirror_clone/flight2_step_10_c",
+        "/World/return_stair_1_6m_down_mirror_clone/flight2_step_11_c",
+        "/World/return_stair_1_6m_down_mirror_clone/flight2_step_1_c",
+        "/World/return_stair_1_6m_down_mirror_clone/flight2_step_2_c",
+        "/World/return_stair_1_6m_down_mirror_clone/flight2_step_3_c",
+        "/World/return_stair_1_6m_down_mirror_clone/flight2_step_4_c",
+        "/World/return_stair_1_6m_down_mirror_clone/flight2_step_5_c",
+        "/World/return_stair_1_6m_down_mirror_clone/flight2_step_6_c",
+        "/World/return_stair_1_6m_down_mirror_clone/flight2_step_7_c",
+        "/World/return_stair_1_6m_down_mirror_clone/flight2_step_8_c",
+        "/World/return_stair_1_6m_down_mirror_clone/flight2_step_9_c",
+        "/World/return_stair_1_6m_down_mirror_clone/stair_landing_c",
+        "/World/square_concrete_column_2of3_clone/column_link_col_column",
+        "/World/square_concrete_column_2of3_clone_0/column_link_col_column",
+        "/World/square_concrete_column_2of3_clone_0_clone/column_link_col_column",
+        "/World/square_concrete_column_2of3_clone_0_clone_0/column_link_col_column",
+        "/World/square_concrete_column_3p6m_clone/column_link_col_column",
+        "/World/square_concrete_column_3p6m_clone_0/column_link_col_column",
+        "/World/stair_wall_front_clone/front_wall_link_col_front",
+        "/World/stair_wall_front_clone_clone/front_wall_link_col_front",
+        "/World/stair_wall_left_clone/left_wall_link_col_left",
+        "/World/stair_wall_left_clone_clone/left_wall_link_col_left",
+        "/World/stair_wall_left_clone_clone_clone_clone/left_wall_link_col_left",
+        "/World/stair_wall_left_clone_clone_clone_clone_clone/left_wall_link_col_left",
+        "/World/tent_wall_lower_tables_left_screen/link_collision",
+        "/World/tent_wall_lower_tables_top_screen/link_collision",
+        "/World/testbed_floor2/Wall_0_Col_BigWin_C_Bot",
+        "/World/testbed_floor2/Wall_0_Col_BigWin_C_Divider",
+        "/World/testbed_floor2/Wall_0_Col_BigWin_C_Top",
+        "/World/testbed_floor2/Wall_0_Col_BigWin_L_Bot",
+        "/World/testbed_floor2/Wall_0_Col_BigWin_L_Divider",
+        "/World/testbed_floor2/Wall_0_Col_BigWin_L_Top",
+        "/World/testbed_floor2/Wall_0_Col_BigWin_R_Bot",
+        "/World/testbed_floor2/Wall_0_Col_BigWin_R_Divider",
+        "/World/testbed_floor2/Wall_0_Col_BigWin_R_Top",
+        "/World/testbed_floor2/Wall_0_Col_Left_End",
+        "/World/testbed_floor2/Wall_0_Col_Mid_1",
+        "/World/testbed_floor2/Wall_0_Col_Mid_2",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_C_1",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_C_2",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_C_3_Bot",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_C_3_Top",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_C_4_Bot",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_C_4_Top",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_C_5",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_C_6",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_C_7",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_L_1",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_L_2",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_L_3",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_L_4",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_L_5_Bot",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_L_5_Top",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_L_6_Bot",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_L_6_Top",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_L_7",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_R_1",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_R_2_Bot",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_R_2_Top",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_R_3_Bot",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_R_3_Top",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_R_4",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_R_5",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_R_6",
+        "/World/testbed_floor2/Wall_0_Col_Mullion_R_7",
+        "/World/testbed_floor2/Wall_0_Col_Right_End",
+        "/World/testbed_floor2/Wall_0_Col_Window_Center",
+        "/World/testbed_floor2/Wall_0_Col_Window_Left",
+        "/World/testbed_floor2/Wall_0_Col_Window_Right",
+        "/World/testbed_floor2/Wall_16_Wall_16_Collision",
+        "/World/testbed_floor2/Wall_17_Wall_17_Collision_0",
+        "/World/testbed_floor2/Wall_17_Wall_17_Collision_1",
+        "/World/testbed_floor2/Wall_17_Wall_17_Collision_2",
+        "/World/testbed_floor2/Wall_17_Wall_17_Collision_3",
+        "/World/testbed_floor2/Wall_17_Wall_17_Collision_4",
+        "/World/testbed_floor2/Wall_17_Wall_17_Collision_5",
+        "/World/testbed_floor2/Wall_17_Wall_17_Collision_6",
+        "/World/testbed_floor2/Wall_17_Wall_17_Collision_7",
+        "/World/testbed_floor2/Wall_17_Wall_17_Collision_8",
+        "/World/testbed_floor2/Wall_18_Wall_18_Collision",
+        "/World/testbed_floor2/Wall_19_Wall_19_Collision_0",
+        "/World/testbed_floor2/Wall_19_Wall_19_Collision_1",
+        "/World/testbed_floor2/Wall_19_Wall_19_Collision_2",
+        "/World/testbed_floor2/Wall_19_Wall_19_Collision_3",
+        "/World/testbed_floor2/Wall_19_Wall_19_Collision_4",
+        "/World/testbed_floor2/Wall_19_Wall_19_Collision_5",
+        "/World/testbed_floor2/Wall_19_Wall_19_Collision_6",
+        "/World/testbed_floor2/Wall_19_Wall_19_Collision_7",
+        "/World/testbed_floor2/Wall_19_Wall_19_Collision_8",
+        "/World/testbed_floor2/Wall_1_Wall_1_Collision",
+        "/World/testbed_floor2/Wall_21_Wall_21_Collision",
+        "/World/testbed_floor2/Wall_29_Wall_29_Collision",
+        "/World/testbed_floor2/Wall_2_Wall_2_Collision_0",
+        "/World/testbed_floor2/Wall_2_Wall_2_Collision_1",
+        "/World/testbed_floor2/Wall_2_Wall_2_Collision_2",
+        "/World/testbed_floor2/Wall_31_Wall_31_Collision",
+        "/World/testbed_floor2/Wall_34_Wall_34_Collision",
+        "/World/testbed_floor2/Wall_38_Wall_38_Collision",
+        "/World/testbed_floor2/Wall_40_Wall_40_Collision",
+        "/World/testbed_floor2/Wall_4_Wall_4_Collision",
+        "/World/testbed_floor2/Wall_62_Wall_62_Collision"
+      ],
+      "default_prim": "/World",
+      "dependency_query_error": null,
+      "drive_api_present": false,
+      "drive_prim_count": 0,
+      "drive_prim_paths": [],
+      "meters_per_unit": 1.0,
+      "missing_references": [],
+      "path": "environment/rrt_marl/usd/tesla_world.usd",
+      "payload_prims": [],
+      "resolved_path": "C:/research/active_slam_rl_v3_with_viz_logs/active_slam_rl_v3_codex/environment/rrt_marl/usd/tesla_world.usd",
+      "sha256": "1e4d4003e3daa490ddc9db858454630da06dbc0d9b71fff3a19400d7785ddcad",
+      "unresolved_payloads": [],
+      "up_axis": "Z",
+      "used_layers": [
+        {
+          "byte_size": 36514,
+          "identifier": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3_codex\\environment\\rrt_marl\\usd\\tesla_world.usd",
+          "path": "environment/rrt_marl/usd/tesla_world.usd",
+          "sha256": "1e4d4003e3daa490ddc9db858454630da06dbc0d9b71fff3a19400d7785ddcad"
+        },
+        {
+          "identifier": "anon:0000015BBC2BBF50:tesla_world-session.usda",
+          "missing": true
+        }
+      ]
+    },
+    "textured": {
+      "byte_size": 65682,
+      "collision_api_present": true,
+      "collision_prim_count": 221,
+      "collision_prim_paths": [
+        "/World/Wall_40_copy_model/Wall_40_copy_Wall_40_copy_Visual",
+        "/World/Wall_40_copy_model_2/Wall_40_copy_2_Wall_40_copy_Visual_2",
+        "/World/Wall_40_copy_model_3/Wall_40_copy_3_Wall_40_copy_Visual_3",
+        "/World/Wall_40_copy_model_4/Wall_40_copy_4_Wall_40_copy_Visual_4",
+        "/World/door_steel_round_clone/door_leaf_door_vis",
+        "/World/door_steel_round_clone/frame_trim_left_vis",
+        "/World/door_steel_round_clone/frame_trim_right_vis",
+        "/World/door_steel_round_clone/frame_trim_top_vis",
+        "/World/door_steel_round_clone_0/door_leaf_door_vis",
+        "/World/door_steel_round_clone_0/frame_trim_left_vis",
+        "/World/door_steel_round_clone_0/frame_trim_right_vis",
+        "/World/door_steel_round_clone_0/frame_trim_top_vis",
+        "/World/door_steel_round_clone_1_clone/door_leaf_door_vis",
+        "/World/door_steel_round_clone_1_clone/frame_trim_left_vis",
+        "/World/door_steel_round_clone_1_clone/frame_trim_right_vis",
+        "/World/door_steel_round_clone_1_clone/frame_trim_top_vis",
+        "/World/door_steel_round_clone_1_clone_0/door_leaf_door_vis",
+        "/World/door_steel_round_clone_1_clone_0/frame_trim_left_vis",
+        "/World/door_steel_round_clone_1_clone_0/frame_trim_right_vis",
+        "/World/door_steel_round_clone_1_clone_0/frame_trim_top_vis",
+        "/World/door_steel_round_clone_1_clone_0_clone/door_leaf_door_vis",
+        "/World/door_steel_round_clone_1_clone_0_clone/frame_trim_left_vis",
+        "/World/door_steel_round_clone_1_clone_0_clone/frame_trim_right_vis",
+        "/World/door_steel_round_clone_1_clone_0_clone/frame_trim_top_vis",
+        "/World/door_steel_round_clone_1_clone_2_clone/door_leaf_door_vis",
+        "/World/door_steel_round_clone_1_clone_2_clone/frame_trim_left_vis",
+        "/World/door_steel_round_clone_1_clone_2_clone/frame_trim_right_vis",
+        "/World/door_steel_round_clone_1_clone_2_clone/frame_trim_top_vis",
+        "/World/door_steel_round_clone_1_clone_2_clone_clone/door_leaf_door_vis",
+        "/World/door_steel_round_clone_1_clone_2_clone_clone/frame_trim_left_vis",
+        "/World/door_steel_round_clone_1_clone_2_clone_clone/frame_trim_right_vis",
+        "/World/door_steel_round_clone_1_clone_2_clone_clone/frame_trim_top_vis",
+        "/World/door_steel_round_clone_clone/door_leaf_door_vis",
+        "/World/door_steel_round_clone_clone/frame_trim_left_vis",
+        "/World/door_steel_round_clone_clone/frame_trim_right_vis",
+        "/World/door_steel_round_clone_clone/frame_trim_top_vis",
+        "/World/door_steel_round_clone_clone_clone/door_leaf_door_vis",
+        "/World/door_steel_round_clone_clone_clone/frame_trim_left_vis",
+        "/World/door_steel_round_clone_clone_clone/frame_trim_right_vis",
+        "/World/door_steel_round_clone_clone_clone/frame_trim_top_vis",
+        "/World/floor_with_holes/center_panel_bottom_visual",
+        "/World/floor_with_holes/center_panel_left_visual",
+        "/World/floor_with_holes/center_panel_right_visual",
+        "/World/floor_with_holes/center_panel_top_visual",
+        "/World/floor_with_holes/left_strip_visual",
+        "/World/floor_with_holes/top_right_strip_visual",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone/guardrail_link_vis_bottom_rail",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone/guardrail_link_vis_foot_left",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone/guardrail_link_vis_foot_mid",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone/guardrail_link_vis_foot_right",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone/guardrail_link_vis_post_left",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone/guardrail_link_vis_post_mid",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone/guardrail_link_vis_post_right",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone/guardrail_link_vis_top_rail",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone_clone/guardrail_link_vis_bottom_rail",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone_clone/guardrail_link_vis_foot_left",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone_clone/guardrail_link_vis_foot_mid",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone_clone/guardrail_link_vis_foot_right",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone_clone/guardrail_link_vis_post_left",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone_clone/guardrail_link_vis_post_mid",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone_clone/guardrail_link_vis_post_right",
+        "/World/guardrail_panel_clone_clone_1_clone_clone_clone_clone_clone/guardrail_link_vis_top_rail",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone/guardrail_link_vis_bottom_rail",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone/guardrail_link_vis_foot_left",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone/guardrail_link_vis_foot_right",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone/guardrail_link_vis_post_left",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone/guardrail_link_vis_post_right",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone/guardrail_link_vis_top_rail",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_0/guardrail_link_vis_bottom_rail",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_0/guardrail_link_vis_foot_left",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_0/guardrail_link_vis_foot_right",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_0/guardrail_link_vis_post_left",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_0/guardrail_link_vis_post_right",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_0/guardrail_link_vis_top_rail",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone/guardrail_link_vis_bottom_rail",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone/guardrail_link_vis_foot_left",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone/guardrail_link_vis_foot_right",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone/guardrail_link_vis_post_left",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone/guardrail_link_vis_post_right",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone/guardrail_link_vis_top_rail",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone_0_clone/guardrail_link_vis_bottom_rail",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone_0_clone/guardrail_link_vis_foot_left",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone_0_clone/guardrail_link_vis_foot_right",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone_0_clone/guardrail_link_vis_post_left",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone_0_clone/guardrail_link_vis_post_right",
+        "/World/guardrail_panel_slim_035m_clone_clone_clone_clone_0_clone/guardrail_link_vis_top_rail",
+        "/World/return_stair_1_6m_down_clone/flight1_step_10_v",
+        "/World/return_stair_1_6m_down_clone/flight1_step_11_v",
+        "/World/return_stair_1_6m_down_clone/flight1_step_1_v",
+        "/World/return_stair_1_6m_down_clone/flight1_step_2_v",
+        "/World/return_stair_1_6m_down_clone/flight1_step_3_v",
+        "/World/return_stair_1_6m_down_clone/flight1_step_4_v",
+        "/World/return_stair_1_6m_down_clone/flight1_step_5_v",
+        "/World/return_stair_1_6m_down_clone/flight1_step_6_v",
+        "/World/return_stair_1_6m_down_clone/flight1_step_7_v",
+        "/World/return_stair_1_6m_down_clone/flight1_step_8_v",
+        "/World/return_stair_1_6m_down_clone/flight1_step_9_v",
+        "/World/return_stair_1_6m_down_clone/flight2_step_10_v",
+        "/World/return_stair_1_6m_down_clone/flight2_step_11_v",
+        "/World/return_stair_1_6m_down_clone/flight2_step_1_v",
+        "/World/return_stair_1_6m_down_clone/flight2_step_2_v",
+        "/World/return_stair_1_6m_down_clone/flight2_step_3_v",
+        "/World/return_stair_1_6m_down_clone/flight2_step_4_v",
+        "/World/return_stair_1_6m_down_clone/flight2_step_5_v",
+        "/World/return_stair_1_6m_down_clone/flight2_step_6_v",
+        "/World/return_stair_1_6m_down_clone/flight2_step_7_v",
+        "/World/return_stair_1_6m_down_clone/flight2_step_8_v",
+        "/World/return_stair_1_6m_down_clone/flight2_step_9_v",
+        "/World/return_stair_1_6m_down_clone/stair_landing_v",
+        "/World/return_stair_1_6m_down_mirror_clone/flight1_step_10_v",
+        "/World/return_stair_1_6m_down_mirror_clone/flight1_step_11_v",
+        "/World/return_stair_1_6m_down_mirror_clone/flight1_step_1_v",
+        "/World/return_stair_1_6m_down_mirror_clone/flight1_step_2_v",
+        "/World/return_stair_1_6m_down_mirror_clone/flight1_step_3_v",
+        "/World/return_stair_1_6m_down_mirror_clone/flight1_step_4_v",
+        "/World/return_stair_1_6m_down_mirror_clone/flight1_step_5_v",
+        "/World/return_stair_1_6m_down_mirror_clone/flight1_step_6_v",
+        "/World/return_stair_1_6m_down_mirror_clone/flight1_step_7_v",
+        "/World/return_stair_1_6m_down_mirror_clone/flight1_step_8_v",
+        "/World/return_stair_1_6m_down_mirror_clone/flight1_step_9_v",
+        "/World/return_stair_1_6m_down_mirror_clone/flight2_step_10_v",
+        "/World/return_stair_1_6m_down_mirror_clone/flight2_step_11_v",
+        "/World/return_stair_1_6m_down_mirror_clone/flight2_step_1_v",
+        "/World/return_stair_1_6m_down_mirror_clone/flight2_step_2_v",
+        "/World/return_stair_1_6m_down_mirror_clone/flight2_step_3_v",
+        "/World/return_stair_1_6m_down_mirror_clone/flight2_step_4_v",
+        "/World/return_stair_1_6m_down_mirror_clone/flight2_step_5_v",
+        "/World/return_stair_1_6m_down_mirror_clone/flight2_step_6_v",
+        "/World/return_stair_1_6m_down_mirror_clone/flight2_step_7_v",
+        "/World/return_stair_1_6m_down_mirror_clone/flight2_step_8_v",
+        "/World/return_stair_1_6m_down_mirror_clone/flight2_step_9_v",
+        "/World/return_stair_1_6m_down_mirror_clone/stair_landing_v",
+        "/World/square_concrete_column_2of3_clone/column_link_vis_column",
+        "/World/square_concrete_column_2of3_clone_0/column_link_vis_column",
+        "/World/square_concrete_column_2of3_clone_0_clone/column_link_vis_column",
+        "/World/square_concrete_column_2of3_clone_0_clone_0/column_link_vis_column",
+        "/World/square_concrete_column_3p6m_clone/column_link_vis_column",
+        "/World/square_concrete_column_3p6m_clone_0/column_link_vis_column",
+        "/World/stair_wall_front_clone/front_wall_link_vis_front",
+        "/World/stair_wall_front_clone_clone/front_wall_link_vis_front",
+        "/World/stair_wall_left_clone/left_wall_link_vis_left",
+        "/World/stair_wall_left_clone_clone/left_wall_link_vis_left",
+        "/World/stair_wall_left_clone_clone_clone_clone/left_wall_link_vis_left",
+        "/World/stair_wall_left_clone_clone_clone_clone_clone/left_wall_link_vis_left",
+        "/World/tent_wall_lower_tables_left_screen/link_visual",
+        "/World/tent_wall_lower_tables_top_screen/link_visual",
+        "/World/testbed_floor2/Wall_0_Vis_BigWin_C_Bot",
+        "/World/testbed_floor2/Wall_0_Vis_BigWin_C_Divider",
+        "/World/testbed_floor2/Wall_0_Vis_BigWin_C_Top",
+        "/World/testbed_floor2/Wall_0_Vis_BigWin_L_Bot",
+        "/World/testbed_floor2/Wall_0_Vis_BigWin_L_Divider",
+        "/World/testbed_floor2/Wall_0_Vis_BigWin_L_Top",
+        "/World/testbed_floor2/Wall_0_Vis_BigWin_R_Bot",
+        "/World/testbed_floor2/Wall_0_Vis_BigWin_R_Divider",
+        "/World/testbed_floor2/Wall_0_Vis_BigWin_R_Top",
+        "/World/testbed_floor2/Wall_0_Vis_Col_Left_End",
+        "/World/testbed_floor2/Wall_0_Vis_Col_Mid_1",
+        "/World/testbed_floor2/Wall_0_Vis_Col_Mid_2",
+        "/World/testbed_floor2/Wall_0_Vis_Col_Right_End",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_C_1",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_C_2",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_C_3_Bot",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_C_3_Top",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_C_4_Bot",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_C_4_Top",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_C_5",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_C_6",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_C_7",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_L_1",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_L_2",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_L_3",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_L_4",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_L_5_Bot",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_L_5_Top",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_L_6_Bot",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_L_6_Top",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_L_7",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_R_1",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_R_2_Bot",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_R_2_Top",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_R_3_Bot",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_R_3_Top",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_R_4",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_R_5",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_R_6",
+        "/World/testbed_floor2/Wall_0_Vis_Mullion_R_7",
+        "/World/testbed_floor2/Wall_0_Vis_Window_Center",
+        "/World/testbed_floor2/Wall_0_Vis_Window_Left",
+        "/World/testbed_floor2/Wall_0_Vis_Window_Right",
+        "/World/testbed_floor2/Wall_16_Wall_16_Visual",
+        "/World/testbed_floor2/Wall_17_Wall_17_Visual_0",
+        "/World/testbed_floor2/Wall_17_Wall_17_Visual_1",
+        "/World/testbed_floor2/Wall_17_Wall_17_Visual_2",
+        "/World/testbed_floor2/Wall_17_Wall_17_Visual_3",
+        "/World/testbed_floor2/Wall_17_Wall_17_Visual_4",
+        "/World/testbed_floor2/Wall_17_Wall_17_Visual_5",
+        "/World/testbed_floor2/Wall_17_Wall_17_Visual_6",
+        "/World/testbed_floor2/Wall_17_Wall_17_Visual_7",
+        "/World/testbed_floor2/Wall_17_Wall_17_Visual_8",
+        "/World/testbed_floor2/Wall_18_Wall_18_Visual",
+        "/World/testbed_floor2/Wall_19_Wall_19_Visual_0",
+        "/World/testbed_floor2/Wall_19_Wall_19_Visual_1",
+        "/World/testbed_floor2/Wall_19_Wall_19_Visual_2",
+        "/World/testbed_floor2/Wall_19_Wall_19_Visual_3",
+        "/World/testbed_floor2/Wall_19_Wall_19_Visual_4",
+        "/World/testbed_floor2/Wall_19_Wall_19_Visual_5",
+        "/World/testbed_floor2/Wall_19_Wall_19_Visual_6",
+        "/World/testbed_floor2/Wall_19_Wall_19_Visual_7",
+        "/World/testbed_floor2/Wall_19_Wall_19_Visual_8",
+        "/World/testbed_floor2/Wall_1_Wall_1_Visual",
+        "/World/testbed_floor2/Wall_21_Wall_21_Visual",
+        "/World/testbed_floor2/Wall_29_Wall_29_Visual",
+        "/World/testbed_floor2/Wall_2_Wall_2_Visual_0",
+        "/World/testbed_floor2/Wall_2_Wall_2_Visual_1",
+        "/World/testbed_floor2/Wall_2_Wall_2_Visual_2",
+        "/World/testbed_floor2/Wall_31_Wall_31_Visual",
+        "/World/testbed_floor2/Wall_34_Wall_34_Visual",
+        "/World/testbed_floor2/Wall_38_Wall_38_Visual",
+        "/World/testbed_floor2/Wall_40_Wall_40_Visual",
+        "/World/testbed_floor2/Wall_4_Wall_4_Visual",
+        "/World/testbed_floor2/Wall_62_Wall_62_Visual"
+      ],
+      "default_prim": "/World",
+      "dependency_query_error": null,
+      "drive_api_present": false,
+      "drive_prim_count": 0,
+      "drive_prim_paths": [],
+      "meters_per_unit": 1.0,
+      "missing_references": [],
+      "path": "environment/rrt_marl/usd/tesla_world_textured.usd",
+      "payload_prims": [],
+      "resolved_path": "C:/research/active_slam_rl_v3_with_viz_logs/active_slam_rl_v3_codex/environment/rrt_marl/usd/tesla_world_textured.usd",
+      "sha256": "ef53f468f57d9c5b2c95849d8f427921b2d01b3aa4c064469e9196eaa2b74bf0",
+      "unresolved_payloads": [],
+      "up_axis": "Z",
+      "used_layers": [
+        {
+          "byte_size": 35918,
+          "identifier": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3_codex\\environment\\rrt_marl\\usd\\furniture\\box.usd",
+          "path": "environment/rrt_marl/usd/furniture/box.usd",
+          "sha256": "2f578ffa99a90c81e36fca20cb61c92a85323e8a3c63f8e5435039b11585b363"
+        },
+        {
+          "byte_size": 193880,
+          "identifier": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3_codex\\environment\\rrt_marl\\usd\\furniture\\monitor.usd",
+          "path": "environment/rrt_marl/usd/furniture/monitor.usd",
+          "sha256": "b2b5afa968f71637b0f1715549141146acb143a0629c53be340abf34560a8604"
+        },
+        {
+          "byte_size": 150705,
+          "identifier": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3_codex\\environment\\rrt_marl\\usd\\furniture\\table.usd",
+          "path": "environment/rrt_marl/usd/furniture/table.usd",
+          "sha256": "5a996754af67dbee3e2fa4b70ace3835e4ee80ab52fdee07fb61ae1ae4768a0d"
+        },
+        {
+          "byte_size": 65682,
+          "identifier": "C:\\research\\active_slam_rl_v3_with_viz_logs\\active_slam_rl_v3_codex\\environment\\rrt_marl\\usd\\tesla_world_textured.usd",
+          "path": "environment/rrt_marl/usd/tesla_world_textured.usd",
+          "sha256": "ef53f468f57d9c5b2c95849d8f427921b2d01b3aa4c064469e9196eaa2b74bf0"
+        },
+        {
+          "identifier": "anon:0000015E51632920:tesla_world_textured-session.usda",
+          "missing": true
+        }
+      ]
+    }
+  }
+}

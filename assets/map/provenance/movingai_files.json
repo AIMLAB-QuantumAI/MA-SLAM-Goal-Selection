@@ -1,0 +1,30 @@
+[
+  {
+    "dataset": "movingai",
+    "url": "https://movingai.com/benchmarks/mapf/warehouse-10-20-10-2-1.map.zip",
+    "path": "raw/movingai/warehouse-10-20-10-2-1.map",
+    "sha256": "c8d1b2f24788ed6bd1ccf45065b96b4ce82d65f88c72de750e03e2758637bff0",
+    "bytes": 10242
+  },
+  {
+    "dataset": "movingai",
+    "url": "https://movingai.com/benchmarks/mapf/warehouse-10-20-10-2-2.map.zip",
+    "path": "raw/movingai/warehouse-10-20-10-2-2.map",
+    "sha256": "4f06e82c2b87238daa8e308086afdba701112bf023e94e740e5bf9508a6adec3",
+    "bytes": 14400
+  },
+  {
+    "dataset": "movingai",
+    "url": "https://movingai.com/benchmarks/mapf/warehouse-20-40-10-2-1.map.zip",
+    "path": "raw/movingai/warehouse-20-40-10-2-1.map",
+    "sha256": "bd3bec2d1c20a8bbf900583cb4c2cf9dc16101470fbfae93b272ee0fb575d3ec",
+    "bytes": 39643
+  },
+  {
+    "dataset": "movingai",
+    "url": "https://movingai.com/benchmarks/mapf/warehouse-20-40-10-2-2.map.zip",
+    "path": "raw/movingai/warehouse-20-40-10-2-2.map",
+    "sha256": "eae2a3f5298b1e113bfc32b5b4404f5de5105365d237df63cc9dc9e2d1c73713",
+    "bytes": 55961
+  }
+]

@@ -1,0 +1,94 @@
+{
+  "sha": "33d131b117ea79a9b9a08f4cf6673cdef649106d",
+  "url": "https://api.github.com/repos/MIT-SPARK/Kimera-Multi-Data/git/trees/33d131b117ea79a9b9a08f4cf6673cdef649106d",
+  "tree": [
+    {
+      "path": "LICENSE",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3d25790eadceb973ca444693bc8027e1caf18d7a",
+      "size": 1066,
+      "url": "https://api.github.com/repos/MIT-SPARK/Kimera-Multi-Data/git/blobs/3d25790eadceb973ca444693bc8027e1caf18d7a"
+    },
+    {
+      "path": "README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "36fc7d01056928884b39fea5b6e6bd2c47372fe9",
+      "size": 5476,
+      "url": "https://api.github.com/repos/MIT-SPARK/Kimera-Multi-Data/git/blobs/36fc7d01056928884b39fea5b6e6bd2c47372fe9"
+    },
+    {
+      "path": "figures",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "625a9eb4096853ae5629e316cd838f421c6cbad7",
+      "url": "https://api.github.com/repos/MIT-SPARK/Kimera-Multi-Data/git/trees/625a9eb4096853ae5629e316cd838f421c6cbad7"
+    },
+    {
+      "path": "figures/1014_gt.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "991d0ba50b4f26cd61ad702cdccc37edf08f344f",
+      "size": 701961,
+      "url": "https://api.github.com/repos/MIT-SPARK/Kimera-Multi-Data/git/blobs/991d0ba50b4f26cd61ad702cdccc37edf08f344f"
+    },
+    {
+      "path": "figures/1207_gt.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "69c12544df3c08757910b545d7749ee068e6bfaf",
+      "size": 726672,
+      "url": "https://api.github.com/repos/MIT-SPARK/Kimera-Multi-Data/git/blobs/69c12544df3c08757910b545d7749ee068e6bfaf"
+    },
+    {
+      "path": "figures/1208_gt.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "dea22c43a48cae781b5fda6b9d7e4d51f5089cfe",
+      "size": 809656,
+      "url": "https://api.github.com/repos/MIT-SPARK/Kimera-Multi-Data/git/blobs/dea22c43a48cae781b5fda6b9d7e4d51f5089cfe"
+    },
+    {
+      "path": "figures/gt_map_mit.jpg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4cad19183237e851e610854a0ec77b77829d1d22",
+      "size": 395505,
+      "url": "https://api.github.com/repos/MIT-SPARK/Kimera-Multi-Data/git/blobs/4cad19183237e851e610854a0ec77b77829d1d22"
+    },
+    {
+      "path": "figures/jackal_figure.jpg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "78e59d00b2c5f6b547d4da8499d54071d6688377",
+      "size": 165457,
+      "url": "https://api.github.com/repos/MIT-SPARK/Kimera-Multi-Data/git/blobs/78e59d00b2c5f6b547d4da8499d54071d6688377"
+    },
+    {
+      "path": "figures/photos_hybrid.jpg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d53876a3c692d1a208d86c77636300bb668bba16",
+      "size": 2589820,
+      "url": "https://api.github.com/repos/MIT-SPARK/Kimera-Multi-Data/git/blobs/d53876a3c692d1a208d86c77636300bb668bba16"
+    },
+    {
+      "path": "figures/photos_outdoor.jpg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f8709b0b56e7d760dcdca07cc6201de821b04ea3",
+      "size": 2913454,
+      "url": "https://api.github.com/repos/MIT-SPARK/Kimera-Multi-Data/git/blobs/f8709b0b56e7d760dcdca07cc6201de821b04ea3"
+    },
+    {
+      "path": "figures/photos_tunnels.jpg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3d3af7546045e77b46e500d72f34de8c7d9d6a9c",
+      "size": 2168849,
+      "url": "https://api.github.com/repos/MIT-SPARK/Kimera-Multi-Data/git/blobs/3d3af7546045e77b46e500d72f34de8c7d9d6a9c"
+    }
+  ],
+  "truncated": false
+}

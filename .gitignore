@@ -1,0 +1,61 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+.venvs/
+
+# Secrets/local settings
+.env
+.env.*
+.vscode/
+
+# Windows shell metadata
+Desktop.ini
+
+# Scratch space (contents may disappear at any time; move anything worth keeping elsewhere)
+.tmp/
+.tmp-*/
+
+# Generated artifacts
+runs/
+results/
+checkpoints/
+model/
+logs/
+analysis_outputs/
+visualizations/
+outputs/
+backups/
+isaac_marl/outputs/
+
+# Third-party upstream: include only after redistribution approval
+environment/
+
+# Third-party literature PDFs and raw external map datasets: large and separately licensed;
+# keep the project-local copy out of git (mirror to D:\AIMLAB or archive/papers/ instead)
+archive/reference/
+assets/map/raw/
+
+# Third-party USD assets: include only after redistribution approval (see isaac_marl/assets/usd/README.md)
+isaac_marl/assets/usd/*
+!isaac_marl/assets/usd/README.md
+!isaac_marl/assets/usd/SHA256SUMS.txt
+
+# intelligence agent
+# file (pattern without a slash also matches isaac_marl/AGENTS.md)
+CLAUDE.md
+AGENTS.md
+
+# folder
+docs/agents/
+docs/handoff/
+
+# tool
+.agents
+.claude
+
+# etc
+docs/NOTE.md

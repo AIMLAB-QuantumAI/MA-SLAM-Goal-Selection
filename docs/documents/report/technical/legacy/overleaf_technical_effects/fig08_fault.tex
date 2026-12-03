@@ -1,0 +1,16 @@
+\documentclass[border=6pt]{standalone}
+\usepackage{pgfplots,booktabs,array,graphicx}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{compat=1.18,every axis/.append style={font=\small,axis line style={black},tick style={black},label style={black},legend style={draw=none,font=\footnotesize},grid style={gray!20},major grid style={gray!20},width=7.2cm,height=5.4cm}}
+\definecolor{pblue}{RGB}{112,162,193}
+\definecolor{ppeach}{RGB}{227,172,123}
+\begin{document}
+\begin{tikzpicture}\begin{groupplot}[group style={group size=2 by 1,horizontal sep=1.5cm},width=8cm,xtick={0,1},xticklabels={20 cells,40 cells},xmin=-.5,xmax=1.5,ymajorgrids=true]
+\nextgroupplot[title={(a) Surviving-map union reaches 95\%},ylabel={Decisions},ymin=0,ymax=200,ybar,bar width=18pt,legend pos=north east]
+\addplot[draw=black,fill=pblue] table[x=x,y=A,col sep=comma]{data/fault.csv};\addlegendentry{Actuator failed (A)}
+\addplot[draw=black,fill=ppeach] table[x=x,y=S,col sep=comma]{data/fault.csv};\addlegendentry{Shutdown (S)}
+\nextgroupplot[title={(b) Paired difference: S minus A},ylabel={Additional decisions},ymin=-10,ymax=35]
+\addplot[black,dashed,domain=-.5:1.5]{0};
+\addplot[only marks,black,mark=*,error bars/.cd,y dir=both,y explicit] table[x=x,y=delta,y error minus=errlo,y error plus=errhi,col sep=comma]{data/fault.csv};
+\end{groupplot}\end{tikzpicture}
+\end{document}

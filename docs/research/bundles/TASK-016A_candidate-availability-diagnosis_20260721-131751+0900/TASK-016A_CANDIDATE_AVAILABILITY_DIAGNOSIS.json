@@ -1,0 +1,1934 @@
+{
+  "candidate_contract_failure_reasons": {
+    "TR102": [
+      "robot_0_zero_valid_real_candidates"
+    ],
+    "TR108": [
+      "robot_1_zero_valid_real_candidates",
+      "robot_2_zero_valid_real_candidates"
+    ],
+    "TR150": [
+      "robot_0_zero_valid_real_candidates"
+    ],
+    "TR196": [
+      "robot_1_zero_valid_real_candidates"
+    ],
+    "TR224": [
+      "robot_3_zero_valid_real_candidates"
+    ],
+    "VA048": [
+      "robot_2_zero_valid_real_candidates"
+    ],
+    "VA056": [
+      "robot_1_zero_valid_real_candidates"
+    ]
+  },
+  "capture_count": 14,
+  "captures": {
+    "TR102-a": {
+      "artifact_bytes": 19123,
+      "artifact_sha256": "6d9f6634668dcd9162a6d2f0ca512103fa27823147f6489d1a6c35f30a4f1670",
+      "candidate_contract_failure_reasons": [
+        "robot_0_zero_valid_real_candidates"
+      ],
+      "candidate_contract_passed": false,
+      "candidate_information_gain": {
+        "maximum": 0.8276644349098206,
+        "mean": 0.5214002132415771,
+        "minimum": 0.11791383475065231
+      },
+      "candidate_openness": {
+        "maximum": 0.8761062026023865,
+        "mean": 0.5658185482025146,
+        "minimum": 0.24778760969638824
+      },
+      "candidate_slot_count": 32,
+      "candidate_valid_edge_count": 66,
+      "candidate_valid_for_all_robots_count": 0,
+      "candidate_valid_for_any_robot_count": 32,
+      "capture_id": "TR102-a",
+      "field_fingerprints": {
+        "candidate_features": "440aa0b1ed0d83fa0c9c7899473522d07b94fb060b6839dd4fbb109da695d7be",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "e0d6ac28f1c09bd971c4fa7ad7cbc79ba8ea16d86d73fd8bc4c13931a3a2f587",
+        "map_features": "975d460f65514aa03c7583f88873bfe210d629beda5f18ab485128f5465da921",
+        "pair_features": "28006f44fc37ff34139978586070ec969efb3ac8b88f55605424f675465477bf",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "4e725aa997892131d66e53a3c2f5eeff7d7238830185c80a7e5bda2ee3a579db",
+        "scan": "74bce09f4bdce36cde48f5e51ee84967e535f20303301899e67abdf550842e9b"
+      },
+      "initial_decision_fingerprint": "78890b2f135048704b573ac08c15b08c32771fb0aba0365c669f6693257df827",
+      "normalized_path_cost_per_robot": {
+        "count_at_normalized_cap": [
+          32,
+          0,
+          4,
+          26
+        ],
+        "minimum_maximum": [
+          {
+            "maximum": 1.0,
+            "minimum": 1.0
+          },
+          {
+            "maximum": 0.9590407609939575,
+            "minimum": 0.3536490797996521
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 0.43031007051467896
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 0.037935707718133926
+          }
+        ]
+      },
+      "path": "docs/research/logs/raw/TASK-016A_candidate-availability-diagnosis_20260721-131751+0900/captures/TR102-a.json",
+      "per_candidate_reachable_robot_count_histogram": {
+        "0": 0,
+        "1": 4,
+        "2": 22,
+        "3": 6,
+        "4": 0
+      },
+      "per_candidate_valid_robot_count_histogram": {
+        "0": 0,
+        "1": 4,
+        "2": 22,
+        "3": 6,
+        "4": 0
+      },
+      "reachable_area_m2": 222.68,
+      "reachable_cache_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "reachable_candidate_count_per_robot": [
+        0,
+        32,
+        28,
+        6
+      ],
+      "real_candidate_slot_count": 32,
+      "reset_ban_state_consistent": true,
+      "scenario_sha256": "00e703a7969585a5cb487fc76b2148ef20033e4c426b50d8a3350e6ddb6316c2",
+      "split": "training",
+      "stratum": "medium",
+      "unreachable_real_candidate_count_per_robot": [
+        32,
+        0,
+        4,
+        26
+      ],
+      "valid_candidate_count_per_robot": [
+        0,
+        32,
+        28,
+        6
+      ],
+      "valid_mask_equals_real_and_reachable": true,
+      "zero_reachable_robot_indices": [
+        0
+      ],
+      "zero_valid_robot_indices": [
+        0
+      ]
+    },
+    "TR102-b": {
+      "artifact_bytes": 19123,
+      "artifact_sha256": "d8031fb715f5cdc081cc9c812c93cf614d10c726e99398b767f55debea8fea52",
+      "candidate_contract_failure_reasons": [
+        "robot_0_zero_valid_real_candidates"
+      ],
+      "candidate_contract_passed": false,
+      "candidate_information_gain": {
+        "maximum": 0.8276644349098206,
+        "mean": 0.5214002132415771,
+        "minimum": 0.11791383475065231
+      },
+      "candidate_openness": {
+        "maximum": 0.8761062026023865,
+        "mean": 0.5658185482025146,
+        "minimum": 0.24778760969638824
+      },
+      "candidate_slot_count": 32,
+      "candidate_valid_edge_count": 66,
+      "candidate_valid_for_all_robots_count": 0,
+      "candidate_valid_for_any_robot_count": 32,
+      "capture_id": "TR102-b",
+      "field_fingerprints": {
+        "candidate_features": "440aa0b1ed0d83fa0c9c7899473522d07b94fb060b6839dd4fbb109da695d7be",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "e0d6ac28f1c09bd971c4fa7ad7cbc79ba8ea16d86d73fd8bc4c13931a3a2f587",
+        "map_features": "975d460f65514aa03c7583f88873bfe210d629beda5f18ab485128f5465da921",
+        "pair_features": "28006f44fc37ff34139978586070ec969efb3ac8b88f55605424f675465477bf",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "4e725aa997892131d66e53a3c2f5eeff7d7238830185c80a7e5bda2ee3a579db",
+        "scan": "74bce09f4bdce36cde48f5e51ee84967e535f20303301899e67abdf550842e9b"
+      },
+      "initial_decision_fingerprint": "78890b2f135048704b573ac08c15b08c32771fb0aba0365c669f6693257df827",
+      "normalized_path_cost_per_robot": {
+        "count_at_normalized_cap": [
+          32,
+          0,
+          4,
+          26
+        ],
+        "minimum_maximum": [
+          {
+            "maximum": 1.0,
+            "minimum": 1.0
+          },
+          {
+            "maximum": 0.9590407609939575,
+            "minimum": 0.3536490797996521
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 0.43031007051467896
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 0.037935707718133926
+          }
+        ]
+      },
+      "path": "docs/research/logs/raw/TASK-016A_candidate-availability-diagnosis_20260721-131751+0900/captures/TR102-b.json",
+      "per_candidate_reachable_robot_count_histogram": {
+        "0": 0,
+        "1": 4,
+        "2": 22,
+        "3": 6,
+        "4": 0
+      },
+      "per_candidate_valid_robot_count_histogram": {
+        "0": 0,
+        "1": 4,
+        "2": 22,
+        "3": 6,
+        "4": 0
+      },
+      "reachable_area_m2": 222.68,
+      "reachable_cache_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "reachable_candidate_count_per_robot": [
+        0,
+        32,
+        28,
+        6
+      ],
+      "real_candidate_slot_count": 32,
+      "reset_ban_state_consistent": true,
+      "scenario_sha256": "00e703a7969585a5cb487fc76b2148ef20033e4c426b50d8a3350e6ddb6316c2",
+      "split": "training",
+      "stratum": "medium",
+      "unreachable_real_candidate_count_per_robot": [
+        32,
+        0,
+        4,
+        26
+      ],
+      "valid_candidate_count_per_robot": [
+        0,
+        32,
+        28,
+        6
+      ],
+      "valid_mask_equals_real_and_reachable": true,
+      "zero_reachable_robot_indices": [
+        0
+      ],
+      "zero_valid_robot_indices": [
+        0
+      ]
+    },
+    "TR108-a": {
+      "artifact_bytes": 18904,
+      "artifact_sha256": "3929b975cd8c1f6e3e5042c22de3dcf361224559660abdd88b5d4d88cb0ffdc5",
+      "candidate_contract_failure_reasons": [
+        "robot_1_zero_valid_real_candidates",
+        "robot_2_zero_valid_real_candidates"
+      ],
+      "candidate_contract_passed": false,
+      "candidate_information_gain": {
+        "maximum": 0.7732426524162292,
+        "mean": 0.44423186779022217,
+        "minimum": 0.09750567376613617
+      },
+      "candidate_openness": {
+        "maximum": 0.9026548862457275,
+        "mean": 0.6059181690216064,
+        "minimum": 0.3539822995662689
+      },
+      "candidate_slot_count": 32,
+      "candidate_valid_edge_count": 53,
+      "candidate_valid_for_all_robots_count": 0,
+      "candidate_valid_for_any_robot_count": 32,
+      "capture_id": "TR108-a",
+      "field_fingerprints": {
+        "candidate_features": "4343e94bc449120fe53de3f1988954494e585912dc97dede8a118e883f04de0a",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "71143e8d20a66d044a7d2ab4a08979c79b10ef5918ae6b58488e280faf0566d0",
+        "map_features": "0c834311c8ca08a91fcceaa1f259b38c804506d5bf1ae08ecc1efe37583ccf63",
+        "pair_features": "021fa79afc8fb661a58386d5544449358557555bcd1220b9a097554908789806",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "a3bee45729443c83d93f7f61d93561e5962b8df8a096978c68b398ef0314a6de",
+        "scan": "e4677392d979f063445c63f3824bee3c3db226c6e714220eedf98535e289c0d4"
+      },
+      "initial_decision_fingerprint": "530ff1695955fad303b72b88937ce9d9e52e912a276d24410b4792460df235f2",
+      "normalized_path_cost_per_robot": {
+        "count_at_normalized_cap": [
+          11,
+          32,
+          32,
+          0
+        ],
+        "minimum_maximum": [
+          {
+            "maximum": 1.0,
+            "minimum": 0.7820526361465454
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 1.0
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 1.0
+          },
+          {
+            "maximum": 0.6337955594062805,
+            "minimum": 0.28665536642074585
+          }
+        ]
+      },
+      "path": "docs/research/logs/raw/TASK-016A_candidate-availability-diagnosis_20260721-131751+0900/captures/TR108-a.json",
+      "per_candidate_reachable_robot_count_histogram": {
+        "0": 0,
+        "1": 11,
+        "2": 21,
+        "3": 0,
+        "4": 0
+      },
+      "per_candidate_valid_robot_count_histogram": {
+        "0": 0,
+        "1": 11,
+        "2": 21,
+        "3": 0,
+        "4": 0
+      },
+      "reachable_area_m2": 222.68,
+      "reachable_cache_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "reachable_candidate_count_per_robot": [
+        21,
+        0,
+        0,
+        32
+      ],
+      "real_candidate_slot_count": 32,
+      "reset_ban_state_consistent": true,
+      "scenario_sha256": "64b0f997d9f32295e17bfec1e7846919e7f1a7fb22ac14e21a061a3e0fd09ecf",
+      "split": "training",
+      "stratum": "medium",
+      "unreachable_real_candidate_count_per_robot": [
+        11,
+        32,
+        32,
+        0
+      ],
+      "valid_candidate_count_per_robot": [
+        21,
+        0,
+        0,
+        32
+      ],
+      "valid_mask_equals_real_and_reachable": true,
+      "zero_reachable_robot_indices": [
+        1,
+        2
+      ],
+      "zero_valid_robot_indices": [
+        1,
+        2
+      ]
+    },
+    "TR108-b": {
+      "artifact_bytes": 18904,
+      "artifact_sha256": "b6fee805e4797f77699d02dde02d7febbdc1dcd586009ac93c1ed99b4a10b0b0",
+      "candidate_contract_failure_reasons": [
+        "robot_1_zero_valid_real_candidates",
+        "robot_2_zero_valid_real_candidates"
+      ],
+      "candidate_contract_passed": false,
+      "candidate_information_gain": {
+        "maximum": 0.7732426524162292,
+        "mean": 0.44423186779022217,
+        "minimum": 0.09750567376613617
+      },
+      "candidate_openness": {
+        "maximum": 0.9026548862457275,
+        "mean": 0.6059181690216064,
+        "minimum": 0.3539822995662689
+      },
+      "candidate_slot_count": 32,
+      "candidate_valid_edge_count": 53,
+      "candidate_valid_for_all_robots_count": 0,
+      "candidate_valid_for_any_robot_count": 32,
+      "capture_id": "TR108-b",
+      "field_fingerprints": {
+        "candidate_features": "4343e94bc449120fe53de3f1988954494e585912dc97dede8a118e883f04de0a",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "71143e8d20a66d044a7d2ab4a08979c79b10ef5918ae6b58488e280faf0566d0",
+        "map_features": "0c834311c8ca08a91fcceaa1f259b38c804506d5bf1ae08ecc1efe37583ccf63",
+        "pair_features": "021fa79afc8fb661a58386d5544449358557555bcd1220b9a097554908789806",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "a3bee45729443c83d93f7f61d93561e5962b8df8a096978c68b398ef0314a6de",
+        "scan": "e4677392d979f063445c63f3824bee3c3db226c6e714220eedf98535e289c0d4"
+      },
+      "initial_decision_fingerprint": "530ff1695955fad303b72b88937ce9d9e52e912a276d24410b4792460df235f2",
+      "normalized_path_cost_per_robot": {
+        "count_at_normalized_cap": [
+          11,
+          32,
+          32,
+          0
+        ],
+        "minimum_maximum": [
+          {
+            "maximum": 1.0,
+            "minimum": 0.7820526361465454
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 1.0
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 1.0
+          },
+          {
+            "maximum": 0.6337955594062805,
+            "minimum": 0.28665536642074585
+          }
+        ]
+      },
+      "path": "docs/research/logs/raw/TASK-016A_candidate-availability-diagnosis_20260721-131751+0900/captures/TR108-b.json",
+      "per_candidate_reachable_robot_count_histogram": {
+        "0": 0,
+        "1": 11,
+        "2": 21,
+        "3": 0,
+        "4": 0
+      },
+      "per_candidate_valid_robot_count_histogram": {
+        "0": 0,
+        "1": 11,
+        "2": 21,
+        "3": 0,
+        "4": 0
+      },
+      "reachable_area_m2": 222.68,
+      "reachable_cache_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "reachable_candidate_count_per_robot": [
+        21,
+        0,
+        0,
+        32
+      ],
+      "real_candidate_slot_count": 32,
+      "reset_ban_state_consistent": true,
+      "scenario_sha256": "64b0f997d9f32295e17bfec1e7846919e7f1a7fb22ac14e21a061a3e0fd09ecf",
+      "split": "training",
+      "stratum": "medium",
+      "unreachable_real_candidate_count_per_robot": [
+        11,
+        32,
+        32,
+        0
+      ],
+      "valid_candidate_count_per_robot": [
+        21,
+        0,
+        0,
+        32
+      ],
+      "valid_mask_equals_real_and_reachable": true,
+      "zero_reachable_robot_indices": [
+        1,
+        2
+      ],
+      "zero_valid_robot_indices": [
+        1,
+        2
+      ]
+    },
+    "TR150-a": {
+      "artifact_bytes": 19356,
+      "artifact_sha256": "b3bbcb96c5bb9a05ed61943c04677e4965533603505551fd43214195d2198bf4",
+      "candidate_contract_failure_reasons": [
+        "robot_0_zero_valid_real_candidates"
+      ],
+      "candidate_contract_passed": false,
+      "candidate_information_gain": {
+        "maximum": 0.682539701461792,
+        "mean": 0.45131802558898926,
+        "minimum": 0.14058956503868103
+      },
+      "candidate_openness": {
+        "maximum": 0.9115044474601746,
+        "mean": 0.631360650062561,
+        "minimum": 0.3893805146217346
+      },
+      "candidate_slot_count": 32,
+      "candidate_valid_edge_count": 75,
+      "candidate_valid_for_all_robots_count": 0,
+      "candidate_valid_for_any_robot_count": 32,
+      "capture_id": "TR150-a",
+      "field_fingerprints": {
+        "candidate_features": "cc9bafefc2ba465aad0d8410df2cf3efc48ca335a4b1430b2ebe5052a6080728",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "649e2d76979c882df04cbab632d50f6781c22dfb1dc13f11338fac8351c20fca",
+        "map_features": "08333b7846541e0655869c27b9e53a21d44205fc7ef49dd5aab0159d8166a586",
+        "pair_features": "7a58c4c095c1668df9c3d77d219b7a164905ce63106a14a4f73ae147f8aab779",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "ac8acb5a880fdae692f18dcf67f96e24eee7e40e089909bc471770102984483c",
+        "scan": "225531603a66ff3bbe2ca87233d089c908668077b9dbba01ba3537464e538992"
+      },
+      "initial_decision_fingerprint": "5cfd1a1e862b41206f2da09bb3fa8ccb81389249c214baeb19d0fad020a2a47e",
+      "normalized_path_cost_per_robot": {
+        "count_at_normalized_cap": [
+          32,
+          0,
+          0,
+          21
+        ],
+        "minimum_maximum": [
+          {
+            "maximum": 1.0,
+            "minimum": 1.0
+          },
+          {
+            "maximum": 0.7923740148544312,
+            "minimum": 0.3774506151676178
+          },
+          {
+            "maximum": 0.8249176740646362,
+            "minimum": 0.35443878173828125
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 0.2869825065135956
+          }
+        ]
+      },
+      "path": "docs/research/logs/raw/TASK-016A_candidate-availability-diagnosis_20260721-131751+0900/captures/TR150-a.json",
+      "per_candidate_reachable_robot_count_histogram": {
+        "0": 0,
+        "1": 0,
+        "2": 21,
+        "3": 11,
+        "4": 0
+      },
+      "per_candidate_valid_robot_count_histogram": {
+        "0": 0,
+        "1": 0,
+        "2": 21,
+        "3": 11,
+        "4": 0
+      },
+      "reachable_area_m2": 222.68,
+      "reachable_cache_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "reachable_candidate_count_per_robot": [
+        0,
+        32,
+        32,
+        11
+      ],
+      "real_candidate_slot_count": 32,
+      "reset_ban_state_consistent": true,
+      "scenario_sha256": "531ab1d654034978413e32f1e7d90cb0bfda641c511e1c9555016aec01564204",
+      "split": "training",
+      "stratum": "medium",
+      "unreachable_real_candidate_count_per_robot": [
+        32,
+        0,
+        0,
+        21
+      ],
+      "valid_candidate_count_per_robot": [
+        0,
+        32,
+        32,
+        11
+      ],
+      "valid_mask_equals_real_and_reachable": true,
+      "zero_reachable_robot_indices": [
+        0
+      ],
+      "zero_valid_robot_indices": [
+        0
+      ]
+    },
+    "TR150-b": {
+      "artifact_bytes": 19356,
+      "artifact_sha256": "9b1e6965027279acd8f049dc57a20a3339c40805ae3fffc62e9f183423c66fed",
+      "candidate_contract_failure_reasons": [
+        "robot_0_zero_valid_real_candidates"
+      ],
+      "candidate_contract_passed": false,
+      "candidate_information_gain": {
+        "maximum": 0.682539701461792,
+        "mean": 0.45131802558898926,
+        "minimum": 0.14058956503868103
+      },
+      "candidate_openness": {
+        "maximum": 0.9115044474601746,
+        "mean": 0.631360650062561,
+        "minimum": 0.3893805146217346
+      },
+      "candidate_slot_count": 32,
+      "candidate_valid_edge_count": 75,
+      "candidate_valid_for_all_robots_count": 0,
+      "candidate_valid_for_any_robot_count": 32,
+      "capture_id": "TR150-b",
+      "field_fingerprints": {
+        "candidate_features": "cc9bafefc2ba465aad0d8410df2cf3efc48ca335a4b1430b2ebe5052a6080728",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "649e2d76979c882df04cbab632d50f6781c22dfb1dc13f11338fac8351c20fca",
+        "map_features": "08333b7846541e0655869c27b9e53a21d44205fc7ef49dd5aab0159d8166a586",
+        "pair_features": "7a58c4c095c1668df9c3d77d219b7a164905ce63106a14a4f73ae147f8aab779",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "ac8acb5a880fdae692f18dcf67f96e24eee7e40e089909bc471770102984483c",
+        "scan": "225531603a66ff3bbe2ca87233d089c908668077b9dbba01ba3537464e538992"
+      },
+      "initial_decision_fingerprint": "5cfd1a1e862b41206f2da09bb3fa8ccb81389249c214baeb19d0fad020a2a47e",
+      "normalized_path_cost_per_robot": {
+        "count_at_normalized_cap": [
+          32,
+          0,
+          0,
+          21
+        ],
+        "minimum_maximum": [
+          {
+            "maximum": 1.0,
+            "minimum": 1.0
+          },
+          {
+            "maximum": 0.7923740148544312,
+            "minimum": 0.3774506151676178
+          },
+          {
+            "maximum": 0.8249176740646362,
+            "minimum": 0.35443878173828125
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 0.2869825065135956
+          }
+        ]
+      },
+      "path": "docs/research/logs/raw/TASK-016A_candidate-availability-diagnosis_20260721-131751+0900/captures/TR150-b.json",
+      "per_candidate_reachable_robot_count_histogram": {
+        "0": 0,
+        "1": 0,
+        "2": 21,
+        "3": 11,
+        "4": 0
+      },
+      "per_candidate_valid_robot_count_histogram": {
+        "0": 0,
+        "1": 0,
+        "2": 21,
+        "3": 11,
+        "4": 0
+      },
+      "reachable_area_m2": 222.68,
+      "reachable_cache_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "reachable_candidate_count_per_robot": [
+        0,
+        32,
+        32,
+        11
+      ],
+      "real_candidate_slot_count": 32,
+      "reset_ban_state_consistent": true,
+      "scenario_sha256": "531ab1d654034978413e32f1e7d90cb0bfda641c511e1c9555016aec01564204",
+      "split": "training",
+      "stratum": "medium",
+      "unreachable_real_candidate_count_per_robot": [
+        32,
+        0,
+        0,
+        21
+      ],
+      "valid_candidate_count_per_robot": [
+        0,
+        32,
+        32,
+        11
+      ],
+      "valid_mask_equals_real_and_reachable": true,
+      "zero_reachable_robot_indices": [
+        0
+      ],
+      "zero_valid_robot_indices": [
+        0
+      ]
+    },
+    "TR196-a": {
+      "artifact_bytes": 19464,
+      "artifact_sha256": "1ec4b4d71806812d69d98c99fc4efecb96a317eb17a8d692ad3ed1991a8e5da2",
+      "candidate_contract_failure_reasons": [
+        "robot_1_zero_valid_real_candidates"
+      ],
+      "candidate_contract_passed": false,
+      "candidate_information_gain": {
+        "maximum": 0.6643990874290466,
+        "mean": 0.4755527377128601,
+        "minimum": 0.190476194024086
+      },
+      "candidate_openness": {
+        "maximum": 0.8230088353157043,
+        "mean": 0.5956858396530151,
+        "minimum": 0.44247788190841675
+      },
+      "candidate_slot_count": 32,
+      "candidate_valid_edge_count": 81,
+      "candidate_valid_for_all_robots_count": 0,
+      "candidate_valid_for_any_robot_count": 32,
+      "capture_id": "TR196-a",
+      "field_fingerprints": {
+        "candidate_features": "3b96794495ba32c1dda0e25083ee64127ae19a4ebbedd70b5f25d16641788b3f",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "8935cdf6a9f3e55194239392c2678c2a5c067429f5664a28284e8253ccc1806e",
+        "map_features": "61350ad7e88b3784b8dae7ab90d2315bf63ed95a2433e637a27dd4936a34038f",
+        "pair_features": "4821c5bb7828a31d86cc8991396521716c04542c5f6f768a9df128e654280ce7",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "c9d6f6fd7f623a78f6e0a66d76a57a2eaf49c2c4867f43cfedea58729c36243a",
+        "scan": "03c76de95e36811401743f94cb978036976f21910b17c798613127e5ee58c026"
+      },
+      "initial_decision_fingerprint": "26362a95da90bc298ed5f79295f119f5f76a9afa719046818d19891574177b25",
+      "normalized_path_cost_per_robot": {
+        "count_at_normalized_cap": [
+          2,
+          32,
+          1,
+          12
+        ],
+        "minimum_maximum": [
+          {
+            "maximum": 1.0,
+            "minimum": 0.39999985694885254
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 1.0
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 0.3666665554046631
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 0.6479297280311584
+          }
+        ]
+      },
+      "path": "docs/research/logs/raw/TASK-016A_candidate-availability-diagnosis_20260721-131751+0900/captures/TR196-a.json",
+      "per_candidate_reachable_robot_count_histogram": {
+        "0": 0,
+        "1": 2,
+        "2": 11,
+        "3": 19,
+        "4": 0
+      },
+      "per_candidate_valid_robot_count_histogram": {
+        "0": 0,
+        "1": 2,
+        "2": 11,
+        "3": 19,
+        "4": 0
+      },
+      "reachable_area_m2": 222.68,
+      "reachable_cache_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "reachable_candidate_count_per_robot": [
+        30,
+        0,
+        31,
+        20
+      ],
+      "real_candidate_slot_count": 32,
+      "reset_ban_state_consistent": true,
+      "scenario_sha256": "0aaecc5e3c0ec43340491f91d1912ac5df5a512d32b66d6bc80f43cf17657971",
+      "split": "training",
+      "stratum": "dispersed",
+      "unreachable_real_candidate_count_per_robot": [
+        2,
+        32,
+        1,
+        12
+      ],
+      "valid_candidate_count_per_robot": [
+        30,
+        0,
+        31,
+        20
+      ],
+      "valid_mask_equals_real_and_reachable": true,
+      "zero_reachable_robot_indices": [
+        1
+      ],
+      "zero_valid_robot_indices": [
+        1
+      ]
+    },
+    "TR196-b": {
+      "artifact_bytes": 19464,
+      "artifact_sha256": "86e3fd316fa0f8a5048e86678740403f35652ca599bb63e7ea7528a483832d26",
+      "candidate_contract_failure_reasons": [
+        "robot_1_zero_valid_real_candidates"
+      ],
+      "candidate_contract_passed": false,
+      "candidate_information_gain": {
+        "maximum": 0.6643990874290466,
+        "mean": 0.4755527377128601,
+        "minimum": 0.190476194024086
+      },
+      "candidate_openness": {
+        "maximum": 0.8230088353157043,
+        "mean": 0.5956858396530151,
+        "minimum": 0.44247788190841675
+      },
+      "candidate_slot_count": 32,
+      "candidate_valid_edge_count": 81,
+      "candidate_valid_for_all_robots_count": 0,
+      "candidate_valid_for_any_robot_count": 32,
+      "capture_id": "TR196-b",
+      "field_fingerprints": {
+        "candidate_features": "3b96794495ba32c1dda0e25083ee64127ae19a4ebbedd70b5f25d16641788b3f",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "8935cdf6a9f3e55194239392c2678c2a5c067429f5664a28284e8253ccc1806e",
+        "map_features": "61350ad7e88b3784b8dae7ab90d2315bf63ed95a2433e637a27dd4936a34038f",
+        "pair_features": "4821c5bb7828a31d86cc8991396521716c04542c5f6f768a9df128e654280ce7",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "c9d6f6fd7f623a78f6e0a66d76a57a2eaf49c2c4867f43cfedea58729c36243a",
+        "scan": "03c76de95e36811401743f94cb978036976f21910b17c798613127e5ee58c026"
+      },
+      "initial_decision_fingerprint": "26362a95da90bc298ed5f79295f119f5f76a9afa719046818d19891574177b25",
+      "normalized_path_cost_per_robot": {
+        "count_at_normalized_cap": [
+          2,
+          32,
+          1,
+          12
+        ],
+        "minimum_maximum": [
+          {
+            "maximum": 1.0,
+            "minimum": 0.39999985694885254
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 1.0
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 0.3666665554046631
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 0.6479297280311584
+          }
+        ]
+      },
+      "path": "docs/research/logs/raw/TASK-016A_candidate-availability-diagnosis_20260721-131751+0900/captures/TR196-b.json",
+      "per_candidate_reachable_robot_count_histogram": {
+        "0": 0,
+        "1": 2,
+        "2": 11,
+        "3": 19,
+        "4": 0
+      },
+      "per_candidate_valid_robot_count_histogram": {
+        "0": 0,
+        "1": 2,
+        "2": 11,
+        "3": 19,
+        "4": 0
+      },
+      "reachable_area_m2": 222.68,
+      "reachable_cache_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "reachable_candidate_count_per_robot": [
+        30,
+        0,
+        31,
+        20
+      ],
+      "real_candidate_slot_count": 32,
+      "reset_ban_state_consistent": true,
+      "scenario_sha256": "0aaecc5e3c0ec43340491f91d1912ac5df5a512d32b66d6bc80f43cf17657971",
+      "split": "training",
+      "stratum": "dispersed",
+      "unreachable_real_candidate_count_per_robot": [
+        2,
+        32,
+        1,
+        12
+      ],
+      "valid_candidate_count_per_robot": [
+        30,
+        0,
+        31,
+        20
+      ],
+      "valid_mask_equals_real_and_reachable": true,
+      "zero_reachable_robot_indices": [
+        1
+      ],
+      "zero_valid_robot_indices": [
+        1
+      ]
+    },
+    "TR224-a": {
+      "artifact_bytes": 19087,
+      "artifact_sha256": "4bd4497e5ce525f670f92dfc9e720332f9d4e13649972cc49bacd623235e7729",
+      "candidate_contract_failure_reasons": [
+        "robot_3_zero_valid_real_candidates"
+      ],
+      "candidate_contract_passed": false,
+      "candidate_information_gain": {
+        "maximum": 0.6349206566810608,
+        "mean": 0.4423186182975769,
+        "minimum": 0.27437642216682434
+      },
+      "candidate_openness": {
+        "maximum": 0.7433628439903259,
+        "mean": 0.6086835861206055,
+        "minimum": 0.44247788190841675
+      },
+      "candidate_slot_count": 32,
+      "candidate_valid_edge_count": 64,
+      "candidate_valid_for_all_robots_count": 0,
+      "candidate_valid_for_any_robot_count": 32,
+      "capture_id": "TR224-a",
+      "field_fingerprints": {
+        "candidate_features": "1dafb2a9aba2d21daf9b74145f646cdffb3e253075f0fb3b430f4cd9428b1785",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "167eb6cfe4582fa7b3cab09dd4248aba61f0a29974799080712bc74b697cb27f",
+        "map_features": "894a32cc239cb1e265899cbb8cb1296b628a535b8872d7e4ee55345bd8f25589",
+        "pair_features": "4d443055a47c405633b586e44b30df1b883ab2a0a4938963793b4e60bbb2edc6",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "07397e994efe072f9692611ae1b682765f0bbb6d1dc6325f68b84a64c82fe8a2",
+        "scan": "bb1fc55846a782ae7d7803f262ee0b9f5543a2619116dd1eeeeceed3c4530680"
+      },
+      "initial_decision_fingerprint": "fffb3129efe997b894125d0ba79c3176d87788ece19379cc9a046a9be82d4ec2",
+      "normalized_path_cost_per_robot": {
+        "count_at_normalized_cap": [
+          0,
+          30,
+          2,
+          32
+        ],
+        "minimum_maximum": [
+          {
+            "maximum": 0.910456657409668,
+            "minimum": 0.4222220480442047
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 0.9877718687057495
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 0.4222220480442047
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 1.0
+          }
+        ]
+      },
+      "path": "docs/research/logs/raw/TASK-016A_candidate-availability-diagnosis_20260721-131751+0900/captures/TR224-a.json",
+      "per_candidate_reachable_robot_count_histogram": {
+        "0": 0,
+        "1": 1,
+        "2": 30,
+        "3": 1,
+        "4": 0
+      },
+      "per_candidate_valid_robot_count_histogram": {
+        "0": 0,
+        "1": 1,
+        "2": 30,
+        "3": 1,
+        "4": 0
+      },
+      "reachable_area_m2": 222.68,
+      "reachable_cache_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "reachable_candidate_count_per_robot": [
+        32,
+        2,
+        30,
+        0
+      ],
+      "real_candidate_slot_count": 32,
+      "reset_ban_state_consistent": true,
+      "scenario_sha256": "f0ee28e09f82b8a9cacbcf1449d314c107a74b14286440f260b34b2cdd787f78",
+      "split": "training",
+      "stratum": "dispersed",
+      "unreachable_real_candidate_count_per_robot": [
+        0,
+        30,
+        2,
+        32
+      ],
+      "valid_candidate_count_per_robot": [
+        32,
+        2,
+        30,
+        0
+      ],
+      "valid_mask_equals_real_and_reachable": true,
+      "zero_reachable_robot_indices": [
+        3
+      ],
+      "zero_valid_robot_indices": [
+        3
+      ]
+    },
+    "TR224-b": {
+      "artifact_bytes": 19087,
+      "artifact_sha256": "e41c7cddcebc73a81dbd4c1da4709367a1ef0d86c176078de82479879df857fa",
+      "candidate_contract_failure_reasons": [
+        "robot_3_zero_valid_real_candidates"
+      ],
+      "candidate_contract_passed": false,
+      "candidate_information_gain": {
+        "maximum": 0.6349206566810608,
+        "mean": 0.4423186182975769,
+        "minimum": 0.27437642216682434
+      },
+      "candidate_openness": {
+        "maximum": 0.7433628439903259,
+        "mean": 0.6086835861206055,
+        "minimum": 0.44247788190841675
+      },
+      "candidate_slot_count": 32,
+      "candidate_valid_edge_count": 64,
+      "candidate_valid_for_all_robots_count": 0,
+      "candidate_valid_for_any_robot_count": 32,
+      "capture_id": "TR224-b",
+      "field_fingerprints": {
+        "candidate_features": "1dafb2a9aba2d21daf9b74145f646cdffb3e253075f0fb3b430f4cd9428b1785",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "167eb6cfe4582fa7b3cab09dd4248aba61f0a29974799080712bc74b697cb27f",
+        "map_features": "894a32cc239cb1e265899cbb8cb1296b628a535b8872d7e4ee55345bd8f25589",
+        "pair_features": "4d443055a47c405633b586e44b30df1b883ab2a0a4938963793b4e60bbb2edc6",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "07397e994efe072f9692611ae1b682765f0bbb6d1dc6325f68b84a64c82fe8a2",
+        "scan": "bb1fc55846a782ae7d7803f262ee0b9f5543a2619116dd1eeeeceed3c4530680"
+      },
+      "initial_decision_fingerprint": "fffb3129efe997b894125d0ba79c3176d87788ece19379cc9a046a9be82d4ec2",
+      "normalized_path_cost_per_robot": {
+        "count_at_normalized_cap": [
+          0,
+          30,
+          2,
+          32
+        ],
+        "minimum_maximum": [
+          {
+            "maximum": 0.910456657409668,
+            "minimum": 0.4222220480442047
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 0.9877718687057495
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 0.4222220480442047
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 1.0
+          }
+        ]
+      },
+      "path": "docs/research/logs/raw/TASK-016A_candidate-availability-diagnosis_20260721-131751+0900/captures/TR224-b.json",
+      "per_candidate_reachable_robot_count_histogram": {
+        "0": 0,
+        "1": 1,
+        "2": 30,
+        "3": 1,
+        "4": 0
+      },
+      "per_candidate_valid_robot_count_histogram": {
+        "0": 0,
+        "1": 1,
+        "2": 30,
+        "3": 1,
+        "4": 0
+      },
+      "reachable_area_m2": 222.68,
+      "reachable_cache_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "reachable_candidate_count_per_robot": [
+        32,
+        2,
+        30,
+        0
+      ],
+      "real_candidate_slot_count": 32,
+      "reset_ban_state_consistent": true,
+      "scenario_sha256": "f0ee28e09f82b8a9cacbcf1449d314c107a74b14286440f260b34b2cdd787f78",
+      "split": "training",
+      "stratum": "dispersed",
+      "unreachable_real_candidate_count_per_robot": [
+        0,
+        30,
+        2,
+        32
+      ],
+      "valid_candidate_count_per_robot": [
+        32,
+        2,
+        30,
+        0
+      ],
+      "valid_mask_equals_real_and_reachable": true,
+      "zero_reachable_robot_indices": [
+        3
+      ],
+      "zero_valid_robot_indices": [
+        3
+      ]
+    },
+    "VA048-a": {
+      "artifact_bytes": 19284,
+      "artifact_sha256": "c7e59db62c065cd9aa3867e5f28f54e25805ffc6deb0d5762b5930ecda6a3e10",
+      "candidate_contract_failure_reasons": [
+        "robot_2_zero_valid_real_candidates"
+      ],
+      "candidate_contract_passed": false,
+      "candidate_information_gain": {
+        "maximum": 0.6349206566810608,
+        "mean": 0.3949829936027527,
+        "minimum": 0.08390022814273834
+      },
+      "candidate_openness": {
+        "maximum": 0.8938053250312805,
+        "mean": 0.669800877571106,
+        "minimum": 0.4336283206939697
+      },
+      "candidate_slot_count": 32,
+      "candidate_valid_edge_count": 71,
+      "candidate_valid_for_all_robots_count": 0,
+      "candidate_valid_for_any_robot_count": 32,
+      "capture_id": "VA048-a",
+      "field_fingerprints": {
+        "candidate_features": "128f8236933854c762e40bd1f2f4b194e0c7ce1a5003dbb759168fb0a87c71d1",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "1573347c791294c35cff1fdfd7b28790e90a0be27e90d3d9915328a7c96b3935",
+        "map_features": "c94b9c603386ea847310bf9680ec3a13491dfa1bc0259fc2a05e0adde90a80f8",
+        "pair_features": "f528cc3b3af375a7bfe419f43fe701efdc5cc35ecd1b372c4b9ee07680cfc796",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "723e1acdf19678be6b835352695c189ae8890ef1912141a0dc179c0f1a45eba8",
+        "scan": "f19b449483ed0f6dfa5c35e08346c2d44ace95649cb3782df2490d38d6da052b"
+      },
+      "initial_decision_fingerprint": "e316b4cfcc1f3ac04d549f338c5bf7c07ded9cd47be828de181f952777713052",
+      "normalized_path_cost_per_robot": {
+        "count_at_normalized_cap": [
+          25,
+          0,
+          32,
+          0
+        ],
+        "minimum_maximum": [
+          {
+            "maximum": 1.0,
+            "minimum": 0.9180819392204285
+          },
+          {
+            "maximum": 0.9072977900505066,
+            "minimum": 0.3444443643093109
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 1.0
+          },
+          {
+            "maximum": 0.6977661848068237,
+            "minimum": 0.2934912443161011
+          }
+        ]
+      },
+      "path": "docs/research/logs/raw/TASK-016A_candidate-availability-diagnosis_20260721-131751+0900/captures/VA048-a.json",
+      "per_candidate_reachable_robot_count_histogram": {
+        "0": 0,
+        "1": 0,
+        "2": 25,
+        "3": 7,
+        "4": 0
+      },
+      "per_candidate_valid_robot_count_histogram": {
+        "0": 0,
+        "1": 0,
+        "2": 25,
+        "3": 7,
+        "4": 0
+      },
+      "reachable_area_m2": 222.68,
+      "reachable_cache_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "reachable_candidate_count_per_robot": [
+        7,
+        32,
+        0,
+        32
+      ],
+      "real_candidate_slot_count": 32,
+      "reset_ban_state_consistent": true,
+      "scenario_sha256": "96713235c56edb091b1d60e9d6d26765399057f6d83c1773b358106c983aa65f",
+      "split": "model_selection_validation",
+      "stratum": "dispersed",
+      "unreachable_real_candidate_count_per_robot": [
+        25,
+        0,
+        32,
+        0
+      ],
+      "valid_candidate_count_per_robot": [
+        7,
+        32,
+        0,
+        32
+      ],
+      "valid_mask_equals_real_and_reachable": true,
+      "zero_reachable_robot_indices": [
+        2
+      ],
+      "zero_valid_robot_indices": [
+        2
+      ]
+    },
+    "VA048-b": {
+      "artifact_bytes": 19284,
+      "artifact_sha256": "99a7eaa1fe5d41ef52497ae5fddf3bb715b24a46b232425568b0494dce391486",
+      "candidate_contract_failure_reasons": [
+        "robot_2_zero_valid_real_candidates"
+      ],
+      "candidate_contract_passed": false,
+      "candidate_information_gain": {
+        "maximum": 0.6349206566810608,
+        "mean": 0.3949829936027527,
+        "minimum": 0.08390022814273834
+      },
+      "candidate_openness": {
+        "maximum": 0.8938053250312805,
+        "mean": 0.669800877571106,
+        "minimum": 0.4336283206939697
+      },
+      "candidate_slot_count": 32,
+      "candidate_valid_edge_count": 71,
+      "candidate_valid_for_all_robots_count": 0,
+      "candidate_valid_for_any_robot_count": 32,
+      "capture_id": "VA048-b",
+      "field_fingerprints": {
+        "candidate_features": "128f8236933854c762e40bd1f2f4b194e0c7ce1a5003dbb759168fb0a87c71d1",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "1573347c791294c35cff1fdfd7b28790e90a0be27e90d3d9915328a7c96b3935",
+        "map_features": "c94b9c603386ea847310bf9680ec3a13491dfa1bc0259fc2a05e0adde90a80f8",
+        "pair_features": "f528cc3b3af375a7bfe419f43fe701efdc5cc35ecd1b372c4b9ee07680cfc796",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "723e1acdf19678be6b835352695c189ae8890ef1912141a0dc179c0f1a45eba8",
+        "scan": "f19b449483ed0f6dfa5c35e08346c2d44ace95649cb3782df2490d38d6da052b"
+      },
+      "initial_decision_fingerprint": "e316b4cfcc1f3ac04d549f338c5bf7c07ded9cd47be828de181f952777713052",
+      "normalized_path_cost_per_robot": {
+        "count_at_normalized_cap": [
+          25,
+          0,
+          32,
+          0
+        ],
+        "minimum_maximum": [
+          {
+            "maximum": 1.0,
+            "minimum": 0.9180819392204285
+          },
+          {
+            "maximum": 0.9072977900505066,
+            "minimum": 0.3444443643093109
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 1.0
+          },
+          {
+            "maximum": 0.6977661848068237,
+            "minimum": 0.2934912443161011
+          }
+        ]
+      },
+      "path": "docs/research/logs/raw/TASK-016A_candidate-availability-diagnosis_20260721-131751+0900/captures/VA048-b.json",
+      "per_candidate_reachable_robot_count_histogram": {
+        "0": 0,
+        "1": 0,
+        "2": 25,
+        "3": 7,
+        "4": 0
+      },
+      "per_candidate_valid_robot_count_histogram": {
+        "0": 0,
+        "1": 0,
+        "2": 25,
+        "3": 7,
+        "4": 0
+      },
+      "reachable_area_m2": 222.68,
+      "reachable_cache_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "reachable_candidate_count_per_robot": [
+        7,
+        32,
+        0,
+        32
+      ],
+      "real_candidate_slot_count": 32,
+      "reset_ban_state_consistent": true,
+      "scenario_sha256": "96713235c56edb091b1d60e9d6d26765399057f6d83c1773b358106c983aa65f",
+      "split": "model_selection_validation",
+      "stratum": "dispersed",
+      "unreachable_real_candidate_count_per_robot": [
+        25,
+        0,
+        32,
+        0
+      ],
+      "valid_candidate_count_per_robot": [
+        7,
+        32,
+        0,
+        32
+      ],
+      "valid_mask_equals_real_and_reachable": true,
+      "zero_reachable_robot_indices": [
+        2
+      ],
+      "zero_valid_robot_indices": [
+        2
+      ]
+    },
+    "VA056-a": {
+      "artifact_bytes": 19076,
+      "artifact_sha256": "05904632d312518e14da47b8f5e99a8c22fe2c64f447e122bdf5d28fe09865fc",
+      "candidate_contract_failure_reasons": [
+        "robot_1_zero_valid_real_candidates"
+      ],
+      "candidate_contract_passed": false,
+      "candidate_information_gain": {
+        "maximum": 0.6689342260360718,
+        "mean": 0.4150368571281433,
+        "minimum": 0.11791383475065231
+      },
+      "candidate_openness": {
+        "maximum": 0.8672566413879395,
+        "mean": 0.642699122428894,
+        "minimum": 0.39823007583618164
+      },
+      "candidate_slot_count": 32,
+      "candidate_valid_edge_count": 64,
+      "candidate_valid_for_all_robots_count": 0,
+      "candidate_valid_for_any_robot_count": 32,
+      "capture_id": "VA056-a",
+      "field_fingerprints": {
+        "candidate_features": "f749bab568ce7815b6cf3c2267bceed2faf5cd3ae6dcc2cef19ff6a93c453739",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "b945357fc63fea0f8844e3e2e570bc3758de4713ab3c8c6126eade8857b42041",
+        "map_features": "a766a123b56f821ae00e02919de60f782757469e7e186847a8572eacddf1d680",
+        "pair_features": "b78080693a5267b56dfbb9488b7bdf1ed62fdaf091a528cd283d74334455426e",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "7b379ed76745b534a0f94b7bf0ee5b4d1135c8cdf6d7fda02b5c2f40dca62984",
+        "scan": "eb044ed6b13117fd69d8b1969956364e2dac80dd15724ca108e3bb04e21659a6"
+      },
+      "initial_decision_fingerprint": "cf5518be22c041e7bc4dbe025c7faff1001bbe727da98fb391529e1c667fd4d6",
+      "normalized_path_cost_per_robot": {
+        "count_at_normalized_cap": [
+          2,
+          32,
+          23,
+          7
+        ],
+        "minimum_maximum": [
+          {
+            "maximum": 1.0,
+            "minimum": 0.35713469982147217
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 1.0
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 0.7896780371665955
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 0.31111106276512146
+          }
+        ]
+      },
+      "path": "docs/research/logs/raw/TASK-016A_candidate-availability-diagnosis_20260721-131751+0900/captures/VA056-a.json",
+      "per_candidate_reachable_robot_count_histogram": {
+        "0": 0,
+        "1": 7,
+        "2": 18,
+        "3": 7,
+        "4": 0
+      },
+      "per_candidate_valid_robot_count_histogram": {
+        "0": 0,
+        "1": 7,
+        "2": 18,
+        "3": 7,
+        "4": 0
+      },
+      "reachable_area_m2": 222.68,
+      "reachable_cache_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "reachable_candidate_count_per_robot": [
+        30,
+        0,
+        9,
+        25
+      ],
+      "real_candidate_slot_count": 32,
+      "reset_ban_state_consistent": true,
+      "scenario_sha256": "ae6801b8a6fde5b19ed4d0370b4e0983e9c22f169f1d497234376cd1fc37c7df",
+      "split": "model_selection_validation",
+      "stratum": "dispersed",
+      "unreachable_real_candidate_count_per_robot": [
+        2,
+        32,
+        23,
+        7
+      ],
+      "valid_candidate_count_per_robot": [
+        30,
+        0,
+        9,
+        25
+      ],
+      "valid_mask_equals_real_and_reachable": true,
+      "zero_reachable_robot_indices": [
+        1
+      ],
+      "zero_valid_robot_indices": [
+        1
+      ]
+    },
+    "VA056-b": {
+      "artifact_bytes": 19076,
+      "artifact_sha256": "33b9d3064bc6b9f76530f6bd7c34ece81041337272b2370ffd87b3a951b05498",
+      "candidate_contract_failure_reasons": [
+        "robot_1_zero_valid_real_candidates"
+      ],
+      "candidate_contract_passed": false,
+      "candidate_information_gain": {
+        "maximum": 0.6689342260360718,
+        "mean": 0.4150368571281433,
+        "minimum": 0.11791383475065231
+      },
+      "candidate_openness": {
+        "maximum": 0.8672566413879395,
+        "mean": 0.642699122428894,
+        "minimum": 0.39823007583618164
+      },
+      "candidate_slot_count": 32,
+      "candidate_valid_edge_count": 64,
+      "candidate_valid_for_all_robots_count": 0,
+      "candidate_valid_for_any_robot_count": 32,
+      "capture_id": "VA056-b",
+      "field_fingerprints": {
+        "candidate_features": "f749bab568ce7815b6cf3c2267bceed2faf5cd3ae6dcc2cef19ff6a93c453739",
+        "candidate_slot_mask": "28e00212cd812e6b58aac42ab108c034e374ceb32d424834f2190ac4bddff53f",
+        "candidate_valid_mask": "b945357fc63fea0f8844e3e2e570bc3758de4713ab3c8c6126eade8857b42041",
+        "map_features": "a766a123b56f821ae00e02919de60f782757469e7e186847a8572eacddf1d680",
+        "pair_features": "b78080693a5267b56dfbb9488b7bdf1ed62fdaf091a528cd283d74334455426e",
+        "robot_type": "1ccdd1009b96e3dbe53d40bf26f772ee68ee181ee68c15c96c5b2ed725e319aa",
+        "scalars": "7b379ed76745b534a0f94b7bf0ee5b4d1135c8cdf6d7fda02b5c2f40dca62984",
+        "scan": "eb044ed6b13117fd69d8b1969956364e2dac80dd15724ca108e3bb04e21659a6"
+      },
+      "initial_decision_fingerprint": "cf5518be22c041e7bc4dbe025c7faff1001bbe727da98fb391529e1c667fd4d6",
+      "normalized_path_cost_per_robot": {
+        "count_at_normalized_cap": [
+          2,
+          32,
+          23,
+          7
+        ],
+        "minimum_maximum": [
+          {
+            "maximum": 1.0,
+            "minimum": 0.35713469982147217
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 1.0
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 0.7896780371665955
+          },
+          {
+            "maximum": 1.0,
+            "minimum": 0.31111106276512146
+          }
+        ]
+      },
+      "path": "docs/research/logs/raw/TASK-016A_candidate-availability-diagnosis_20260721-131751+0900/captures/VA056-b.json",
+      "per_candidate_reachable_robot_count_histogram": {
+        "0": 0,
+        "1": 7,
+        "2": 18,
+        "3": 7,
+        "4": 0
+      },
+      "per_candidate_valid_robot_count_histogram": {
+        "0": 0,
+        "1": 7,
+        "2": 18,
+        "3": 7,
+        "4": 0
+      },
+      "reachable_area_m2": 222.68,
+      "reachable_cache_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+      "reachable_candidate_count_per_robot": [
+        30,
+        0,
+        9,
+        25
+      ],
+      "real_candidate_slot_count": 32,
+      "reset_ban_state_consistent": true,
+      "scenario_sha256": "ae6801b8a6fde5b19ed4d0370b4e0983e9c22f169f1d497234376cd1fc37c7df",
+      "split": "model_selection_validation",
+      "stratum": "dispersed",
+      "unreachable_real_candidate_count_per_robot": [
+        2,
+        32,
+        23,
+        7
+      ],
+      "valid_candidate_count_per_robot": [
+        30,
+        0,
+        9,
+        25
+      ],
+      "valid_mask_equals_real_and_reachable": true,
+      "zero_reachable_robot_indices": [
+        1
+      ],
+      "zero_valid_robot_indices": [
+        1
+      ]
+    }
+  },
+  "comparisons": [
+    {
+      "capture_a": "TR102-a",
+      "capture_b": "TR102-b",
+      "checks": {
+        "all_field_fingerprints": true,
+        "candidate_slot_count": true,
+        "candidate_table": true,
+        "complete_fingerprint": true,
+        "map_provenance": true,
+        "protected_code_sha256": true,
+        "protocol": true,
+        "reachable_cache": true,
+        "reachable_candidate_count_per_robot": true,
+        "real_candidate_slot_count": true,
+        "scenario_sha256": true,
+        "valid_candidate_count_per_robot": true,
+        "zero_valid_robot_indices": true
+      },
+      "mismatches": [],
+      "reproducible": true,
+      "scenario_id": "TR102"
+    },
+    {
+      "capture_a": "TR108-a",
+      "capture_b": "TR108-b",
+      "checks": {
+        "all_field_fingerprints": true,
+        "candidate_slot_count": true,
+        "candidate_table": true,
+        "complete_fingerprint": true,
+        "map_provenance": true,
+        "protected_code_sha256": true,
+        "protocol": true,
+        "reachable_cache": true,
+        "reachable_candidate_count_per_robot": true,
+        "real_candidate_slot_count": true,
+        "scenario_sha256": true,
+        "valid_candidate_count_per_robot": true,
+        "zero_valid_robot_indices": true
+      },
+      "mismatches": [],
+      "reproducible": true,
+      "scenario_id": "TR108"
+    },
+    {
+      "capture_a": "TR150-a",
+      "capture_b": "TR150-b",
+      "checks": {
+        "all_field_fingerprints": true,
+        "candidate_slot_count": true,
+        "candidate_table": true,
+        "complete_fingerprint": true,
+        "map_provenance": true,
+        "protected_code_sha256": true,
+        "protocol": true,
+        "reachable_cache": true,
+        "reachable_candidate_count_per_robot": true,
+        "real_candidate_slot_count": true,
+        "scenario_sha256": true,
+        "valid_candidate_count_per_robot": true,
+        "zero_valid_robot_indices": true
+      },
+      "mismatches": [],
+      "reproducible": true,
+      "scenario_id": "TR150"
+    },
+    {
+      "capture_a": "TR196-a",
+      "capture_b": "TR196-b",
+      "checks": {
+        "all_field_fingerprints": true,
+        "candidate_slot_count": true,
+        "candidate_table": true,
+        "complete_fingerprint": true,
+        "map_provenance": true,
+        "protected_code_sha256": true,
+        "protocol": true,
+        "reachable_cache": true,
+        "reachable_candidate_count_per_robot": true,
+        "real_candidate_slot_count": true,
+        "scenario_sha256": true,
+        "valid_candidate_count_per_robot": true,
+        "zero_valid_robot_indices": true
+      },
+      "mismatches": [],
+      "reproducible": true,
+      "scenario_id": "TR196"
+    },
+    {
+      "capture_a": "TR224-a",
+      "capture_b": "TR224-b",
+      "checks": {
+        "all_field_fingerprints": true,
+        "candidate_slot_count": true,
+        "candidate_table": true,
+        "complete_fingerprint": true,
+        "map_provenance": true,
+        "protected_code_sha256": true,
+        "protocol": true,
+        "reachable_cache": true,
+        "reachable_candidate_count_per_robot": true,
+        "real_candidate_slot_count": true,
+        "scenario_sha256": true,
+        "valid_candidate_count_per_robot": true,
+        "zero_valid_robot_indices": true
+      },
+      "mismatches": [],
+      "reproducible": true,
+      "scenario_id": "TR224"
+    },
+    {
+      "capture_a": "VA048-a",
+      "capture_b": "VA048-b",
+      "checks": {
+        "all_field_fingerprints": true,
+        "candidate_slot_count": true,
+        "candidate_table": true,
+        "complete_fingerprint": true,
+        "map_provenance": true,
+        "protected_code_sha256": true,
+        "protocol": true,
+        "reachable_cache": true,
+        "reachable_candidate_count_per_robot": true,
+        "real_candidate_slot_count": true,
+        "scenario_sha256": true,
+        "valid_candidate_count_per_robot": true,
+        "zero_valid_robot_indices": true
+      },
+      "mismatches": [],
+      "reproducible": true,
+      "scenario_id": "VA048"
+    },
+    {
+      "capture_a": "VA056-a",
+      "capture_b": "VA056-b",
+      "checks": {
+        "all_field_fingerprints": true,
+        "candidate_slot_count": true,
+        "candidate_table": true,
+        "complete_fingerprint": true,
+        "map_provenance": true,
+        "protected_code_sha256": true,
+        "protocol": true,
+        "reachable_cache": true,
+        "reachable_candidate_count_per_robot": true,
+        "real_candidate_slot_count": true,
+        "scenario_sha256": true,
+        "valid_candidate_count_per_robot": true,
+        "zero_valid_robot_indices": true
+      },
+      "mismatches": [],
+      "reproducible": true,
+      "scenario_id": "VA056"
+    }
+  ],
+  "cpu_review_hypothesis_comparison": {
+    "TR102": {
+      "exact_match": true,
+      "hypothesized_valid_candidate_count_per_robot": [
+        0,
+        32,
+        28,
+        6
+      ],
+      "measured_valid_candidate_count_per_robot": [
+        0,
+        32,
+        28,
+        6
+      ],
+      "signed_difference": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "TR108": {
+      "exact_match": true,
+      "hypothesized_valid_candidate_count_per_robot": [
+        21,
+        0,
+        0,
+        32
+      ],
+      "measured_valid_candidate_count_per_robot": [
+        21,
+        0,
+        0,
+        32
+      ],
+      "signed_difference": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "TR150": {
+      "exact_match": false,
+      "hypothesized_valid_candidate_count_per_robot": [
+        0,
+        32,
+        32,
+        12
+      ],
+      "measured_valid_candidate_count_per_robot": [
+        0,
+        32,
+        32,
+        11
+      ],
+      "signed_difference": [
+        0,
+        0,
+        0,
+        -1
+      ]
+    },
+    "TR196": {
+      "exact_match": true,
+      "hypothesized_valid_candidate_count_per_robot": [
+        30,
+        0,
+        31,
+        20
+      ],
+      "measured_valid_candidate_count_per_robot": [
+        30,
+        0,
+        31,
+        20
+      ],
+      "signed_difference": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "TR224": {
+      "exact_match": false,
+      "hypothesized_valid_candidate_count_per_robot": [
+        32,
+        3,
+        29,
+        0
+      ],
+      "measured_valid_candidate_count_per_robot": [
+        32,
+        2,
+        30,
+        0
+      ],
+      "signed_difference": [
+        0,
+        -1,
+        1,
+        0
+      ]
+    },
+    "VA048": {
+      "exact_match": true,
+      "hypothesized_valid_candidate_count_per_robot": [
+        7,
+        32,
+        0,
+        32
+      ],
+      "measured_valid_candidate_count_per_robot": [
+        7,
+        32,
+        0,
+        32
+      ],
+      "signed_difference": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "VA056": {
+      "exact_match": true,
+      "hypothesized_valid_candidate_count_per_robot": [
+        30,
+        0,
+        9,
+        25
+      ],
+      "measured_valid_candidate_count_per_robot": [
+        30,
+        0,
+        9,
+        25
+      ],
+      "signed_difference": [
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "diagnosis_canonical_sha256": "4d3d3cc2b447a9021a1e7ad39baa7d4def2b403449c5136ea8662ff37de49f7a",
+  "failed_scenario_ids": [
+    "TR102",
+    "TR108",
+    "TR150",
+    "TR196",
+    "TR224",
+    "VA048",
+    "VA056"
+  ],
+  "failures": [],
+  "scenario_count": 7,
+  "schema_version": "task016a-candidate-availability-diagnosis-v1",
+  "scope": {
+    "constructor_internal_resets": 14,
+    "environment_constructions": 14,
+    "explicit_resets": 0,
+    "external_steps": 0,
+    "model_inferences": 0,
+    "policy_episodes": 0,
+    "project_get_obs_calls": 14,
+    "replacement_selected": false,
+    "training_runs": 0,
+    "v2_split_created": false
+  },
+  "source_semantics": {
+    "distinctions": {
+      "global_frontier_slot_representation": "Frontier clusters generate a shared K-slot coordinate/real-candidate axis.",
+      "ground_truth_reachable_component": "A map-level connected component persisted by the controlled cache path; it is not the per-candidate action mask.",
+      "initial_belief_space_path_reachability": "Per robot and candidate, planner cost is finite below MAX_GOAL_COST and becomes candidate source feature 4.",
+      "robot_specific_action_validity": "Each real-candidate edge is real & reachable & not_banned; IDLE is separately valid."
+    },
+    "line_references": {
+      "K_MAX_GOAL_COST_frontier_cluster": "environment/rrt_marl/marl_explore/config.py:70-80",
+      "action_mask_real_reach_not_banned": "environment/rrt_marl/marl_explore/env.py:104-113",
+      "candidate_mask_returned_by_get_obs": "environment/rrt_marl/marl_explore/env.py:376-427",
+      "candidate_refresh": "environment/rrt_marl/marl_explore/env.py:74-96",
+      "global_frontier_detection": "environment/rrt_marl/marl_explore/frontier.py:20-32",
+      "idle_always_valid": "environment/rrt_marl/marl_explore/env.py:104-113",
+      "per_robot_planner_cost": [
+        "environment/rrt_marl/marl_explore/env.py:83-96",
+        "environment/rrt_marl/marl_explore/planner.py:83-138"
+      ],
+      "reset_ban_initialization": "environment/rrt_marl/marl_explore/env.py:55-71"
+    }
+  },
+  "task_id": "TASK-016A",
+  "verdict": "CONFIRMED_PER_ROBOT_REACHABILITY_STARVATION",
+  "zero_reachable_robot_indices": {
+    "TR102": [
+      0
+    ],
+    "TR108": [
+      1,
+      2
+    ],
+    "TR150": [
+      0
+    ],
+    "TR196": [
+      1
+    ],
+    "TR224": [
+      3
+    ],
+    "VA048": [
+      2
+    ],
+    "VA056": [
+      1
+    ]
+  },
+  "zero_valid_robot_indices": {
+    "TR102": [
+      0
+    ],
+    "TR108": [
+      1,
+      2
+    ],
+    "TR150": [
+      0
+    ],
+    "TR196": [
+      1
+    ],
+    "TR224": [
+      3
+    ],
+    "VA048": [
+      2
+    ],
+    "VA056": [
+      1
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "sha": "e67b19bfa0c59089ff841fe79c115c3b5a532db0",
+  "url": "https://api.github.com/repos/aws-robotics/aws-robomaker-hospital-world/git/trees/e67b19bfa0c59089ff841fe79c115c3b5a532db0",
+  "tree": [
+    {
+      "path": "README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "418b1dab287fe630c0f7e0277d0da93df63ab061",
+      "size": 405,
+      "url": "https://api.github.com/repos/aws-robotics/aws-robomaker-hospital-world/git/blobs/418b1dab287fe630c0f7e0277d0da93df63ab061"
+    }
+  ],
+  "truncated": false
+}

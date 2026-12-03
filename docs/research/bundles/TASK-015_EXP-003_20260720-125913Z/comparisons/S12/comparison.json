@@ -1,0 +1,315 @@
+{
+  "counterfactual_summary_by_run": {
+    "exact_executed_trajectory": {
+      "cumulative_exact_assignment_utility": 14.476485252380371,
+      "cumulative_exact_minus_greedy_utility": 0.11507248878479004,
+      "cumulative_executed_assignment_utility": 14.476485252380371,
+      "cumulative_greedy_assignment_utility": 14.361412763595581,
+      "exact_greedy_disagreement_rounds": 3,
+      "exact_greedy_robot_decision_differences": 7,
+      "exact_solver_latency_seconds_total": 0.27061899995896965,
+      "greedy_solver_latency_seconds_total": 0.006727499945554882
+    },
+    "greedy_executed_trajectory": {
+      "cumulative_exact_assignment_utility": 15.812750816345215,
+      "cumulative_exact_minus_greedy_utility": 0.11507344245910645,
+      "cumulative_executed_assignment_utility": 15.697677373886108,
+      "cumulative_greedy_assignment_utility": 15.697677373886108,
+      "exact_greedy_disagreement_rounds": 3,
+      "exact_greedy_robot_decision_differences": 8,
+      "exact_solver_latency_seconds_total": 0.1752966000349261,
+      "greedy_solver_latency_seconds_total": 0.004234599939081818
+    },
+    "interpretation": "Each summary is conditional on its own executed trajectory; later matching problems are not directly paired causal observations."
+  },
+  "evaluation_plan_sha256": "3dd18092b4d583f770893c6603bc8be5e5856584bdfcd0b8201939d2229cbf18",
+  "exact_artifact": {
+    "path": "results/active_exploration/assignment_strategy_spawn_suite/EXP-003_20260720-125913Z/scenarios/S12/exact/rollout.json",
+    "sha256": "6d78cfb4bd06edea6f723e6e29f0036d8a7d281f58998893b95e0e72da8bca1d"
+  },
+  "exact_endpoint_values": {
+    "all_idle_rounds": 0,
+    "assignment_disagreement_rounds": 3,
+    "collision_robot_events": 6,
+    "collision_rounds": 3,
+    "cumulative_exact_minus_greedy_assignment_utility": 0.11507248878479004,
+    "cumulative_team_return": -3.0254670083522797,
+    "decisions_executed": 3,
+    "episode_success": true,
+    "exact_solver_latency_seconds_total": 0.27061899995896965,
+    "final_transition_coverage": 0.9665439128875732,
+    "greedy_solver_latency_seconds_total": 0.006727499945554882,
+    "idle_fraction": 0.0,
+    "idle_selections": 0,
+    "maximum_transition_coverage": 0.9665439128875732,
+    "real_selections": 12,
+    "restricted_coverage_auc_60": 0.9631496558586756,
+    "restricted_decisions_to_95": 3,
+    "robot_decision_assignment_differences": 7,
+    "total_delta_area": 56.149993896484375,
+    "total_distance": 85.86117711663246
+  },
+  "exact_observed_initial_decision_fingerprint": "ec339db078703f45e02a5885e2ed62affbb7482834ebae399c093dc30adba67b",
+  "exact_outcome": {
+    "all_idle_rounds": 0,
+    "candidate_idle_tie_robot_decisions": 0,
+    "collision_robot_events": 6,
+    "collision_rounds": 3,
+    "cumulative_exclusivity_cost": 1.3503994941711426,
+    "cumulative_team_return": -3.0254670083522797,
+    "decisions_executed": 3,
+    "end_reason": "terminated",
+    "episode_success": true,
+    "episode_truncated": false,
+    "final_transition_coverage": 0.9665439128875732,
+    "first_decision_reaching_0_80": 0,
+    "first_decision_reaching_0_90": 1,
+    "first_decision_reaching_0_95": 2,
+    "idle_fraction": 0.0,
+    "idle_selections": 0,
+    "idle_with_valid_candidate_count": 0,
+    "independent_duplicate_pressure_rounds": 3,
+    "independent_duplicate_robot_excess": 6,
+    "maximum_transition_coverage": 0.9665439128875732,
+    "multiple_best_candidate_tie_robot_decisions": 0,
+    "per_robot_distance": [
+      36.26039409637451,
+      25.111260414123535,
+      17.618694722652435,
+      6.870827883481979
+    ],
+    "per_robot_return": [
+      1.2020220905542374,
+      0.1782391220331192,
+      -2.27290415763855,
+      -2.1328240633010864
+    ],
+    "real_selections": 12,
+    "selected_on_tie_robot_decisions": 0,
+    "simulated_time_available": false,
+    "total_delta_area": 56.149993896484375,
+    "total_distance": 85.86117711663246,
+    "trajectory_fingerprint": "2aff35b4163a88db720a04ce5d37694fce46ef2a9e32c3b17026c08cde3a56c7",
+    "wall_clock_close_seconds": 0.0005236999713815749,
+    "wall_clock_decision_seconds": 0.7367437000502832,
+    "wall_clock_open_seconds": 0.9030010999995284,
+    "wall_clock_total_seconds": 2.15804670000216
+  },
+  "expected_initial_decision_fingerprint": "ec339db078703f45e02a5885e2ed62affbb7482834ebae399c093dc30adba67b",
+  "experiment_id": "EXP-003",
+  "first_decision_paired_evidence": {
+    "assignment_difference_count": 3,
+    "exact_assignment_utility": 4.951094150543213,
+    "exact_minus_greedy_utility": 0.10205554962158203,
+    "exact_selected_matching_columns": [
+      7,
+      26,
+      29,
+      21
+    ],
+    "greedy_assignment_utility": 4.849038600921631,
+    "greedy_selected_matching_columns": [
+      7,
+      29,
+      21,
+      26
+    ],
+    "utility_tolerance": 1e-05
+  },
+  "greedy_artifact": {
+    "path": "results/active_exploration/assignment_strategy_spawn_suite/EXP-003_20260720-125913Z/scenarios/S12/greedy_sequential/rollout.json",
+    "sha256": "67ad967c83ba3bbc9ae284b3558ebd1b029c9aa1c1f38b7d31f8545348bdb484"
+  },
+  "greedy_endpoint_values": {
+    "all_idle_rounds": 0,
+    "assignment_disagreement_rounds": 3,
+    "collision_robot_events": 6,
+    "collision_rounds": 3,
+    "cumulative_exact_minus_greedy_assignment_utility": 0.11507344245910645,
+    "cumulative_team_return": -3.680253490805626,
+    "decisions_executed": 3,
+    "episode_success": true,
+    "exact_solver_latency_seconds_total": 0.1752966000349261,
+    "final_transition_coverage": 0.970765233039856,
+    "greedy_solver_latency_seconds_total": 0.004234599939081818,
+    "idle_fraction": 0.0,
+    "idle_selections": 0,
+    "maximum_transition_coverage": 0.970765233039856,
+    "real_selections": 12,
+    "restricted_coverage_auc_60": 0.9667991528908412,
+    "restricted_decisions_to_95": 3,
+    "robot_decision_assignment_differences": 8,
+    "total_delta_area": 57.089996337890625,
+    "total_distance": 87.49106284976006
+  },
+  "greedy_observed_initial_decision_fingerprint": "ec339db078703f45e02a5885e2ed62affbb7482834ebae399c093dc30adba67b",
+  "greedy_outcome": {
+    "all_idle_rounds": 0,
+    "candidate_idle_tie_robot_decisions": 0,
+    "collision_robot_events": 6,
+    "collision_rounds": 3,
+    "cumulative_exclusivity_cost": 1.4121320247650146,
+    "cumulative_team_return": -3.680253490805626,
+    "decisions_executed": 3,
+    "end_reason": "terminated",
+    "episode_success": true,
+    "episode_truncated": false,
+    "final_transition_coverage": 0.970765233039856,
+    "first_decision_reaching_0_80": 1,
+    "first_decision_reaching_0_90": 1,
+    "first_decision_reaching_0_95": 2,
+    "idle_fraction": 0.0,
+    "idle_selections": 0,
+    "idle_with_valid_candidate_count": 0,
+    "independent_duplicate_pressure_rounds": 3,
+    "independent_duplicate_robot_excess": 6,
+    "maximum_transition_coverage": 0.970765233039856,
+    "multiple_best_candidate_tie_robot_decisions": 0,
+    "per_robot_distance": [
+      36.26039409637451,
+      12.802701354026794,
+      29.871058464050293,
+      8.556908935308456
+    ],
+    "per_robot_return": [
+      1.2656827718019485,
+      -2.3154324889183044,
+      -0.29990726709365845,
+      -2.3305965065956116
+    ],
+    "real_selections": 12,
+    "selected_on_tie_robot_decisions": 0,
+    "simulated_time_available": false,
+    "total_delta_area": 57.089996337890625,
+    "total_distance": 87.49106284976006,
+    "trajectory_fingerprint": "e63381319de9198eee5b274ad8ecf8a727d4c6b5c2fa360cc3c137433efb9b9c",
+    "wall_clock_close_seconds": 0.0005314999725669622,
+    "wall_clock_decision_seconds": 0.6278686000732705,
+    "wall_clock_open_seconds": 0.586413300014101,
+    "wall_clock_total_seconds": 1.7165722000063397
+  },
+  "latency_interpretation": "Both solvers run on every decision and exact is evaluated before greedy inside the protected TASK-012 core. Process-order counterbalancing does not remove that intra-decision ordering, so solver and episode latency are descriptive only.",
+  "outcome_comparison_performed": true,
+  "pair_valid": true,
+  "pair_validity_mismatches": [],
+  "primary_endpoint_definition": {
+    "direction": "higher",
+    "formula": "(sum(c_1..c_T) + (60 - T) * c_T) / 60",
+    "interpretation": "Restricted decision-index coverage mean through decision 60; not simulated-time AUC.",
+    "name": "restricted_coverage_auc_60",
+    "post_auto_reset_snapshot_used": false,
+    "terminal_carry_forward": true,
+    "transition_count_contract": "1 <= T <= 60"
+  },
+  "process_order": [
+    "exact",
+    "greedy_sequential"
+  ],
+  "raw_exact_minus_greedy_differences": {
+    "all_idle_rounds": 0.0,
+    "assignment_disagreement_rounds": 0.0,
+    "collision_robot_events": 0.0,
+    "collision_rounds": 0.0,
+    "cumulative_exact_minus_greedy_assignment_utility": -9.5367431640625e-07,
+    "cumulative_team_return": 0.6547864824533463,
+    "decisions_executed": 0.0,
+    "episode_success": 0.0,
+    "exact_solver_latency_seconds_total": 0.09532239992404357,
+    "final_transition_coverage": -0.004221320152282715,
+    "greedy_solver_latency_seconds_total": 0.0024929000064730644,
+    "idle_fraction": 0.0,
+    "idle_selections": 0.0,
+    "maximum_transition_coverage": -0.004221320152282715,
+    "real_selections": 0.0,
+    "restricted_coverage_auc_60": -0.0036494970321655495,
+    "restricted_decisions_to_95": 0.0,
+    "robot_decision_assignment_differences": -1.0,
+    "total_delta_area": -0.94000244140625,
+    "total_distance": -1.629885733127594
+  },
+  "scenario_id": "S12",
+  "scenario_sha256": "f76461d0188be8e96f0672a32a93307f7265b29d30b5723ff5a6876485c48a84",
+  "schema_version": "task015.spawn-suite-pair-comparison.v1",
+  "scientific_limitations": [
+    "Scenario-conditional deterministic pair on one fixed map.",
+    "Fingerprint equality does not cover hidden vendor state.",
+    "Exact tied-optimum selection is implementation-defined.",
+    "Process order is counterbalanced across scenarios, not within a scenario.",
+    "Later counterfactual gaps are trajectory-specific and not causal cross-run observations.",
+    "No universal superiority or population-generalization conclusion is produced."
+  ],
+  "secondary_endpoint_definitions": [
+    {
+      "classification": "secondary",
+      "direction": "higher",
+      "name": "final_transition_coverage"
+    },
+    {
+      "classification": "secondary",
+      "direction": "higher",
+      "name": "maximum_transition_coverage"
+    },
+    {
+      "classification": "secondary",
+      "direction": "higher",
+      "name": "total_delta_area"
+    },
+    {
+      "classification": "secondary",
+      "direction": "higher",
+      "name": "cumulative_team_return"
+    },
+    {
+      "classification": "secondary",
+      "direction": "higher",
+      "name": "episode_success"
+    },
+    {
+      "classification": "secondary",
+      "direction": "lower",
+      "name": "restricted_decisions_to_95"
+    },
+    {
+      "classification": "secondary",
+      "direction": "lower",
+      "name": "total_distance"
+    },
+    {
+      "classification": "secondary",
+      "direction": "lower",
+      "name": "collision_robot_events"
+    },
+    {
+      "classification": "secondary",
+      "direction": "lower",
+      "name": "collision_rounds"
+    },
+    {
+      "classification": "secondary",
+      "direction": "lower",
+      "name": "decisions_executed"
+    }
+  ],
+  "spawns": [
+    [
+      -10.45,
+      -6.449999999999999
+    ],
+    [
+      -5.949999999999999,
+      6.550000000000001
+    ],
+    [
+      3.5500000000000007,
+      -7.949999999999999
+    ],
+    [
+      10.55,
+      2.5500000000000007
+    ]
+  ],
+  "stratum": "dispersed",
+  "suite_id": "POHANG-SPAWN-EVAL-V1",
+  "suite_token": "20260720-125913Z",
+  "task_id": "TASK-015"
+}

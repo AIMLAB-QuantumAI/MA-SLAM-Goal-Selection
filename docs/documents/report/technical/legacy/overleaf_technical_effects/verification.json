@@ -1,0 +1,260 @@
+{
+  "status": "PASS",
+  "pages": {
+    "main": 7,
+    "main_ko": 4
+  },
+  "figure_count": 4,
+  "table_count": 3,
+  "compile": "Tectonic 0.17.0; all standalone assets and main/main_ko passed",
+  "missing_glyphs": false,
+  "overfull_boxes": false,
+  "source_hashes_rechecked": 20,
+  "visual_review": "7 asset previews and revised four-condition chart reviewed; final Korean pages rendered",
+  "docx_modified": false,
+  "runtime_executed": false,
+  "assets": {
+    "Actor_Critic_IPPO_추가본문.md": {
+      "sha256": "902de2fd0fc79de8441d0a7855c43660ce69902ab9e758e04850f6e9d0f4de78",
+      "bytes": 1440
+    },
+    "evidence.json": {
+      "sha256": "42b7320c8c431febf7d6580a8c430cedac08b61761087b5f84abc0bb087de310",
+      "bytes": 12417
+    },
+    "fault_conditions_evidence.json": {
+      "sha256": "8af8fb4fe45338196769bc224ef475647dc30cd888977fa697e75f55696016bf",
+      "bytes": 2695
+    },
+    "fig06_learning_replay.pdf": {
+      "sha256": "21926232d6b5afb1c8e24f9088cde234739bc2b213d30059bb425112ba8ff642",
+      "bytes": 38452
+    },
+    "fig06_learning_replay.tex": {
+      "sha256": "2a763f1215806fec894bccc856c4b56d18294dc877c3be98cef5b351917d29eb",
+      "bytes": 2537
+    },
+    "fig07_benchmark.pdf": {
+      "sha256": "5d272c62f95380b125bf610bc9398d248e33e268c1e6d2b319b76049b5832770",
+      "bytes": 12317
+    },
+    "fig07_benchmark.tex": {
+      "sha256": "87b64b5c7b91e48cbbda389ce7b7711f868f2b6d633b39eab1b52c32bd4ed23b",
+      "bytes": 1536
+    },
+    "fig08_fault.pdf": {
+      "sha256": "a09267ac388552ea440ab7ba8f99927a1d1e4c0579086965671c1e424459d9f6",
+      "bytes": 11939
+    },
+    "fig08_fault.tex": {
+      "sha256": "8a23d0ae239c95f8b4d788f53afeabc39eb349ff59bc18701832c521b5fb3723",
+      "bytes": 1366
+    },
+    "fig08_fault_conditions.pdf": {
+      "sha256": "e016e7e75ca3585359a15616ffc04bc504ad71d6c27e50e578c15e1e83a2ff4f",
+      "bytes": 12784
+    },
+    "fig08_fault_conditions.tex": {
+      "sha256": "f6d4f4b185442519de1016e837d5e3228e5a19e550e222eac9dc094f62ed3d40",
+      "bytes": 1724
+    },
+    "fig09_coordination.pdf": {
+      "sha256": "1cf1397d27646d3cc1378c041697936e2d42501972009a45fe92dde329e6bef8",
+      "bytes": 11300
+    },
+    "fig09_coordination.tex": {
+      "sha256": "0016fa0bf94db26863437cfbdea167cf7e189ea24642a2b1de99f165e87a568f",
+      "bytes": 1247
+    },
+    "main.pdf": {
+      "sha256": "693766bd9c74d438e01ac3d9d141fb4c1f26f6c1de32eba34ffaa22b63a5561e",
+      "bytes": 73845
+    },
+    "main.tex": {
+      "sha256": "dc61f5f0bb5785166d1eb72b2c6a845147f3218781c238aa14db00d184a966ee",
+      "bytes": 1377
+    },
+    "main_ko.pdf": {
+      "sha256": "069bc2ace016afeb990e0e7ec3660fc1c427229f3b2792c2a6af9ec384b5baf5",
+      "bytes": 229683
+    },
+    "main_ko.tex": {
+      "sha256": "d27836f50dfc86624e28ab100d5f3d21c7da84a16c8f59be632c6f1880c4325b",
+      "bytes": 162
+    },
+    "README.md": {
+      "sha256": "6427e05a1ac2a591509d40eca062587dcdb4f92dcff22ef9b05d519a412c43f2",
+      "bytes": 1711
+    },
+    "section_ko.tex": {
+      "sha256": "9d883d8265c660556887d28f15b8922d7537c4f8a45c19457459c8c2603c65fc",
+      "bytes": 7829
+    },
+    "tab01_benchmark.pdf": {
+      "sha256": "65f929bcf5fc18f30f7d4f1344c040cf22d710f0587db986a209d761490e9284",
+      "bytes": 15947
+    },
+    "tab01_benchmark.tex": {
+      "sha256": "967d7ed2efe2e86b7f7e3284e956477a068ce06b4ee5093de8f7c45d6d65f9f8",
+      "bytes": 1292
+    },
+    "tab02_fault.pdf": {
+      "sha256": "a81952b6a4aeead10966f1b2188a121f683b28fa21bf7369e7045d8dd688fe5e",
+      "bytes": 16017
+    },
+    "tab02_fault.tex": {
+      "sha256": "292598ca0527bbd52b68c27c3bb060645a69e1b0367a39bcdc6f6f446acd452f",
+      "bytes": 1193
+    },
+    "tab03_coordination.pdf": {
+      "sha256": "3d4364f0918c97d3f691018d5c798c8a74963e4e50fa2784a4b3fca05604be00",
+      "bytes": 22299
+    },
+    "tab03_coordination.tex": {
+      "sha256": "9124057c20abace1db2d82d7ed5a1a5aa1f0b9df9b5d9a2e093ba3e9c7232d8d",
+      "bytes": 1887
+    },
+    "text_ko.md": {
+      "sha256": "f0788eede6aa0b0dcc3a8b13b79846de62263d5cf455fb74ef44620268c3008e",
+      "bytes": 8311
+    },
+    "data\\benchmark.csv": {
+      "sha256": "85bad32c602f1d24c3e1a85b22ce28c326a1c1a63daebc8d30acd0fe361d4e54",
+      "bytes": 240
+    },
+    "data\\evaluation.csv": {
+      "sha256": "6310bf02647b7c2b058d13e649f5be0cb960918d4ed44e87d2cd75b534966c06",
+      "bytes": 1870
+    },
+    "data\\fault.csv": {
+      "sha256": "c158189fe2e49f5bedaca5b2934ddde9d44e3671768e9c6f7a8f2dac45c55c3f",
+      "bytes": 96
+    },
+    "data\\fault_conditions.csv": {
+      "sha256": "4042ef3ff24fad7aee2c823090c413864767f6fddbce6caa7a35707752689c57",
+      "bytes": 70
+    },
+    "data\\paths.csv": {
+      "sha256": "27f8190c362cbd7d4ccdd7a7e656ebbb9640ecd4c469a3ab3ce6a81ac68c907a",
+      "bytes": 9817
+    },
+    "data\\rendezvous.csv": {
+      "sha256": "d27ccbb9bae27b75e797ece3913b3e722f9887d72bfa1f6cfa9d3deb16c99b67",
+      "bytes": 61
+    },
+    "data\\replay.csv": {
+      "sha256": "6ae606831af5915d38a7f2410d17b05b175501dd47a19ac9ec395299768bb2e6",
+      "bytes": 1931
+    },
+    "data\\sync.csv": {
+      "sha256": "4bbf82b0b144cae68adc6da630789bda7c9daf705ba517ef27fd9c53b9b2b729",
+      "bytes": 74
+    },
+    "data\\training.csv": {
+      "sha256": "128cd985261590dafef8a0604c6b8293e25d853df5e6f32bca6792ed3b14bd96",
+      "bytes": 46584
+    },
+    "parts\\fig06_learning_replay.tex": {
+      "sha256": "9fec8293b3f3cb6c39d33c395c7d026a7e5ff08484e9ea1e13edf36db92e6030",
+      "bytes": 2060
+    },
+    "parts\\fig07_benchmark.tex": {
+      "sha256": "85d7c549265c0d920fe653dcb27b1cf4b24b50a5311e0a89682aa1d856ae00a2",
+      "bytes": 1059
+    },
+    "parts\\fig08_fault.tex": {
+      "sha256": "fb88648f51a42040701032bbf969407379230bca5fc4d4ef3ab25725c5243b0f",
+      "bytes": 889
+    },
+    "parts\\fig08_fault_conditions.tex": {
+      "sha256": "4ff396574a6d53b3830dfb98c9c80c44dfbfab2f44b9b95c97dbfd5a5195bb83",
+      "bytes": 1283
+    },
+    "parts\\fig09_coordination.tex": {
+      "sha256": "2b1a40cb5f17efb7e8a0becb6f53861dc7c84ab399316dd4e52d24eb735955d2",
+      "bytes": 770
+    },
+    "parts\\tab01_benchmark.tex": {
+      "sha256": "707373a4c90e1128284814d68761fb4806931a0b1bd2b8ac58f13b6864d94c5d",
+      "bytes": 815
+    },
+    "parts\\tab02_fault.tex": {
+      "sha256": "538de99d3c719faf82f43e1d704e968ac1b586fd943d6e43319fccfa2d914ac6",
+      "bytes": 716
+    },
+    "parts\\tab03_coordination.tex": {
+      "sha256": "c860c07ec7c237e2ed038b355b95e862a4b1c8e1e93bc7e898adef980bbfbf05",
+      "bytes": 1410
+    },
+    "previews\\contact_sheet.png": {
+      "sha256": "d6380663b970a9a138b95d863926cc8111663812185ea162c2ac1a776a1067fe",
+      "bytes": 573514
+    },
+    "previews\\fig06_learning_replay.png": {
+      "sha256": "6ec308115d38174dffa859208d33f55606b381e41cbdbfc16a11a2fe503827c9",
+      "bytes": 214489
+    },
+    "previews\\fig07_benchmark.png": {
+      "sha256": "1fafeb9c5f719409ef46309f0571715dec69a2ff14c80041f38cb15ede0d335a",
+      "bytes": 96510
+    },
+    "previews\\fig08_fault.png": {
+      "sha256": "2506ed74848ebeea9e60d4e96b9be34029e7b85d4d30a4ec070f6f94253442e2",
+      "bytes": 32213
+    },
+    "previews\\fig08_fault_conditions.png": {
+      "sha256": "7ad4e2904ddd5a0435fac37ed6179b533d29955a3d093ebe1cc5a342f2c1d087",
+      "bytes": 85933
+    },
+    "previews\\fig09_coordination.png": {
+      "sha256": "779d9e0bce64f1e4776d9c0738422d3f8eb56c291fb9c2dd9874b6585be4a7cf",
+      "bytes": 88646
+    },
+    "previews\\korean_page_01.png": {
+      "sha256": "f411783463ffefe3cb091bd0c3319d1452a686d52dea78f647111eb90d0b28a6",
+      "bytes": 196233
+    },
+    "previews\\korean_page_02.png": {
+      "sha256": "e8dd52fa4d55131d77cbd3dcba21ca300b2b2faab1d35936ef049d2967f418e0",
+      "bytes": 154438
+    },
+    "previews\\korean_page_03.png": {
+      "sha256": "a500b9ef869dabc935e12d1bb3bf69369289120884fb74a58919ed6dfa4cec9d",
+      "bytes": 129534
+    },
+    "previews\\korean_page_04.png": {
+      "sha256": "e3c2873a92c15c7b36298926c4bbb4ab0085392315ccae6093319712d0470765",
+      "bytes": 78109
+    },
+    "previews\\tab01_benchmark.png": {
+      "sha256": "c613205a8c95a873d084e3a951b74d69dce805c1bbfe0bc1cb2f60f1c949b5cd",
+      "bytes": 156605
+    },
+    "previews\\tab02_fault.png": {
+      "sha256": "d146a894fcbbce503609f1930c4beaa279199364763fd08131ad45e68f5a7bb3",
+      "bytes": 127845
+    },
+    "previews\\tab03_coordination.png": {
+      "sha256": "815358bbcd2ae5a2ec88a1389c0c008dc3cc5d0fc1df15d8ec7d0f03660abd16",
+      "bytes": 286025
+    }
+  },
+  "last_visual_revision": {
+    "status": "PASS",
+    "palette": {
+      "Actuator Failed": "#E8EEF6",
+      "Shutdown": "#FFF4D6"
+    },
+    "bar_center_offset_pt": 14.5,
+    "previous_offset_pt": 17,
+    "chart_width_cm": 15,
+    "previous_width_cm": 17,
+    "legend_anchor_y": 1.025,
+    "previous_legend_anchor_y": 1.13,
+    "data_unchanged": true,
+    "reference": "C:/Users/kylhs/AppData/Local/Temp/codex-clipboard-37a99fab-cd35-4032-8854-887c4278fc37.png",
+    "png": "C:\\AIMLAB\\projects\\MA-SLAM-Goal-Selection\\docs\\documents\\기술문서\\overleaf_technical_effects\\previews\\fig08_fault_conditions.png",
+    "visual_review": "Reference-like pale blue-gray and cream, tighter paired bars/group spacing and lower legend; no numeric label overlap",
+    "sha256": "7ad4e2904ddd5a0435fac37ed6179b533d29955a3d093ebe1cc5a342f2c1d087"
+  }
+}

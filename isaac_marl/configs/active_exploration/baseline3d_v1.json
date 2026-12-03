@@ -1,0 +1,44 @@
+{
+  "schema_version": "baseline3d-v1",
+  "experiment_id": "baseline3d_smoke",
+  "model_id": "REVENUE-HEURISTIC-BASELINE-V1",
+  "policy": {
+    "strategy": "greedy_sequential",
+    "strategy_choices": ["greedy_sequential", "exact"],
+    "information_gain_weight": 3.0,
+    "path_cost_weight": 1.0,
+    "idle_utility": 0.0,
+    "robot_order": null,
+    "learned": false
+  },
+  "environment": {
+    "robot_count": 4,
+    "candidate_count": 32,
+    "layers": 1,
+    "num_envs": 2,
+    "device": "cpu"
+  },
+  "rollout": {
+    "snapshot_source": "synthetic",
+    "decisions_per_episode": 6,
+    "episodes": 1,
+    "note": "active3d/envs/rollout_core.py is not implemented yet (SYNC-3); this smoke drives contract-valid synthetic Decision3DSnapshots per AGENT_PREAMBLE 10/15. The real run uses ENVOY's ActiveExploration3DEnv + a C5 spawn split."
+  },
+  "smoke_limits": {
+    "num_envs_max": 2,
+    "decisions_max": 20,
+    "episodes_max": 6,
+    "note": "PILOT smoke caps; a real (non-smoke) run removes these and is proposed as a command, not executed."
+  },
+  "seed_roles": {
+    "snapshot": 20260721
+  },
+  "split_id": "synthetic-dev",
+  "contract_versions": {
+    "C1": "v1",
+    "C2": "v1",
+    "C3": "v1",
+    "C4": "v1",
+    "C5": "v1"
+  }
+}

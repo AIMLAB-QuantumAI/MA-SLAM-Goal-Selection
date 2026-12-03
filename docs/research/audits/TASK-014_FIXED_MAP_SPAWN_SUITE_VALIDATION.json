@@ -1,0 +1,561 @@
+{
+  "capture_contract_details": {
+    "failures": [],
+    "primary_initial_fingerprint_count": 16,
+    "projected_snapshot_schema": {
+      "candidate_features": {
+        "device": "cuda:0",
+        "dtype": "torch.float32",
+        "shape": [
+          1,
+          32,
+          4
+        ]
+      },
+      "candidate_slot_mask": {
+        "device": "cuda:0",
+        "dtype": "torch.bool",
+        "shape": [
+          1,
+          32
+        ]
+      },
+      "candidate_valid_mask": {
+        "device": "cuda:0",
+        "dtype": "torch.bool",
+        "shape": [
+          1,
+          4,
+          32
+        ]
+      },
+      "map_features": {
+        "device": "cuda:0",
+        "dtype": "torch.float32",
+        "shape": [
+          1,
+          4,
+          128,
+          128
+        ]
+      },
+      "pair_features": {
+        "device": "cuda:0",
+        "dtype": "torch.float32",
+        "shape": [
+          1,
+          4,
+          32,
+          6
+        ]
+      },
+      "robot_type": {
+        "device": "cuda:0",
+        "dtype": "torch.float32",
+        "shape": [
+          1,
+          4,
+          2
+        ]
+      },
+      "scalars": {
+        "device": "cuda:0",
+        "dtype": "torch.float32",
+        "shape": [
+          1,
+          4,
+          3
+        ]
+      },
+      "scan": {
+        "device": "cuda:0",
+        "dtype": "torch.float32",
+        "shape": [
+          1,
+          4,
+          16
+        ]
+      }
+    },
+    "reachable_area_m2_values": [
+      222.68
+    ],
+    "reachable_cell_count_values": [
+      22268
+    ],
+    "reachable_tensor_sha256_values": [
+      "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067"
+    ],
+    "repeat_results": {
+      "S00_baseline_repeat": true,
+      "S08_repeat": true
+    },
+    "scenario_hash_count": 16,
+    "source_observation_schema": {
+      "device": "cuda:0",
+      "dtypes": {
+        "cand": "torch.float32",
+        "global_map": "torch.float32",
+        "mask": "torch.bool",
+        "robot_type": "torch.float32",
+        "scalars": "torch.float32",
+        "scan": "torch.float32"
+      },
+      "shapes": {
+        "cand": [
+          1,
+          4,
+          32,
+          13
+        ],
+        "global_map": [
+          1,
+          5,
+          128,
+          128
+        ],
+        "mask": [
+          1,
+          4,
+          33
+        ],
+        "robot_type": [
+          1,
+          4,
+          2
+        ],
+        "scalars": [
+          1,
+          4,
+          3
+        ],
+        "scan": [
+          1,
+          4,
+          16
+        ]
+      }
+    },
+    "validation_passed": true
+  },
+  "cross_scenario_uniqueness": {
+    "passed": true,
+    "unique_primary_initial_fingerprint_count": 16
+  },
+  "failures": [],
+  "limitations": [
+    "No external step or full policy episode was executed.",
+    "Reset-only uniqueness does not establish exploration performance or assignment-strategy effects.",
+    "The suite is one immutable map with held-out deterministic spawn conditions.",
+    "The local Isaac Lab Python/CUDA toolchain hosted the vendor direct 2D environment; Isaac Sim and PhysX were not launched."
+  ],
+  "reachable_component_equality": {
+    "area_m2": 222.68,
+    "cell_count": 22268,
+    "passed": true,
+    "tensor_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067"
+  },
+  "real_vendor_reset_validation": {
+    "capture_count": 18,
+    "capture_files": [
+      {
+        "bytes": 8195,
+        "path": "docs/research/logs/raw/TASK-014_fixed-map-spawn-suite_20260720-193310+0900/S00_baseline.json",
+        "sha256": "e889867521a50b67b307df4b1cba605d61f18a6c00c798ff702a182005e02e31"
+      },
+      {
+        "bytes": 8202,
+        "path": "docs/research/logs/raw/TASK-014_fixed-map-spawn-suite_20260720-193310+0900/S00_baseline_repeat.json",
+        "sha256": "8576ef41ddedbc702ddcf19aca571a9a4ac07a0e3d996651a543d2ee618e2cd5"
+      },
+      {
+        "bytes": 8288,
+        "path": "docs/research/logs/raw/TASK-014_fixed-map-spawn-suite_20260720-193310+0900/S01.json",
+        "sha256": "93c49b0889196d16bd2117f9c9665a9b28efca27169df1a83d2be372084170dd"
+      },
+      {
+        "bytes": 8267,
+        "path": "docs/research/logs/raw/TASK-014_fixed-map-spawn-suite_20260720-193310+0900/S02.json",
+        "sha256": "d182d2f9b455b518521f24320d468548450ce983b4b48deef119abacc3e0e218"
+      },
+      {
+        "bytes": 8261,
+        "path": "docs/research/logs/raw/TASK-014_fixed-map-spawn-suite_20260720-193310+0900/S03.json",
+        "sha256": "f3dc3244d2380b7a77e1d590c1e2134690059f97c5f87dc1127f48ea97fb4a65"
+      },
+      {
+        "bytes": 8250,
+        "path": "docs/research/logs/raw/TASK-014_fixed-map-spawn-suite_20260720-193310+0900/S04.json",
+        "sha256": "cbc117e80e95accb8245c9a99886cfb19a2671033bfc1757bdcf44aef0880450"
+      },
+      {
+        "bytes": 8256,
+        "path": "docs/research/logs/raw/TASK-014_fixed-map-spawn-suite_20260720-193310+0900/S05.json",
+        "sha256": "4f56ea45188110beb27955eb058f6ecc58841360953418cf502734464540b4f5"
+      },
+      {
+        "bytes": 8285,
+        "path": "docs/research/logs/raw/TASK-014_fixed-map-spawn-suite_20260720-193310+0900/S06.json",
+        "sha256": "d251abc9395f4c2a2221d7f821ebb4daf36f08d888e45f26136866cb959c669a"
+      },
+      {
+        "bytes": 8239,
+        "path": "docs/research/logs/raw/TASK-014_fixed-map-spawn-suite_20260720-193310+0900/S07.json",
+        "sha256": "8469471992aee803f4bf08be7871e372222cb83c330bc3572479b2e0d8e61252"
+      },
+      {
+        "bytes": 8244,
+        "path": "docs/research/logs/raw/TASK-014_fixed-map-spawn-suite_20260720-193310+0900/S08.json",
+        "sha256": "db44b9a6231eea2454e8c470e16d3879f47e28513876346ddaaa017db89850ae"
+      },
+      {
+        "bytes": 8251,
+        "path": "docs/research/logs/raw/TASK-014_fixed-map-spawn-suite_20260720-193310+0900/S08_repeat.json",
+        "sha256": "a8bab7ea1d20335862b3bf7991e197fe100298542c635885dcd719e84433d221"
+      },
+      {
+        "bytes": 8273,
+        "path": "docs/research/logs/raw/TASK-014_fixed-map-spawn-suite_20260720-193310+0900/S09.json",
+        "sha256": "8e829ebd86ff9b23534d575e7d9c8d1f7537b314807ca9e86f345a12af20dfa3"
+      },
+      {
+        "bytes": 8236,
+        "path": "docs/research/logs/raw/TASK-014_fixed-map-spawn-suite_20260720-193310+0900/S10.json",
+        "sha256": "03f41935a4cdb9594ccb8d8a98dbc5c1a86c4552103b191df5f35c8b62c49e10"
+      },
+      {
+        "bytes": 8247,
+        "path": "docs/research/logs/raw/TASK-014_fixed-map-spawn-suite_20260720-193310+0900/S11.json",
+        "sha256": "d99c3fb892496241daa61958e4675d15334eb61f3856c09e031152d57d4d2db5"
+      },
+      {
+        "bytes": 8260,
+        "path": "docs/research/logs/raw/TASK-014_fixed-map-spawn-suite_20260720-193310+0900/S12.json",
+        "sha256": "842b931da67631cf83ca21bd9727f66b7de0611d6fc42d394f5b704d03c18b79"
+      },
+      {
+        "bytes": 8258,
+        "path": "docs/research/logs/raw/TASK-014_fixed-map-spawn-suite_20260720-193310+0900/S13.json",
+        "sha256": "69894cae923c1f6a9d64cceb5b358e82a40ff3c209ca41db4de6b45b50e4c4d0"
+      },
+      {
+        "bytes": 8244,
+        "path": "docs/research/logs/raw/TASK-014_fixed-map-spawn-suite_20260720-193310+0900/S14.json",
+        "sha256": "6c1392460db3607fab47195058bdc3bdb421c0594bd040918d1853b83c433527"
+      },
+      {
+        "bytes": 8245,
+        "path": "docs/research/logs/raw/TASK-014_fixed-map-spawn-suite_20260720-193310+0900/S15.json",
+        "sha256": "19bea2bd73797c3abe0ddcc93a488c9d692460c84aae226d133b86e04c71ee5d"
+      }
+    ],
+    "passed": true,
+    "primary_capture_count": 16,
+    "repeat_capture_count": 2
+  },
+  "reproducibility": {
+    "passed": true,
+    "repeat_results": {
+      "S00_baseline_repeat": true,
+      "S08_repeat": true
+    }
+  },
+  "schema_version": "task014-spawn-suite-validation-v1",
+  "static_map_geometry_validation": {
+    "component_area_m2": 222.68000000000004,
+    "component_cell_count": 22268,
+    "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+    "largest_component_id": 2,
+    "passed": true,
+    "scenario_count": 16,
+    "scenario_records": [
+      {
+        "clearance_per_robot": [
+          1.1,
+          1.1,
+          0.5,
+          1.1
+        ],
+        "component_area_m2": 222.68000000000004,
+        "component_cell_count": 22268,
+        "component_id": 2,
+        "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+        "minimum_pairwise_distance": 2.5,
+        "scenario_id": "S00_baseline",
+        "scenario_sha256": "597af3395bd394e7cdaa4c22f1b857a7b9aa9821e9ea9d493770b6079c7dca04",
+        "static_validation_passed": true,
+        "stratum": "baseline"
+      },
+      {
+        "clearance_per_robot": [
+          0.7000000000000001,
+          0.9,
+          1.0,
+          0.9
+        ],
+        "component_area_m2": 222.68000000000004,
+        "component_cell_count": 22268,
+        "component_id": 2,
+        "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+        "minimum_pairwise_distance": 2.5495097567963922,
+        "scenario_id": "S01",
+        "scenario_sha256": "0024e5605deb20ececb73eb9e45347d744991a69ff09e16bab7080e086be6aa6",
+        "static_validation_passed": true,
+        "stratum": "compact"
+      },
+      {
+        "clearance_per_robot": [
+          0.8544003745317531,
+          0.7000000000000001,
+          0.5,
+          0.7000000000000001
+        ],
+        "component_area_m2": 222.68000000000004,
+        "component_cell_count": 22268,
+        "component_id": 2,
+        "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+        "minimum_pairwise_distance": 1.5811388300841898,
+        "scenario_id": "S02",
+        "scenario_sha256": "8a23238225d3e51e6cef75747977c4faab8d96c8260de3b5ef27b1a35cfb8328",
+        "static_validation_passed": true,
+        "stratum": "compact"
+      },
+      {
+        "clearance_per_robot": [
+          0.8,
+          0.8,
+          1.2000000000000002,
+          0.8
+        ],
+        "component_area_m2": 222.68000000000004,
+        "component_cell_count": 22268,
+        "component_id": 2,
+        "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+        "minimum_pairwise_distance": 3.5355339059327378,
+        "scenario_id": "S03",
+        "scenario_sha256": "08b4309d043b4ae68f9e7870b7e499bae6de386ab4a217014b6a137a2e968e9d",
+        "static_validation_passed": true,
+        "stratum": "compact"
+      },
+      {
+        "clearance_per_robot": [
+          1.8,
+          2.3000000000000003,
+          1.1,
+          2.039607805437114
+        ],
+        "component_area_m2": 222.68000000000004,
+        "component_cell_count": 22268,
+        "component_id": 2,
+        "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+        "minimum_pairwise_distance": 1.5811388300841898,
+        "scenario_id": "S04",
+        "scenario_sha256": "fd2a0e043a1a2ea0d9e6bad0189aec8b0d386b5beeef2cdab57c0e4604e7b3b3",
+        "static_validation_passed": true,
+        "stratum": "compact"
+      },
+      {
+        "clearance_per_robot": [
+          1.0,
+          0.7000000000000001,
+          0.6403124237432849,
+          2.039607805437114
+        ],
+        "component_area_m2": 222.68000000000004,
+        "component_cell_count": 22268,
+        "component_id": 2,
+        "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+        "minimum_pairwise_distance": 3.2015621187164243,
+        "scenario_id": "S05",
+        "scenario_sha256": "1e160bcc594068d82dc854ee68fda479cd5ef4a7b368a23726425b1b65b37ecc",
+        "static_validation_passed": true,
+        "stratum": "compact"
+      },
+      {
+        "clearance_per_robot": [
+          1.140175425099138,
+          0.7000000000000001,
+          0.7000000000000001,
+          0.6000000000000001
+        ],
+        "component_area_m2": 222.68000000000004,
+        "component_cell_count": 22268,
+        "component_id": 2,
+        "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+        "minimum_pairwise_distance": 1.5811388300841898,
+        "scenario_id": "S06",
+        "scenario_sha256": "0031d5d323f3d92cf62287ce93def9efece6889e1279be1ecdac1ce74df9f9c9",
+        "static_validation_passed": true,
+        "stratum": "medium"
+      },
+      {
+        "clearance_per_robot": [
+          0.8,
+          1.3,
+          0.5,
+          1.8
+        ],
+        "component_area_m2": 222.68000000000004,
+        "component_cell_count": 22268,
+        "component_id": 2,
+        "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+        "minimum_pairwise_distance": 1.118033988749895,
+        "scenario_id": "S07",
+        "scenario_sha256": "e806624ed7c987c7e048da81af9bc93263e51061b8df9511883e85699060689c",
+        "static_validation_passed": true,
+        "stratum": "medium"
+      },
+      {
+        "clearance_per_robot": [
+          1.0,
+          1.1,
+          1.0,
+          1.5
+        ],
+        "component_area_m2": 222.68000000000004,
+        "component_cell_count": 22268,
+        "component_id": 2,
+        "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+        "minimum_pairwise_distance": 3.905124837953327,
+        "scenario_id": "S08",
+        "scenario_sha256": "95dfb5f00050de2b8e74c024660006da107647148fcadd1f22faae79e548d953",
+        "static_validation_passed": true,
+        "stratum": "medium"
+      },
+      {
+        "clearance_per_robot": [
+          0.8544003745317531,
+          0.5,
+          0.8544003745317531,
+          2.3000000000000003
+        ],
+        "component_area_m2": 222.68000000000004,
+        "component_cell_count": 22268,
+        "component_id": 2,
+        "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+        "minimum_pairwise_distance": 6.96419413859206,
+        "scenario_id": "S09",
+        "scenario_sha256": "37e0203a291647185409de6525fce9989e36d2c3e930a70a5585573a902ef748",
+        "static_validation_passed": true,
+        "stratum": "medium"
+      },
+      {
+        "clearance_per_robot": [
+          1.5,
+          2.3000000000000003,
+          1.4000000000000001,
+          0.6403124237432849
+        ],
+        "component_area_m2": 222.68000000000004,
+        "component_cell_count": 22268,
+        "component_id": 2,
+        "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+        "minimum_pairwise_distance": 4.0,
+        "scenario_id": "S10",
+        "scenario_sha256": "44a6fcb043ff4af3997cf37ef244f642c260050cdd2661b6f315efe7b18d52d6",
+        "static_validation_passed": true,
+        "stratum": "medium"
+      },
+      {
+        "clearance_per_robot": [
+          0.7000000000000001,
+          0.7000000000000001,
+          0.5,
+          2.3000000000000003
+        ],
+        "component_area_m2": 222.68000000000004,
+        "component_cell_count": 22268,
+        "component_id": 2,
+        "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+        "minimum_pairwise_distance": 5.0990195135927845,
+        "scenario_id": "S11",
+        "scenario_sha256": "003c5257e12e6d691a78a8978472a79977aafd6b055647ea8500aa5391e87c57",
+        "static_validation_passed": true,
+        "stratum": "dispersed"
+      },
+      {
+        "clearance_per_robot": [
+          1.3,
+          0.7000000000000001,
+          0.5,
+          0.5
+        ],
+        "component_area_m2": 222.68000000000004,
+        "component_cell_count": 22268,
+        "component_id": 2,
+        "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+        "minimum_pairwise_distance": 12.619429464123963,
+        "scenario_id": "S12",
+        "scenario_sha256": "f76461d0188be8e96f0672a32a93307f7265b29d30b5723ff5a6876485c48a84",
+        "static_validation_passed": true,
+        "stratum": "dispersed"
+      },
+      {
+        "clearance_per_robot": [
+          1.3,
+          2.0,
+          1.2000000000000002,
+          0.7000000000000001
+        ],
+        "component_area_m2": 222.68000000000004,
+        "component_cell_count": 22268,
+        "component_id": 2,
+        "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+        "minimum_pairwise_distance": 1.0,
+        "scenario_id": "S13",
+        "scenario_sha256": "5a288f77c34001931b948b79de333bccdcb232f35a62ec7395247d2b415ab92f",
+        "static_validation_passed": true,
+        "stratum": "dispersed"
+      },
+      {
+        "clearance_per_robot": [
+          0.5,
+          1.91049731745428,
+          0.7810249675906654,
+          0.8
+        ],
+        "component_area_m2": 222.68000000000004,
+        "component_cell_count": 22268,
+        "component_id": 2,
+        "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+        "minimum_pairwise_distance": 1.5811388300841898,
+        "scenario_id": "S14",
+        "scenario_sha256": "7da78aead7c53e6538110fe7403f076759d8aab8d1cbb0ee7d93339172eb2969",
+        "static_validation_passed": true,
+        "stratum": "dispersed"
+      },
+      {
+        "clearance_per_robot": [
+          1.0,
+          0.8,
+          0.9219544457292888,
+          0.5
+        ],
+        "component_area_m2": 222.68000000000004,
+        "component_cell_count": 22268,
+        "component_id": 2,
+        "component_mask_sha256": "a31a23c3cd52feba13e02de2dc76622f63ad7cdf6d13d39deb0873524fc1b067",
+        "minimum_pairwise_distance": 1.5,
+        "scenario_id": "S15",
+        "scenario_sha256": "300865cc14047f0dce7f3c1b8b120ba0b48abd16dda1aca194efc961faf3df0a",
+        "static_validation_passed": true,
+        "stratum": "dispersed"
+      }
+    ],
+    "stratum_counts": {
+      "baseline": 1,
+      "compact": 5,
+      "dispersed": 5,
+      "medium": 5
+    },
+    "unique_scenario_hash_count": 16
+  },
+  "suite_file_sha256": "a58e3a4c943e060600e49045ef5b05e4184fb51ce101936f026f87b919794cee",
+  "suite_id": "POHANG-SPAWN-EVAL-V1",
+  "suite_path": "isaac_marl/configs/active_exploration/fixed_map_spawn_suite_v1.json",
+  "suite_sha256": "a50fd9918d8da0da72b167dffbf3d04cd669b5f9aa8c5e79efd55e6b90d47d24",
+  "suite_sha256_recomputed": "a50fd9918d8da0da72b167dffbf3d04cd669b5f9aa8c5e79efd55e6b90d47d24",
+  "task_id": "TASK-014",
+  "unverified_full_episode_behavior": true,
+  "validation_passed": true
+}

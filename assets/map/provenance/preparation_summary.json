@@ -1,0 +1,29 @@
+{
+  "counts_by_dataset": {
+    "houseexpo": 256,
+    "kth_mapex": 14,
+    "ipa_floorplans": 49,
+    "arena_rosnav": 10,
+    "explore_bench": 3,
+    "movingai": 4
+  },
+  "counts_by_split": {
+    "validation": 39,
+    "train": 180,
+    "test_id": 37,
+    "test_ood_real": 14,
+    "test_ood_floorplan": 49,
+    "test_industrial_sim": 10,
+    "diagnostic_only": 3,
+    "stress_mapf_only": 4
+  },
+  "connected_99pct_by_dataset": {
+    "arena_rosnav": 10,
+    "explore_bench": 3,
+    "houseexpo": 256,
+    "ipa_floorplans": 43,
+    "kth_mapex": 8,
+    "movingai": 4
+  },
+  "exact_duplicate_groups": 0
+}

@@ -1,0 +1,65 @@
+{
+  "architecture": {
+    "activations": "SiLU",
+    "batch_normalization": "none",
+    "candidate_index_embedding": "none",
+    "dropout": "none",
+    "embedding_dimension": 64,
+    "fusion_dimension": 128,
+    "head_hidden": 128,
+    "head_init_scale": 0.001,
+    "map_convolution_channels": [
+      16,
+      32,
+      64,
+      64
+    ],
+    "normalization": {
+      "cnn": "GroupNorm",
+      "mlp": "LayerNorm"
+    },
+    "robot_index_embedding": "none"
+  },
+  "exploration": {
+    "epsilon_scope": "per_environment",
+    "exploit": "Q utilities -> exact matching",
+    "explore": "i.i.d. random valid-edge utilities -> exact matching",
+    "independent_per_robot_epsilon": "forbidden",
+    "uniform_over_feasible_matchings": false
+  },
+  "inputs": {
+    "candidate_features": 4,
+    "map_channels": 4,
+    "map_size": [
+      128,
+      128
+    ],
+    "pair_features": 6,
+    "robot_type": 2,
+    "scalars": 3,
+    "scan": 16
+  },
+  "limitations": [
+    "additive unary utility factorization",
+    "no explicit pairwise selected-action interaction term",
+    "exact matching enforces exclusivity but cannot add pairwise Q interaction",
+    "target-network max may overestimate",
+    "Double DQN remains a future ablation",
+    "no training result exists"
+  ],
+  "model_id": "FACTORIZED-MATCHING-JOINT-Q-V1",
+  "objective": {
+    "done": "terminated_or_truncated",
+    "double_dqn": false,
+    "gamma": 0.99,
+    "loss": "mean_squared_td_error",
+    "n_step": 1,
+    "reward_aggregation": "sum_per_robot",
+    "reward_clipping": false,
+    "target_clipping": false,
+    "target_method": "standard_target_network_max",
+    "target_update": "hard_copy",
+    "target_update_schedule": "external_to_TASK-017"
+  },
+  "schema_version": "factorized-matching-joint-q-v1"
+}

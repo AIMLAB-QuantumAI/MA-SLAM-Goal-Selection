@@ -1,0 +1,118 @@
+{
+  "contract": {
+    "capture_reuse": {
+      "edit_or_relabel_existing_capture_forbidden": true,
+      "fresh_capture_required_for_each_replacement": true,
+      "maximum_existing_captures": 293,
+      "repeat_requirements": {
+        "minimum_training_replacements": 1,
+        "minimum_validation_replacements": 1
+      },
+      "required_exact_gates": [
+        "scenario_id",
+        "scenario_sha256",
+        "spawns",
+        "map",
+        "seed",
+        "code",
+        "schema",
+        "reachable_component",
+        "fingerprint"
+      ]
+    },
+    "eligibility": {
+      "correct_stratum_required": true,
+      "held_out_fingerprint_overlap_forbidden": true,
+      "held_out_minimum_m": 1.5,
+      "minimum_real_candidate_slots": 1,
+      "minimum_total_valid_candidate_edges": 4,
+      "minimum_valid_candidates_per_robot": 1,
+      "same_split_classification_required": true,
+      "task014_static_geometry_contracts": true,
+      "train_validation_fingerprint_overlap_forbidden": true,
+      "v2_registry_minimum_m": 1.0
+    },
+    "replacement": {
+      "compact_scenarios_unchanged": true,
+      "quotas": {
+        "model_selection_validation": {
+          "dispersed": 2
+        },
+        "training": {
+          "dispersed": 2,
+          "medium": 3
+        }
+      },
+      "removed_geometries_retained_as_starvation_evidence": true,
+      "scenario_ids": [
+        "TR102",
+        "TR108",
+        "TR150",
+        "TR196",
+        "TR224",
+        "VA048",
+        "VA056"
+      ],
+      "unaffected_fields_immutable": [
+        "scenario_id",
+        "spawns",
+        "scenario_sha256",
+        "split"
+      ],
+      "unaffected_scenario_count": 293
+    },
+    "selection": {
+      "immutable_deterministic_reserve_ordering": true,
+      "policy_outcome_inputs": [],
+      "recompute_all_registry_minimum_distances": true,
+      "recompute_v2_split_sha256": true,
+      "record_every_rejected_reserve_candidate": true,
+      "regenerate_original_pool_size": 12000,
+      "reset_candidate_availability_is_eligibility_only": true,
+      "threshold_relaxation_forbidden": true
+    },
+    "v1_history": {
+      "path": "isaac_marl/configs/active_exploration/fixed_map_train_val_spawn_split_v1.json",
+      "policy": "immutable historical evidence; never overwrite",
+      "split_id": "POHANG-SPAWN-TRAIN-VAL-V1",
+      "status": "PARTIAL"
+    },
+    "v2_proposal": {
+      "created_by_task016a": false,
+      "path": "isaac_marl/configs/active_exploration/fixed_map_train_val_spawn_split_v2.json",
+      "split_id": "POHANG-SPAWN-TRAIN-VAL-V2"
+    }
+  },
+  "contract_sha256": "5d1e9f8bb753995a4b45b26b1a017390da24d1c2f62f877dc0728b1292a06438",
+  "diagnosis_verdict": "CONFIRMED_PER_ROBOT_REACHABILITY_STARVATION",
+  "limitations": [
+    "TASK-016A diagnoses and freezes rules only; it does not create or select v2 replacements.",
+    "Reset candidate availability is a validity gate, not a policy-performance outcome.",
+    "The seven v1 failure geometries remain preserved as diagnostic evidence."
+  ],
+  "proposed_v2_path": "isaac_marl/configs/active_exploration/fixed_map_train_val_spawn_split_v2.json",
+  "proposed_v2_split_id": "POHANG-SPAWN-TRAIN-VAL-V2",
+  "replacement_quotas": {
+    "model_selection_validation": {
+      "dispersed": 2
+    },
+    "training": {
+      "dispersed": 2,
+      "medium": 3
+    }
+  },
+  "replacement_scenario_ids": [
+    "TR102",
+    "TR108",
+    "TR150",
+    "TR196",
+    "TR224",
+    "VA048",
+    "VA056"
+  ],
+  "schema_version": "fixed-map-train-val-spawn-repair-contract-v1",
+  "source_task": "TASK-016A",
+  "unaffected_scenario_count": 293,
+  "v1_artifact_policy": "immutable historical PARTIAL evidence",
+  "v1_split_id": "POHANG-SPAWN-TRAIN-VAL-V1"
+}

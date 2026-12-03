@@ -1,0 +1,203 @@
+env:
+  viewer:
+    eye:
+    - 7.5
+    - 7.5
+    - 7.5
+    lookat:
+    - 0.0
+    - 0.0
+    - 0.0
+    cam_prim_path: /OmniverseKit_Persp
+    resolution:
+    - 1280
+    - 720
+    origin_type: world
+    env_index: 0
+    asset_name: null
+    body_name: null
+  sim:
+    physics_prim_path: /physicsScene
+    device: cuda:0
+    dt: 0.016666666666666666
+    render_interval: 4
+    gravity:
+    - 0.0
+    - 0.0
+    - -9.81
+    enable_scene_query_support: false
+    use_fabric: true
+    physx:
+      solver_type: 1
+      solve_articulation_contact_last: false
+      min_position_iteration_count: 1
+      max_position_iteration_count: 255
+      min_velocity_iteration_count: 0
+      max_velocity_iteration_count: 255
+      enable_ccd: false
+      enable_stabilization: false
+      enable_external_forces_every_iteration: false
+      enable_enhanced_determinism: false
+      bounce_threshold_velocity: 0.5
+      friction_offset_threshold: 0.04
+      friction_correlation_distance: 0.025
+      gpu_max_rigid_contact_count: 8388608
+      gpu_max_rigid_patch_count: 163840
+      gpu_found_lost_pairs_capacity: 2097152
+      gpu_found_lost_aggregate_pairs_capacity: 33554432
+      gpu_total_aggregate_pairs_capacity: 2097152
+      gpu_collision_stack_size: 67108864
+      gpu_heap_capacity: 67108864
+      gpu_temp_buffer_capacity: 16777216
+      gpu_max_num_partitions: 8
+      gpu_max_soft_body_contacts: 1048576
+      gpu_max_particle_contacts: 1048576
+    physics_material:
+      func: isaaclab.sim.spawners.materials.physics_materials:spawn_rigid_body_material
+      static_friction: 0.5
+      dynamic_friction: 0.5
+      restitution: 0.0
+      friction_combine_mode: average
+      restitution_combine_mode: average
+      compliant_contact_stiffness: 0.0
+      compliant_contact_damping: 0.0
+    render:
+      enable_translucency: null
+      enable_reflections: null
+      enable_global_illumination: null
+      antialiasing_mode: null
+      enable_dlssg: null
+      enable_dl_denoiser: null
+      dlss_mode: null
+      enable_direct_lighting: null
+      samples_per_pixel: null
+      enable_shadows: null
+      enable_ambient_occlusion: null
+      dome_light_upper_lower_strategy: null
+      carb_settings: null
+      rendering_mode: null
+    create_stage_in_memory: false
+    logging_level: WARNING
+    save_logs_to_file: true
+    log_dir: null
+  ui_window_class_type: isaaclab.envs.ui.base_env_window:BaseEnvWindow
+  seed: null
+  decimation: 4
+  is_finite_horizon: false
+  episode_length_s: 120.0
+  scene:
+    num_envs: 16
+    env_spacing: 0.0
+    lazy_sensor_update: true
+    replicate_physics: false
+    filter_collisions: true
+    clone_in_fabric: false
+  events: null
+  observation_spaces:
+    locobot_0: '{"type": "python", "space": "Box", "value": 44}'
+    locobot_1: '{"type": "python", "space": "Box", "value": 44}'
+    locobot_2: '{"type": "python", "space": "Box", "value": 44}'
+    stretch_0: '{"type": "python", "space": "Box", "value": 44}'
+  num_observations: null
+  state_space: '{"type": "python", "space": "Box", "value": 177}'
+  num_states: null
+  observation_noise_model: null
+  action_spaces:
+    locobot_0: '{"type": "python", "space": "Box", "value": 2}'
+    locobot_1: '{"type": "python", "space": "Box", "value": 2}'
+    locobot_2: '{"type": "python", "space": "Box", "value": 2}'
+    stretch_0: '{"type": "python", "space": "Box", "value": 2}'
+  num_actions: null
+  action_noise_model: null
+  possible_agents:
+  - locobot_0
+  - locobot_1
+  - locobot_2
+  - stretch_0
+  xr: null
+  log_dir: null
+  deploy_world_sdf: C:\AIMLAB\projects\MA-SLAM-Goal-Selection\Deploy\tesla_assets\worlds\tesla_world_ketg_4
+  use_deploy_world: true
+  map_size: 256
+  map_cell: 0.1
+  map_origin_xy:
+  - -13.0
+  - -10.0
+  coverage_threshold: 0.95
+  n_scan: 36
+  w_explore: 1.0
+  w_collision: 0.5
+  w_time: 0.01
+  w_velocity_cost: 0.001
+  completion_bonus: 10.0
+agent:
+  seed: 42
+  models:
+    separate: true
+    policy:
+      class: GaussianMixin
+      clip_actions: true
+      clip_log_std: true
+      min_log_std: -5.0
+      max_log_std: 2.0
+      initial_log_std: -0.5
+      network:
+      - name: net
+        input: OBSERVATIONS
+        layers:
+        - 256
+        - 256
+        - 128
+        activations: elu
+      output: ACTIONS
+    value:
+      class: DeterministicMixin
+      clip_actions: false
+      network:
+      - name: net
+        input: STATES
+        layers:
+        - 512
+        - 256
+        - 128
+        activations: elu
+      output: ONE
+  memory:
+    class: RandomMemory
+    memory_size: -1
+  agent:
+    class: MAPPO
+    rollouts: 24
+    learning_epochs: 5
+    mini_batches: 4
+    discount_factor: 0.99
+    gae_lambda: 0.95
+    learning_rate: 0.0003
+    learning_rate_scheduler: KLAdaptiveLR
+    learning_rate_scheduler_kwargs:
+      kl_threshold: 0.01
+    observation_preprocessor: RunningStandardScaler
+    observation_preprocessor_kwargs: null
+    state_preprocessor: RunningStandardScaler
+    state_preprocessor_kwargs: null
+    value_preprocessor: RunningStandardScaler
+    value_preprocessor_kwargs: null
+    random_timesteps: 0
+    learning_starts: 0
+    grad_norm_clip: 1.0
+    ratio_clip: 0.2
+    value_clip: 0.2
+    entropy_loss_scale: 0.005
+    value_loss_scale: 1.0
+    kl_threshold: 0.0
+    rewards_shaper_scale: 1.0
+    time_limit_bootstrap: true
+    experiment:
+      directory: active_slam_lowlevel_direct
+      experiment_name: lowlevel_mappo
+      write_interval: 16
+      checkpoint_interval: 6000
+  trainer:
+    class: SequentialTrainer
+    timesteps: 240000
+    environment_info: log

@@ -3,7 +3,7 @@
 ## Deploy world (included, no download needed)
 
 The 3D simulation world is the Deploy Gazebo world, reconstructed at runtime from
-`Deploy/tesla_assets/worlds/tesla_world_ketg_4` by
+`deploy/tesla_assets/worlds/tesla_world_ketg_4` by
 [`world_sdf.py`](../isaac_marl/world_sdf.py). It parses the 221 inline box colliders (composing
 model→link→collision poses) into 3D Isaac cuboids — no external mesh/USD assets are required.
 
@@ -29,6 +29,11 @@ USDs for the Deploy fleet:
    (`WHEEL_JOINTS`) and the lidar `prim_path` base-link in
    [`tasks/active_slam_lowlevel/env.py`](../isaac_marl/tasks/active_slam_lowlevel/env.py)
    (`_lidar_cfg`) to match the imported USD.
+
+**Local copy (2026-09-21):** converted LoCoBot WX250s and Stretch USDs, the Tesla world and furniture are in
+[`usd/`](usd/README.md) (git-ignored; provenance and checksums are in that README). Point `LOCOBOT_USD` at
+`usd/locobot_wx250s.usd` and `STRETCH_USD` at `usd/stretch.usd`. The joint/link names have **not** been checked against
+`robots.py` yet, so step 3 above is still open.
 
 Until then, the world + screenshot path works fully offline; the training env constructs but cannot
 spawn real articulations.

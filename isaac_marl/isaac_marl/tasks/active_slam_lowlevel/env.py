@@ -33,10 +33,12 @@ class ActiveSlamLowLevelEnv(DirectMARLEnv):
     cfg: ActiveSlamLowLevelEnvCfg
 
     def __init__(self, cfg: ActiveSlamLowLevelEnvCfg, render_mode: str | None = None, **kwargs):
+        # must be set before super().__init__(): it calls _setup_scene() internally, which reads
+        # self.types. self.cfg isn't assigned yet at this point either, so read the local `cfg`.
+        self.types = [S.agent_type(i) for i in range(len(cfg.possible_agents))]
         super().__init__(cfg, render_mode, **kwargs)
 
         self.agent_names = list(self.cfg.possible_agents)
-        self.types = [S.agent_type(i) for i in range(len(self.agent_names))]
         self.spawns = torch.tensor(S.SPAWNS_WORLD, dtype=torch.float32, device=self.device)  # (R,2)
 
         self.occ = OccupancyGrid(

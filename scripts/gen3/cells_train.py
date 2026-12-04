@@ -759,8 +759,13 @@ else:
         display(Markdown("**표 11-2. S3 평가 동결 상태 요약**"))
         display(Markdown(nbc.table(_fr_rows, nowrap_first=True)))
     if S3_TUNE:
-        display(_obs_fig := nbst.s3_tune_score_figure(S3_TUNE))
-        del _obs_fig
+        import io
+        from IPython.display import Image as _IPyImage
+        _buf = io.BytesIO()
+        _obs_fig = nbst.s3_tune_score_figure(S3_TUNE)
+        _obs_fig.savefig(_buf, format="png", dpi=110)
+        display(_IPyImage(data=_buf.getvalue()))
+        del _obs_fig, _buf
 """, LIGHT, scope="role")
 
 md("study-s3-tune-read", """

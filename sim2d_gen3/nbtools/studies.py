@@ -456,6 +456,294 @@ def hybrid_status() -> Dict[str, Any]:
     return out
 
 
+S3_PREREG_REL = "docs/research/proposal/20261202_s3_prereg.json"
+S3_TUNE_REPORT_REL = "s3_tune_20261204/analysis/s3_tune_select.json"
+S3_DEMO_REL = "simulate_s3_20261204"
+S3_METHOD_ORDER = ("H", "TCP", "DDS", "E2E")
+S3_METHOD_LABELS: Dict[str, str] = {
+    "H": "하이브리드(H, hybrid_rah)",
+    "TCP": "재조정 TCP형(TCP)",
+    "DDS": "재조정 DDS형(DDS)",
+    "E2E": "재조정 e2e(E2E)",
+}
+
+
+def load_s3_prereg(root: Path, rel: str = S3_PREREG_REL) -> Optional[Dict[str, Any]]:
+    """S3 사전등록 사양 JSON(``docs/research/proposal/20261202_s3_prereg.json``)을 읽는다(쓰기 없음)."""
+    return read_json(Path(root) / rel)
+
+
+def load_s3_tune_report(root: Path, rel: str = S3_TUNE_REPORT_REL) -> Optional[Dict[str, Any]]:
+    """S3 조정 선택 보고 JSON(``s3_tune_select.json``)을 읽는다(쓰기 없음)."""
+    return read_json(gen3_out(root) / rel)
+
+
+def s3_selected_rows(prereg: Optional[Mapping[str, Any]],
+                     tune_report: Optional[Mapping[str, Any]] = None) -> List[Dict[str, Any]]:
+    """S3 네 조정 팔(H, TCP, DDS, E2E)의 선택 후보, 설정, 조정 점수, 바이트 비, 비고를 표 행으로 만든다."""
+    selected = ((prereg or {}).get("phase2_freeze") or {}).get("selected") or {}
+    methods = (tune_report or {}).get("methods") or {}
+    if not selected and not methods:
+        return []
+    rows = []
+    for m in S3_METHOD_ORDER:
+        s_entry = selected.get(m) or {}
+        m_res = methods.get(m) or {}
+        if not s_entry and not m_res:
+            continue
+        table = m_res.get("table") or {}
+        cand = s_entry.get("candidate") or m_res.get("chosen") or "-"
+        opts = s_entry.get("share_options" if m == "H" else "protocol_params")
+        if opts is None:
+            opts = m_res.get("value")
+        opts_txt = ", ".join(f"{k}={v}" for k, v in opts.items()) if isinstance(opts, Mapping) and opts else "-"
+        cand_row = table.get(cand) or {}
+        if table:
+            feas_txt = f"{sum(1 for v in table.values() if v.get('state') == 'feasible')}/{len(table)}"
+        else:
+            feas_txt = "-"
+        rows.append({
+            "방법": S3_METHOD_LABELS.get(m, m),
+            "선택 후보": cand,
+            "선택 설정": opts_txt,
+            "최적 점수 후보(c*)": m_res.get("c_star") or "-",
+            "조정 점수(CUR=1)": _num(cand_row.get("score"), "{:.4f}"),
+            "25결정 응용 바이트 비": _num(cand_row.get("bapp25_norm"), "{:.4f}"),
+            "검열": cand_row.get("censored", "-"),
+            "실행 가능": feas_txt,
+            "비고": s_entry.get("note") or "-",
+        })
+    return rows
+
+
+def s3_candidate_rows(tune_report: Optional[Mapping[str, Any]], method: str) -> List[Dict[str, Any]]:
+    """S3 조정 격자 안에서 한 방법의 후보별 점수, 지도 SE, 1 SE 띠, 바이트 비를 표 행으로 만든다."""
+    res = ((tune_report or {}).get("methods") or {}).get(method) or {}
+    table = res.get("table") or {}
+    if not table:
+        return []
+    band = set(res.get("band") or ())
+    chosen = res.get("chosen")
+    c_star = res.get("c_star")
+    rows = []
+    for name, entry in table.items():
+        marks = []
+        if name == c_star:
+            marks.append("c*")
+        if name == chosen:
+            marks.append("선택")
+        rows.append({
+            "후보": name,
+            "상태": entry.get("state", "-"),
+            "조정 점수": _num(entry.get("score"), "{:.4f}"),
+            "지도 SE": _num(entry.get("se"), "{:.4f}"),
+            "1 SE 띠": "예" if name in band else "아니오",
+            "25결정 응용 바이트 비": _num(entry.get("bapp25_norm"), "{:.4f}"),
+            "25결정 제어 바이트 비": _num(entry.get("bctrl25_norm"), "{:.4f}"),
+            "검열": entry.get("censored", "-"),
+            "선택": ", ".join(marks) if marks else "-",
+        })
+    return rows
+
+
+def s3_tune_score_figure(tune_report: Optional[Mapping[str, Any]]) -> Figure:
+    """S3 네 조정 팔(H, TCP, DDS, E2E) 후보별 정규화 D95 점수(CUR=1)와 지도 군집 1 SE 그림."""
+    import numpy as np
+    fig = Figure(figsize=(11.0, 7.5), layout="constrained")
+    methods = (tune_report or {}).get("methods") or {}
+    if not methods:
+        ax = fig.add_subplot(1, 1, 1)
+        ax.text(0.5, 0.5, "저장된 S3 조정 선택 보고가 없다", ha="center", va="center", transform=ax.transAxes)
+        ax.set_axis_off()
+        return fig
+    for idx, m in enumerate(S3_METHOD_ORDER):
+        ax = fig.add_subplot(2, 2, idx + 1)
+        res = methods.get(m) or {}
+        table = res.get("table") or {}
+        if not table:
+            ax.text(0.5, 0.5, f"{m}: 후보 없음", ha="center", va="center", transform=ax.transAxes)
+            ax.set_axis_off()
+            continue
+        names = list(table.keys())
+        xs = np.arange(len(names))
+        chosen = res.get("chosen")
+        c_star = res.get("c_star")
+        band = set(res.get("band") or ())
+        scores = [table[n].get("score") if table[n].get("state") == "feasible" else None for n in names]
+        ses = [table[n].get("se", 0.0) if table[n].get("state") == "feasible" else 0.0 for n in names]
+        feas_scores = [s for s in scores if s is not None and math.isfinite(float(s))]
+        ax.axhline(1.0, color="#555555", lw=1.0, ls="--", label="CUR(1.0)")
+        if c_star in table and table[c_star].get("score") is not None:
+            ax.axhline(float(table[c_star]["score"]), color="#1f77b4", lw=0.8, ls=":", alpha=0.6)
+        for x, n, sc, se in zip(xs, names, scores, ses):
+            if sc is None or not math.isfinite(float(sc)):
+                continue
+            if n == chosen:
+                color, marker, ms = "#2ca02c", "*", 11
+            elif n == c_star:
+                color, marker, ms = "#1f77b4", "D", 7
+            elif n in band:
+                color, marker, ms = "#ff7f0e", "o", 6
+            else:
+                color, marker, ms = "#7f7f7f", "o", 5
+            ax.errorbar([x], [float(sc)], yerr=[float(se or 0.0)], fmt=marker, color=color,
+                        markersize=ms, capsize=3, lw=1.2, zorder=3)
+        if feas_scores:
+            ymin = min(feas_scores) - 0.03
+            ymax = max(1.02, max(feas_scores) + 0.04)
+            ax.set_ylim(ymin, ymax)
+        ax.set_xticks(xs)
+        ax.set_xticklabels(names, rotation=35, ha="right", fontsize=8)
+        ax.set_ylabel("조정 점수(작을수록 빠름)")
+        ax.set_title(f"{S3_METHOD_LABELS.get(m, m)} | c*={c_star}, 선택={chosen}", fontsize=10)
+        ax.grid(axis="y", alpha=0.3)
+    fig.suptitle("S3 조정(train_v2, 7개 조건 x 6장 x 2시드): 후보별 정규화 D95 점수(초록 별=선택, 파랑 마름모=c*, 주황=1 SE 띠)",
+                 fontsize=11)
+    return fig
+
+
+def s3_eval_freeze_rows(prereg: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """S3 사전등록 사양의 단계, 선택 상태, 평가 동결 조각·해시 요약 표."""
+    if not prereg:
+        return []
+    p2 = prereg.get("phase2_freeze") or {}
+    sel = p2.get("selected") or {}
+    ev_plan = (p2.get("plans") or {}).get("eval") or {}
+    shards = ev_plan.get("shards") or []
+    by_prio = {}
+    for s in shards:
+        p = int(s.get("priority", 0))
+        by_prio[p] = by_prio.get(p, 0) + 1
+    ev_cfg = prereg.get("evaluation") or {}
+    n_maps = len(ev_plan.get("maps") or (ev_cfg.get("maps") or {}).get("ids") or ())
+    n_seeds = len(ev_cfg.get("seeds") or ())
+    arm_sha = str(p2.get("arm_source_sha256") or "")
+    h_sha = str(p2.get("harness_sha256") or "")
+    s_sha = str(p2.get("source_sha256") or "")
+    prio_txt = ", ".join(f"P{p}:{cnt}" for p, cnt in sorted(by_prio.items())) if shards else "동결 전"
+    return [
+        {"항목": "사전등록 단계(phase)", "값": prereg.get("phase")},
+        {"항목": "조정 선택 상태", "값": sel.get("status") or "미완료"},
+        {"항목": "평가 분할 / 지도 / 시드", "값": f"{ev_plan.get('split') or 'val_v2'} / {n_maps}장 / {ev_cfg.get('seeds') or '-'} ({n_seeds}시드)"},
+        {"항목": "동결 평가 조각 수", "값": f"총 {len(shards)}개 ({prio_txt})" if shards else "동결 전"},
+        {"항목": "동결 팔 소스 해시(앞 12자)", "값": arm_sha[:12] or "-"},
+        {"항목": "동결 하네스 해시(앞 12자)", "값": h_sha[:12] or "-"},
+        {"항목": "동결 소스 묶음 해시(앞 12자)", "값": s_sha[:12] or "-"},
+    ]
+
+
+def find_s3_eval_decision(root: Path, folder: Optional[str] = None) -> Dict[str, Any]:
+    """저장된 S3 G3 평가 판정 JSON을 찾는다(읽기 전용, 파일 쓰지 않음)."""
+    base = gen3_out(root)
+    cands = [base / folder] if folder else (sorted(p for p in base.glob("s3_eval_*") if p.is_dir()) if base.is_dir() else [])
+    for cand in reversed(cands):
+        if not cand.is_dir():
+            continue
+        analysis = cand / "analysis"
+        search_dirs = [analysis] if analysis.is_dir() else [cand]
+        files = sorted({p for d in search_dirs for pat in ("*report*.json", "*decide*.json", "*judge*.json")
+                        for p in d.glob(pat) if p.is_file()})
+        for p in reversed(files):
+            doc = read_json(p)
+            if isinstance(doc, Mapping) and "state" in doc and "first_line" in doc:
+                return {"folder": cand, "decision": doc, "file": p}
+    return {"folder": cands[-1] if cands and cands[-1].is_dir() else None, "decision": None, "file": None}
+
+
+def load_s3_demo(root: Path, rel: str = S3_DEMO_REL) -> Optional[Dict[str, Any]]:
+    """저장된 S3 하이브리드 시연 기록(``manifest.json`` + ``playback/``)을 읽는다(시뮬레이션을 실행하지 않는다)."""
+    from sim2d_gen3.nbtools.simulate import load_record
+    base = gen3_out(root) / rel
+    manifest = read_json(base / "manifest.json")
+    if not isinstance(manifest, Mapping):
+        return None
+    records: Dict[str, Any] = {}
+    for entry in manifest.get("entries") or []:
+        stem = entry.get("file_stem")
+        if stem:
+            rec = load_record(base / "playback" / stem)
+            if rec is not None:
+                records[stem] = rec
+    return {"dir": base, "manifest": manifest, "records": records}
+
+
+def s3_demo_summary_rows(demo: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """저장된 S3 시연 기록 요약 표(단일 에피소드 동작 확인용)."""
+    if not demo:
+        return []
+    manifest = demo.get("manifest") or {}
+    records = demo.get("records") or {}
+    rows = []
+    for entry in manifest.get("entries") or []:
+        rec = records.get(entry.get("file_stem"))
+        if rec is None:
+            continue
+        meta = rec.get("meta") or {}
+        res = meta.get("result") or {}
+        g = res.get("gen2") or {}
+        tr = g.get("transport") or {}
+        sh = g.get("share") or {}
+        H = int((meta.get("episode") or {}).get("max_decisions") or 1200)
+        d95 = f"검열(>{H})" if res.get("censored") else res.get("d95")
+        bgen = tr.get("app_bytes_generated")
+        bdel = tr.get("app_bytes_delivered")
+        deliv_pct = "-" if not bgen else _num(100.0 * float(bdel or 0) / float(bgen), "{:.1f}")
+        rf = sh.get("relay_fraction")
+        rmax = sh.get("rho_hat_max")
+        rows.append({
+            "조건": entry.get("profile"),
+            "팔": entry.get("arm_label") or entry.get("arm"),
+            "D95": d95,
+            "마지막 탐색률": _num(res.get("coverage")),
+            "생성 응용 MB": "-" if bgen is None else _num(float(bgen) / 1e6, "{:.3f}"),
+            "전달 %": deliv_pct,
+            "평균 지연(s)": _num(tr.get("latency_mean_s"), "{:.2f}"),
+            "중계 모드 비율": "-" if rf is None else _num(rf),
+            "모드 전환": sh.get("mode_switches", "-"),
+            "정지 포기": sh.get("stall_abandons", "-"),
+            "최대 부하 비": "-" if rmax is None else _num(rmax, "{:.2f}"),
+        })
+    return rows
+
+
+def s3_hybrid_mode_figure(record: Optional[Mapping[str, Any]], title: Optional[str] = None) -> Figure:
+    """하이브리드 재생 기록에서 결정별 R 모드 로봇 비율과 로봇별 R/D 타임라인 히트맵(2단)을 그린다."""
+    import numpy as np
+    from matplotlib.colors import ListedColormap
+    from matplotlib.patches import Patch
+
+    fig = Figure(figsize=(10.5, 4.2), layout="constrained")
+    hm = (record or {}).get("arrays", {}).get("hybrid_mode")
+    if hm is None or np.asarray(hm).size == 0:
+        ax = fig.add_subplot(1, 1, 1)
+        ax.text(0.5, 0.5, "이 기록에는 하이브리드 모드 이력이 없다", ha="center", va="center", transform=ax.transAxes)
+        ax.set_axis_off()
+        return fig
+    arr = np.asarray(hm, dtype=np.int8)
+    gs = fig.add_gridspec(2, 1, height_ratios=[1.0, 1.8])
+    ax1 = fig.add_subplot(gs[0])
+    xs = np.arange(arr.shape[0])
+    frac_r = (arr == 1).mean(axis=1)
+    ax1.step(xs, frac_r, where="post", color="#d62728", lw=1.6)
+    ax1.set_ylim(-0.05, 1.05)
+    ax1.set_xlim(0, max(1, arr.shape[0] - 1))
+    ax1.set_ylabel("R 모드 비율")
+    ax1.grid(alpha=0.3)
+    lbl = ((record or {}).get("meta") or {}).get("model", {}).get("label", "H")
+    ax1.set_title(title or f"{lbl}: 결정별 중계(R)/직접(D) 모드 타임라인", fontsize=10)
+
+    ax2 = fig.add_subplot(gs[1], sharex=ax1)
+    cmap = ListedColormap(["#1f77b4", "#d62728"])
+    ax2.imshow(arr.T, aspect="auto", interpolation="nearest", cmap=cmap, vmin=0, vmax=1, origin="lower")
+    ax2.set_xlabel("결정")
+    ax2.set_ylabel("로봇 ID")
+    n = arr.shape[1]
+    ax2.set_yticks(list(range(0, n, max(1, n // 8))))
+    ax2.legend(handles=[Patch(color="#1f77b4", label="직접 모드(D)"), Patch(color="#d62728", label="중계 모드(R)")],
+               loc="upper right", fontsize=8, framealpha=0.9)
+    return fig
+
+
 # ------------------------------------------------------------------------------------------------ Linux(WSL2) 복제본 점검
 MAP_BUNDLE_REL = "assets/map/scale_suite_v2_20261118"
 

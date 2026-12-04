@@ -373,6 +373,7 @@ class Recorder:
         self.frames: List[np.ndarray] = []
         self.overlays: Dict[str, Any] = {}
         self.hook_errors: List[str] = []
+        self.hybrid_modes: List[np.ndarray] = []
         self._orig_step = env.step
 
     # ---------------------------------------------------------------- 상태 읽기
@@ -404,6 +405,10 @@ class Recorder:
         self.pre["rate_bps"].append(rate)
         b = self._beliefs()
         self.pre["belief_cov"].append(self._belief_cov(b))
+        sh = getattr(self.env, "_gen3_share", None)
+        modes = getattr(sh, "mode", None)
+        if isinstance(modes, list) and len(modes) == self.n:
+            self.hybrid_modes.append(np.asarray([1 if m == "R" else 0 for m in modes], dtype=np.int8))
         return b
 
     def _frame(self, t: int, b, obs=None, info=None) -> None:
@@ -475,6 +480,8 @@ class Recorder:
                 out[k] = np.stack(v).astype(np.float32) if v else np.zeros((0, n), np.float32)
             else:
                 out[k] = np.asarray(v, np.float32 if k in ("coverage", "mean_rate_bps") else np.int32)
+        if self.hybrid_modes:
+            out["hybrid_mode"] = np.stack(self.hybrid_modes)
         return out
 
 
@@ -529,6 +536,12 @@ def run_playback(root: Path, model: Mapping[str, Any], episode: Mapping[str, Any
     else:
         setup = h.policy_setup(model["policy"])
     kw = h.env_kwargs(args, setup, loaded.metadata)
+    if cond.share != "all_pairs":
+        from sim2d_gen3.share import requires_raw_obs
+        share_opts = dict(cond.share_options)
+        kw = dict(kw, share_policy=cond.share, share_options=share_opts)
+        if requires_raw_obs(cond.share, share_opts):
+            kw["raw_obs"] = True
     t0 = time.time()
     env = Gen3Env(map_source=loaded, coordination=CoordinationConfig(**h.RULES[model["rules"]]),
                   link_profile=cond.profile, protocol=protocol_config(cond), link_seed_salt=h.map_salt(map_id), **kw)
@@ -1064,7 +1077,15 @@ def render_gif(record: Mapping[str, Any], path: Optional[Path] = None, *, max_fr
             ax.set_ylim(-0.5, H - 0.5)
             c = cov[t - 1] if 0 < t <= len(cov) else (cov[0] if len(cov) and t == 0 else float("nan"))
             k = comps[t - 1] if 0 < t <= len(comps) else (comps[0] if len(comps) else 0)
-            fig.text(0.01, 0.975, f"{record['meta']['model']['label']}  결정 {t}  탐색률 {c:.3f}  성분 {k}",
+            mode_txt = ""
+            if "hybrid_mode" in a:
+                hm = np.asarray(a["hybrid_mode"])
+                if hm.shape[0] > 0:
+                    mi = min(t, hm.shape[0] - 1)
+                    n_r = int((hm[mi] == 1).sum())
+                    n_d = int((hm[mi] == 0).sum())
+                    mode_txt = f"  모드 R:{n_r} D:{n_d}"
+            fig.text(0.01, 0.975, f"{record['meta']['model']['label']}  결정 {t}  탐색률 {c:.3f}  성분 {k}{mode_txt}",
                      fontsize=13, va="top")
             fig.text(0.01, 0.93, "선: 연결(색=속도 로그, 밝을수록 빠름)  파랑: 정보 보유 로봇 비율  x: 선택 목표",
                      fontsize=10, va="top", color="#444")

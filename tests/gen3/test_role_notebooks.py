@@ -1175,11 +1175,15 @@ def test_headers_describe_the_learner_output_root_default():
 STUDY_HEADINGS = {
     "00_setup.ipynb": ["## 6. 기존 지도 공유 방법 기준선 (S2)", "### 6.1 메커니즘과 원문 근거", "### 6.3 옵션 스키마와 팔 식별자 확인",
                        "## 7. Linux(WSL2) 복제본 실행 안내", "### 7.2 복제본 준비 규칙", "### 7.3 WSL 유지 프로세스와 대기열 실행"],
+    "01_train.ipynb": ["### 11. S3 하이브리드 통신 매개변수 조정 결과 (train_v2)"],
     "04_benchmark.ipynb": ["## 9. 통신 규약 연구 결과 (P1, S1)", "### 9.2 P1 주 조건 결과 (rate1e4, compact 인코딩)",
                            "### 9.4 S1a 판정: G1-S와 G1-N", "### 9.5 S1 기술 통계와 E0 가설 판정",
                            "## 10. 기존 방법 기준선 조정과 G2 판정 (S2)", "### 10.1 조정 계획 확인 (실행 없음)",
-                           "### 10.2 조정 선택과 G2 판정 (기본은 계획 출력)"],
-    "05_mockup.ipynb": ["## 6. 하이브리드 공유 정책 시연 (S3)", "### 6.1 설계 요약", "### 6.2 구현 상태 확인과 시연 자리"],
+                           "### 10.2 조정 선택과 G2 판정 (기본은 계획 출력)",
+                           "## 11. S3 하이브리드 조정 결과와 G3 평가 준비",
+                           "### 11.1 조정 선택 결과 (train_v2, 3,360 에피소드)",
+                           "### 11.2 G3 평가 동결 상태와 실행·판정 명령 (기본은 읽기 전용)"],
+    "05_mockup.ipynb": ["## 6. 하이브리드 공유 정책 시연 (S3)", "### 6.1 설계 요약", "### 6.2 구현 상태 확인과 저장된 시연 보기"],
     "03_aux.ipynb": ["### 0. 개요와 실행 환경", "### 1. 하니스 구성과 실행 순서", "### 2. 실제 스택 가상환경 시험", "### 3. 저장된 결과 보기"],
 }
 RESULT_LABELS = ("**결과 해석**", "**결과 확인**")
@@ -1228,9 +1232,9 @@ def test_aux_notebook_has_a_generation_3_section_on_top():
 
 
 def test_hybrid_demo_cells_stop_before_any_simulation():
-    """S3 하이브리드 시연 자리는 정책 등록 여부만 읽고 끝난다(재생, 환경, 평가 하니스를 부르지 않는다)."""
+    """S3 하이브리드 시연 절은 정책 등록 여부와 저장된 시연 기록만 읽는다(실제 환경·재생·평가 하니스를 부르지 않는다)."""
     nbk = load(NBDIR / "05_mockup.ipynb")
     code_text = chr(10).join(src(c) for c in nbk["cells"] if c["id"].startswith("mockup-gen3-study-hybrid") and c["cell_type"] == "code")
-    assert "hybrid_status()" in code_text and "구현 전" in code_text
-    for banned in ("Gen3Env", "eval_suite", "playback", "subprocess", "make_policy"):
+    assert "hybrid_status()" in code_text and "load_s3_demo" in code_text
+    for banned in ("Gen3Env", "eval_suite", "run_playback", "start_job", "subprocess", "make_policy"):
         assert banned not in code_text, banned

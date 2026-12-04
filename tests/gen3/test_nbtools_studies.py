@@ -180,3 +180,95 @@ def test_bundle_manifest_check_and_clone_rows(tmp_path):
     rows = {r["항목"]: r["값"] for r in st.clone_check_rows(tmp_path)}
     assert rows["지도 번들 원시 바이트 해시"].startswith("불일치 1개") and rows["프로젝트 루트 판정 파일"].startswith("없음")
     assert st.bundle_manifest_mismatches(tmp_path / "none")["manifest"] is False
+
+
+def test_s3_tuning_eval_and_demo_helpers(tmp_path, monkeypatch):
+    import numpy as np
+    from sim2d_gen3.nbtools import simulate as nbs
+    prereg = {
+        "phase": 2,
+        "evaluation": {"maps": {"ids": ["m1", "m2"]}, "seeds": [0, 1, 2]},
+        "phase2_freeze": {
+            "arm_source_sha256": "a" * 64,
+            "harness_sha256": "b" * 64,
+            "source_sha256": "c" * 64,
+            "selected": {
+                "status": "SELECTED",
+                "H": {"candidate": "H10", "share_options": {"window": 3, "stall_floor_s": 10.0}},
+                "TCP": {"candidate": "TCP08", "protocol_params": {"tcp_max_rto_s": 10.0},
+                        "note": "규격 권고 밖 조정"},
+                "DDS": {"candidate": "DDS00", "protocol_params": {"heartbeat_s": 3.0}},
+                "E2E": {"candidate": "E2E01", "protocol_params": {"ack_timeout_s": 10.0, "max_retries": 9}},
+            },
+            "plans": {"eval": {"split": "val_v2", "maps": ["m1", "m2"], "shards": [{"priority": 1}, {"priority": 2}]}},
+        },
+    }
+    tune_rep = {
+        "methods": {
+            m: {
+                "chosen": f"{m}00",
+                "c_star": f"{m}01",
+                "band": [f"{m}00", f"{m}01"],
+                "value": {"k": 1},
+                "table": {
+                    f"{m}00": {"state": "feasible", "score": 0.92, "se": 0.01, "bapp25_norm": 0.99, "bctrl25_norm": 0.0, "censored": 0},
+                    f"{m}01": {"state": "feasible", "score": 0.91, "se": 0.0, "bapp25_norm": 1.02, "bctrl25_norm": 0.0, "censored": 0},
+                },
+            }
+            for m in ("H", "TCP", "DDS", "E2E")
+        }
+    }
+    tune_rep["methods"]["H"]["chosen"] = "H10"
+    tune_rep["methods"]["H"]["table"]["H10"] = {"state": "feasible", "score": 0.915, "se": 0.01, "bapp25_norm": 0.99, "bctrl25_norm": 0.06, "censored": 0}
+    tune_rep["methods"]["TCP"]["chosen"] = "TCP08"
+    tune_rep["methods"]["TCP"]["table"]["TCP08"] = {"state": "feasible", "score": 0.94, "se": 0.01, "bapp25_norm": 0.99, "bctrl25_norm": 0.0, "censored": 0}
+    tune_rep["methods"]["E2E"]["chosen"] = "E2E01"
+    tune_rep["methods"]["E2E"]["table"]["E2E01"] = {"state": "feasible", "score": 0.97, "se": 0.01, "bapp25_norm": 0.99, "bctrl25_norm": 0.0, "censored": 0}
+
+    sel_rows = st.s3_selected_rows(prereg, tune_rep)
+    assert [r["선택 후보"] for r in sel_rows] == ["H10", "TCP08", "DDS00", "E2E01"]
+    assert sel_rows[1]["비고"] == "규격 권고 밖 조정"
+    assert st.s3_selected_rows(None, None) == []
+    crows = st.s3_candidate_rows(tune_rep, "H")
+    assert any(r["후보"] == "H10" and "선택" in r["선택"] for r in crows)
+    frows = {r["항목"]: r["값"] for r in st.s3_eval_freeze_rows(prereg)}
+    assert frows["사전등록 단계(phase)"] == 2 and "P1:1, P2:1" in frows["동결 평가 조각 수"]
+    fig = st.s3_tune_score_figure(tune_rep)
+    assert len(fig.axes) == 4
+    empty_fig = st.s3_tune_score_figure(None)
+    assert empty_fig.axes and empty_fig.axes[0].texts
+
+    out_root = tmp_path / "gen3_out"
+    monkeypatch.setenv("MA_SLAM_GEN3_OUT", str(out_root))
+    assert st.find_s3_eval_decision(tmp_path)["decision"] is None
+    assert st.load_s3_demo(tmp_path) is None
+    demo_dir = out_root / st.S3_DEMO_REL
+    pb_dir = demo_dir / "playback"
+    pb_dir.mkdir(parents=True)
+    rec = {
+        "meta": {
+            "model": {"label": "H(H10) [rate1e4]"},
+            "episode": {"max_decisions": 1200},
+            "result": {
+                "d95": 60, "censored": False, "coverage": 0.96,
+                "gen2": {
+                    "transport": {"app_bytes_generated": 500000, "app_bytes_delivered": 450000, "latency_mean_s": 1.25},
+                    "share": {"relay_fraction": 0.75, "mode_switches": 2, "stall_abandons": 1, "rho_hat_max": 2.16},
+                },
+            },
+        },
+        "arrays": {"hybrid_mode": np.array([[1, 0, 1], [1, 1, 0], [0, 0, 1]], dtype=np.int8)},
+    }
+    nbs.save_record(pb_dir / "rate1e4__H", rec)
+    (demo_dir / "manifest.json").write_text(json.dumps({
+        "entries": [{"profile": "rate1e4", "arm": "H", "arm_label": "H(H10)", "file_stem": "rate1e4__H"}]
+    }), encoding="utf-8")
+    before = _tree(tmp_path)
+    demo = st.load_s3_demo(tmp_path)
+    assert _tree(tmp_path) == before and demo is not None
+    srows = st.s3_demo_summary_rows(demo)
+    assert len(srows) == 1 and srows[0]["D95"] == 60 and srows[0]["중계 모드 비율"] == "0.750"
+    mfig = st.s3_hybrid_mode_figure(rec)
+    assert len(mfig.axes) == 2
+    no_hm_fig = st.s3_hybrid_mode_figure({"meta": {}, "arrays": {}})
+    assert no_hm_fig.axes and no_hm_fig.axes[0].texts

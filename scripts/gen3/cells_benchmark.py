@@ -1147,10 +1147,11 @@ def _build_role_cells() -> list:
         | {_nw("**8**")} | **결과 해석 및 후속 확인**: 수치 요약·탐색적 한계(8.1), 다음 단계·해석 주의사항(8.2) | 읽기 전용 | 1초 |
         | {_nw("**9**")} | **통신 규약 연구 결과 (P1, S1)**: 용어(9.1), P1 주 조건(9.2), P1 시드 재현과 보조 프로필(9.3), S1a 판정(9.4), S1 기술 통계와 E0 가설 판정(9.5) | 읽기 전용 | 1~3초 |
         | {_nw("**10**")} | **기존 방법 기준선 조정과 G2 판정 (S2)**: 조정 계획 확인(10.1), 조정 선택과 G2 판정(10.2), 끝으로 저장된 결과 보기 | `RUN_S2_SELECT`, `RUN_G2_JUDGE` | 꺼짐 1~3초 / 켜면 수 분 |
+        | {_nw("**11**")} | **S3 하이브리드 조정 결과와 G3 평가 준비**: 조정 선택 결과(11.1), G3 평가 동결 상태와 실행·판정 명령(11.2) | 읽기 전용 | 1~2초 |
 
         - 카탈로그·모델 카드·비교 시각화만 확인할 때는 **0.3절 → 1.1절**만 실행한 뒤 2~4절, 5.1절, 6.1절, 7.1절, 8.1절을 바로 실행한다.
         - 정식 벤치마크 평가·짝 비교·목표 판정은 **0.3절 → 1.2절**부터 순서대로 실행한다.
-        - 통신 규약 연구 결과(9절)와 기준선 조정 계획(10절)은 **0.3절**만 실행한 뒤 바로 실행한다.
+        - 통신 규약 연구 결과(9절), 기준선 조정 계획(10절), S3 조정 결과와 동결 상태(11절)는 **0.3절**만 실행한 뒤 바로 실행한다.
         - **실행 증거의 범위:** 저장소의 이 파일은 조립기(`scripts/assembly/build_role_notebooks.py`)가 출력 없이 만든 것이다. 2026-11-19 J1a에서 F5 이전 판의 복사본을 실제 커널에서 실행해 기준선 G0 평가 시작·생존·멈춤을 확인했다(`docs/research/proposal/20261119_real_scale_notes.md`). F5 적재 분기와 F6 자원 점검 변경은 합성 입력 시험으로 확인했다.
         """),
 
@@ -2180,6 +2181,102 @@ def _build_role_cells() -> list:
         - 선택 기록의 '상태'는 `SELECTED`(설정 하나 선택), `INFEASIBLE`(실행 가능한 후보 없음), `INVALID`(입력 오류, 선택 없음) 가운데 하나다.
         - G2 판정의 `state`가 `PASS`가 아니면 `codes`에 명세 12.3절의 실패 코드가 정해진 순서로 나온다.
         - 판정 출력은 판정기 산출을 그대로 옮긴 것이며 이 노트북은 판정을 다시 계산하지 않는다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 11. S3 하이브리드 조정 결과와 G3 평가 준비
+        _role_md("study-s3-md", """
+        ### 11. S3 하이브리드 조정 결과와 G3 평가 준비
+
+        - 이 절은 완료된 S3 조정 대기열(`s3_tune_20261204`, 40개 조각, 3,360 에피소드)의 선택 결과와 2단계 평가 동결(`phase: 2`, 329개 조각) 상태를 보인다.
+        - 평가 시뮬레이션은 WSL2 대기열 스크립트(`scripts/gen3/benchmark_s3_queue.py`)가 실행하며, 이 노트북은 저장된 JSON 결과만 읽는다.
+        - 근거 문서: `docs/research/proposal/20261202_s3_hybrid_spec.md` v3.1, `docs/research/proposal/20261202_s3_prereg.md` v3.1
+
+        #### 11.1 조정 선택 결과 (train_v2, 3,360 에피소드)
+        """),
+
+        _role_code("study-s3-tune", """
+        # 이 셀이 하는 일: S3 조정 선택 요약 표, 후보별 정규화 D95 점수 그림, 방법별 전체 후보 표를 보인다(읽기 전용).
+        # 바꿔도 되는 값: 없음.
+        # 실행 시간 대략: 1~2초.
+        from sim2d_gen3.nbtools import studies as nbst
+
+        S3_PREREG = nbst.load_s3_prereg(ROOT)
+        S3_TUNE = nbst.load_s3_tune_report(ROOT)
+
+        _sel_rows = nbst.s3_selected_rows(S3_PREREG, S3_TUNE)
+        if not _sel_rows:
+            display(Markdown("저장된 S3 조정 선택 결과가 아직 없다."))
+        else:
+            display(Markdown("**표 11.1-1. S3 네 조정 팔 선택 요약 (`train_v2`, 기준 `CUR = 1.000`)**"))
+            display(Markdown(nbc.table(_sel_rows, nowrap_first=True)))
+
+        if not S3_TUNE:
+            display(Markdown("저장된 조정 상세 보고가 없다(`outputs/gen3/s3_tune_20261204/analysis/s3_tune_select.json`)."))
+        else:
+            display(_fig := nbst.s3_tune_score_figure(S3_TUNE))
+            del _fig
+            for _m in nbst.S3_METHOD_ORDER:
+                display(Markdown(f"**표 11.1-2 ({_m}). {nbst.S3_METHOD_LABELS.get(_m, _m)} 후보 전체 표**"))
+                display(Markdown(nbc.table(nbst.s3_candidate_rows(S3_TUNE, _m), nowrap_first=True)))
+        """),
+
+        _role_md("study-s3-tune-read", """
+        **결과 해석**
+        - 조정 점수는 `train_v2` 6장 x 시드 2 x 7개 조건(후보당 84 에피소드)에서 조건별 `CUR` 평균으로 정규화한 D95 평균이며, 1.000 미만이면 `CUR`보다 빠르다.
+        - 네 방법 모두 모든 후보가 실행 가능 기준(검열 한도 조건당 2개 이하)을 통과했고, `H10`, `TCP08`, `DDS00`, `E2E01`이 1 SE 띠 안에서 최소 25결정 바이트 기준으로 선택됐다.
+        - 이 표의 수치는 `train_v2` 조정 분할의 값이며, 본 평가는 `val_v2` 30장 x 5시드(`phase: 2`)에서 독립으로 수행한다.
+        """),
+
+        _role_md("study-s3-eval-md", """
+        #### 11.2 G3 평가 동결 상태와 실행·판정 명령 (기본은 읽기 전용)
+
+        - 평가 동결 상태(`docs/research/proposal/20261202_s3_prereg.json` `phase: 2`)와 WSL2 실행 명령, 저장된 G3 판정 결과 여부를 확인한다.
+        - `S3_EVAL_SUBDIR`가 `None`이면 `outputs/gen3/s3_eval_*` 가운데 이름순 마지막 폴더의 판정 보고(`g3_report.json`)를 찾는다.
+        """),
+
+        _role_code("study-s3-eval", """
+        # 이 셀이 하는 일: S3 평가 동결 상태 표, WSL2 실행·판정 명령 표, 저장된 G3 판정 결과 요약을 보인다(읽기 전용).
+        # 바꿔도 되는 값: S3_EVAL_SUBDIR
+        # 실행 시간 대략: 1초 미만.
+        S3_EVAL_SUBDIR = None
+
+        _prereg = globals().get("S3_PREREG") or nbst.load_s3_prereg(ROOT)
+        _freeze_rows = nbst.s3_eval_freeze_rows(_prereg)
+        if _freeze_rows:
+            display(Markdown("**표 11.2-1. S3 2단계 평가 동결 상태**"))
+            display(Markdown(nbc.table(_freeze_rows, nowrap_first=True)))
+        else:
+            display(Markdown("S3 사전등록 사양 파일을 읽지 못했다."))
+
+        _s3_cmds = [
+            {"단계": "1. 계획 생성", "명령 (WSL2 ~/work/MA-SLAM-Goal-Selection)": "MA_SLAM_GEN3_OUT=~/maslam_out/s3_eval_20261204 python scripts/gen3/benchmark_s3_queue.py plan --stage eval"},
+            {"단계": "2. 대기열 실행", "명령 (WSL2 ~/work/MA-SLAM-Goal-Selection)": "MA_SLAM_GEN3_OUT=~/maslam_out/s3_eval_20261204 python scripts/gen3/benchmark_s3_queue.py run --stage eval"},
+            {"단계": "3. 상태 확인", "명령 (WSL2 ~/work/MA-SLAM-Goal-Selection)": "MA_SLAM_GEN3_OUT=~/maslam_out/s3_eval_20261204 python scripts/gen3/benchmark_s3_queue.py status --stage eval"},
+            {"단계": "4. G3 판정", "명령 (WSL2 ~/work/MA-SLAM-Goal-Selection)": "MA_SLAM_GEN3_OUT=~/maslam_out/s3_eval_20261204 python scripts/gen3/benchmark_s3_queue.py analyze --stage eval"},
+        ]
+        display(Markdown("**표 11.2-2. S3 평가 실행 및 G3 판정 명령**"))
+        display(Markdown(nbc.table(_s3_cmds, nowrap_first=True)))
+
+        _ev_found = nbst.find_s3_eval_decision(ROOT, S3_EVAL_SUBDIR)
+        if _ev_found["decision"] is None:
+            display(Markdown("저장된 S3 G3 평가 판정이 아직 없다(`outputs/gen3/s3_eval_*`). 위 대기열 완료 뒤 `g3_report.json`을 읽는다."))
+        else:
+            _dec = _ev_found["decision"]
+            _ev_rows = [
+                {"항목": "결과 폴더", "판정기 출력": _ev_found["folder"].name if _ev_found["folder"] else "-"},
+                {"항목": "G3 상태", "판정기 출력": _dec.get("state")},
+                {"항목": "요약 줄", "판정기 출력": _dec.get("first_line")},
+                {"항목": "실패 코드", "판정기 출력": ", ".join(_dec.get("codes") or ()) or "없음"},
+                {"항목": "비고", "판정기 출력": "; ".join(_dec.get("notes") or ()) or "-"},
+            ]
+            display(Markdown("**표 11.2-3. 저장된 G3 판정 요약**"))
+            display(Markdown(nbc.table(_ev_rows, nowrap_first=True)))
+        """),
+
+        _role_md("study-s3-eval-read", """
+        **결과 확인**
+        - '사전등록 단계(phase)'가 `2`, '조정 선택 상태'가 `SELECTED`이고 동결 평가 조각이 모두 채워져 있으면 WSL2 평가 대기열을 시작할 수 있는 상태다.
+        - 평가 완료 전에는 "저장된 S3 G3 평가 판정이 아직 없다"로 보이는 것이 정상이며 `val_v2` 결과 행을 열람하지 않는다(사전등록 1.4절).
         """),
 
         # ------------------------------------------------------------------------------------ 저장된 결과 보기 (거버넌스 N10)

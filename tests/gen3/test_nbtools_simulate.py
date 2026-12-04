@@ -224,6 +224,34 @@ def test_render_gif_per_decision_frames_size_and_html(work):
     assert "data:image/gif;base64," in markup and "width:100%" in markup and "R0 preview" in markup
 
 
+def test_run_playback_passes_hybrid_share_options_and_records_modes(work):
+    from PIL import Image
+    import io
+    custom = {
+        "h10_r4": {
+            "profile": "rate1e4",
+            "protocol": "tcp_like",
+            "encoding": "compact",
+            "share": "hybrid_rah",
+            "protocol_params": {"tcp_initial_rto_s": 1.0},
+            "share_options": {"stall_floor_s": 10.0, "stall_kappa": 2.0, "window": 3},
+        }
+    }
+    ep = nbs.episode_config(map_id=work["ids"][0], split="val_v2", seed=3, n_robots=N,
+                            condition="h10_r4", custom_conditions=custom, max_decisions=4, frame_every=1)
+    m = nbs.resolve_model("R1", [], work["dir"])
+    rec = nbs.run_playback(ROOT, m, ep, preflight_report=_ok())
+    res = rec["meta"]["result"]
+    assert res["gen2"]["share"]["policy"] == "hybrid_rah"
+    assert res["gen2"]["share"]["options"] == {"stall_floor_s": 10.0, "stall_kappa": 2.0, "window": 3}
+    hm = rec["arrays"]["hybrid_mode"]
+    assert hm.shape == (res["steps"] + 1, N) and hm.dtype == np.int8
+    assert set(np.unique(hm)).issubset({0, 1})
+    data = nbs.render_gif(rec, max_frames=10)
+    with Image.open(io.BytesIO(data)) as im:
+        assert im.size[0] == 1008 and im.info.get("duration") == 400
+
+
 def _make_checkpoint(out_root: Path) -> Path:
     """무작위 초기화 정책(학습 없음)을 학습기 체크포인트 형식으로 저장한다."""
     import train as sealed_train

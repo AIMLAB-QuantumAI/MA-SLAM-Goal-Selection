@@ -201,6 +201,10 @@ import matplotlib.pyplot as plt
 from sim2d_gen3.nbtools import common as nbc
 from sim2d_gen3.nbtools import simulate as nbs
 from sim2d_gen3.nbtools import train as nbt
+import importlib
+
+if not all(hasattr(nbs, _k) for _k in ("initial_final_figure", "fig_to_png_bytes", "render_episode_gif")):
+    nbs = importlib.reload(nbs)
 
 ROOT = nbc.find_project_root(ROOT)
 nbc.setup_paths(ROOT)
@@ -1142,11 +1146,20 @@ def _build_role_cells() -> list:
         # 이 셀이 하는 일: 합친 재생 기록(RECORDS)에서 모델 하나의 요약 표, 그림 1(시뮬레이션), 대표 에피소드 재생 영상(GIF), 그림 2(학습·평가 진행), 그림 3(PPO 진단)을 보이는 함수 show_model을 정의한다.
         # 바꿔도 되는 값: SMOOTH_GIF_FPS, SMOOTH_MAX_FRAMES(표시 ON/OFF는 1.1절 SHOW_GIFS).
         # 실행 시간 대략: 정의는 1초 미만. 모델 하나를 보이는 데 3~15초(GIF 포함).
+        import importlib
         from pathlib import PurePath
+        from IPython.display import HTML, Image, Markdown, display
         from sim2d_gen3.nbtools import catalog as nbcat
 
+        _REQUIRED_NBS = (
+            "initial_final_figure", "fig_to_png_bytes", "render_episode_gif",
+            "find_learn_run_for_record", "training_progress_figures", "ppo_diagnostic_figures",
+        )
+        if not all(hasattr(nbs, _k) for _k in _REQUIRED_NBS):
+            nbs = importlib.reload(nbs)
+
         RECORD_BY_LABEL = {r["meta"]["model"]["label"]: r for r in RECORDS}
-        DIAG_BY_LABEL = {r["meta"]["model"]["label"]: d for r, d in zip(RECORDS, DIAGS)}
+        DIAG_BY_LABEL = {r["meta"]["model"]["label"]: d for r, d in zip(RECORDS, globals().get("DIAGS") or [])}
         SHOWN_LABELS = set()
         LEARN_RUNS = nbcat.scan_runs(nbcat.find_learn_roots(nbc.output_root(ROOT)))
         SMOOTH_GIF_FPS = 6.0
@@ -1187,10 +1200,10 @@ def _build_role_cells() -> list:
             _n_rob = meta["num_agents"]
             display(Markdown(f"- **그림 1. 시뮬레이션** (시드 {_ep_seed}, {_n_rob}대): 왼쪽 초기화(리셋 직후), 오른쪽 종료"))
             _fig1 = nbs.initial_final_figure(rec)
-            display(Image(data=nbs.fig_to_png_bytes(_fig1, dpi=120)))
+            display(Image(data=nbs.fig_to_png_bytes(_fig1, dpi=120), format="png"))
             del _fig1
 
-            if SHOW_GIFS:
+            if globals().get("SHOW_GIFS", True):
                 display(Markdown(f"- **대표 에피소드 재생 영상** (시드 {_ep_seed}, {SMOOTH_GIF_FPS:g} fps, 마이크로스텝 연속 재생):"))
                 _data = nbs.render_episode_gif(rec, max_frames=SMOOTH_MAX_FRAMES, fps=SMOOTH_GIF_FPS)
                 display(HTML(nbs.gif_html(_data, caption=f"{model['label']} 대표 에피소드 ({SMOOTH_GIF_FPS:g} fps)")))
@@ -1200,11 +1213,11 @@ def _build_role_cells() -> list:
             if _run is not None:
                 display(Markdown("- **그림 2. 학습·평가 진행**: Train/Eval Coverage, Eval Steps(D95), Train Invalid Goals & Collisions"))
                 for _fig2 in nbs.training_progress_figures(_run, ckpt_name=_ck):
-                    display(Image(data=nbs.fig_to_png_bytes(_fig2, dpi=120)))
+                    display(Image(data=nbs.fig_to_png_bytes(_fig2, dpi=120), format="png"))
                     del _fig2
                 display(Markdown("- **그림 3. PPO 진단**: Train Return · Policy Entropy, Value Loss · Approx KL, Policy Loss · Eval Return"))
                 for _fig3 in nbs.ppo_diagnostic_figures(_run, ckpt_name=_ck):
-                    display(Image(data=nbs.fig_to_png_bytes(_fig3, dpi=120)))
+                    display(Image(data=nbs.fig_to_png_bytes(_fig3, dpi=120), format="png"))
                     del _fig3
             elif is_base:
                 display(Markdown("- **그림 2. 학습·평가 진행**: 비학습 기준선(학습 과정 없음)"))

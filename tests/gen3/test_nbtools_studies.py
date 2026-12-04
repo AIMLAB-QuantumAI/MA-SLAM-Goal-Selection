@@ -272,3 +272,102 @@ def test_s3_tuning_eval_and_demo_helpers(tmp_path, monkeypatch):
     assert len(mfig.axes) == 2
     no_hm_fig = st.s3_hybrid_mode_figure({"meta": {}, "arrays": {}})
     assert no_hm_fig.axes and no_hm_fig.axes[0].texts
+
+
+def test_s3_section12_comparison_tables_and_figures(tmp_path, monkeypatch):
+    import numpy as np
+
+    out_root = tmp_path / "gen3_out"
+    monkeypatch.setenv("MA_SLAM_GEN3_OUT", str(out_root))
+    docs_dir = tmp_path / "docs" / "research" / "proposal"
+    docs_dir.mkdir(parents=True)
+    prereg = {
+        "phase": 2,
+        "evaluation": {"horizon": 1200, "maps": {"ids": ["m1"]}, "seeds": [0]},
+        "phase2_freeze": {
+            "plans": {
+                "eval": {
+                    "split": "val_v2",
+                    "shards": [
+                        {"shard": "s3e_H_r4_s0", "arm": "H", "conditions": ["s3e_H_r4"]},
+                        {"shard": "s3e_CUR_r4_s0", "arm": "CUR", "conditions": ["s3e_CUR_r4"]},
+                    ],
+                }
+            }
+        },
+    }
+    (docs_dir / "20261202_s3_prereg.json").write_text(json.dumps(prereg), encoding="utf-8")
+
+    # Empty state: returns empty records without writing anything
+    before_empty = _tree(tmp_path)
+    empty_bundle = st.load_s3_comparison_bundle(tmp_path)
+    assert empty_bundle["records"] == [] and _tree(tmp_path) == before_empty
+    assert len(st.s3_cmp_single_figures(empty_bundle)) == 8
+    assert st.s3_cmp_dashboard_figure(empty_bundle).axes
+
+    def _row(lp, d95, app_b, b25, k25, trav):
+        return {
+            "link_profile": lp, "map_id": "m1", "seed": 0, "d95": d95, "censored": False, "coverage": 0.96,
+            "collisions": 120,
+            "gen2": {
+                "overlap_ratio": 0.14,
+                "travel": {"distance_cells": trav, "distance_cells_total": sum(trav)},
+                "checkpoints": {"25": {"min_robot_knowledge": k25, "app_bytes_generated": b25, "control_app_bytes": 40_000}},
+                "transport": {"app_bytes_generated": app_b, "app_bytes_delivered": app_b,
+                              "bytes_attempted": int(app_b * 2.1), "latency_mean_s": 0.4},
+                "share": {"relay_fraction": 0.5, "mode_switches": 3},
+            },
+        }
+
+    # Populate synthetic tune shards -> loads tune split before g3_report.json exists
+    for sh, d_r4, d_w5, b in (("s3t_H10", 52, 34, 2_100_000), ("s3t_CUR", 65, 35, 2_300_000)):
+        udir = out_root / "s3_tune_20261204" / sh / "results" / "units"
+        udir.mkdir(parents=True)
+        rows = [
+            _row("rate1e4", d_r4, b, 1_100_000, 0.36, [300, 320, 310, 290]),
+            _row("wifi5_office", d_w5, b, 1_100_000, 0.42, [280, 290, 275, 285]),
+        ]
+        (udir / "u0.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+
+    before_tune = _tree(tmp_path)
+    tb = st.load_s3_comparison_bundle(tmp_path)
+    assert _tree(tmp_path) == before_tune
+    assert tb["stage"] == "tune" and tb["split"] == "train_v2"
+    assert [r["arm"] for r in tb["records"]] == ["H", "CUR"]
+    assert tb["records"][0]["d95_norm_cur"] < 1.0
+    assert len(st.s3_method_rows()) == 4 and st.s3_control_taxonomy_rows(tb)
+    assert len(st.s3_cmp_basic_table_rows(tb)) == 2
+    assert len(st.s3_cmp_condition_table_rows(tb)) == 2
+    assert len(st.s3_cmp_provenance_table_rows(tb)) == 2
+    assert len(st.s3_cmp_dashboard_figure(tb).axes) == 4
+    figs = st.s3_cmp_single_figures(tb)
+    assert len(figs) == 8 and all(len(fg.axes) == 1 for fg in figs.values())
+
+    # Add synthetic eval units + g3_report.json -> upgrades to eval / val_v2 automatically
+    ev_dir = out_root / "s3_eval_20261205"
+    (ev_dir / "analysis").mkdir(parents=True)
+    (ev_dir / "analysis" / "g3_report.json").write_text(json.dumps({"state": "PASS", "first_line": "G3 PASS"}), encoding="utf-8")
+    for sh, d in (("s3e_H_r4_s0", 48), ("s3e_CUR_r4_s0", 70)):
+        u = ev_dir / sh / "results" / "units"
+        u.mkdir(parents=True)
+        (u / "u0.jsonl").write_text(json.dumps(_row("rate1e4", d, 2_000_000, 1_000_000, 0.4, [250, 260, 255, 245])) + "\n",
+                                    encoding="utf-8")
+    evb = st.load_s3_comparison_bundle(tmp_path)
+    assert evb["stage"] == "eval" and evb["split"] == "val_v2" and [r["arm"] for r in evb["records"]] == ["H", "CUR"]
+
+    # Arm episode 2x2 figure
+    ep_rec = {
+        "meta": {"model": {"label": "H(H10)"}, "episode": {"max_decisions": 1200},
+                 "result": {"d95": 50, "censored": False, "coverage": 0.96, "gen2": {"overlap_ratio": 0.12}}},
+        "arrays": {
+            "coverage": np.linspace(0.1, 0.96, 10),
+            "belief_cov": np.full((11, 4), 0.5),
+            "n_components": np.ones(10),
+            "mean_rate_bps": np.full(10, 5000.0),
+            "distance_cells": np.full((10, 4), 25.0),
+            "collisions": np.zeros(10),
+            "link_down_drops": np.zeros(10),
+        },
+    }
+    assert len(st.s3_arm_episode_figure(ep_rec).axes) == 5
+

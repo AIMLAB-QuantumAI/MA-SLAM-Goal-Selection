@@ -1148,6 +1148,7 @@ def _build_role_cells() -> list:
         | {_nw("**9**")} | **통신 규약 연구 결과 (P1, S1)**: 용어(9.1), P1 주 조건(9.2), P1 시드 재현과 보조 프로필(9.3), S1a 판정(9.4), S1 기술 통계와 E0 가설 판정(9.5) | 읽기 전용 | 1~3초 |
         | {_nw("**10**")} | **기존 방법 기준선 조정과 G2 판정 (S2)**: 조정 계획 확인(10.1), 조정 선택과 G2 판정(10.2), 끝으로 저장된 결과 보기 | `RUN_S2_SELECT`, `RUN_G2_JUDGE` | 꺼짐 1~3초 / 켜면 수 분 |
         | {_nw("**11**")} | **S3 하이브리드 조정 결과와 G3 평가 준비**: 조정 선택 결과(11.1), G3 평가 동결 상태와 실행·판정 명령(11.2) | 읽기 전용 | 1~2초 |
+        | {_nw("**12**")} | **대조군 설정 및 통신·지도 공유 비교 실험 (S3 중심)**: 구성(12.0), 팔별 시뮬레이션 카드(12.1~12.2), 종합 대시보드(12.3), 정량 비교표 3종·8종 단일 시각화(12.4) | 읽기 전용(`S3_CMP_SHOW_GIFS`) | 10~40초(GIF 포함) |
 
         - 카탈로그·모델 카드·비교 시각화만 확인할 때는 **0.3절 → 1.1절**만 실행한 뒤 2~4절, 5.1절, 6.1절, 7.1절, 8.1절을 바로 실행한다.
         - 정식 벤치마크 평가·짝 비교·목표 판정은 **0.3절 → 1.2절**부터 순서대로 실행한다.
@@ -2277,6 +2278,294 @@ def _build_role_cells() -> list:
         **결과 확인**
         - '사전등록 단계(phase)'가 `2`, '조정 선택 상태'가 `SELECTED`이고 동결 평가 조각이 모두 채워져 있으면 WSL2 평가 대기열을 시작할 수 있는 상태다.
         - 평가 완료 전에는 "저장된 S3 G3 평가 판정이 아직 없다"로 보이는 것이 정상이며 `val_v2` 결과 행을 열람하지 않는다(사전등록 1.4절).
+        """),
+
+        # ------------------------------------------------------------------------------------ 12. 대조군 설정 및 통신·지도 공유 비교 실험 (S3 중심)
+        _role_md("study-s3cmp-md", """
+        ### 12. 대조군 설정 및 통신·지도 공유 비교 실험 (S3 중심)
+
+        - 1세대 `5. 대조군 설정 및 비교 실험`과 동일한 연구·시각화 규격으로 3세대 통신·지도 공유 알고리즘의 우위와 설계 기여를 검증한다.
+        - 평가 완료(`g3_report.json` 생성) 전에는 `val_v2` 결과 행을 열람하지 않고(사전등록 1.4절) 완료된 `train_v2` 조정 분할(`s3_tune_20261204`, 선정 5팔 x 84에피소드)과 `simulate_s3_20261204`를 자동 집계한다.
+        - `g3_report.json`과 `val_v2` 결과 적재 뒤에는 같은 셀이 자동으로 본 평가(`val_v2`, 전 대조군·절제군) 수치와 대표 재생 기록(`simulate_s3_eval_*`)으로 전환해 표시한다.
+
+        #### 12.0 알고리즘 분석 및 대조군 구성
+
+        - **Track A (공정·현실적 대조군)**: 제안 하이브리드 `H(H10)`와 동일한 16대·탐색 정책(`r1_local_window`) 위에서 전송 규약이나 중계·요약 규칙만 달리한 경쟁군(`TCP`, `DDS`, `E2E`, `CUR`, `RP`, `RS` 및 10절 S2 문헌 기준선 `MARBLE형`, `MOCHA형`, `δ-CRDT형`, `Shi형`, `no_map`).
+        - **Track B (구성 요소 제거 대조군)**: 설계 A 제거(`HB`), 중계 모드 고정(`HR`), 직접 모드 고정(`HD`)으로 B1-B5와 A1-A5의 기여를 분리한다.
+        """),
+
+        _role_code("study-s3cmp-load", """
+        # 이 셀이 하는 일: 12절 S3 통신·지도 공유 비교 묶음과 대표 시연 재생 기록을 읽고(읽기 전용) 방법론·대조군 분류표를 보인다.
+        # 바꿔도 되는 값: S3_CMP_EVAL_SUBDIR, S3_CMP_TUNE_SUBDIR, S3_CMP_DEMO_SUBDIR
+        # 실행 시간 대략: 1~3초(JSONL 집계만 수행)
+        import importlib
+        from IPython.display import HTML, Image, Markdown, display
+        from sim2d_gen3.nbtools import simulate as nbs
+        from sim2d_gen3.nbtools import studies as nbst
+
+        if not hasattr(nbst, "load_s3_comparison_bundle"):
+            nbst = importlib.reload(nbst)
+        if not all(hasattr(nbs, _k) for _k in ("initial_final_figure", "fig_to_png_bytes", "render_episode_gif")):
+            nbs = importlib.reload(nbs)
+
+        S3_CMP_EVAL_SUBDIR = None
+        S3_CMP_TUNE_SUBDIR = "s3_tune_20261204"
+        S3_CMP_DEMO_SUBDIR = None
+
+        S3_CMP = nbst.load_s3_comparison_bundle(ROOT, eval_subdir=S3_CMP_EVAL_SUBDIR, tune_subdir=S3_CMP_TUNE_SUBDIR)
+        S3_CMP_DEMO = nbst.load_s3_best_demo(ROOT, demo_subdir=S3_CMP_DEMO_SUBDIR)
+        _src_lbl = S3_CMP["folder"].name if S3_CMP.get("folder") else "없음"
+        print(f"[12.0 S3 비교 적재] 단계={S3_CMP['stage']} | 분할={S3_CMP['split']} | 출처={_src_lbl} | 집계 팔 수={len(S3_CMP['records'])}")
+        display(Markdown("**표 12.0-1. 제안 하이브리드 방식(`hybrid_rah`)의 4대 핵심 구성 요소**"))
+        display(Markdown(nbc.table(nbst.s3_method_rows())))
+        display(Markdown("**표 12.0-2. 3세대 통신·지도 공유 비교군 분류표 (Proposed, Track A, Track B, S2 문헌 기준선)**"))
+        display(Markdown(nbc.table(nbst.s3_control_taxonomy_rows(S3_CMP))))
+        """),
+
+        _role_md("study-s3cmp-load-read", """
+        **결과 확인**
+        - 상단 요약 줄의 `단계`가 `tune`(`train_v2`)이면 조정 완료 5팔(`H`, `TCP`, `DDS`, `E2E`, `CUR`) 집계이며, S3 본 평가 완료 후 `eval`(`val_v2`)로 자동 전환된다.
+        - `표 12.0-2`에서 현재 집계에 포함된 팔(`본 표에 집계`)과 본 평가 대기 중(`평가 완료 대기 중`)인 `RP`, `RS`, `HB`, `HR`, `HD`의 구분을 확인한다.
+        """),
+
+        _role_md("study-s3cmp-cards-md", """
+        #### 12.1 제안 방식 및 공정·현실적 대조군 시뮬레이션 카드 (Track A)
+
+        - 각 팔의 대표 에피소드(`rate1e4`, `loss30` 등 주요 조건)에 대해 **요약 표**, **그림 1. 시뮬레이션(초기·종료 지도)**, **대표 에피소드 재생 영상(GIF)**, **그림 4. 에피소드 탐색·통신·16대 이동 거리 분담 2x2 그림**을 같은 형식으로 배치한다.
+        - `H(H10)`은 부하 비 히스테리시스에 따른 R/D **모드 전환 타임라인**을 함께 보인다.
+
+        #### 12.2 구성 요소 제거 대조군 (Track B: HB, HR, HD)
+
+        - `HB`(설계 A 끔), `HR`(중계 고정), `HD`(직접 고정)는 `phase: 2` 본 평가(`val_v2`) 저장 기록 또는 대표 재생 기록이 생성되는 대로 아래 카드 출력과 정량 표·차트에 자동 합산된다.
+        """),
+
+        _role_code("study-s3cmp-cards", """
+        # 이 셀이 하는 일: 저장된 S3 대표 시연 재생 기록에서 팔별 시뮬레이션 카드(그림 1, 대표 재생 GIF, 그림 4, 모드 타임라인)와 Track B 상태를 보인다.
+        # 바꿔도 되는 값: S3_CMP_SHOW_GIFS
+        # 실행 시간 대략: GIF 켜짐 시 10~35초, 꺼짐 시 2~5초
+        S3_CMP_SHOW_GIFS = True
+
+        if not S3_CMP_DEMO or not S3_CMP_DEMO.get("records"):
+            display(Markdown("저장된 S3 대표 재생 기록이 아직 없다(`outputs/gen3/simulate_s3_*`)."))
+        else:
+            _man = S3_CMP_DEMO["manifest"]
+            _recs = S3_CMP_DEMO["records"]
+            _arm_picks = [
+                ("rate1e4__H", "제안 하이브리드 H(H10)", "용량 제한(rate1e4) 환경 대표 에피소드"),
+                ("rate1e4__CUR", "Track A: 현행 기준 방식(CUR)", "동일 용량 제한(rate1e4) 환경 비교 기준"),
+                ("rate1e4__TCP", "Track A: 재조정 TCP형(TCP08)", "동일 용량 제한(rate1e4) 환경 TCP형 비교"),
+                ("loss30__E2E", "Track A: 재조정 E2E-ARQ(E2E01)", "패킷 손실(loss30) 환경 재조정 ARQ 비교"),
+            ]
+            _shown_cards = 0
+            for _stem, _title, _desc in _arm_picks:
+                _r = _recs.get(_stem)
+                if _r is None:
+                    continue
+                _shown_cards += 1
+                display(Markdown(f"**{_title} (`{_stem}`)** : {_desc}"))
+                display(Markdown(nbc.table(nbs.summary_rows([_r]))))
+                display(Markdown("- **그림 1. 시뮬레이션** (왼쪽 초기화, 오른쪽 종료)"))
+                _f1 = nbs.initial_final_figure(_r)
+                display(Image(data=nbs.fig_to_png_bytes(_f1, dpi=110), format="png"))
+                del _f1
+                if S3_CMP_SHOW_GIFS:
+                    display(Markdown("- **대표 에피소드 재생 영상** (`6.0 fps`, 전체 폭)"))
+                    _g = nbs.render_episode_gif(_r, max_frames=120, fps=6.0, dpi=88, width_in=10.5)
+                    display(HTML(nbs.gif_html(_g, caption=f"{_title} ({_stem}, 6.0 fps)")))
+                    del _g
+                display(Markdown("- **그림 4. 에피소드 탐색·연결·16대 이동 거리 분담 분석**"))
+                _f4 = nbst.s3_arm_episode_figure(_r)
+                display(Image(data=nbs.fig_to_png_bytes(_f4, dpi=110), format="png"))
+                del _f4
+                if "hybrid_mode" in _r.get("arrays", {}):
+                    display(Markdown("- **부록. 하이브리드 R/D 모드 전환 타임라인**"))
+                    _fm = nbst.s3_hybrid_mode_figure(_r)
+                    display(Image(data=nbs.fig_to_png_bytes(_fm, dpi=110), format="png"))
+                    del _fm
+            if _shown_cards == 0:
+                display(Markdown("선택한 대표 시연 키와 일치하는 재생 기록이 없다."))
+            _tb = [r["arm"] for r in S3_CMP.get("records", []) if r.get("track") == "Track B"]
+            if _tb:
+                display(Markdown(f"**Track B 절제 팔 집계 완료:** `{', '.join(_tb)}`"))
+            else:
+                display(Markdown("**Track B 상태:** `HB`, `HR`, `HD`는 `val_v2` 본 평가 완료 후 대표 재생 기록 및 정량 표에 반영된다."))
+        """, HEAVY),
+
+        _role_md("study-s3cmp-cards-read", """
+        **결과 해석**
+        - `rate1e4` 같은 용량 제한 조건에서는 전쌍 직접 전송(`CUR`, `TCP`)이 대기열 포화로 D95가 늘어나지만 `H(H10)`은 중계 모드(R) 전환으로 초기 지식 확산과 D95를 단축한다.
+        - `그림 4` 왼쪽 아래 막대와 상단의 `Gini`, `Min/Mean` 지표로 16대 로봇 간 이동 거리 균등성과 경로 중복(`Overlap`)을 함께 확인한다.
+        """),
+
+        _role_md("study-s3cmp-dash-md", """
+        #### 12.3 그림 5. 통신 조건별 다중 지표 종합 대시보드
+
+        - 7개 통신 조건(`rate1e4`부터 `wifi5_office`)에 걸친 평균 D95 프로파일, 용량 제한 대 비제한 영역의 `CUR` 대비 정규화 D95 비, 25결정 최소 로봇 지식 대 총 생성 트래픽(MB), 경로 중복률과 이동 불균등(`Gini`)을 2x2 한 판에 종합한다.
+        """),
+
+        _role_code("study-s3cmp-dash", """
+        # 이 셀이 하는 일: 그림 5(통신 조건별 다중 지표 2x2 종합 대시보드)를 생성해 표시한다.
+        # 바꿔도 되는 값: 없음
+        # 실행 시간 대략: 1~2초
+        _fdash = nbst.s3_cmp_dashboard_figure(S3_CMP)
+        display(Image(data=nbs.fig_to_png_bytes(_fdash, dpi=130), format="png"))
+        del _fdash
+        """),
+
+        _role_md("study-s3cmp-dash-read", """
+        **결과 해석**
+        - `(a)` 패널에서 오른쪽 위(용량 제한 조건 `rate1e4`, `sub_ghz`)와 평탄 구간(`wifi5`)의 곡선 간격을 보면, `H(H10)`이 어려운 조건에서 격차를 크게 벌리고 쉬운 조건에서도 손해가 없음을 확인할 수 있다.
+        - `(c)` 패널에서는 작은 총 트래픽과 높은 초반 지식을 동시에 유지하는 균형점을 본다.
+        """),
+
+        _role_md("study-s3cmp-tables-md", """
+        #### 12.4 제안 기준선 대 대조군 종합 정량 비교표 및 8종 단일 시각화
+
+        - 1세대 `5.1.4`절 구성에 맞춰 **정량 비교표 3종**(`표 12.4-1` 기본 종합, `표 12.4-2` 조건별·25결정 심화, `표 12.4-3` 영문 알고리즘 명칭·근거·효율)을 출력하고, 8개 핵심 지표를 데이터 특성에 맞춘 **8종 단일 차트(1x1)**로 분리해 해설한다.
+        """),
+
+        _role_code("study-s3cmp-tables", """
+        # 이 셀이 하는 일: 12.4절 종합 정량 비교표 3종을 출력하고 8종 1x1 단일 차트를 메모리에 준비한다(파일 쓰기 없음).
+        # 바꿔도 되는 값: 없음
+        # 실행 시간 대략: 2~4초
+        if not S3_CMP.get("records"):
+            S3_CMP_FIGS = {}
+            display(Markdown("비교할 S3 정량 데이터가 아직 없다."))
+        else:
+            display(Markdown(f"**표 12.4-1. 제안 기준선 대 대조군 기본 정량 비교표 (`{S3_CMP['split']}`)**"))
+            display(Markdown(nbc.table(nbst.s3_cmp_basic_table_rows(S3_CMP))))
+            display(Markdown(f"**표 12.4-2. 조건별 D95 및 25결정 지식·오버헤드·공정성 심화 비교표 (`{S3_CMP['split']}`)**"))
+            display(Markdown(nbc.table(nbst.s3_cmp_condition_table_rows(S3_CMP))))
+            display(Markdown("**표 12.4-3. 영문 알고리즘 명칭·근거 및 속도·트래픽 효율 지표표**"))
+            display(Markdown(nbc.table(nbst.s3_cmp_provenance_table_rows(S3_CMP))))
+            S3_CMP_FIGS = nbst.s3_cmp_single_figures(S3_CMP)
+            print("8종 단일 시각화 준비 완료:", ", ".join(S3_CMP_FIGS.keys()))
+        """),
+
+        _role_md("study-s3cmp-tables-read", """
+        **결과 확인**
+        - 세 표는 모두 `CUR`을 정규화 기준(`1.0000`)으로 삼아 조건별 평균 비와 25결정 체크포인트, 16대 이동 거리 분포를 동일 정의로 집계한다.
+        - 아래 8개 셀은 각 비교 축을 단일 차트(`1x1`)로 확대해 제시한다.
+        """),
+
+        _role_code("study-s3cmp-fig01", """
+        # 이 셀이 하는 일: 시각화 1(탐색 완주율 및 최종 지도 커버리지 비교) 단일 차트를 보인다.
+        # 바꿔도 되는 값: 없음
+        # 실행 시간 대략: 1초 미만
+        if "fig01_completion_coverage" in globals().get("S3_CMP_FIGS", {}):
+            display(Image(data=nbs.fig_to_png_bytes(S3_CMP_FIGS["fig01_completion_coverage"], dpi=130), format="png"))
+        else:
+            print("표시할 시각화 1 그림이 없다.")
+        """),
+
+        _role_md("study-s3cmp-fig01-read", """
+        **결과 해석**
+        - 시각화 1(그룹 막대 + 표준편차 오차막대): 지평(1,200 결정) 내 95% 완주율(%)과 최종 커버리지 평균±표준편차를 대조한다. `train_v2` 84에피소드 기준 모든 팔이 100% 완주와 약 95.2% 커버리지를 달성해 비교 공정성이 확보됐다.
+        """),
+
+        _role_code("study-s3cmp-fig02", """
+        # 이 셀이 하는 일: 시각화 2(D95 완료 결정 분포 및 꼬리 지연 p90·Max 비교) 단일 차트를 보인다.
+        # 바꿔도 되는 값: 없음
+        # 실행 시간 대략: 1초 미만
+        if "fig02_d95_distribution" in globals().get("S3_CMP_FIGS", {}):
+            display(Image(data=nbs.fig_to_png_bytes(S3_CMP_FIGS["fig02_d95_distribution"], dpi=130), format="png"))
+        else:
+            print("표시할 시각화 2 그림이 없다.")
+        """),
+
+        _role_md("study-s3cmp-fig02-read", """
+        **결과 해석**
+        - 시각화 2(가로 박스플롯 + 개별 에피소드 산점도 + 평균·p90 마커): 단순 평균 뒤에 숨은 꼬리 지연(`p90`, `Max`)을 확인한다. 제안 `H(H10)`이 평균뿐 아니라 `p90`·중앙값에서도 대조군 왼쪽(더 빠른 영역)에 자리한다.
+        """),
+
+        _role_code("study-s3cmp-fig03", """
+        # 이 셀이 하는 일: 시각화 3(통신 조건별 D95 범위 덤벨 차트) 단일 차트를 보인다.
+        # 바꿔도 되는 값: 없음
+        # 실행 시간 대략: 1초 미만
+        if "fig03_condition_dumbbell" in globals().get("S3_CMP_FIGS", {}):
+            display(Image(data=nbs.fig_to_png_bytes(S3_CMP_FIGS["fig03_condition_dumbbell"], dpi=130), format="png"))
+        else:
+            print("표시할 시각화 3 그림이 없다.")
+        """),
+
+        _role_md("study-s3cmp-fig03-read", """
+        **결과 해석**
+        - 시각화 3(연결 덤벨 범위 플롯): 가장 빠른 조건(`Min`), 전체 평균(`Mean`), 용량 제한 조건 평균(`Cap`), 가장 느린 조건(`Max`)을 한 선에 연결했다. `H(H10)`은 최악 조건 상단이 다른 팔보다 왼쪽으로 당겨져 환경 악화에 강하다.
+        """),
+
+        _role_code("study-s3cmp-fig04", """
+        # 이 셀이 하는 일: 시각화 4(25결정 최소 로봇 지식 및 CUR 정규화 D95 비 롤리팝 차트) 단일 차트를 보인다.
+        # 바꿔도 되는 값: 없음
+        # 실행 시간 대략: 1초 미만
+        if "fig04_knowledge_overhead_lollipop" in globals().get("S3_CMP_FIGS", {}):
+            display(Image(data=nbs.fig_to_png_bytes(S3_CMP_FIGS["fig04_knowledge_overhead_lollipop"], dpi=130), format="png"))
+        else:
+            print("표시할 시각화 4 그림이 없다.")
+        """),
+
+        _role_md("study-s3cmp-fig04-read", """
+        **결과 해석**
+        - 시각화 4(이중 클리블랜드 롤리팝): 25결정 체크포인트의 최소 로봇 지식(%)과 `CUR` 대비 정규화 D95 비를 나란히 둔다. `H(H10)`은 정규화 D95 비를 1.000 아래로 크게 낮추면서도 25결정 최소 지식 기준을 유지한다.
+        """),
+
+        _role_code("study-s3cmp-fig05", """
+        # 이 셀이 하는 일: 시각화 5(16대 로봇 이동 거리 균등성 및 경로 중복 불릿 차트) 단일 차트를 보인다.
+        # 바꿔도 되는 값: 없음
+        # 실행 시간 대략: 1초 미만
+        if "fig05_balance_bullet" in globals().get("S3_CMP_FIGS", {}):
+            display(Image(data=nbs.fig_to_png_bytes(S3_CMP_FIGS["fig05_balance_bullet"], dpi=130), format="png"))
+        else:
+            print("표시할 시각화 5 그림이 없다.")
+        """),
+
+        _role_md("study-s3cmp-fig05-read", """
+        **결과 해석**
+        - 시각화 5(불릿 진행도 막대 + Gini/CV 마커): 100% 완전 균등 트랙 대비 최소/평균 로봇 이동 비율과 불평등 지수(`Gini`, `CV`), 경로 중복률을 보인다. 낮은 중복률과 높은 균등성이 빠른 완주로 이어진다.
+        """),
+
+        _role_code("study-s3cmp-fig06", """
+        # 이 셀이 하는 일: 시각화 6(총 응용 트래픽 MB 및 25결정 데이터·제어 바이트 누적 구성 차트) 단일 차트를 보인다.
+        # 바꿔도 되는 값: 없음
+        # 실행 시간 대략: 1초 미만
+        if "fig06_traffic_stacked" in globals().get("S3_CMP_FIGS", {}):
+            display(Image(data=nbs.fig_to_png_bytes(S3_CMP_FIGS["fig06_traffic_stacked"], dpi=130), format="png"))
+        else:
+            print("표시할 시각화 6 그림이 없다.")
+        """),
+
+        _role_md("study-s3cmp-fig06-read", """
+        **결과 해석**
+        - 시각화 6(그룹·누적 구성 막대): 에피소드 총 응용 트래픽(MB)과 전송 증폭비(`wire/app`), 그리고 25결정 시점의 순수 지도 데이터 바이트 대 영역 요약 제어 바이트(`Ctrl`) 비중을 분해한다.
+        """),
+
+        _role_code("study-s3cmp-fig07", """
+        # 이 셀이 하는 일: 시각화 7(탐색 속도 1000/D95 및 MB당 커버리지 효율 비례 버블 롤리팝 차트) 단일 차트를 보인다.
+        # 바꿔도 되는 값: 없음
+        # 실행 시간 대략: 1초 미만
+        if "fig07_efficiency_bubble" in globals().get("S3_CMP_FIGS", {}):
+            display(Image(data=nbs.fig_to_png_bytes(S3_CMP_FIGS["fig07_efficiency_bubble"], dpi=130), format="png"))
+        else:
+            print("표시할 시각화 7 그림이 없다.")
+        """),
+
+        _role_md("study-s3cmp-fig07-read", """
+        **결과 해석**
+        - 시각화 7(비례 버블 롤리팝 + 다이아몬드 마커): 스템 길이로 탐색 속도(`1000/D95`), 원 면적으로 최종 커버리지(%), 다이아몬드로 생성 MB당 커버리지 효율, 텍스트로 총 이동 거리를 동시에 대조한다.
+        """),
+
+        _role_code("study-s3cmp-fig08", """
+        # 이 셀이 하는 일: 시각화 8(CUR 대비 용량 제한·비제한 영역별 D95 상대 단축률 양방향 차트) 단일 차트를 보인다.
+        # 바꿔도 되는 값: 없음
+        # 실행 시간 대략: 1초 미만
+        if "fig08_gain_diverging" in globals().get("S3_CMP_FIGS", {}):
+            display(Image(data=nbs.fig_to_png_bytes(S3_CMP_FIGS["fig08_gain_diverging"], dpi=130), format="png"))
+        else:
+            print("표시할 시각화 8 그림이 없다.")
+        """),
+
+        _role_md("study-s3cmp-fig08-read", """
+        **결과 해석**
+        - 시각화 8(0 기준선 양방향 막대): `CUR`을 0% 기준으로 두어 오른쪽 양(+) 값이 클수록 더 빠른 단축이다. 용량 제한 영역과 비제한 영역 모두에서 `H(H10)`이 양의 이득을 내며 음의 기여 없이 우위를 확보하는지 한눈에 판독한다.
         """),
 
         # ------------------------------------------------------------------------------------ 저장된 결과 보기 (거버넌스 N10)

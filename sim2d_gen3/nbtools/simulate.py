@@ -1296,7 +1296,7 @@ def _build_master_palette(mid_rgb: np.ndarray, colors_list, *, max_colors: int =
         if x0 < w:
             strip[:, x0:x1] = rgb_val
     combined = np.vstack([mid_rgb, strip])
-    return Image.fromarray(combined).quantize(colors=int(max_colors), method=Image.Quantize.MEDIANCUT)
+    return Image.fromarray(combined).quantize(colors=int(max_colors), method=getattr(Image, "Quantize", Image).MEDIANCUT)
 
 
 def render_episode_gif(record: Mapping[str, Any], path: Optional[Path] = None, *, max_frames: int = 240,
@@ -1404,7 +1404,7 @@ def render_episode_gif(record: Mapping[str, Any], path: Optional[Path] = None, *
         for idx in times:
             frame_rgb = _draw_state(int(idx), prev_idx)
             prev_idx = int(idx)
-            images.append(Image.fromarray(frame_rgb).quantize(palette=master_pal, dither=Image.Dither.NONE))
+            images.append(Image.fromarray(frame_rgb).quantize(palette=master_pal, dither=getattr(Image, "Dither", Image).NONE))
     finally:
         fig.clear()
         del canvas, fig

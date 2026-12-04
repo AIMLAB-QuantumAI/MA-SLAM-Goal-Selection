@@ -861,3 +861,887 @@ def real_venv_status(env_name: str = "MA_SLAM_REAL_VENV_PYTHON") -> Dict[str, An
     import os
     value = os.environ.get(env_name)
     return {"env": env_name, "set": bool(value), "exists": bool(value) and Path(value).is_file()}
+
+
+# ------------------------------------------------------------------------------------------------ S3 종합 비교(04 12절, 1세대 5절 형식)
+S3_COND_ORDER = ("rate1e4", "rate1e5", "loss30", "sub_ghz_lowrate", "cluttered_degraded", "wifi24_office", "wifi5_office")
+S3_CAP_CONDS = ("rate1e4", "sub_ghz_lowrate")
+S3_NONCAP_CONDS = ("rate1e5", "loss30", "cluttered_degraded", "wifi24_office", "wifi5_office")
+
+S3_ARM_META: Dict[str, Dict[str, str]] = {
+    "H": {
+        "label_ko": "제안 하이브리드 H(H10)",
+        "algo_en": "Proposed Hybrid RAH (hybrid_rah + Design A, tcp_like H10)",
+        "plot_label": "Proposed Hybrid H(H10)",
+        "track": "Proposed",
+        "color": "#dc143c",
+        "protocol": "tcp_like",
+        "share": "hybrid_rah",
+        "lit_ref": "This Work (Spec v3.1 B1-B5 + A1-A5)",
+        "summary_ko": "국소 부하 비 히스테리시스(0.25/0.125, 체류 30초)로 중계(R)·직접(D) 모드 전환 + 통합 확인 장부 + 적응 정지 창(window=3, floor=10s, kappa=2.0)",
+        "tune_shard": "s3t_H10",
+    },
+    "TCP": {
+        "label_ko": "재조정 TCP형(TCP08)",
+        "algo_en": "Tuned TCP-like All-Pairs (tcp_like TCP08, RTO 1/0.2/10s)",
+        "plot_label": "Track A: Tuned TCP (TCP08)",
+        "track": "Track A",
+        "color": "#1f77b4",
+        "protocol": "tcp_like",
+        "share": "all_pairs",
+        "lit_ref": "RFC 6298 / E0 Exploration",
+        "summary_ko": "전쌍 직접 전송 + TCP형 적응 재전송 타이머(give-up 100s, RFC 6298 권고 밖 조정)",
+        "tune_shard": "s3t_TCP08",
+    },
+    "DDS": {
+        "label_ko": "재조정 DDS형(DDS00)",
+        "algo_en": "Tuned DDS Reliable-Like All-Pairs (dds_reliable_like DDS00)",
+        "plot_label": "Track A: Tuned DDS (DDS00)",
+        "track": "Track A",
+        "color": "#2ca02c",
+        "protocol": "dds_reliable_like",
+        "share": "all_pairs",
+        "lit_ref": "OMG DDS-RTPS (hb=3.0s, volatile)",
+        "summary_ko": "전쌍 직접 전송 + DDS 신뢰 전송(volatile 내구성, heartbeat 3.0초)",
+        "tune_shard": "s3t_DDS00",
+    },
+    "E2E": {
+        "label_ko": "재조정 E2E-ARQ(E2E01)",
+        "algo_en": "Tuned E2E Message ARQ All-Pairs (e2e_message_arq E2E01)",
+        "plot_label": "Track A: Tuned E2E (E2E01)",
+        "track": "Track A",
+        "color": "#ff7f0e",
+        "protocol": "e2e_message_arq",
+        "share": "all_pairs",
+        "lit_ref": "S1a/S3 ARQ Control (ack=10s, r=9)",
+        "summary_ko": "전쌍 직접 전송 + 응용 계층 ARQ 재조정(ACK 10초, 최대 재시도 9회)",
+        "tune_shard": "s3t_E2E01",
+    },
+    "CUR": {
+        "label_ko": "현행 기준 방식(CUR)",
+        "algo_en": "Current Baseline All-Pairs E2E ARQ (CUR, ack=10s, r=3)",
+        "plot_label": "Track A: Current CUR (Ref)",
+        "track": "Track A",
+        "color": "#6c757d",
+        "protocol": "e2e_message_arq",
+        "share": "all_pairs",
+        "lit_ref": "Gen 3 Reference (compact)",
+        "summary_ko": "전쌍 직접 전송 + 기본 ARQ(ACK 10초, 재시도 3회). 모든 정규화 비의 1.000 기준선",
+        "tune_shard": "s3t_CUR",
+    },
+    "RP": {
+        "label_ko": "P1 이웃 중계+근접 우선(RP)",
+        "algo_en": "P1 Neighbor Relay Priority (neighbor_relay_prio, E2E)",
+        "plot_label": "Track A: Relay Prio (RP)",
+        "track": "Track A",
+        "color": "#8c564b",
+        "protocol": "e2e_message_arq",
+        "share": "neighbor_relay_prio",
+        "lit_ref": "P1 Proposal (S1a Tested)",
+        "summary_ko": "1홉 이웃 중계 + 근접 로봇 우선 전송(E2E ARQ 기반 P1 제안 팔)",
+        "tune_shard": "",
+    },
+    "RS": {
+        "label_ko": "이웃 중계+영역 요약(RS)",
+        "algo_en": "Neighbor Relay Region Summary (neighbor_relay_syncb, E2E)",
+        "plot_label": "Track A: Relay SyncB (RS)",
+        "track": "Track A",
+        "color": "#17becf",
+        "protocol": "e2e_message_arq",
+        "share": "neighbor_relay_syncb",
+        "lit_ref": "P1/S2 Synced Relay Baseline",
+        "summary_ko": "1홉 이웃 중계 + 영역 비트맵 요약으로 중복 칸 전송을 억제하는 순수 중계 팔",
+        "tune_shard": "",
+    },
+    "TCP_P1": {
+        "label_ko": "P1 고정 TCP형(TCP_P1)",
+        "algo_en": "P1 Frozen TCP-like Reference (tcp_like P1 defaults)",
+        "plot_label": "Track A: P1 TCP (TCP_P1)",
+        "track": "Track A",
+        "color": "#4e79a7",
+        "protocol": "tcp_like",
+        "share": "all_pairs",
+        "lit_ref": "P1/S1a Baseline",
+        "summary_ko": "P1/S1a에서 검증한 기본 TCP형 설정 보조 비교 팔(우선순위 2)",
+        "tune_shard": "",
+    },
+    "DDS_P1": {
+        "label_ko": "P1 고정 DDS형(DDS_P1)",
+        "algo_en": "P1 Frozen DDS-like Reference (dds_reliable_like P1)",
+        "plot_label": "Track A: P1 DDS (DDS_P1)",
+        "track": "Track A",
+        "color": "#59a14f",
+        "protocol": "dds_reliable_like",
+        "share": "all_pairs",
+        "lit_ref": "P1/S1a Baseline",
+        "summary_ko": "P1/S1a에서 검증한 기본 DDS형 설정 보조 비교 팔(우선순위 2)",
+        "tune_shard": "",
+    },
+    "HB": {
+        "label_ko": "제거 대조 B: 설계 A 끔(HB)",
+        "algo_en": "Ablation HB: Hybrid No-Design-A (window=1e6, no stall cap)",
+        "plot_label": "Track B: Ablation HB (No A)",
+        "track": "Track B",
+        "color": "#9467bd",
+        "protocol": "tcp_like",
+        "share": "hybrid_rah",
+        "lit_ref": "Spec v3.1 Design-A Ablation",
+        "summary_ko": "모드 전환(B1-B5)은 유지하되 이웃별 창·정지 상한(설계 A)만 제거한 절제 대조군",
+        "tune_shard": "",
+    },
+    "HR": {
+        "label_ko": "모드 고정 R(HR, 중계+설계 A)",
+        "algo_en": "Ablation HR: Fixed Relay Mode R + Design A",
+        "plot_label": "Track B: Fixed Relay (HR)",
+        "track": "Track B",
+        "color": "#bcbd22",
+        "protocol": "tcp_like",
+        "share": "hybrid_rah",
+        "lit_ref": "Spec v3.1 Mode-Pin Ablation",
+        "summary_ko": "부하 적응 전환을 끄고 중계 모드(R)로만 고정한 보조 비교 팔(우선순위 3)",
+        "tune_shard": "",
+    },
+    "HD": {
+        "label_ko": "모드 고정 D(HD, 직접+설계 A)",
+        "algo_en": "Ablation HD: Fixed Direct Mode D + Design A",
+        "plot_label": "Track B: Fixed Direct (HD)",
+        "track": "Track B",
+        "color": "#e377c2",
+        "protocol": "tcp_like",
+        "share": "hybrid_rah",
+        "lit_ref": "Spec v3.1 Mode-Pin Ablation",
+        "summary_ko": "부하 적응 전환을 끄고 직접 모드(D)로만 고정한 보조 비교 팔(우선순위 3)",
+        "tune_shard": "",
+    },
+}
+
+S2_LIT_BASELINES_META: Tuple[Dict[str, str], ...] = (
+    {"code": "marble_diff", "label": "MARBLE형", "year": "2022", "name_en": "MARBLE Diff-Map Sharing",
+     "ref": "Biggie et al. (2022)", "summary": "소유 영역 증분 차분(diff)을 이웃에게 광고·전달하는 분산 지도 공유(S2 조정 대상)"},
+    {"code": "mocha_pull", "label": "MOCHA형", "year": "2024", "name_en": "MOCHA Pull-Based Tile Sync",
+     "ref": "MOCHA (2024)", "summary": "요청-응답(pull)과 헤더 상한으로 대역폭을 절약하는 타일 동기화(S2 조정 대상)"},
+    {"code": "delta_crdt", "label": "δ-CRDT형", "year": "2018", "name_en": "Delta-State CRDT Map Merge",
+     "ref": "Almeida et al. (2018)", "summary": "교환·결합 법칙을 만족하는 델타 상태 병합으로 재전송 순서를 단순화(S2 조정 대상)"},
+    {"code": "shi_ogm_sync", "label": "Shi형", "year": "2025", "name_en": "Shi et al. Opportunistic OGM Sync",
+     "ref": "Shi et al. (2025)", "summary": "재접속 시 미동기 구간 스냅샷을 일괄 교환하는 기회적 격자 동기화(S2 조정 대상)"},
+    {"code": "no_map", "label": "지도 미공유(no_map)", "year": "Ref", "name_en": "No-Map-Sharing Lower Bound",
+     "ref": "Gen 3 Lower Bound", "summary": "동료와 격자 지도를 전혀 공유하지 않는 독립 탐색 하한 기준선"},
+)
+
+
+def _gini(vals: Sequence[float]) -> float:
+    import numpy as np
+    arr = np.sort(np.asarray(vals, dtype=float))
+    if arr.size == 0 or float(arr.sum()) <= 0.0:
+        return 0.0
+    n = arr.size
+    idx = np.arange(1, n + 1, dtype=float)
+    return float((2.0 * np.sum(idx * arr)) / (n * np.sum(arr)) - (n + 1.0) / n)
+
+
+def _cv(vals: Sequence[float]) -> float:
+    import numpy as np
+    arr = np.asarray(vals, dtype=float)
+    if arr.size == 0:
+        return 0.0
+    m = float(arr.mean())
+    return float(arr.std() / m) if m > 0.0 else 0.0
+
+
+def _stats_for_arm_rows(arm: str, rows: Sequence[Mapping[str, Any]], horizon: int = 1200) -> Dict[str, Any]:
+    import numpy as np
+    meta = S3_ARM_META.get(arm, {
+        "label_ko": arm, "algo_en": arm, "plot_label": arm, "track": "Other",
+        "color": "#7f7f7f", "protocol": "-", "share": "-", "lit_ref": "-", "summary_ko": "-", "tune_shard": "",
+    })
+    n = len(rows)
+    d95_raw = [min(int(r.get("d95") or horizon), horizon) for r in rows]
+    cov_pct = [100.0 * float(r.get("coverage") or 0.0) for r in rows]
+    succ_pct = [0.0 if bool(r.get("censored")) else 100.0 for r in rows]
+    cens_n = sum(1 for r in rows if bool(r.get("censored")))
+
+    by_cond: Dict[str, List[float]] = {}
+    k25_list, bapp_mb, bapp25_kb, bctrl25_kb, batt_mb = [], [], [], [], []
+    wire_ratios, deliv_pcts, lat_s, ovlps, colls = [], [], [], [], []
+    trav_cells, ginis, cvs, min_means = [], [], [], []
+    relay_fracs, switches = [], []
+
+    for r in rows:
+        lp = str(r.get("link_profile") or "-")
+        by_cond.setdefault(lp, []).append(float(min(int(r.get("d95") or horizon), horizon)))
+        g2 = r.get("gen2") or {}
+        tr = g2.get("transport") or {}
+        sh = g2.get("share") or {}
+        cp = (g2.get("checkpoints") or {}).get("25") or {}
+        tv = g2.get("travel") or {}
+
+        k25_list.append(100.0 * float(cp.get("min_robot_knowledge") or 0.0))
+        bg = float(tr.get("app_bytes_generated") or 0.0)
+        bd = float(tr.get("app_bytes_delivered") or 0.0)
+        ba = float(tr.get("bytes_attempted") or 0.0)
+        b25 = float(cp.get("app_bytes_generated") or 0.0)
+        bc25 = float(cp.get("control_app_bytes") or 0.0)
+        bapp_mb.append(bg / 1e6)
+        bapp25_kb.append(b25 / 1e3)
+        bctrl25_kb.append(bc25 / 1e3)
+        batt_mb.append(ba / 1e6)
+        if bg > 0.0:
+            wire_ratios.append(ba / bg)
+            deliv_pcts.append(100.0 * bd / bg)
+        if tr.get("latency_mean_s") is not None:
+            lat_s.append(float(tr["latency_mean_s"]))
+        ovlps.append(100.0 * float(g2.get("overlap_ratio") or 0.0))
+        colls.append(float(r.get("collisions") or 0.0))
+
+        dist_vec = [float(x) for x in (tv.get("distance_cells") or ())]
+        if dist_vec:
+            trav_cells.append(float(tv.get("distance_cells_total") or sum(dist_vec)))
+            ginis.append(_gini(dist_vec))
+            cvs.append(_cv(dist_vec))
+            m_d = sum(dist_vec) / len(dist_vec)
+            min_means.append(100.0 * min(dist_vec) / m_d if m_d > 0.0 else 0.0)
+        if sh.get("relay_fraction") is not None:
+            relay_fracs.append(100.0 * float(sh["relay_fraction"]))
+        if sh.get("mode_switches") is not None:
+            switches.append(float(sh["mode_switches"]))
+
+    def _mean(xs: Sequence[float]) -> float:
+        return float(np.mean(xs)) if xs else 0.0
+
+    def _std(xs: Sequence[float]) -> float:
+        return float(np.std(xs)) if xs else 0.0
+
+    by_cond_mean = {c: _mean(vs) for c, vs in by_cond.items()}
+    cap_vals = [by_cond_mean[c] for c in S3_CAP_CONDS if c in by_cond_mean]
+    noncap_vals = [by_cond_mean[c] for c in S3_NONCAP_CONDS if c in by_cond_mean]
+    d95_arr = np.asarray(d95_raw, dtype=float) if d95_raw else np.asarray([0.0])
+    d95_mean = float(d95_arr.mean())
+    bapp_mean = _mean(bapp_mb)
+    b25_mean = _mean(bapp25_kb)
+    bc25_mean = _mean(bctrl25_kb)
+    cov_m = _mean(cov_pct)
+    maps = sorted({str(r.get("map_id") or "") for r in rows if r.get("map_id")})
+    seeds = sorted({int(r.get("seed")) for r in rows if r.get("seed") is not None})
+    conds_seen = [c for c in S3_COND_ORDER if c in by_cond_mean] + [c for c in sorted(by_cond_mean) if c not in S3_COND_ORDER]
+
+    return {
+        "arm": arm,
+        **meta,
+        "n_episodes": n,
+        "n_maps": len(maps),
+        "seeds": seeds,
+        "n_conds": len(conds_seen),
+        "censored": cens_n,
+        "censored_pct": (100.0 * cens_n / n) if n else 0.0,
+        "sr_pct": _mean(succ_pct),
+        "cov_mean_pct": cov_m,
+        "cov_std_pct": _std(cov_pct),
+        "d95_raw": d95_raw,
+        "d95_mean": d95_mean,
+        "d95_std": float(d95_arr.std()),
+        "d95_med": float(np.median(d95_arr)),
+        "d95_p90": float(np.percentile(d95_arr, 90)),
+        "d95_max": int(np.max(d95_arr)),
+        "by_cond_d95": by_cond_mean,
+        "cond_min_d95": min(by_cond_mean.values()) if by_cond_mean else 0.0,
+        "cond_max_d95": max(by_cond_mean.values()) if by_cond_mean else 0.0,
+        "cap_d95_mean": _mean(cap_vals),
+        "noncap_d95_mean": _mean(noncap_vals),
+        "k25_mean_pct": _mean(k25_list),
+        "k25_min_pct": min(k25_list) if k25_list else 0.0,
+        "bapp_mb_mean": bapp_mean,
+        "bapp25_kb_mean": b25_mean,
+        "bctrl25_kb_mean": bc25_mean,
+        "bdata25_kb_mean": max(0.0, b25_mean - bc25_mean),
+        "batt_mb_mean": _mean(batt_mb),
+        "wire_ratio": _mean(wire_ratios),
+        "deliv_pct": _mean(deliv_pcts),
+        "lat_mean_s": _mean(lat_s),
+        "overlap_pct": _mean(ovlps),
+        "collisions_mean": _mean(colls),
+        "travel_cells_mean": _mean(trav_cells),
+        "travel_gini": _mean(ginis),
+        "travel_cv": _mean(cvs),
+        "min_mean_travel_pct": _mean(min_means),
+        "speed_per_1k_dec": (1000.0 / d95_mean) if d95_mean > 0.0 else 0.0,
+        "cov_per_mb": (cov_m / bapp_mean) if bapp_mean > 0.0 else 0.0,
+        "relay_frac_pct": _mean(relay_fracs) if relay_fracs else None,
+        "mode_switches_mean": _mean(switches) if switches else None,
+        "d95_norm_cur": 1.0,
+        "cap_gain_pct": 0.0,
+        "noncap_gain_pct": 0.0,
+    }
+
+
+def _finalize_cur_relatives(records: List[Dict[str, Any]]) -> None:
+    cur = next((r for r in records if r["arm"] == "CUR"), None)
+    if cur is None:
+        return
+    # 조건별 CUR 대비 비 평균(노트북 11 조정 점수와 같은 정의)
+    c_conds = cur["by_cond_d95"]
+    for rec in records:
+        ratios = [rec["by_cond_d95"][c] / c_conds[c] for c in S3_COND_ORDER if c in rec["by_cond_d95"] and c in c_conds and c_conds[c] > 0]
+        rec["d95_norm_cur"] = (sum(ratios) / len(ratios)) if ratios else (rec["d95_mean"] / cur["d95_mean"] if cur["d95_mean"] else 1.0)
+        if cur["cap_d95_mean"] > 0 and rec["cap_d95_mean"] > 0:
+            rec["cap_gain_pct"] = 100.0 * (cur["cap_d95_mean"] - rec["cap_d95_mean"]) / cur["cap_d95_mean"]
+        if cur["noncap_d95_mean"] > 0 and rec["noncap_d95_mean"] > 0:
+            rec["noncap_gain_pct"] = 100.0 * (cur["noncap_d95_mean"] - rec["noncap_d95_mean"]) / cur["noncap_d95_mean"]
+
+
+def load_s3_comparison_bundle(root: Path, eval_subdir: Optional[str] = None,
+                              tune_subdir: str = "s3_tune_20261204") -> Dict[str, Any]:
+    """04 12절용 S3 통신·지도 공유 비교 데이터를 읽는다(읽기 전용).
+
+    G3 판정 보고(`g3_report.json`)가 있으면 완료된 ``val_v2`` 본 평가 결과를 읽고,
+    평가 완료 전에는 완료된 ``train_v2`` 조정 결과(선정 5팔: ``H``, ``TCP``, ``DDS``, ``E2E``, ``CUR``)를 읽는다.
+    평가 완료 전 ``s3_eval_*`` 결과 JSONL은 열람하지 않는다(사전등록 1.4절).
+    """
+    root = Path(root)
+    base = gen3_out(root)
+    prereg = load_s3_prereg(root) or {}
+    horizon = int(((prereg.get("evaluation") or {}).get("horizon")) or 1200)
+    ev_found = find_s3_eval_decision(root, eval_subdir)
+
+    arm_rows: Dict[str, List[Mapping[str, Any]]] = {}
+    stage = "tune"
+    split = "train_v2"
+    source_folder: Optional[Path] = None
+
+    if ev_found.get("decision") is not None and ev_found.get("folder") is not None:
+        ev_dir = Path(ev_found["folder"])
+        ev_plan = ((prereg.get("phase2_freeze") or {}).get("plans") or {}).get("eval") or {}
+        shards_meta = {s["shard"]: s for s in (ev_plan.get("shards") or []) if "shard" in s}
+        arm_of_cond = ev_plan.get("condition_arm") or {}
+        for sh_name, s_meta in sorted(shards_meta.items()):
+            u_dir = ev_dir / sh_name / "results" / "units"
+            if not u_dir.is_dir():
+                continue
+            arm = s_meta.get("arm") or ((arm_of_cond.get((s_meta.get("conditions") or [""])[0]) or [None])[0])
+            if not arm:
+                continue
+            for jf in sorted(u_dir.glob("*.jsonl")):
+                for line in jf.read_text(encoding="utf-8").splitlines():
+                    if line.strip():
+                        arm_rows.setdefault(str(arm), []).append(json.loads(line))
+        if arm_rows:
+            stage = "eval"
+            split = str(ev_plan.get("split") or "val_v2")
+            source_folder = ev_dir
+
+    if not arm_rows:
+        t_dir = base / tune_subdir
+        if t_dir.is_dir():
+            source_folder = t_dir
+            for arm, meta in S3_ARM_META.items():
+                sh = meta.get("tune_shard")
+                if not sh:
+                    continue
+                u_dir = t_dir / sh / "results" / "units"
+                if not u_dir.is_dir():
+                    continue
+                for jf in sorted(u_dir.glob("*.jsonl")):
+                    for line in jf.read_text(encoding="utf-8").splitlines():
+                        if line.strip():
+                            arm_rows.setdefault(arm, []).append(json.loads(line))
+
+    order = [a for a in S3_ARM_META if a in arm_rows] + sorted(a for a in arm_rows if a not in S3_ARM_META)
+    records = [_stats_for_arm_rows(a, arm_rows[a], horizon=horizon) for a in order]
+    _finalize_cur_relatives(records)
+    return {
+        "stage": stage,
+        "split": split,
+        "folder": source_folder,
+        "decision": ev_found.get("decision"),
+        "prereg": prereg,
+        "records": records,
+    }
+
+
+def load_s3_best_demo(root: Path, demo_subdir: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """최신 S3 시연 재생 폴더(``simulate_s3_eval_*`` 우선, 없으면 ``simulate_s3_20261204``)를 읽는다."""
+    base = gen3_out(root)
+    if demo_subdir:
+        return load_s3_demo(root, demo_subdir)
+    ev_demos = sorted(p for p in base.glob("simulate_s3_eval_*") if (p / "manifest.json").is_file()) if base.is_dir() else []
+    if ev_demos:
+        return load_s3_demo(root, ev_demos[-1].name)
+    return load_s3_demo(root, S3_DEMO_REL)
+
+
+def s3_method_rows() -> List[Dict[str, Any]]:
+    """S3 제안 방식(`hybrid_rah`)의 4대 핵심 구성 요소와 코드 매핑."""
+    return [
+        {"핵심 구성 요소": "1. 국소 부하 비 및 모드 판정 (B1-B3)",
+         "하는 일": "주어진 링크에서 부하 비가 높으면 1홉 중계(R), 여유가 있으면 전쌍 직접(D)으로 로봇별 독립 전환",
+         "모듈 및 파라미터": "`hybrid_rah.py` (히스테리시스 `0.25 / 0.125`, 최소 체류 `30.0s`, `tcp_like` 고정)"},
+        {"핵심 구성 요소": "2. 통합 확인 장부 및 영역 요약 (B5)",
+         "하는 일": "R 모드와 D 모드 전환 중에도 확인 장부와 영역 요약을 합쳐 중복 전송과 상태 유실을 방지",
+         "모듈 및 파라미터": "`hybrid_rah.py` (`sync_messages`, `sync_bytes`, `sync_corrections`)"},
+        {"핵심 구성 요소": "3. 이웃별 창 및 적응 정지 상한 (A1-A3)",
+         "하는 일": "미결 메시지가 RTT 기반 정지 상한을 넘기면 포기하고 칸을 다시 대기열로 되돌려 막힘 차단",
+         "모듈 및 파라미터": "`window = 3`, `stall_floor_s = 10.0`, `stall_kappa = 2.0` (`H10`)"},
+        {"핵심 구성 요소": "4. 보류 타이머 분리 (A5)",
+         "하는 일": "삼각 억제 보류 시간을 규약 ACK 시간이 아닌 설계 A 정지 상한에 묶어 불필요한 대기 제거",
+         "모듈 및 파라미터": "`hybrid_rah.py` (`gate_deferrals`, S1a E0 H4 근거)"},
+    ]
+
+
+def s3_control_taxonomy_rows(bundle: Optional[Mapping[str, Any]] = None) -> List[Dict[str, Any]]:
+    """S3 비교군 분류표(제안 H + Track A 공정 대조군 + Track B 절제 대조군 + S2 문헌 기준선)."""
+    loaded = {r["arm"] for r in ((bundle or {}).get("records") or ())}
+    rows: List[Dict[str, Any]] = []
+    for arm, meta in S3_ARM_META.items():
+        st = "본 표에 집계" if arm in loaded else ("평가 완료 대기 중" if not loaded or meta["tune_shard"] == "" else "조정 집계")
+        rows.append({
+            "트랙": meta["track"],
+            "팔 / 코드": f"`{arm}` ({meta['label_ko']})",
+            "공유·전송 규약": f"`{meta['share']}`, `{meta['protocol']}`",
+            "근거": meta["lit_ref"],
+            "상태": st,
+            "핵심 설계 요약": meta["summary_ko"],
+        })
+    for lit in S2_LIT_BASELINES_META:
+        rows.append({
+            "트랙": f"S2 문헌 ({lit['year']})",
+            "팔 / 코드": f"`{lit['code']}` ({lit['label']})",
+            "공유·전송 규약": lit["name_en"],
+            "근거": lit["ref"],
+            "상태": "10절 S2 기준선",
+            "핵심 설계 요약": lit["summary"],
+        })
+    return rows
+
+
+def s3_cmp_basic_table_rows(bundle: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """표 12.4-1. 제안 기준선 대 대조군 기본 정량 비교표."""
+    recs = (bundle or {}).get("records") or []
+    return [{
+        "알고리즘 (트랙)": r["plot_label"],
+        "에피소드": r["n_episodes"],
+        "완주율 %": _num(r["sr_pct"], "{:.1f}"),
+        "커버리지 %": _num(r["cov_mean_pct"], "{:.1f}"),
+        "D95 평균": _num(r["d95_mean"], "{:.1f}"),
+        "D95 중앙 / p90": f"{_num(r['d95_med'], '{:.1f}')} / {_num(r['d95_p90'], '{:.1f}')}",
+        "CUR 대비 비": _num(r["d95_norm_cur"], "{:.4f}"),
+        "전달 %": _num(r["deliv_pct"], "{:.1f}"),
+        "생성 MB": _num(r["bapp_mb_mean"], "{:.2f}"),
+        "이동 거리(칸)": _num(r["travel_cells_mean"], "{:.0f}"),
+        "충돌": _num(r["collisions_mean"], "{:.1f}"),
+    } for r in recs]
+
+
+def s3_cmp_condition_table_rows(bundle: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """표 12.4-2. 조건별 D95 및 25결정 지식·오버헤드·공정성 심화 비교표."""
+    recs = (bundle or {}).get("records") or []
+    rows = []
+    for r in recs:
+        bc = r["by_cond_d95"]
+        rows.append({
+            "알고리즘": r["plot_label"],
+            "용량 제한 D95": _num(r["cap_d95_mean"], "{:.1f}"),
+            "비제한 D95": _num(r["noncap_d95_mean"], "{:.1f}"),
+            "rate1e4": _num(bc.get("rate1e4"), "{:.1f}"),
+            "sub_ghz": _num(bc.get("sub_ghz_lowrate"), "{:.1f}"),
+            "loss30": _num(bc.get("loss30"), "{:.1f}"),
+            "wifi5": _num(bc.get("wifi5_office"), "{:.1f}"),
+            "25결정 최소지식 %": _num(r["k25_mean_pct"], "{:.1f}"),
+            "25결정 KB(데이터/제어)": f"{_num(r['bdata25_kb_mean'], '{:.0f}')} / {_num(r['bctrl25_kb_mean'], '{:.0f}')}",
+            "중복률 %": _num(r["overlap_pct"], "{:.1f}"),
+            "이동 Gini": _num(r["travel_gini"], "{:.3f}"),
+        })
+    return rows
+
+
+def s3_cmp_provenance_table_rows(bundle: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """표 12.4-3. 영문 알고리즘 명칭·규약·근거 및 속도·효율 지표표."""
+    recs = (bundle or {}).get("records") or []
+    return [{
+        "트랙": r["track"],
+        "영문 알고리즘 명칭": r["algo_en"],
+        "근거": r["lit_ref"],
+        "평균 지연(s)": _num(r["lat_mean_s"], "{:.2f}"),
+        "전송 증폭비(wire/app)": _num(r["wire_ratio"], "{:.2f}"),
+        "탐색 속도(1k/D95)": _num(r["speed_per_1k_dec"], "{:.2f}"),
+        "트래픽 효율(Cov%/MB)": _num(r["cov_per_mb"], "{:.1f}"),
+        "R 모드 %": "-" if r["relay_frac_pct"] is None else _num(r["relay_frac_pct"], "{:.1f}"),
+    } for r in recs]
+
+
+def s3_arm_episode_figure(record: Mapping[str, Any]) -> Figure:
+    """팔 하나의 대표 에피소드 탐색·통신·16대 이동 거리 분담 2x2 그림(04 12.1절 그림 4 대응)."""
+    import numpy as np
+
+    a, m = record["arrays"], record["meta"]
+    res = m.get("result") or {}
+    g2 = res.get("gen2") or {}
+    label = (m.get("model") or {}).get("label", "arm")
+    cov = np.asarray(a["coverage"], dtype=float)
+    b_cov = np.asarray(a["belief_cov"], dtype=float)
+    steps = np.arange(1, len(cov) + 1)
+
+    fig = Figure(figsize=(12.2, 7.6), layout="constrained")
+    ax00 = fig.add_subplot(2, 2, 1)
+    ax01 = fig.add_subplot(2, 2, 2)
+    ax10 = fig.add_subplot(2, 2, 3)
+    ax11 = fig.add_subplot(2, 2, 4)
+
+    # (a) 팀 탐색률 vs 로봇 믿음 평균/최소
+    ax00.plot(steps, 100.0 * cov, color="#dc143c", lw=2.0, label="Team Coverage")
+    if b_cov.shape[0] > 1:
+        bc = b_cov[1:len(steps) + 1]
+        ax00.plot(steps[:len(bc)], 100.0 * bc.mean(axis=1), color="#1f77b4", lw=1.6, label="Mean Robot Belief")
+        ax00.plot(steps[:len(bc)], 100.0 * bc.min(axis=1), color="#ff7f0e", ls="--", lw=1.4, label="Min Robot Belief")
+    ax00.axhline(95.0, color="black", ls=":", lw=1.0, label="95% Target")
+    ax00.set_title("Team Coverage vs. Robot Knowledge", fontsize=10.5, fontweight="bold")
+    ax00.set_xlabel("Decision Step")
+    ax00.set_ylabel("Coverage (%)")
+    ax00.set_ylim(0, 103)
+    ax00.grid(alpha=0.25)
+    ax00.legend(fontsize=8, loc="lower right")
+
+    # (b) 연결 성분 수 및 링크 속도 / R 모드 비율
+    comps = np.asarray(a.get("n_components", np.ones_like(steps)), dtype=float)
+    rate_kbps = np.asarray(a.get("mean_rate_bps", np.zeros_like(steps)), dtype=float) / 1e3
+    ax01.plot(steps[:len(comps)], comps, color="#2ca02c", lw=1.6, label="Connected Components")
+    ax01.set_title("Connectivity Components & Link Rate", fontsize=10.5, fontweight="bold")
+    ax01.set_xlabel("Decision Step")
+    ax01.set_ylabel("Components", color="#2ca02c")
+    ax01.set_ylim(0, max(3.5, float(comps.max()) + 0.5) if comps.size else 4)
+    ax01.grid(alpha=0.25)
+    ax01_r = ax01.twinx()
+    ax01_r.plot(steps[:len(rate_kbps)], rate_kbps, color="#9467bd", lw=1.1, alpha=0.75, label="Mean Rate (kbps)")
+    ax01_r.set_ylabel("Mean Link Rate (kbps)", color="#9467bd")
+    ax01.legend(fontsize=8, loc="upper left")
+    ax01_r.legend(fontsize=8, loc="upper right")
+
+    # (c) 로봇 16대 이동 거리 분담 + Gini/CV
+    d_arr = np.asarray(a.get("distance_cells", np.zeros((1, 16))), dtype=float)
+    per_rob = d_arr.sum(axis=0) if d_arr.ndim == 2 else d_arr.ravel()
+    gini_v, cv_v = _gini(per_rob), _cv(per_rob)
+    mean_v = float(per_rob.mean()) if per_rob.size else 0.0
+    min_mean = (100.0 * float(per_rob.min()) / mean_v) if mean_v > 0 else 0.0
+    rids = np.arange(len(per_rob))
+    ax10.barh(rids, per_rob, color="#1f77b4", edgecolor="black", alpha=0.82)
+    if mean_v > 0:
+        ax10.axvline(mean_v, color="#dc143c", ls="--", lw=1.3, label=f"Mean={mean_v:.0f}")
+    ax10.set_yticks(rids[::2])
+    ax10.set_yticklabels([f"R{i}" for i in rids[::2]], fontsize=8)
+    ax10.invert_yaxis()
+    ax10.set_title(f"Agent Travel Balance (Gini={gini_v:.3f}, CV={cv_v:.3f}, Min/Mean={min_mean:.1f}%)",
+                   fontsize=10.0, fontweight="bold")
+    ax10.set_xlabel("Travel Distance (cells)")
+    ax10.grid(axis="x", alpha=0.25)
+    if mean_v > 0:
+        ax10.legend(fontsize=8, loc="lower right")
+
+    # (d) 결정별 충돌 및 링크 단절 드롭
+    colls = np.asarray(a.get("collisions", np.zeros_like(steps)), dtype=float)
+    drops = np.asarray(a.get("link_down_drops", np.zeros_like(steps)), dtype=float)
+    ax11.plot(steps[:len(colls)], np.cumsum(colls), color="#d62728", lw=1.7, label=f"Cum Collisions ({int(colls.sum())})")
+    ax11.plot(steps[:len(drops)], np.cumsum(drops), color="#8c564b", lw=1.5, ls="--",
+              label=f"Cum Link Drops ({int(drops.sum())})")
+    ax11.set_title("Cumulative Collisions & Link-Down Drops", fontsize=10.5, fontweight="bold")
+    ax11.set_xlabel("Decision Step")
+    ax11.set_ylabel("Cumulative Count")
+    ax11.grid(alpha=0.25)
+    ax11.legend(fontsize=8, loc="upper left")
+
+    d95_txt = f">{m.get('episode', {}).get('max_decisions', 1200)}" if res.get("censored") else str(res.get("d95"))
+    ov_v = float(g2.get("overlap_ratio") or 0.0) * 100.0
+    fig.suptitle(f"{label} | D95={d95_txt} | Cov={100.0 * float(res.get('coverage') or 0.0):.1f}% | "
+                 f"Overlap={ov_v:.1f}% | Total Travel={per_rob.sum():.0f} cells", fontsize=11.2, fontweight="bold")
+    return fig
+
+
+def s3_cmp_dashboard_figure(bundle: Mapping[str, Any]) -> Figure:
+    """그림 5. 통신 조건별 다중 지표 종합 대시보드(2x2)."""
+    import numpy as np
+
+    recs = (bundle or {}).get("records") or []
+    if not recs:
+        fig = Figure(figsize=(10.5, 4.5))
+        ax = fig.add_subplot(1, 1, 1)
+        ax.text(0.5, 0.5, "S3 비교 데이터가 없다", ha="center", va="center", transform=ax.transAxes)
+        ax.set_axis_off()
+        return fig
+
+    fig = Figure(figsize=(14.5, 9.2), layout="constrained")
+    ax00 = fig.add_subplot(2, 2, 1)
+    ax01 = fig.add_subplot(2, 2, 2)
+    ax10 = fig.add_subplot(2, 2, 3)
+    ax11 = fig.add_subplot(2, 2, 4)
+
+    conds = [c for c in S3_COND_ORDER if any(c in r["by_cond_d95"] for r in recs)]
+    short_cond = {"rate1e4": "rate1e4", "rate1e5": "rate1e5", "loss30": "loss30", "sub_ghz_lowrate": "sub_ghz",
+                  "cluttered_degraded": "cluttered", "wifi24_office": "wifi24", "wifi5_office": "wifi5"}
+    xs = np.arange(len(conds))
+    for r in recs:
+        ys = [r["by_cond_d95"].get(c, float("nan")) for c in conds]
+        lw = 2.6 if r["arm"] == "H" else 1.6
+        mk = "*" if r["arm"] == "H" else "o"
+        ms = 9 if r["arm"] == "H" else 5.5
+        ax00.plot(xs, ys, marker=mk, ms=ms, lw=lw, color=r["color"], label=r["arm"])
+    ax00.set_xticks(xs)
+    ax00.set_xticklabels([short_cond.get(c, c) for c in conds], rotation=22, ha="right", fontsize=8.5)
+    ax00.set_ylabel("Mean D95 (decisions)")
+    ax00.set_title("(a) Mean D95 Across 7 Link Conditions", fontsize=10.5, fontweight="bold")
+    ax00.grid(alpha=0.28)
+    ax00.legend(fontsize=8, ncol=2, loc="upper left")
+
+    y = np.arange(len(recs))
+    h = 0.34
+    cur = next((r for r in recs if r["arm"] == "CUR"), None)
+    cap_r = [100.0 * (r["cap_d95_mean"] / cur["cap_d95_mean"]) if (cur and cur["cap_d95_mean"]) else 100.0 for r in recs]
+    ncap_r = [100.0 * (r["noncap_d95_mean"] / cur["noncap_d95_mean"]) if (cur and cur["noncap_d95_mean"]) else 100.0 for r in recs]
+    cols = [r["color"] for r in recs]
+    ax01.barh(y - h / 2, cap_r, h, color=cols, edgecolor="black", alpha=0.9, label="Capacity-Limited (CUR=100%)")
+    ax01.barh(y + h / 2, ncap_r, h, color=cols, edgecolor="black", alpha=0.45, hatch="//", label="Non-Cap Regime (CUR=100%)")
+    ax01.axvline(100.0, color="black", ls="--", lw=1.1)
+    ax01.set_yticks(y)
+    ax01.set_yticklabels([r["arm"] for r in recs], fontsize=9, fontweight="bold")
+    ax01.invert_yaxis()
+    ax01.set_xlabel("Relative D95 (% of CUR, lower=faster)")
+    ax01.set_title("(b) Capacity-Limited vs Non-Limited Normalized D95", fontsize=10.5, fontweight="bold")
+    ax01.grid(axis="x", alpha=0.28)
+    ax01.legend(fontsize=8, loc="lower right")
+
+    for r in recs:
+        ax10.scatter([r["bapp_mb_mean"]], [r["k25_mean_pct"]], s=140 if r["arm"] == "H" else 85,
+                     color=r["color"], edgecolor="black", marker="*" if r["arm"] == "H" else "o", zorder=4)
+        ax10.annotate(r["arm"], (r["bapp_mb_mean"], r["k25_mean_pct"]), xytext=(6, 4),
+                      textcoords="offset points", fontsize=8.5, fontweight="bold")
+    ax10.set_xlabel("Generated Application Traffic (MB / ep)")
+    ax10.set_ylabel("25-Dec Min Robot Knowledge (%)")
+    ax10.set_title("(c) Early Knowledge Sync (d=25) vs Total Traffic", fontsize=10.5, fontweight="bold")
+    ax10.grid(alpha=0.28)
+
+    ax11.barh(y - h / 2, [r["overlap_pct"] for r in recs], h, color=cols, edgecolor="black", alpha=0.9, label="Path Overlap (%)")
+    ax11.barh(y + h / 2, [r["travel_gini"] * 100.0 for r in recs], h, color=cols, edgecolor="black", alpha=0.48, hatch="..", label="Travel Gini x100")
+    ax11.set_yticks(y)
+    ax11.set_yticklabels([r["arm"] for r in recs], fontsize=9, fontweight="bold")
+    ax11.invert_yaxis()
+    ax11.set_xlabel("Percentage / Scaled Index")
+    ax11.set_title("(d) Spatial Path Overlap & Travel Inequality", fontsize=10.5, fontweight="bold")
+    ax11.grid(axis="x", alpha=0.28)
+    ax11.legend(fontsize=8, loc="lower right")
+
+    stage = bundle.get("stage", "tune").upper()
+    split = bundle.get("split", "train_v2")
+    n_ep = recs[0]["n_episodes"] if recs else 0
+    fig.suptitle(f"S3 Communication & Map-Sharing Comparison Dashboard ({stage} / {split}, {n_ep} eps/arm)",
+                 fontsize=12.0, fontweight="bold")
+    return fig
+
+
+def s3_cmp_single_figures(bundle: Optional[Mapping[str, Any]]) -> Dict[str, Figure]:
+    """04 12.4절용 1세대 5.1.4 형식의 8종 독립 단일 차트(1x1)를 만든다."""
+    import numpy as np
+
+    recs = (bundle or {}).get("records") or []
+    keys = (
+        "fig01_completion_coverage",
+        "fig02_d95_distribution",
+        "fig03_condition_dumbbell",
+        "fig04_knowledge_overhead_lollipop",
+        "fig05_balance_bullet",
+        "fig06_traffic_stacked",
+        "fig07_efficiency_bubble",
+        "fig08_gain_diverging",
+    )
+    if not recs:
+        figs = {}
+        for k in keys:
+            fg = Figure(figsize=(8.0, 3.2))
+            ax = fg.subplots(1, 1)
+            ax.text(0.5, 0.5, "S3 비교 데이터가 없다", ha="center", va="center", transform=ax.transAxes)
+            ax.set_axis_off()
+            figs[k] = fg
+        return figs
+
+    n = len(recs)
+    y = np.arange(n)
+    ylabels = [r["plot_label"] for r in recs]
+    cols = [r["color"] for r in recs]
+    h_fig = max(4.8, 0.58 * n + 2.2)
+    bbox_white = dict(boxstyle="round,pad=0.15", facecolor="white", alpha=0.88, edgecolor="none")
+
+    def _style_h(ax, xlabel: str, title: str, xlim: Tuple[float, float]) -> None:
+        ax.set_yticks(y)
+        ax.set_yticklabels(ylabels, fontsize=9.2, fontweight="bold")
+        ax.invert_yaxis()
+        ax.set_xlim(*xlim)
+        ax.set_xlabel(xlabel, fontsize=10.0, fontweight="bold")
+        ax.set_title(title, fontsize=11.4, fontweight="bold", pad=10)
+        ax.grid(axis="x", alpha=0.32)
+
+    figs: Dict[str, Figure] = {}
+
+    # 1. Grouped Horizontal Bar + SD Whiskers (Completion & Coverage)
+    f1 = Figure(figsize=(12.2, h_fig), layout="constrained")
+    ax = f1.subplots(1, 1)
+    bh = 0.34
+    sr = [r["sr_pct"] for r in recs]
+    cov = [r["cov_mean_pct"] for r in recs]
+    csd = [r["cov_std_pct"] for r in recs]
+    ax.barh(y - bh / 2, sr, bh, color=cols, edgecolor="black", alpha=0.92, label="Non-Censored Completion Rate (%)")
+    ax.barh(y + bh / 2, cov, bh, xerr=csd, capsize=3, color=cols, edgecolor="black", alpha=0.52, hatch="//", label="Mean Final Coverage +- SD (%)")
+    ax.axvline(95.0, color="#dc143c", ls="--", lw=1.4, label="95% Target Threshold")
+    for i, (s_v, c_v, sd_v) in enumerate(zip(sr, cov, csd)):
+        ax.text(max(s_v - 1.5, 4.0) if s_v >= 65 else s_v + 1.2, i - bh / 2, f"{s_v:.1f}%",
+                va="center", ha="right" if s_v >= 65 else "left", fontsize=8.4, fontweight="bold",
+                color="white" if s_v >= 65 else "black")
+        lbl = f"{c_v:.1f}% +- {sd_v:.1f}%"
+        ax.text(max(c_v - sd_v - 1.5, 4.0) if c_v >= 65 else c_v + sd_v + 1.2, i + bh / 2, lbl,
+                va="center", ha="right" if c_v >= 65 else "left", fontsize=8.1, fontweight="bold",
+                color="white" if c_v >= 65 else "black")
+    _style_h(ax, "Percentage (%)", "Completion Rate (<=1200 Decisions) and Final Map Coverage", (0, 108))
+    ax.legend(fontsize=8.6, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=3, frameon=True)
+    figs["fig01_completion_coverage"] = f1
+
+    # 2. Horizontal Boxplot + Jitter Strip + Mean/p90 Markers (D95 Distribution)
+    f2 = Figure(figsize=(12.2, h_fig), layout="constrained")
+    ax = f2.subplots(1, 1)
+    d_lists = [r["d95_raw"] for r in recs]
+    bp = ax.boxplot(d_lists, positions=y, orientation="horizontal", widths=0.44, patch_artist=True, showmeans=False, showfliers=False)
+    for patch, c in zip(bp["boxes"], cols):
+        patch.set_facecolor(c)
+        patch.set_alpha(0.68)
+        patch.set_edgecolor("black")
+    for ml in bp["medians"]:
+        ml.set_color("black")
+        ml.set_linewidth(1.8)
+    rng = np.random.default_rng(7)
+    for i, (dl, c) in enumerate(zip(d_lists, cols)):
+        jit = rng.uniform(-0.15, 0.15, size=len(dl))
+        ax.scatter(dl, np.full(len(dl), i, dtype=float) + jit, color=c, edgecolor="black", s=16, alpha=0.55, zorder=3)
+    ax.scatter([r["d95_mean"] for r in recs], y, color=cols, edgecolor="white", linewidth=1.3, s=68, marker="o", zorder=5, label="Mean D95")
+    ax.scatter([r["d95_p90"] for r in recs], y, color="white", edgecolor="black", linewidth=1.4, s=58, marker="D", zorder=5, label="90th Percentile (p90)")
+    max_x = max([r["d95_max"] for r in recs] + [100])
+    x_lim2 = max_x * 1.42
+    for i, r in enumerate(recs):
+        txt = f"Mean {r['d95_mean']:.1f} | Med {r['d95_med']:.1f} | p90 {r['d95_p90']:.1f} | Max {r['d95_max']}"
+        ax.text(max(r["d95_max"], r["d95_p90"]) + max_x * 0.02, i, txt, va="center", ha="left", fontsize=8.0, fontweight="bold")
+    _style_h(ax, "D95 (Decision Steps)", "D95 Completion Steps Distribution and Tail Latency", (0, x_lim2))
+    ax.legend(fontsize=8.6, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2, frameon=True)
+    figs["fig02_d95_distribution"] = f2
+
+    # 3. Multi-Condition Connected Dumbbell Range Plot (Best / Overall Mean / Cap-Limited / Worst D95)
+    f3 = Figure(figsize=(12.2, h_fig), layout="constrained")
+    ax = f3.subplots(1, 1)
+    for i, r in enumerate(recs):
+        ax.plot([r["cond_min_d95"], r["cond_max_d95"]], [i, i], color=r["color"], lw=4.0, alpha=0.86, zorder=2)
+    ax.scatter([r["cond_min_d95"] for r in recs], y, color="white", edgecolor=cols, linewidth=2.0, s=74, marker="o", zorder=4, label="Best Condition Mean D95")
+    ax.scatter([r["d95_mean"] for r in recs], y, color=cols, edgecolor="black", linewidth=1.2, s=84, marker="s", zorder=5, label="Overall Mean D95")
+    ax.scatter([r["cap_d95_mean"] for r in recs], y, color=cols, edgecolor="white", linewidth=1.2, s=82, marker="^", zorder=5, label="Capacity-Limited Mean (rate1e4/sub_ghz)")
+    ax.scatter([r["cond_max_d95"] for r in recs], y, color="black", edgecolor="white", linewidth=1.0, s=70, marker="v", zorder=4, label="Worst Condition Mean D95")
+    w_max = max([r["cond_max_d95"] for r in recs] + [50.0])
+    for i, r in enumerate(recs):
+        lbl = f"Min {r['cond_min_d95']:.1f} | Mean {r['d95_mean']:.1f} | Cap {r['cap_d95_mean']:.1f} | Max {r['cond_max_d95']:.1f}"
+        ax.text(r["cond_max_d95"] + w_max * 0.02, i, lbl, va="center", ha="left", fontsize=8.0, fontweight="bold")
+    _style_h(ax, "Mean D95 (Decision Steps)", "Multi-Condition D95 Spread Across Link Regimes", (0, w_max * 1.46))
+    ax.legend(fontsize=8.3, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2, frameon=True)
+    figs["fig03_condition_dumbbell"] = f3
+
+    # 4. Dual-Metric Cleveland Lollipop (25-Dec Min Robot Knowledge % vs Normalized D95 % of CUR)
+    f4 = Figure(figsize=(12.2, h_fig), layout="constrained")
+    ax = f4.subplots(1, 1)
+    off = 0.17
+    k25_v = [r["k25_mean_pct"] for r in recs]
+    norm_v = [100.0 * r["d95_norm_cur"] for r in recs]
+    for i, r in enumerate(recs):
+        ax.plot([0, r["k25_mean_pct"]], [i - off, i - off], color=r["color"], lw=3.0, zorder=2)
+        ax.plot([0, 100.0 * r["d95_norm_cur"]], [i + off, i + off], color=r["color"], lw=2.2, ls="--", zorder=2)
+    ax.scatter(k25_v, y - off, color=cols, edgecolor="black", s=80, marker="o", zorder=4, label="25-Decision Min Robot Knowledge (%)")
+    ax.scatter(norm_v, y + off, color="white", edgecolor=cols, linewidth=2.0, s=72, marker="D", zorder=4, label="CUR-Normalized D95 Ratio (% of CUR, lower=faster)")
+    ax.axvline(100.0, color="#6c757d", ls=":", lw=1.2)
+    x_max4 = max(max(k25_v + [50]), max(norm_v + [100]))
+    for i, r in enumerate(recs):
+        ax.text(r["k25_mean_pct"] + 2.0, i - off, f"d=25 Min Know: {r['k25_mean_pct']:.1f}%", va="center", ha="left", fontsize=8.1, fontweight="bold")
+        ax.text(100.0 * r["d95_norm_cur"] + 2.0, i + off, f"Norm D95: {r['d95_norm_cur']:.3f}x", va="center", ha="left", fontsize=8.1, fontweight="bold")
+    _style_h(ax, "Percentage (%)", "Early Min Robot Knowledge (d=25) and CUR-Normalized D95 Ratio", (0, x_max4 + 34.0))
+    ax.legend(fontsize=8.4, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2, frameon=True)
+    figs["fig04_knowledge_overhead_lollipop"] = f4
+
+    # 5. Bullet Progress Bar + Inequality Markers (Agent Travel Balance & Spatial Overlap)
+    f5 = Figure(figsize=(12.2, h_fig), layout="constrained")
+    ax = f5.subplots(1, 1)
+    ax.barh(y, [100.0] * n, 0.56, color="#eaeaea", edgecolor="#bbbbbb", alpha=0.75, zorder=1, label="100% Ideal Equal Travel Reference")
+    mm_t = [r["min_mean_travel_pct"] for r in recs]
+    g_100 = [r["travel_gini"] * 100.0 for r in recs]
+    cv_100 = [r["travel_cv"] * 100.0 for r in recs]
+    ax.barh(y, mm_t, 0.40, color=cols, edgecolor="black", alpha=0.88, zorder=2, label="Min-to-Mean Agent Travel Ratio (%)")
+    ax.scatter(g_100, y, color="white", edgecolor="black", linewidth=1.7, s=82, marker="o", zorder=5, label="Travel Gini x 100")
+    ax.scatter(cv_100, y, color="#1f1f1f", edgecolor="white", linewidth=1.3, s=78, marker="D", zorder=5, label="Travel CV x 100")
+    ax.axvline(100.0, color="#dc143c", ls=":", lw=1.3)
+    for i, r in enumerate(recs):
+        ax.text(101.8, i, f"Min/Mean {r['min_mean_travel_pct']:.1f}% | Gini {r['travel_gini']:.3f} | Overlap {r['overlap_pct']:.1f}%",
+                va="center", ha="left", fontsize=8.0, fontweight="bold")
+    _style_h(ax, "Percentage / Scaled Index (%)", "Multi-Robot Travel Balance, Inequality (Gini/CV), and Path Overlap", (0, 148))
+    ax.legend(fontsize=8.3, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2, frameon=True)
+    figs["fig05_balance_bullet"] = f5
+
+    # 6. Horizontal Grouped & Stacked Bar (Total App Traffic MB & 25-Dec Data+Control KB)
+    f6 = Figure(figsize=(12.2, h_fig), layout="constrained")
+    ax = f6.subplots(1, 1)
+    tot_mb = [r["bapp_mb_mean"] for r in recs]
+    d25_mb = [r["bdata25_kb_mean"] / 1000.0 for r in recs]
+    c25_mb = [r["bctrl25_kb_mean"] / 1000.0 for r in recs]
+    ax.barh(y - bh / 2, tot_mb, bh, color=cols, edgecolor="black", alpha=0.92, label="Total Episode App Traffic (MB)")
+    ax.barh(y + bh / 2, d25_mb, bh, color=cols, edgecolor="white", alpha=0.72, hatch="//", lw=0, label="25-Dec Data Bytes (MB)")
+    ax.barh(y + bh / 2, c25_mb, bh, left=d25_mb, color=cols, edgecolor="white", alpha=0.95, hatch="xx", lw=0, label="25-Dec Control/Sync Bytes (MB)")
+    ax.barh(y + bh / 2, [a_ + b_ for a_, b_ in zip(d25_mb, c25_mb)], bh, fill=False, edgecolor="black", lw=1.0)
+    mb_max = max(tot_mb + [1.0])
+    for i, r in enumerate(recs):
+        ax.text(r["bapp_mb_mean"] + mb_max * 0.02, i - bh / 2, f"App: {r['bapp_mb_mean']:.2f} MB (Wire {r['wire_ratio']:.2f}x)",
+                va="center", ha="left", fontsize=8.0, fontweight="bold")
+        ax.text((d25_mb[i] + c25_mb[i]) + mb_max * 0.02, i + bh / 2,
+                f"d=25: {r['bapp25_kb_mean']:.0f} KB (Ctrl {r['bctrl25_kb_mean']:.0f} KB)",
+                va="center", ha="left", fontsize=8.0, fontweight="bold")
+    _style_h(ax, "Application Bytes (MB)", "Traffic Composition: Episode App MB and 25-Decision Data + Control Bytes", (0, mb_max * 1.48))
+    h_, l_ = ax.get_legend_handles_labels()
+    ax.legend(h_[:3], l_[:3], fontsize=8.3, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=3, frameon=True)
+    figs["fig06_traffic_stacked"] = f6
+
+    # 7. Horizontal Proportional-Bubble Lollipop + Efficiency Diamond (Speed & Coverage/MB)
+    f7 = Figure(figsize=(12.2, h_fig), layout="constrained")
+    ax = f7.subplots(1, 1)
+    sp_max = max([r["speed_per_1k_dec"] for r in recs] + [1.0])
+    eff_max = max([r["cov_per_mb"] / 2.5 for r in recs] + [1.0])
+    x_top7 = max(sp_max, eff_max) * 1.50
+    for i, r in enumerate(recs):
+        sp = r["speed_per_1k_dec"]
+        eff_scaled = r["cov_per_mb"] / 2.5
+        ax.plot([0, sp], [i, i], color=r["color"], lw=3.2, alpha=0.85, zorder=2)
+        sz = max(90.0, (r["cov_mean_pct"] ** 1.6) * 0.14)
+        ax.scatter([sp], [i], s=sz, color=r["color"], edgecolor="black", lw=1.5, zorder=4)
+        ax.scatter([eff_scaled], [i], s=66, color="white", edgecolor="black", lw=1.6, marker="D", zorder=5)
+        right_x = max(sp, eff_scaled)
+        lbl = f"{sp:.2f} (1k/D95) | {r['cov_per_mb']:.1f} Cov%/MB | Travel {r['travel_cells_mean']:.0f}"
+        ax.text(right_x + x_top7 * 0.02, i, lbl, va="center", ha="left", fontsize=8.0, fontweight="bold", bbox=bbox_white)
+    ax.scatter([], [], s=130, color="#dc143c", edgecolor="black", label="Exploration Speed 1000/D95 (Bubble Area ~ Coverage %)")
+    ax.scatter([], [], s=66, color="white", edgecolor="black", marker="D", label="Traffic Efficiency: Final Coverage % per MB (scaled /2.5)")
+    _style_h(ax, "Speed (1000 / D95) / Scaled Traffic Efficiency", "Exploration Speed Productivity and Coverage-per-MB Efficiency", (0, x_top7))
+    ax.legend(fontsize=8.3, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2, frameon=True)
+    figs["fig07_efficiency_bubble"] = f7
+
+    # 8. Diverging Horizontal Bar (Relative D95 Gain vs CUR by Regime)
+    f8 = Figure(figsize=(12.2, h_fig), layout="constrained")
+    ax = f8.subplots(1, 1)
+    cg = [r["cap_gain_pct"] for r in recs]
+    ng = [r["noncap_gain_pct"] for r in recs]
+    ax.barh(y - bh / 2, cg, bh, color=cols, edgecolor="black", alpha=0.92, label="D95 Gain vs CUR: Capacity-Limited (%)")
+    ax.barh(y + bh / 2, ng, bh, color=cols, edgecolor="black", alpha=0.48, hatch="//", label="D95 Gain vs CUR: Non-Limited (%)")
+    ax.axvline(0.0, color="black", lw=1.2)
+    min_g = min(min(cg), min(ng), -2.0)
+    max_g = max(max(cg), max(ng), 8.0)
+    span_g = max(max_g - min_g, 10.0)
+    for i, r in enumerate(recs):
+        lbl = f"Cap {r['cap_gain_pct']:+.1f}% | NonCap {r['noncap_gain_pct']:+.1f}% (Deliv {r['deliv_pct']:.1f}%, Lat {r['lat_mean_s']:.2f}s)"
+        anchor = max(r["cap_gain_pct"], r["noncap_gain_pct"], 0.0) + span_g * 0.025
+        ax.text(anchor, i, lbl, va="center", ha="left", fontsize=8.0, fontweight="bold", bbox=bbox_white)
+    _style_h(ax, "Relative D95 Improvement Over CUR (%, positive = faster than CUR)",
+             "Regime-Split Speedup Over CUR, Delivery Ratio, and Mean Latency", (min_g - span_g * 0.12, max_g + span_g * 0.65))
+    ax.legend(fontsize=8.3, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2, frameon=True)
+    figs["fig08_gain_diverging"] = f8
+
+    return figs

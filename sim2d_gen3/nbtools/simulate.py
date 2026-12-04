@@ -23,7 +23,9 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
+import html
 import io
 import json
 import math
@@ -982,11 +984,23 @@ def comparison_board(records: Sequence[Mapping[str, Any]], max_cols: int = 4):
     return fig
 
 
-def render_gif(record: Mapping[str, Any], path: Optional[Path] = None, *, max_frames: int = 60, fps: float = 4.0,
-               dpi: int = 72, tail: int = 25) -> bytes:
-    """GIF(지도와 경로 꼬리, 링크 연결선과 속도, 정보 보유 지도, 선택 목표). 바이트를 돌려주고 ``path``가 있으면 쓴다.
+def gif_html(data: bytes, *, caption: Optional[str] = None) -> str:
+    """GIF 바이트를 노트북 코드 블록 가로 폭 100%에 맞춘 HTML ``<img>`` 태그로 감싼다."""
+    encoded = base64.b64encode(data).decode("ascii")
+    cap = f'<div style="font-size:12px;color:#555;margin-top:4px;">{html.escape(caption)}</div>' if caption else ""
+    return (
+        '<div style="width:100%;max-width:100%;margin:4px 0;">'
+        f'<img src="data:image/gif;base64,{encoded}" '
+        'style="width:100%;max-width:100%;height:auto;display:block;border:1px solid #ddd;border-radius:4px;" />'
+        f"{cap}</div>"
+    )
 
-    pyplot에 등록하지 않는 ``Figure``를 한 장 만들어 프레임마다 다시 그리고, 팔레트 이미지로 줄여 모은다."""
+
+def render_gif(record: Mapping[str, Any], path: Optional[Path] = None, *, max_frames: int = 120, fps: float = 2.5,
+               dpi: int = 96, tail: int = 25, width_in: float = 10.5, colors: int = 96) -> bytes:
+    """GIF(결정별 위치·경로 꼬리·링크 연결선·목표 + 보유 지도 스냅샷). 바이트를 돌려주고 ``path``가 있으면 쓴다.
+
+    pyplot에 등록하지 않는 ``Figure``를 한 장 만들어 결정 시점마다 다시 그리고, 팔레트 이미지로 줄여 모은다."""
     from matplotlib import colormaps, colors as mcolors
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.collections import LineCollection
@@ -1001,9 +1015,11 @@ def render_gif(record: Mapping[str, Any], path: Optional[Path] = None, *, max_fr
     frames = np.asarray(a["frames"])
     if not idx:
         raise NotebookToolError("이 기록에는 정보 보유 지도 프레임이 없다.")
-    pick = np.unique(np.linspace(0, len(idx) - 1, min(int(max_frames), len(idx))).round().astype(int))
+    fidx = np.asarray(idx, dtype=np.int64)
+    total_steps = max(0, pos.shape[0] - 1)
+    times = np.unique(np.linspace(0, total_steps, min(max(1, int(max_frames)), total_steps + 1)).round().astype(int))
     n = pos.shape[1]
-    colors = _robot_colors(n)
+    robot_cols = _robot_colors(n)
     gt = a["gt_map"]
     H, W = gt.shape
     pos_rate = rate[rate > 0]
@@ -1011,19 +1027,20 @@ def render_gif(record: Mapping[str, Any], path: Optional[Path] = None, *, max_fr
     vmax = np.log10(pos_rate.max()) if pos_rate.size else 8.0
     norm = mcolors.Normalize(vmin=vmin, vmax=max(vmax, vmin + 1e-6))
     cmap = colormaps.get_cmap("viridis")
-    fig = Figure(figsize=(6.4, 6.4 * H / W + 0.6), dpi=dpi)
+    fig = Figure(figsize=(float(width_in), float(width_in) * H / W + 0.75), dpi=dpi)
     canvas = FigureCanvasAgg(fig)
     images = []
     cov = np.asarray(a["coverage"])
     comps = np.asarray(a["n_components"])
     overlays = record["meta"].get("overlays") or {}
     try:
-        for j in pick:
-            t = int(idx[j])
+        for t in times:
+            t = int(t)
             fig.clear()
-            ax = fig.add_axes([0.01, 0.01, 0.98, 0.88])
+            ax = fig.add_axes([0.01, 0.01, 0.98, 0.89])
             _background(ax, gt)
-            known = frames[j].astype(float) / max(1, n)
+            fi = max(0, min(len(frames) - 1, int(np.searchsorted(fidx, t, side="right")) - 1))
+            known = frames[fi].astype(float) / max(1, n)
             ax.imshow(np.ma.masked_where(known <= 0, known), cmap="Blues", alpha=0.45, vmin=0, vmax=1, origin="lower")
             ti = min(t, pos.shape[0] - 1)
             segs, cols = [], []
@@ -1032,34 +1049,35 @@ def render_gif(record: Mapping[str, Any], path: Optional[Path] = None, *, max_fr
                 segs.append([pos[ti, p], pos[ti, q]])
                 cols.append(cmap(norm(np.log10(max(rate[ti, p, q], 1.0)))))
             if segs:
-                ax.add_collection(LineCollection(segs, colors=cols, linewidths=0.8, alpha=0.8))
-            _paths(ax, pos, colors, upto=ti, tail=tail)
-            ax.scatter(pos[ti, :, 0], pos[ti, :, 1], s=22, c=colors, edgecolors="k", linewidths=0.5, zorder=3)
+                ax.add_collection(LineCollection(segs, colors=cols, linewidths=1.1, alpha=0.8))
+            _paths(ax, pos, robot_cols, upto=ti, tail=tail)
+            ax.scatter(pos[ti, :, 0], pos[ti, :, 1], s=38, c=robot_cols, edgecolors="k", linewidths=0.7, zorder=3)
             if t < goals.shape[0]:
                 ok = goals[t, :, 0] >= 0
-                ax.scatter(goals[t, ok, 0], goals[t, ok, 1], s=16, c=[colors[r] for r in np.flatnonzero(ok)],
-                           marker="x", linewidths=1.0, zorder=3)
+                ax.scatter(goals[t, ok, 0], goals[t, ok, 1], s=28, c=[robot_cols[r] for r in np.flatnonzero(ok)],
+                           marker="x", linewidths=1.3, zorder=3)
             for ov in overlays.get(str(t), []):
                 if isinstance(ov, Mapping) and ov.get("kind") == "points" and ov.get("xy"):
                     xy = np.asarray(ov["xy"], float)
-                    ax.scatter(xy[:, 0], xy[:, 1], s=8, marker="+", color="#d62728", zorder=2)
+                    ax.scatter(xy[:, 0], xy[:, 1], s=14, marker="+", color="#d62728", zorder=2)
             ax.set_xlim(-0.5, W - 0.5)
             ax.set_ylim(-0.5, H - 0.5)
             c = cov[t - 1] if 0 < t <= len(cov) else (cov[0] if len(cov) and t == 0 else float("nan"))
             k = comps[t - 1] if 0 < t <= len(comps) else (comps[0] if len(comps) else 0)
-            fig.text(0.01, 0.97, f"{record['meta']['model']['label']}  결정 {t}  탐색률 {c:.3f}  성분 {k}",
-                     fontsize=9, va="top")
-            fig.text(0.01, 0.925, "선: 연결(색=속도 로그, 밝을수록 빠름)  파랑: 정보 보유 로봇 비율  x: 선택 목표",
-                     fontsize=7, va="top", color="#444")
+            fig.text(0.01, 0.975, f"{record['meta']['model']['label']}  결정 {t}  탐색률 {c:.3f}  성분 {k}",
+                     fontsize=13, va="top")
+            fig.text(0.01, 0.93, "선: 연결(색=속도 로그, 밝을수록 빠름)  파랑: 정보 보유 로봇 비율  x: 선택 목표",
+                     fontsize=10, va="top", color="#444")
             canvas.draw()
             rgba = np.asarray(canvas.buffer_rgba())
-            img = Image.fromarray(rgba[:, :, :3].copy()).convert("P", palette=Image.Palette.ADAPTIVE, colors=128)
+            img = Image.fromarray(rgba[:, :, :3].copy()).convert("P", palette=Image.Palette.ADAPTIVE, colors=int(colors))
             images.append(img)
     finally:
         fig.clear()
         del canvas, fig
     buf = io.BytesIO()
-    images[0].save(buf, format="GIF", save_all=True, append_images=images[1:], duration=int(1000 / float(fps)), loop=0)
+    images[0].save(buf, format="GIF", save_all=True, append_images=images[1:],
+                   duration=max(20, int(round(1000.0 / float(fps)))), loop=0, optimize=True)
     data = buf.getvalue()
     if path is not None:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -1068,7 +1086,7 @@ def render_gif(record: Mapping[str, Any], path: Optional[Path] = None, *, max_fr
 
 
 def save_outputs(records: Sequence[Mapping[str, Any]], diags: Sequence[Mapping[str, Any]], out_dir: Path, *,
-                 enabled: bool, max_frames: int = 60, overwrite: bool = False) -> List[Path]:
+                 enabled: bool, max_frames: int = 120, fps: float = 2.5, overwrite: bool = False) -> List[Path]:
     """``SAVE_OUTPUTS=True``일 때만 GIF와 그림(PNG)을 ``out_dir``에 쓴다. 쓴 파일 목록."""
     import matplotlib.pyplot as plt
     if not enabled:
@@ -1086,7 +1104,7 @@ def save_outputs(records: Sequence[Mapping[str, Any]], diags: Sequence[Mapping[s
     for r, dg in zip(records, diags):
         stem = _slug(r["meta"]["model"]["label"])
         p = target(f"{stem}.gif")
-        render_gif(r, p, max_frames=max_frames)
+        render_gif(r, p, max_frames=max_frames, fps=fps)
         written.append(p)
         for name, make in ((f"{stem}_scene.png", lambda: scene_figure(r, dg)),
                            (f"{stem}_diagnosis.png", lambda: diagnosis_figure(r, dg))):
@@ -1130,6 +1148,7 @@ __all__ = ["BASELINE_MODELS", "PAIRING_NOTE", "SINGLE_EPISODE_NOTE", "LINK_NOTIC
            "scan_models", "baseline_rows", "resolve_model", "episode_config", "episode_key", "model_key",
            "record_base", "save_record", "load_record", "list_records", "Recorder", "run_playback", "get_or_run",
            "write_job", "run_job", "job_status", "start_job", "summary_rows", "diagnose", "diagnosis_rows",
-           "segment_rows", "scene_figure", "diagnosis_figure", "comparison_board", "render_gif", "save_outputs",
+           "segment_rows", "scene_figure", "diagnosis_figure", "comparison_board", "gif_html", "render_gif",
+           "save_outputs",
            "visual_hooks", "map_shape_hw", "playback_commit_estimate", "running_playback_jobs",
            "playback_preflight", "PLAYBACK_BASE_COMMIT_GB", "PLAYBACK_MAX_PARALLEL"]

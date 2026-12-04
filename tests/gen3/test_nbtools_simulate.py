@@ -210,6 +210,20 @@ def test_figures_and_gif_do_not_accumulate(work, tmp_path):
     assert len(plt.get_fignums()) == before
 
 
+def test_render_gif_per_decision_frames_size_and_html(work):
+    from PIL import Image
+    import io
+    rec = work["records"]["R0"]
+    assert len(rec["arrays"]["frame_idx"]) == 4 and rec["arrays"]["positions"].shape[0] == 7
+    data = nbs.render_gif(rec, max_frames=20)
+    with Image.open(io.BytesIO(data)) as im:
+        assert im.n_frames == 7
+        assert im.size[0] >= 960
+        assert im.info.get("duration") == 400
+    markup = nbs.gif_html(data, caption="R0 preview")
+    assert "data:image/gif;base64," in markup and "width:100%" in markup and "R0 preview" in markup
+
+
 def _make_checkpoint(out_root: Path) -> Path:
     """무작위 초기화 정책(학습 없음)을 학습기 체크포인트 형식으로 저장한다."""
     import train as sealed_train

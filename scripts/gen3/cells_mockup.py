@@ -265,7 +265,7 @@ MAX_DECISIONS = 1200
 DECODER = None                    # None이면 체크포인트 spec의 eval.decoder. "argmax" | "sample"
 TEMPERATURE = None                # DECODER="sample"이면 양수
 MAX_FRAMES = 60                   # 정보 보유 지도와 GIF 프레임 상한
-GIF_FPS = 4
+GIF_FPS = 2.5                     # 결정당 0.4초 재생 속도(천천히 한눈에 보기)
 SHOW_GIFS = True                  # 6절에서 GIF를 화면에 보인다(저장은 8절 SAVE_OUTPUTS)
 DIAG = {"near_radius": 2, "stuck_window": 15, "stuck_cells": 3.0, "gap_threshold": 0.10, "min_len": 3}
 
@@ -503,9 +503,9 @@ code("nb12-gifs", """
 # 실행 시간 대략: 모델당 5~20초(프레임 수에 비례).
 if SHOW_GIFS:
     for _r in RECORDS:
-        _data = nbs.render_gif(_r, max_frames=MAX_FRAMES, fps=GIF_FPS)
-        display(Markdown(f"**{_r['meta']['model']['label']}** (훅 {_r['meta'].get('visual_hooks', 0)}개)"))
-        display(Image(data=_data, format="gif"))
+        _data = nbs.render_gif(_r, max_frames=max(MAX_FRAMES, 120), fps=GIF_FPS)
+        display(Markdown(f"**{_r['meta']['model']['label']}** (훅 {_r['meta'].get('visual_hooks', 0)}개, {GIF_FPS:g} fps)"))
+        display(HTML(nbs.gif_html(_data)))
         del _data
 else:
     print("SHOW_GIFS=False: GIF를 그리지 않았다.")
@@ -577,8 +577,8 @@ code("nb12-save", """
 # 바꿔도 되는 값: 2절의 SAVE_OUTPUTS, SAVE_OUTPUTS_OVERWRITE, MAX_FRAMES.
 # 실행 시간 대략: 꺼져 있으면 0초, 켜면 모델당 5~20초.
 FIG_DIR = nbc.safe_join(OUT_DIR, "figures", nbs.episode_key(EPISODE))
-_written = nbs.save_outputs(RECORDS, DIAGS, FIG_DIR, enabled=SAVE_OUTPUTS, max_frames=MAX_FRAMES,
-                            overwrite=SAVE_OUTPUTS_OVERWRITE)
+_written = nbs.save_outputs(RECORDS, DIAGS, FIG_DIR, enabled=SAVE_OUTPUTS, max_frames=max(MAX_FRAMES, 120),
+                            fps=GIF_FPS, overwrite=SAVE_OUTPUTS_OVERWRITE)
 if _written:
     print(f"{len(_written)}개 파일을 썼다:")
     for _p in _written:
@@ -1184,9 +1184,9 @@ def _build_role_cells() -> list:
             plt.show()
             plt.close(fig)
             if SHOW_GIFS:
-                display(Markdown(f"**애니메이션 (GIF)** (훅 {meta.get('visual_hooks', 0)}개)"))
-                data = nbs.render_gif(rec, max_frames=MAX_FRAMES, fps=GIF_FPS)
-                display(Image(data=data, format="gif"))
+                display(Markdown(f"**애니메이션 (GIF)** (훅 {meta.get('visual_hooks', 0)}개, {GIF_FPS:g} fps)"))
+                data = nbs.render_gif(rec, max_frames=max(MAX_FRAMES, 120), fps=GIF_FPS)
+                display(HTML(nbs.gif_html(data)))
                 del data
             display(Markdown("**장면 진단**"))
             display(Markdown(nbc.table(nbs.diagnosis_rows([rec], [diag]))))

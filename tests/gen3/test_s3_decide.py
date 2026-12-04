@@ -600,7 +600,8 @@ def test_s3_tune_rows_follow_the_tuning_freeze(tmp_path):
     plans = [(sh, Q.build_plan(Q.shard_spec(lay, sh, PRE))) for sh in shards]
     now = Q.code_hashes()
     pre = copy.deepcopy(PRE)
-    pre["phase2_freeze"].update(now, plans={"tune": Q.frozen_stage(lay, plans)},
+    pre["phase"] = 1
+    pre["phase2_freeze"].update(now, selected=None, plans={"tune": Q.frozen_stage(lay, plans)},
                                 s3_expect={"tune": dict(Q.expectations(PRE, lay, plans, now["arm_source_sha256"]),
                                                         harness_sha256=now["harness_sha256"])})
     assert T.null_paths(pre["phase2_freeze"]) == ["selected"]                # 조정 동결 직후에는 선택만 비어 있다
@@ -649,9 +650,10 @@ def test_s3_plan_freeze_refuses_changed_settings(tmp_path, monkeypatch):
     out = tmp_path / "s3_tune_x"
     monkeypatch.setenv("MA_SLAM_GEN3_OUT", str(out))
     pre = copy.deepcopy(PRE)
+    pre["phase"] = 1
     layout, plans = Q._plans_for(pre, "tune")
     now = Q.code_hashes()
-    pre["phase2_freeze"].update(now, plans={"tune": Q.frozen_stage(layout, plans)})
+    pre["phase2_freeze"].update(now, selected=None, plans={"tune": Q.frozen_stage(layout, plans)})
     out.mkdir(parents=True)
     queue = Q.plan_shards(pre, "tune", out)
     assert len(queue) == 40 and queue[0]["shard"] == "s3t_CUR" and Q.verify_queue(pre, "tune", out) == queue

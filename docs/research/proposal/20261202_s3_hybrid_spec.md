@@ -1,9 +1,17 @@
-# S3 하이브리드 설계 명세 v2: 용량 적응 하이브리드(설계 B)와 파이프라인 선택 중계(설계 A) (2026-12-02, 구현 전)
+# S3 하이브리드 설계 명세 v3.1 (2026-12-03)
 
 ## 0. 상태와 범위
 
-- 상태: **명세 v2.** v1(커밋 `591c74c`)에 대한 독립 감사 `docs/research/audits/20261202_A_S3_spec_audit.md`(커밋 `2a04e8c`, 판정 "수정 후 착수", BLOCKER 5, MAJOR 5, MINOR 6)를 반영했다. 감사 지적과 v2 변경 위치는 17절 표에 있다. 시뮬레이터, 공유 정책, 전송 코드는 바꾸지 않았다. Ubuntu 복제본에서 판정에 쓰지 않는 시운전(국소 부하 비 계측) 한 번만 돌렸다(사전등록 12절).
-- 개정: 하이브리드 구현은 **Gen.3.7 개정 안**에 넣는다. 아직 Gen.3.7 결과는 생산되지 않았다. 선언 문서(`generations/revisions/Gen.3.7.md`)와 `docs/governance/VERSIONS.md` 갱신은 구현 단계에서 한다.
+- 상태는 **명세 v3.1**이다. v3는 A-I3 구현 감사(`32f9148`)와 train 서브 GHz 진단(`3c2743b`)을 바탕으로 큐 관문, 포기 조건과 RTT 관측을 개정했다. v3.1은 후속 train 진단과 연구 책임자 승인에 따라 TCP 포기 기준을 전송 시도와 맞췄다. 17절은 A-S3 명세 감사에 대한 v2 이력이다.
+- 하이브리드는 Gen.3.7에 속한다. 팔 소스 동결은 v3 구현 감사와 진단 뒤에 진행한다.
+
+| A-I3 지적 | v3 대응 |
+|---|---|
+| BLOCKER-1 공유 채널 | 10.1절의 큐 관문과 10.3절의 직렬화 식에 같은 국소 경쟁 수를 적용한다 |
+| BLOCKER-1 출발지 프레임 잔류 | 10.2절의 출발지 처리 조건을 만족할 때만 포기한다 |
+| BLOCKER-1 RTT 표본 고갈 | 10.3절의 메시지별 재전송 하한으로 정상 ACK를 기다릴 시간을 확보한다 |
+| MAJOR-1, MINOR-1~4 | 도구 수정 `6db1bb0`에 반영됐다 |
+| MINOR-5~8 | 직접 모드 정렬과 MTU 검사, 수신 위치 복사본, 발행 후보가 있는 쌍의 큐 지연 집계, `cluttered_degraded` 접근 시험을 반영한다. 실제 행 고정 입력 재생성은 소스 동결 단계에 둔다 |
 - 짝 문서: 사전등록 `docs/research/proposal/20261202_s3_prereg.md`, 사양 `docs/research/proposal/20261202_s3_prereg.json`.
 - 설계 원안: `outputs/gen3/p1_protocol_20261201/followup_20261201/L4_hybrid_design.md` 4절(설계 A, B), 5절(공통 규약), 6절(위험). 이 명세는 원안의 B를 주 구조로, A를 두 모드 모두의 메시지 관리로 결합한다(S1 결과 문서 5절의 사전 규칙 "H4 지지 → 설계 A 구현").
 - 근거 표기: [저장] 저장된 원시 행이나 문서에서 다시 계산한 값, [코드] 현재 코드의 행 번호, [산술] 인코더나 식으로 계산한 값, [시운전] 이번 시운전 값(판정에 쓰지 않음).
@@ -85,18 +93,17 @@ E0 팔별 평균(train_v2 공장 18장 x 정책 2 x 시드 {0, 1}, 팔마다 72 
 정책은 `Gen3Env`가 t = 0과 매 마이크로스텝 끝에 부르는 `enqueue(env, comm_state, t_s)` 안에서만 메시지를 낸다(계약 C1). 한 번의 `enqueue`는 다음 순서로 동작한다.
 
 1. 자기 센싱 칸 흡수: `env._own_log[i]`의 새 항목을 지식 로그 `know[i]`(출처 i)와 직접 모드 원천 목록에 넣는다.
-2. 미결 정산: 두 모드의 모든 미결 지도 메시지에 대해 `transport.message_state(key)`를 읽는다. `done`이면 확인(대기 목록에서 빼고 `has`에 넣음), `exhausted`면 되감기(대기 목록에 남김), `pending`이면 3으로.
-3. 정지 검사(A2): `pending`이고 나이 ≥ T_stall(i, j)이면 `transport.abandon(key)`를 부르고 되감기로 처리한다.
-4. 모드 갱신(B2, B3): 로봇마다 ρ̂를 계산하고 상태 기계를 한 단계 진행한다.
-5. 송신: 모드가 R인 로봇은 1홉 이웃에게(7절), D인 로봇은 성분 구성원에게(8절) A1 규칙으로 보낸다.
-6. 요약: R 로봇은 1홉 이웃에게, D 로봇은 성분 구성원에게 블록 요약을 보낸다(새 연결이나 새 구성원이면 즉시, 아니면 20결정마다 아는 칸이 늘었을 때).
+2. 위치 수신 복사본이 필요한 정보 조건이면 복사본을 갱신한다. 로봇마다 경쟁 수와 ρ̂를 계산하고 모드 상태 기계를 진행한다.
+3. 두 모드의 미결 지도 메시지를 정산한다. `done`은 확인하고 `exhausted`는 되감는다. `pending`의 제출 나이가 T_stall에 이르면 전송 계층에 포기 가능 여부를 확인한다. TCP는 10.2절의 재전송과 ACK 대기 조건까지 적용한다. 포기에 성공하면 되감는다.
+4. R 모드는 1홉 이웃에게(7절), D 모드는 성분 구성원에게(8절) A1 규칙으로 보낸다.
+5. 각 모드의 대상에게 블록 요약을 보낸다. 새 연결이나 새 구성원에 대해 보내고, 이후에는 20결정마다 아는 칸이 늘었을 때 보낸다. 관문이 닫히면 다음 시점에 재시도한다.
 
 콜백(`accept_map`, `on_delivered`, `on_other`)은 장부만 바꾸고 메시지를 내거나 포기하지 않는다. `on_delivered`는 받은 칸을 `know[수신자]`에 넣고 `has[(수신자, 송신자)]`에 그 메시지의 모든 칸을 넣는다(기존 중복 억제 규칙, `share.py` 318~324행). `on_other`는 블록 요약을 `has`에 합친다(`share.py` 611~628행). `accept_map`은 기본값 True다.
 
 ## 4. B1 전송 고정
 
 - 규약 `tcp_like`, 인코딩 compact, 큐 `fifo`, 경로 비용 `etx`(기대 공기시간), `tcp_initial_rto_s` 1.0(사다리 프로필의 `LEGACY_LIKE_OVERRIDES` 10초를 덮어씀, `sim2d_gen3/experiment/levels.py` 34~37행). 나머지는 `ProtocolConfig` 기본값(최소 RTO 1초, 최대 60초, 포기 100초, 초기 창 10 MSS, `transport.py` 443~451행). 이 설정은 S1, P1의 TCP형 기준선(`tcp` 팔)과 같다.
-- 하이브리드는 전송 매개변수를 조정하지 않는다. 정지 상한은 정책이 메시지 단위로 건다(A2). **전송 설정은 P1 TCP형과 같지만, 하이브리드는 자기 연결의 국소 전송 상태(`rtt_estimate`, `tcp_connection(i, j).admits`, `queued_bytes(i)`)를 읽고 자기 메시지를 포기하는 접근자(`abandon`)를 쓰며 무전 설정 상수(`LinkProfile.mac_efficiency`, `cs_range_m`)를 읽는 교차 계층 공유 정책이다.** 표준 전송 기준선(all_pairs 팔)은 공유 정책이 전송을 제어하지 않는다. 이 차이는 설계 기여이며 결과 서술에 그대로 적는다(16절 쟁점 3).
+- 하이브리드의 공통 `ProtocolConfig`는 P1 TCP형 설정을 쓴다. 설계 A는 자기 연결의 국소 전송 상태(`rtt_estimate`, `tcp_connection(i, j).admits`, `queued_bytes(i)`)와 무전 설정을 읽어 메시지별 포기와 RTO 하한을 제어한다. 이 하한은 10.3절의 고정식이다. 결과 해석에서는 이 교차 계층 제어를 밝힌다.
 - 가드: 공유 정책 x 규약 가드(`levels.check_share_protocol`, `levels._validate`와 CLI가 같은 함수, C2)에서 `hybrid_rah`는 (1) 종단 확인이 있는 규약(`ACKED_PROTOCOLS`: `e2e_message_arq`, `fragment_selective_repeat`, `tcp_like`)만 허용하고(확인이 없는 규약의 낙관 모드는 장부를 무의미하게 만든다), (2) **compact 인코딩만 허용한다**(ρ̂의 메시지 크기 120 B와 직접 모드의 1프레임 맞춤이 모두 `encode_compact`를 전제한다). S3는 `tcp_like`만 쓴다. 다른 확인 규약에서는 A3가 정적 타이머로 대신한다(10.3절). S2에서 하이브리드를 T1(e2e) 행에 올릴 때 이 경로를 쓴다(16절 쟁점 2).
 
 ## 5. B2 국소 부하 비 ρ̂
@@ -115,6 +122,8 @@ E0 팔별 평균(train_v2 공장 18장 x 정책 2 x 시드 {0, 1}, 팔마다 72 
 | r̂_i | 현재 이웃 j(인접하고 속도 > 0)에 대한 `rate_bps[i, j]`의 중앙값. 이웃이 없으면 정의하지 않음 | 자기 링크 행(`wire_state.rate_bps[i]`) |
 | η | MAC 효율 | 자기 무전 설정(`link_profile.mac_efficiency`) |
 | n̂_dom,i | 반송파 감지 범위 cs = 0이면 1(자기 무전기). cs ≥ 지도 대각선이면 팀 규모 N. 그 사이면 1 + (같은 성분에서 거리 ≤ cs인 다른 구성원 수) | 자기 무전 설정(`link_profile.cs_range_m`), 지도 크기, 팀 규모, 구성원 위치(I0) |
+
+위치를 쓰지 않는 조건에서는 같은 성분 전원을 경쟁 수의 상한으로 쓴다. 위치 수신이 불완전하면 자기 수신 복사본을 쓰고, 거리를 모르는 성분 구성원은 잠재 경쟁자로 센다.
 
 읽지 않는 것: 다른 로봇의 링크 행(i 행 밖의 `rate_bps`, `adjacency`), 다른 로봇의 믿음과 정책 사전, 다른 출발지의 전송 결과. 시험 `test_rah_rho_hat_uses_local_information_only`가 막는다.
 
@@ -188,7 +197,7 @@ K = 8 x (120 + 60) = 1,440비트, Δt = 1초. ρ̂ = n̂_dom x F̂ x 1,440 / (1 
 
 - `has[(i, j)]`(j가 가졌다고 i가 아는 칸)는 두 모드가 공유한다. 출처는 j가 보낸 칸, j가 확인한 i의 메시지, j의 요약이다.
 - 대기 목록은 모드별로 따로 둔다: `pending_R[(i, j)]`(지식 로그 위치, 1홉 이웃), `pending_D[(i, j)]`(자기 로그 위치, 구성원). 선택 때 `has`로 거르므로 한 모드에서 확인된 칸은 다른 모드에서 다시 나가지 않는다.
-- 모드를 바꿔도 이전 모드의 미결 메시지는 계속 정산한다(2단계는 모드와 무관).
+- 모드를 바꿔도 이전 모드의 미결 메시지는 계속 정산한다(3단계는 모드와 무관).
 - 혼합 모드: 같은 성분 안에서 로봇마다 모드가 다를 수 있다(체류 시간과 링크 속도 차이). 수신 처리는 모드와 무관하므로 안전하다. 사슬 A(R) - i(D) - C(R)에서는 i가 A의 칸을 C에게 중계하지 않는 구간이 생기지만, 그 성분은 F̂ ≥ 2라 제한 조건에서는 i도 체류 시간(30초) 안에 R로 바뀌고, i의 중계 대기 목록은 지식 로그 처음부터 쌓이므로 밀린 칸을 그때 보낸다. 비제한 조건에서는 모두 D라 이 경우가 생기지 않는다(5.2절). 시험 `test_rah_mixed_modes_eventually_deliver`.
 
 ## 10. 설계 A(두 모드 공통 메시지 관리)
@@ -200,16 +209,25 @@ K = 8 x (120 + 60) = 1,440비트, Δt = 1초. ρ̂ = n̂_dom x F̂ x 1,440 / (1 
 - 늦은 묶음 관문(셋 모두 만족할 때만 새 메시지를 만든다):
   - (a) 쌍의 미결 지도 메시지 수 < W.
   - (b) 연결 관문: `conn = transport.tcp_connection(i, j)`(읽기 전용)일 때 `conn is None or (not conn.waiting and conn.admits(size))`. 첫 메시지 전에는 연결이 없어(None) 통과한다. `size`는 고른 칸으로 만든 메시지의 인코딩 크기이며, 봉투 머리가 고정 길이라 순번과 무관하므로 순번 0의 임시 메시지로 잰다. **관문을 통과한 뒤에만 `env._msg_seq`를 올리고 실제 메시지를 만든다**(관문 탈락 시 순번, 전송 장부, 공유 기록 모두 불변). `tcp_like`가 아니면 (b)는 항상 통과.
-  - (c) 자기 송신 큐의 대기 시간 `queued_bytes(i) x 8 / (r̂_i x η)` ≤ τ_q = 2초.
+  - (c) 자기 송신 큐의 선행 대기 시간을 공유 채널 서비스율로 환산한다. 문턱은 τ_q = 2초다.
+
+$$ \frac{8\,Q_i\,\hat n_{\mathrm{dom},i}}{\hat r_i\,\eta}\le \tau_q $$
+
+  Q_i는 새 메시지 제출 직전의 큐 바이트다. 진행 중 프레임은 Q_i에서 빠지며 이웃이 없으면 관문을 닫는다. 새 제출 이후에는 제출한 메시지, 전송 ACK, 재시도, 중계 프레임만큼 큐가 증가할 수 있다.
 - 관문을 못 넘으면 칸을 묶지 않고 다음 마이크로스텝에 다시 본다. 칸을 미리 묶어 큐에 오래 두지 않으므로 우선순위와 억제가 최신 장부로 적용된다.
-- 요약(`PLAN`)은 지도와 같은 연결 (i, j)를 쓴다(`transport.py` 998행, 연결 키는 출발지와 수신자). 그래서 요약도 관문 (b)를 거친다(창 W에는 세지 않음). 탈락하면 "보낼 요약" 표시만 남기고 다음 마이크로스텝에 다시 본다. 정책 때문에 `conn.waiting`에 메시지가 쌓이지 않는다.
+- 요약(`PLAN`)도 지도와 연결을 공유하므로 (b)와 (c)를 거친다. 창 W에는 세지 않는다. 탈락 시 보낼 요약 표시를 남겨 다시 본다. 지도 큐 지연은 실제 발행 후보가 있을 때 집계한다.
 - `design_a = False`이면 W = 1, 관문 (b), (c) 없음(기존 동작).
 
 ### 10.2 A2 정지 상한
 
-- 미결 메시지의 나이(지금 - 제출 시각)가 T_stall(i, j) 이상이고 상태가 `pending`이면 `transport.abandon(key)`를 부른다(3단계). 정책은 그 메시지를 되감기로 처리하고(`stats.rewinds` + 1, 정지 수 + 1) 창 칸을 비운다.
-- `abandon(key)`의 전송 계층 동작: `_pending`에서 빼고 `_unack_exhausted`에 넣고 폐기 사유 `abandoned`를 1 올린다. `tcp_like`이면 그 메시지가 연결의 송신 대기열(`conn.waiting`)에 있으면 **대기열에서 지우고**, 송신 중(`conn.inflight`)이면 미결 바이트를 풀고(`_tcp_leave`와 같은 처리, `transport.py` 1046~1054행) 대기열을 방출한다. 포기된 메시지가 뒤늦게 처음 송신되는 일은 없다. 출발지가 아닌 키나 `pending`이 아닌 키는 False를 돌려주고 아무것도 바꾸지 않는다.
-- 포기된 메시지의 이미 큐에 있는 프레임은 그대로 진행한다(전송 계층의 재전송 소진과 같다). 늦게 도착해 확인이 오면 상태가 `done`이 되지만, 정책은 이미 정산했으므로 무시한다(되감은 칸이 다시 나가면 중복은 `has`가 거른다).
+- 미결 지도 메시지가 제출 뒤 T_stall 이상 지났으면 전송 계층에 포기를 요청한다. 현재 시도의 출발지 프레임이 큐, 송신, 링크 후퇴 대기에 있으면 창을 유지한다.
+- S3의 TCP 지도는 최초 시도의 재전송 타이머가 한 번 만료하고 재전송을 시작한 뒤 정책 포기를 허용한다. 전송 계층이 재시도를 소진하면 정책은 소진 상태를 정산한다. 현재 재전송의 출발지 처리가 끝나면 해당 시도의 RTO와 같은 기산점을 쓴다. 경로 없음으로 시도가 끝나면 그 실패를 RTO에 등록한 시각을 쓴다.
+
+$$ t_{\mathrm{now}} - t_{\mathrm{attempt}} \ge \max(T_{\mathrm{stall}}, T_{\mathrm{floor,msg}}) $$
+
+  T_floor,msg는 10.3절에서 메시지별로 등록한 재전송 하한이며, 하한이 없는 메시지는 0초다. 포기 검사 전에 같은 시각까지의 전송 사건을 처리하므로 경계의 ACK나 재전송이 먼저 처리된다. 후속 재전송은 새 기산점을 갖는다. TCP 자체의 소진 규칙은 전체 미결 수명을 제한한다.
+- 다른 확인 규약의 정책 포기는 제출 나이와 출발지 처리 조건을 쓴다. 성공한 메시지를 되감고 창을 비우며 `abandoned`를 센다. 이미 출발지를 떠난 프레임은 전송을 마칠 수 있다.
+- 늦은 ACK는 소진 상태를 `done`으로 바꾼다. 이미 정산한 메시지는 정책 정산, TCP RTT와 혼잡 창에 다시 반영하지 않는다. 출발 후의 늦은 도착으로 중복이 남을 수 있다.
 - 해상도: 정책은 마이크로스텝(1초)마다 불리므로 정지 상한은 1초 단위다.
 - `design_a = False`이면 정지 상한 없음(전송 계층의 포기 100초만).
 
@@ -217,14 +235,22 @@ K = 8 x (120 + 60) = 1,440비트, Δt = 1초. ρ̂ = n̂_dom x F̂ x 1,440 / (1 
 
 - T_stall(i, j) = clamp(κ x (SRTT_ij + 4 RTTVAR_ij), T_lo, T_hi).
 - SRTT, RTTVAR: 자기 연결 (i, j)의 RFC 6298 추정(재전송한 메시지의 왕복은 표본에서 뺌, `transport.py` 1040행). 새 읽기 전용 접근자 `transport.rtt_estimate(origin, receiver)`가 (SRTT, RTTVAR) 또는 None을 준다. 지수 후퇴로 키운 RTO가 아니라 표본 기반 값을 쓰므로, 손실에 의한 후퇴가 정지 상한을 늘리지 않는다.
-- 표본이 없거나 `tcp_like`가 아닌 규약: T_stall = clamp(κ x T_ser, T_lo, T_hi), T_ser = 8 x S_max / (r̂_ij x η) + 1초, S_max = 1,500 B(1프레임), r̂_ij는 자기 링크 행의 j 항목(다중 홉이면 r̂_i).
+- 표본이 없거나 `tcp_like`가 아닌 규약은 T_ser를 표본 기반 항 대신 쓴다. S_max는 1,500 B이며 쌍의 직접 링크가 없으면 로봇의 국소 중앙 속도를 쓴다. 이웃이 없으면 T_stall은 상한이다.
+
+$$ T_{\mathrm{ser},ij}=\frac{8\,S_{\max}\,\hat n_{\mathrm{dom},i}}{\hat r_{ij}\,\eta}+1\,\mathrm{s} $$
+
+- 설계 A는 TCP 지도와 요약을 처음 제출할 때 아래 대기 하한을 고정한다. T_ser는 경쟁을 반영한 직렬화 규모이며 τ_q는 역방향 ACK 큐 여유의 근사다. 확인, 포기 또는 재시도 소진 때 메시지별 하한을 제거한다.
+
+$$ T_{\mathrm{retry}}=\max\!\left(T_{\mathrm{TCP}},\,\min(T_{\mathrm{TCP,max}},\,T_{\mathrm{ser},ij}+\tau_q)\right) $$
+
+- RTT는 해당 시도의 마지막 출발지 프레임 처리를 끝낸 때부터 잰다. 출발지 큐 대기는 제외하고 이후의 경로와 ACK 대기는 포함한다. 종단 재전송 전 정상 ACK만 표본으로 쓴다(Karn). 늦은 ACK를 표본으로 추가하는 대신 추정된 대기 여유를 준다. 이 여유는 다중 홉 지연이나 실제 채널 점유의 상한이 아니다.
 - 값: T_hi = 30초(고정, E0에서 포기 31초가 123초보다 빠르지 않았음), T_lo ∈ {2, 5, 10}초와 κ ∈ {2, 4}는 조정 격자(사전등록 5.3절).
-- 동작 예 [산술]: loss30(1 Mbit/s, 1프레임 약 0.01초, SRTT 약 0.1초)에서는 T_stall = T_lo라 정책이 T_lo마다 새 메시지로 다시 보낸다(E0 a2의 고정 2초 재시도와 같은 효과). rate1e4(10 kbit/s, 1프레임 약 1.2초, 큐 대기 포함 SRTT 수 초)에서는 κ x (SRTT + 4 RTTVAR)가 T_lo보다 커서 가짜 포기를 줄인다.
+- T_stall은 정책 계산값이다. 실제 TCP 포기 시점은 10.2절의 재전송 순서, 해당 시도의 출발지 처리 시각, 메시지별 하한을 따른다.
 
 ### 10.4 A5 보류 시간 분리
 
 - 삼각 억제의 보류 시간: `design_a = True`이면 hold_ij = T_stall(i, j) + 1초. 규약의 ACK 시간(`protocol.ack_timeout_s`)을 읽지 않는다. `design_a = False`이면 기존 규칙(`hold_s` 옵션, 없으면 `protocol.ack_timeout_s`, `share.py` 397행).
-- 근거: 억제 대체는 "A → C 전송이 실패했다"를 대신하는 규칙이다(`share.py` 269~272행). A2가 실패를 T_stall에 선언하므로 같은 시간 척도가 맞다. `sub_ghz_lowrate`에서 기존 보류 2초는 평균 지연 14.4초보다 짧았다(2.2절). E0에서 보류 10초 대 2초(b1 - b6)는 미결이었으므로 이 값의 효과는 제거 비교(H 대 HB)로만 보고한다.
+- 근거는 A2와 같은 시간 척도로 삼각 억제를 유지하는 데 있다. T_stall은 포기 검사 문턱이며 실제 포기 시점은 출발지 프레임 처리에 따라 늦어질 수 있다. `sub_ghz_lowrate`에서 기존 보류 2초는 평균 지연 14.4초보다 짧았다(2.2절). E0에서 보류 10초 대 2초(b1 - b6)는 미결이었다. H 대 HB는 설계 A의 묶음 효과를 비교한다.
 
 ### 10.5 원안 A4(선제 중복)를 넣지 않는 이유
 
@@ -267,7 +293,7 @@ loss30에서 홉 성공 확률을 0.49에서 0.74로 올리지만(원안 1.4절)
 | 파일 | 변경 | 기본 동작 |
 |---|---|---|
 | `sim2d_gen3/share.py` | `HybridRahPolicy(SyncBlockPolicy)` 추가, `SHARE_POLICIES`와 `_POLICIES`에 `hybrid_rah` 등록(기준선 등록부가 아니라 제안 정책), `OptionSpec` 스키마(지연 생성)와 `option_schema`·`validate_options`의 `hybrid_rah` 분기(11절). **기존 클래스의 본문과 `_LEGACY_OPTION_TYPES` 경로는 고치지 않는다**(창, 정지, 직접 모드는 새 클래스에서 덮어씀) | 불변 |
-| `sim2d_gen3/transport.py` | `abandon(key) -> bool`(10.2절, `conn.waiting` 제거 포함), 읽기 전용 `rtt_estimate(origin, receiver)`, 폐기 사유 `abandoned` | 부르지 않으면 불변(`drop_reasons`에 키가 생기지 않음) |
+| `sim2d_gen3/transport.py` | `abandon(key, wait_for_source=..., tcp_stall_s=...) -> bool`(10.2절, `conn.waiting` 제거 포함), `enqueue(..., tcp_rto_floor_s=...)`(10.3절), 읽기 전용 `rtt_estimate(origin, receiver)`, 폐기 사유 `abandoned` | 부르지 않으면 불변(`drop_reasons`에 키가 생기지 않음) |
 | `sim2d_gen3/env.py` | C1 콜백 차단 목록 `_CALLBACK_BLOCKED`(148행)에 `abandon` 추가. 사후 검출 지문 `_transport_mark`(156~160행)에 `len(_pending)`, `len(_unack_exhausted)`, `_drops["abandoned"]`(없으면 0)를 더함 | 불변(기존 정책의 콜백은 이 값들을 바꾸지 않음) |
 | `sim2d_gen3/experiment/levels.py` | `check_share_protocol`(202~212행)에 `hybrid_rah`는 확인 규약(`ACKED_PROTOCOLS`)과 compact 인코딩만 | 불변 |
 | `scripts/gen3/eval_suite.py` | 변경 없음(`--share hybrid_rah --share-opts ...`는 기존 형 지정 경로, 비기본 공유 팔이라 `arm_id`와 `arm_identity`를 행에 씀). 기본 `all_pairs` 행은 계약 C9대로 `arm_id`를 쓰지 않으며, 판정기가 동결 값으로 재계산해 대조한다(사전등록 10절) | 불변 |
@@ -298,6 +324,8 @@ loss30에서 홉 성공 확률을 0.49에서 0.74로 올리지만(원안 1.4절)
 
 `tests/gen3/test_share_hybrid.py`(정책, 전송, 환경 추가분)와 `tests/gen3/test_s3_decide.py`(판정, 조정, 동결 도구).
 
+v3 성질 시험은 공유 채널의 큐 문턱과 직렬화 시간(`test_rah_shared_channel_queue_and_timer`), 출발지 큐와 진행 중 프레임의 창 유지(`test_rah_abandon_keeps_window_during_source_transmission`), 초기 RTO보다 늦은 단일 시도의 ACK 표본 채택과 재전송 표본 배제(`test_rah_rtt_samples_when_ack_takes_longer_than_initial_rto`)를 검증한다.
+
 | 번호 | 시험 | 기대 결과 |
 |---|---|---|
 | 1 | `test_rah_rho_hat_matches_designation_arithmetic` | F̂ = 15, r̂ = 가장 빠른 속도, n̂_dom = S1 영역 규칙, Δt = 1초일 때 ρ̂가 7개 조건 모두에서 `benchmark_s1_judge.load_ratio(profile)["rho_lo"]`와 상대 오차 1e-12 안에서 같다 |
@@ -313,7 +341,7 @@ loss30에서 홉 성공 확률을 0.49에서 0.74로 올리지만(원안 1.4절)
 | 11 | `test_rah_mixed_modes_eventually_deliver` | 사슬 R - D - R에서 D 로봇이 체류 시간 뒤 R로 바뀌어 밀린 칸이 끝 로봇에 도달 |
 | 12 | `test_rah_window_disjoint_positions` | W = 3에서 쌍별 미결 ≤ 3, 실린 위치 집합이 서로소, 첫 메시지 손실이 둘째·셋째의 확인을 막지 않음 |
 | 13 | `test_rah_late_binding_gates` | 연결이 없으면(None) 관문 (b) 통과. 연결 대기열이 비어 있지 않거나 `admits(size)`가 거짓이면, 또는 자기 큐 대기 > 2초면 새 메시지를 만들지 않고 `env._msg_seq`, 전송 장부, 공유 기록이 불변. 요약도 관문 (b)에 걸리면 미뤄짐. 에피소드 내내 정책 때문에 `conn.waiting`에 메시지가 쌓이지 않음 |
-| 14 | `test_rah_stall_cap_abandons_and_rewinds` | 나이 ≥ T_stall인 `pending` 메시지에 `abandon`이 불리고 위치가 대기로 돌아가며 창이 빔. 폐기 사유 `abandoned` 1 증가. 응용 장부 등식(생성 = 전달 + 폐기 + 미결) 유지 |
+| 14 | `test_rah_stall_cap_abandons_and_rewinds` | 첫 TCP 재전송 전에 창이 유지되며 재전송 직후에도 메시지별 대기 하한을 보장한다. 이후 포기, 되감기, 재발행과 응용 장부 등식을 검증한다 |
 | 15 | `test_rah_adaptive_timer` | 주어진 (SRTT, RTTVAR, κ, T_lo, T_hi)에서 식 값, 표본 없을 때 직렬화 식 값, 후퇴로 커진 RTO가 T_stall에 들어가지 않음 |
 | 16 | `test_rah_hold_separated_from_ack_timeout` | `design_a = True`에서 `ack_timeout_s`를 2초와 10초로 바꿔도 억제 결정 불변(보류 = T_stall + 1초). `design_a = False`에서는 기존 규칙 |
 | 17 | `test_rah_design_a_off_equals_syncb_in_relay_mode` | 고장 없는 기본 능력, `design_a = False`, `mode_lock = relay`, `tcp_like`, 같은 시드에서 `neighbor_relay_syncb`와 다음 다섯 묶음이 비트 단위로 같음: D95와 탐색률 궤적, 응용 장부 4항목, 무선 시도 바이트, 폐기 사유별 수와 재전송 수, 끝 전송·환경 난수 상태. 공유 요약 키는 비교하지 않음(`report_accept`가 `gen2.share.accept`를 더하고 정책 이름이 다르다) |

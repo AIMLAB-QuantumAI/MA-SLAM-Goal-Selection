@@ -2,7 +2,7 @@
  "schema": "s3_prereg_v2",
  "phase": 1,
  "created": "2026-12-02",
- "version": "v2 (audit A-S3, commit 2a04e8c)",
+ "version": "v3.1 (train-only diagnosis of TCP abandon timing)",
  "docs": {
   "prereg": "docs/research/proposal/20261202_s3_prereg.md",
   "spec": "docs/research/proposal/20261202_s3_hybrid_spec.md"

@@ -583,6 +583,7 @@ class RealisticTransport(CommTransport):
         self._tcp = protocol.name == 'tcp_like'
         self._dds = protocol.name == 'dds_reliable_like'
         self._tcp_conns, self._tcp_start, self._tcp_first, self._tcp_held = {}, {}, {}, 0
+        self._tcp_rto_floors = {}
         self._dds_hist, self._dds_next, self._dds_acked, self._dds_got, self._dds_sn_of = {}, {}, {}, {}, {}
         self._dds_hb_on, self._dds_resend_set = set(), set()
         self._dds_comp = self._dds_ever = None
@@ -715,11 +716,16 @@ class RealisticTransport(CommTransport):
         return tuple(key) in self._direct
 
     def enqueue(self, message: Message, direct: bool = False, meta: Optional[bytes] = None, *,
-                representation: int = COM3_REPR_COMPACT) -> bool:
+                representation: int = COM3_REPR_COMPACT, tcp_rto_floor_s: Optional[float] = None) -> bool:
         """메시지를 제출한다. [Gen.3.7] ``direct=True``면 경로를 직접 간선 (송신자, 수신자)로 고정하고(재전송, TCP 대기창,
         전송 ACK 포함, 간선이 없으면 ``no_route``) ``meta``가 있으면 지도 메시지를 ``COM3`` 봉투(compact 인코딩 전용)로 싣는다.
         키워드 전용 ``representation``은 ``COM3`` 칸 구역의 표현 태그(0 compact, 1 Shi-R, 2 조밀 래스터 + zlib, 모듈의
-        ``COM3_REPR_*`` 설명)이며 메타가 있을 때만 0이 아닐 수 있다. 세 인자가 기본값이면 기존 동작과 같다."""
+        ``COM3_REPR_*`` 설명)이며 메타가 있을 때만 0이 아닐 수 있다. ``tcp_rto_floor_s``는 송신자가 요청한
+        메시지별 재전송 대기 하한이며 TCP 최대 RTO로 자른다."""
+        if tcp_rto_floor_s is not None and (
+                isinstance(tcp_rto_floor_s, bool) or not self._tcp or message.kind == MessageKind.ACK
+                or not math.isfinite(tcp_rto_floor_s) or tcp_rto_floor_s <= 0):
+            raise ValueError('tcp_rto_floor_s requires a positive finite value and a TCP data or control message')
         if representation not in COM3_REPRESENTATIONS or isinstance(representation, bool):
             raise ValueError(f'unknown COM3 representation {representation!r}')
         if representation != COM3_REPR_COMPACT and meta is None:
@@ -748,6 +754,8 @@ class RealisticTransport(CommTransport):
                 self._pending[key] = [message, encoded, 0]
                 self._acked[key] = set()
             if self._tcp:
+                if tcp_rto_floor_s is not None:
+                    self._tcp_rto_floors[key] = min(tcp_rto_floor_s, self.protocol.tcp_max_rto_s)
                 return self._tcp_submit(key, message, encoded)
             if self._dds:
                 return self._dds_publish(key, message, encoded)
@@ -1015,17 +1023,30 @@ class RealisticTransport(CommTransport):
             return None
         return float(conn.srtt), float(conn.rttvar)
 
-    def abandon(self, key) -> bool:
+    def abandon(self, key, *, wait_for_source: bool = False, tcp_stall_s: Optional[float] = None) -> bool:
         """출발지가 자기 미결 메시지 하나를 포기한다(명세 10.2절). 종단 확인을 기다리는(``pending``) 키에만 동작한다:
         ``_pending``에서 빼고 ``_unack_exhausted``에 넣고 폐기 사유 ``abandoned``를 1 올린다(상태는 ``exhausted``). ``tcp_like``이면
         연결 송신 대기열(``conn.waiting``)에 있던 메시지는 대기열에서 지워 처음 송신이 일어나지 않게 하고, 송신 중
         (``conn.inflight``)이면 미결 바이트를 풀고(``_tcp_leave``와 같은 처리) 대기열을 방출한다. 이미 큐에 들어간 프레임은
-        그대로 진행하며(재전송 소진과 같다), 늦게 도착해 확인이 오면 상태가 ``done``이 된다. ``pending``이 아닌 키(모르는 키,
+        기본적으로 그대로 진행한다. ``wait_for_source=True``면 현재 시도의 출발지 프레임이 큐, 송신 또는 링크 재시도 대기에
+        남은 동안 False를 반환하고 창을 유지한다. ``tcp_stall_s``를 주면 첫 TCP 재전송까지 기다린 뒤, 현재 시도의
+        출발지 처리 완료부터 정책 정지 문턱과 메시지별 RTO 하한 중 긴 시간만큼 기다린다.
+        늦은 확인은 상태를 ``done``으로 바꾸고 TCP 표본에는 반영하지 않는다.
+        ``pending``이 아닌 키(모르는 키,
         확인된 키, 소진된 키, 종단 확인이 없는 규약의 키)는 False를 돌려주고 아무것도 바꾸지 않는다. 부르지 않으면 기존 경로와
         같고 ``drop_reasons``에 ``abandoned`` 키가 생기지 않는다."""
+        if tcp_stall_s is not None and (
+                isinstance(tcp_stall_s, bool) or not math.isfinite(tcp_stall_s) or tcp_stall_s < 0):
+            raise ValueError('tcp_stall_s must be a non-negative finite number')
         key = tuple(key)
-        if key not in self._pending:
+        pending = self._pending.get(key)
+        if pending is None or ((wait_for_source or tcp_stall_s is not None) and (key, pending[2]) in self._source_left):
             return False
+        if tcp_stall_s is not None:
+            started = self._tcp_start.get(key)
+            retry_grace_s = max(tcp_stall_s, self._tcp_rto_floors.get(key, 0.0))
+            if pending[2] == 0 or started is None or self.now - started < retry_grace_s:
+                return False
         del self._pending[key]
         self._unack_exhausted.add(key)
         self._drops['abandoned'] += 1
@@ -1041,6 +1062,7 @@ class RealisticTransport(CommTransport):
                             break
                     self._tcp_start.pop(key, None)
                     self._tcp_first.pop(key, None)
+                    self._tcp_rto_floors.pop(key, None)
                     self._tcp_pump(conn)
         return True
 
@@ -1066,7 +1088,7 @@ class RealisticTransport(CommTransport):
         """응답 대기 타이머를 시작한다(마지막 조각을 보낸 시각). 반환값은 연결의 현재 RTO."""
         self._tcp_start[key] = self.now
         self._tcp_first.setdefault(key, self.now)
-        return self._tcp_conn(key).rto
+        return max(self._tcp_conn(key).rto, self._tcp_rto_floors.get(key, 0.0))
 
     def _tcp_on_timeout(self, key) -> None:
         self._tcp_conn(key).on_timeout(self.now, self._tcp_start.get(key, self.now))
@@ -1086,6 +1108,7 @@ class RealisticTransport(CommTransport):
         conn = self._tcp_conn(key)
         self._tcp_start.pop(key, None)
         self._tcp_first.pop(key, None)
+        self._tcp_rto_floors.pop(key, None)
         if key in conn.inflight:
             conn.inflight.discard(key)
             conn.outstanding -= self._sizes[key]

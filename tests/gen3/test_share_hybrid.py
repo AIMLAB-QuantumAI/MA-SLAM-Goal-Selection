@@ -1,10 +1,11 @@
 """[Gen.3.7] S3 하이브리드 공유 정책 ``hybrid_rah``와 전송 추가분(명세 `docs/research/proposal/20261202_s3_hybrid_spec.md` 13절
-1~26번). 시험 이름은 명세 표 그대로다.
+1~26번과 v3 성질 시험).
 
 대부분은 ``BaselineFake``(실제 ``RealisticTransport``와 정책, 실제 환경의 도착 반영·콜백 집행·발행 경로, 손으로 만든 링크)로
 결정적으로 돌린다. 17번(설계 A를 끈 중계 모드와 ``neighbor_relay_syncb``의 비트 동일성), 13번 일부, 22·24·25·26번은 작은
 실제 ``Gen3Env`` 에피소드를 쓴다.
 """
+from dataclasses import replace
 import hashlib
 import importlib.util
 import json
@@ -245,7 +246,7 @@ def test_rah_direct_rewinds_and_persists():
     again = [m for m in _maps(f, 0) if m is not first and set(_cells(m)) & set(cells)]
     assert again and f.known(1) >= set(cells) and f.policy.stats.rewinds >= 1
     # (b) 정지 상한 포기(설계 A) 뒤 같은 칸이 다시 나간다
-    g = _hfake(2, mode="D", stall_floor_s=2.0, stall_kappa=2.0)
+    g = _hfake(2, mode="D", protocol="e2e_message_arq", stall_floor_s=2.0, stall_kappa=2.0)
     g.links([(0, 1)])
     g.sense(0, cells)
     lost = set()
@@ -532,33 +533,33 @@ def _steps(env, k):
 
 
 def test_rah_stall_cap_abandons_and_rewinds():
-    f = _hfake(2, mode="R", protocol="tcp_like", stall_floor_s=5.0, stall_kappa=4.0)
+    f = _hfake(2, mode="R", protocol="tcp_like", stall_floor_s=2.0, stall_kappa=2.0)
     f.links([(0, 1)])
     cells = [(3, 3), (4, 3)]
     f.sense(0, cells)
-    lost = set()
-    raw = f.transport.enqueue
-
-    def enqueue(message, **kw):
-        if message.kind == MAP and not lost:
-            lost.add(f.transport._key(message))
-            _drop_first_send(f.transport, lost)
-            lost.add("x")
-        return raw(message, **kw)
-    f.transport.enqueue = enqueue
+    original_profile = f.transport.profile
+    f.transport.profile = replace(original_profile, provenance={}, fixed_frame_loss=1.0, max_link_retries=0)
+    conn = TcpConnection(f.protocol)
+    conn.rtt_sample(0.01)
+    conn.rto = 4.0
+    f.transport._tcp_conns[(0, 1)] = conn
     f.open()
-    key, positions, _t0 = f.policy.out_R[(0, 1)][0]
-    timer = f.policy.stall_timer(f, f.transport, 0, 1)
-    assert timer == rah_stall_timer(None, 4.0, 5.0, 30.0, 1e5, 1.0) == 5.0
+    key = f.policy.out_R[(0, 1)][0][0]
+    assert f.policy.stall_timer(f, f.transport, 0, 1) == 2.0
     f.tick(4)
     assert f.transport.message_state(key) == "pending" and f.policy.stall_abandons == 0
-    f.tick(1)                                            # 나이 5초 = T_stall: 포기와 되감기
+    assert f.transport._pending[key][2] == 0
+    f.tick(3)
+    assert f.transport._pending[key][2] == 1
+    assert f.policy.stall_abandons == 0  # second attempt has waited less than its 3.12 s channel budget
+    f.tick(1)
     assert f.policy.stall_abandons == 1 and f.policy.stats.rewinds == 1
     assert f.transport.metrics()["drop_reasons"]["abandoned"] == 1
     assert f.transport.message_state(key) == "exhausted"
     resent = [m for m in _maps(f, 0) if f.transport._key(m) != key]
     assert resent and set(_cells(resent[0])) == set(cells)                 # 같은 칸이 새 메시지로 다시 나갔다
-    f.tick(3)
+    f.transport.profile = original_profile
+    f.tick(12)
     assert f.known(1) >= set(cells) and not f.policy.out_R
     m = f.transport.metrics()
     assert m["app_bytes_generated"] == m["app_bytes_delivered"] + m["app_bytes_dropped"] + m["app_bytes_in_flight"]
@@ -669,6 +670,143 @@ def _ledger_ok(tr):
     m = tr.metrics()
     return (m["app_bytes_generated"] == m["app_bytes_delivered"] + m["app_bytes_dropped"] + m["app_bytes_in_flight"]
             and m["app_bytes_in_flight"] >= 0)
+
+
+def test_rah_shared_channel_queue_and_timer():
+    f = _hfake(16, mode="R", rate=1e5)
+    f.link_profile = get_profile("sub_ghz_lowrate")
+    f.links([(0, 1)])
+    f.open()
+    eta = f.link_profile.mac_efficiency
+    budget = int(2 * 1e5 * eta / (8 * 16))
+    f.transport._queued_bytes[0] = budget
+    assert f.policy._queue_gate(f, f.transport, 0)
+    f.transport._queued_bytes[0] += 1
+    assert not f.policy._queue_gate(f, f.transport, 0)
+    serial = 8 * 1500 * 16 / (1e5 * eta) + 1
+    assert f.policy.stall_timer(f, f.transport, 0, 1) == pytest.approx(4 * serial)
+
+
+def test_rah_abandon_keeps_window_during_source_transmission():
+    tr = _transport("tcp_like", rate=1e3)
+    msgs = [_msg(101, receiver=1), _msg(102, receiver=2)]
+    for message in msgs:
+        tr.enqueue(message)
+    key = tr._key(msgs[1])
+    conn = tr.tcp_connection(0, 2)
+    queued = tr.queued_bytes(0)
+    assert queued > 0
+    assert not tr.abandon(key, wait_for_source=True)
+    assert tr.message_state(key) == "pending"
+    assert tr.queued_bytes(0) == queued and conn.outstanding > 0
+    tr.advance(tr._events[0][0])
+    assert tr.queued_bytes(0) == 0
+    assert not tr.abandon(key, wait_for_source=True)  # second frame now on air
+    source_finish = next(t for t, _, kind, (packet, *_) in tr._events
+                         if kind == "finish" and packet[0] is msgs[1] and packet[3] == 0)
+    tr.advance(source_finish)
+    assert tr.abandon(key, wait_for_source=True)
+    assert conn.outstanding == 0 and _ledger_ok(tr)
+    tr.advance(8)
+    assert tr.message_state(key) == "done"
+    assert conn.samples == 0  # late ACK clears exhausted state without sampling
+
+
+def test_rah_policy_keeps_window_during_source_backoff():
+    f = _hfake(2, mode="R", stall_floor_s=2, stall_kappa=2, window=1)
+    f.links([(0, 1)])
+    tr = f.transport
+    tr.profile = replace(tr.profile, provenance={}, fixed_frame_loss=1.0, max_link_retries=1, backoff_slot_s=10.0)
+    f.sense(0, [(1, 2)])
+    f.open()
+    first = f.policy.out_R[(0, 1)][0]
+    f.tick(3)
+    assert any(kind == "backoff" and tr._key(packet[0]) == first[0] for _, _, kind, packet in tr._events)
+    assert f.policy.out_R[(0, 1)] == [first]
+    assert tr.message_state(first[0]) == "pending"
+    assert f.policy.stall_abandons == 0
+    assert tr.tcp_connection(0, 1).outstanding > 0 and _ledger_ok(tr)
+
+
+@pytest.mark.parametrize("design_a,protocol,uses_floor", [
+    (True, "tcp_like", True), (False, "tcp_like", False), (True, "e2e_message_arq", False),
+])
+def test_rah_rto_floor_scoped_to_design_a_tcp(design_a, protocol, uses_floor):
+    f = _hfake(2, mode="R", protocol=protocol, design_a=design_a)
+    f.links([(0, 1)])
+    f.sense(0, [(1, 2)])
+    f.open()
+    kinds = {key[2] for key in f.transport._tcp_rto_floors}
+    assert kinds == ({int(MAP), int(PLAN)} if uses_floor else set())
+    if uses_floor:
+        expected = 8 * 1500 / (1e5 * f.link_profile.mac_efficiency) + 1 + 2
+        assert list(f.transport._tcp_rto_floors.values()) == pytest.approx(
+            [expected] * len(f.transport._tcp_rto_floors))
+
+
+def test_rah_direct_sort_cells_preserves_selected_cells_and_mtu():
+    f = _hfake(2, mode="D", sort_cells=True)
+    f.links([(0, 1)])
+    f.sense(0, [(5, 5), (1, 2), (4, 2)])
+    f.open()
+    message, = _maps(f, 0)
+    assert _cells(message) == [(1, 2), (4, 2), (5, 5)]
+    assert len(encode_compact(message)) <= f.protocol.mtu
+
+
+def test_rah_rho_uses_lossy_receiver_position_copy():
+    env = _rho_env("cluttered_degraded", 4, 6.5e6,
+                   positions=[[0, 0], [1, 0], [1, 0], [1, 0]], hw=(400, 600))
+    policy = make_policy(HYBRID_SHARE, 4, position_receive_prob=0.5)
+    policy._pos_view = np.full((4, 4, 2), np.nan)
+    policy._pos_view[0] = [[0, 0], [1, 0], [400, 0], [np.nan, np.nan]]
+    _, info = policy.rho_hat(env, _comp(env.wire_state.adjacency), 0)
+    assert info["n_dom"] == 3  # self, near neighbour and unknown position
+
+
+def test_rah_queue_deferral_counts_only_candidate_maps():
+    f = _hfake(2, mode="R")
+    f.links([(0, 1)])
+    f.transport._queued_bytes[0] = 100_000
+    f.open()
+    assert f.policy.gate_deferrals["queue"] == 0
+    f.sense(0, [(1, 2)])
+    f.open()
+    assert f.policy.gate_deferrals["queue"] == 1
+    assert not _maps(f, 0)
+
+
+def test_rah_rtt_samples_when_ack_takes_longer_than_initial_rto():
+    # A 3-hop no-loss exchange whose ACK cannot return within the initial RTO.
+    tr = _transport("tcp_like", n=4, rate=1e3)
+    message = _msg(101, cells=50, receiver=3)
+    tr.enqueue(message, tcp_rto_floor_s=12.0)
+    tr.advance(12)
+    assert tr.message_state(tr._key(message)) == "done"
+    conn = tr.tcp_connection(0, 3)
+    assert conn.samples == 1 and conn.srtt > 1.0 and conn.timeouts == 0
+    assert rah_stall_timer(tr.rtt_estimate(0, 3), 2, 2, 30, 1e5, 1) > 5
+
+    # A retransmitted message still has no unambiguous RTT sample.
+    retry = _transport("tcp_like", n=4, rate=1e3)
+    retry.enqueue(message)
+    retry.advance(12)
+    assert retry.message_state(retry._key(message)) == "done"
+    retry_conn = retry.tcp_connection(0, 3)
+    assert retry_conn.timeouts > 0 and retry_conn.samples == 0
+
+
+def test_transport_v31_rejects_bool_timing_args():
+    tr = _transport("tcp_like")
+    msg = _msg(101)
+    with pytest.raises(ValueError):
+        tr.enqueue(msg, tcp_rto_floor_s=True)
+    tr.enqueue(msg)
+    key = tr._key(msg)
+    with pytest.raises(ValueError):
+        tr.abandon(key, tcp_stall_s=True)
+    with pytest.raises(ValueError):
+        tr.abandon(key, tcp_stall_s=-1.0)
 
 
 @pytest.mark.parametrize("protocol", ["e2e_message_arq", "fragment_selective_repeat", "tcp_like"])
@@ -994,9 +1132,9 @@ class _TransportProxy:
         self._own(key[0], "message_state")
         return self._tr.message_state(key)
 
-    def abandon(self, key):
+    def abandon(self, key, **kwargs):
         self._own(key[0], "abandon")
-        return self._tr.abandon(key)
+        return self._tr.abandon(key, **kwargs)
 
     def rtt_estimate(self, origin, receiver):
         self._own(origin, "rtt_estimate")
@@ -1053,7 +1191,9 @@ def _guard_policy(pol):
         setattr(pol, name, (lambda m: (lambda env, *a: m(pol, _EnvProxy(env, pol), *a)))(method))
 
 
-@pytest.mark.parametrize("profile,lock", [("rate1e4", "auto"), ("wifi24_office", "auto"), ("wifi24_office", "direct")])
+@pytest.mark.parametrize("profile,lock", [
+    ("rate1e4", "auto"), ("wifi24_office", "auto"), ("wifi24_office", "direct"), ("cluttered_degraded", "auto"),
+])
 def test_rah_information_boundary(profile, lock):
     env = Gen3Env(num_agents=4, link_profile=profile, share_policy=HYBRID_SHARE, share_options={"mode_lock": lock},
                   protocol=ProtocolConfig("tcp_like", encoding="compact", tcp_initial_rto_s=1.0), **SMALL)

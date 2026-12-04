@@ -701,14 +701,18 @@ def rah_mode_step(mode: str, since: float, rho: Optional[float], t: float, theta
     return mode, since
 
 
+def rah_serialization_s(rate_bps: float, mac_efficiency: float, s_max_bytes: int, n_domain: int) -> float:
+    return 8.0 * s_max_bytes * n_domain / (rate_bps * mac_efficiency) + 1.0
+
+
 def rah_stall_timer(rtt: Optional[Tuple[float, float]], kappa: float, floor_s: float, cap_s: float,
-                    rate_bps: Optional[float], mac_efficiency: float, s_max_bytes: int = 1500) -> float:
-    """명세 10.3절 T_stall = clamp(κ x (SRTT + 4 RTTVAR), T_lo, T_hi). 왕복 표본이 없으면 직렬화 식
-    clamp(κ x (8 S_max / (r x η) + 1초), T_lo, T_hi). 속도도 모르면(이웃 없음) T_hi."""
+                    rate_bps: Optional[float], mac_efficiency: float, s_max_bytes: int = 1500,
+                    *, n_domain: int = 1) -> float:
+    """명세 10.3절의 표본 기반 타이머와 공유 채널 직렬화 대체식."""
     if rtt is not None:
         base = float(rtt[0]) + 4.0 * float(rtt[1])
     elif rate_bps is not None and rate_bps > 0:
-        base = 8.0 * int(s_max_bytes) / (float(rate_bps) * float(mac_efficiency)) + 1.0
+        base = rah_serialization_s(rate_bps, mac_efficiency, s_max_bytes, n_domain)
     else:
         return float(cap_s)
     return float(min(max(float(kappa) * base, float(floor_s)), float(cap_s)))
@@ -775,9 +779,9 @@ def _hybrid_cross_check(given: Dict[str, Any]) -> None:
 class HybridRahPolicy(SyncBlockPolicy):
     """``hybrid_rah``: 용량 적응 하이브리드(설계 B)와 이웃별 창(설계 A). 명세 `docs/research/proposal/20261202_s3_hybrid_spec.md`.
 
-    한 번의 ``enqueue``(명세 3절): 자기 센싱 칸 흡수 → 두 모드의 미결 지도 메시지 정산(``done``이면 확인, ``exhausted``면 되감기)과
-    정지 검사(A2: ``pending``이고 나이 ≥ T_stall이면 ``transport.abandon``) → 로봇별 국소 부하 비 ρ̂(B2)와 모드 상태 기계(B3) →
-    지도 송신(R 모드는 1홉 이웃에게 ``neighbor_relay_syncb``의 선택 규칙, D 모드는 같은 성분 구성원에게 자기 센싱 칸만) → 블록
+    한 번의 ``enqueue``(명세 3절): 자기 센싱 칸 흡수 → 위치 수신 복사본·로봇별 국소 부하 비 ρ̂(B2)와 모드 상태 기계(B3) →
+    두 모드의 미결 지도 메시지 정산(``done``이면 확인, ``exhausted``면 되감기)과 정지 검사(A2) → 지도 송신(R 모드는
+    1홉 이웃에게 ``neighbor_relay_syncb``의 선택 규칙, D 모드는 같은 성분 구성원에게 자기 센싱 칸만) → 블록
     요약(R은 이웃, D는 구성원). 콜백은 장부만 바꾼다(``strict_callbacks``). 능력은 ``enforce_capabilities``로 환경이 집행하고
     정책도 보내기 전에 ``BaselinePolicy.can_send_map``으로 확인한다. direct 경로는 쓰지 않는다.
 
@@ -826,6 +830,7 @@ class HybridRahPolicy(SyncBlockPolicy):
         self._last_t: Optional[float] = None
         self._rate: Dict[int, Optional[float]] = {}          # 이번 enqueue의 r̂_i(자기 링크 행)
         self._timer: Dict[Tuple[int, int], float] = {}       # 이번 enqueue의 T_stall(i, j)
+        self._domains: Dict[int, int] = {}
         self._summary_cache: Dict[int, Dict[str, Any]] = {}
         self._tcp = False
         self._eta = 1.0
@@ -910,10 +915,11 @@ class HybridRahPolicy(SyncBlockPolicy):
         elif not self.i0_positions:                     # S-I0(위치 미사용): 같은 성분 전원을 상한으로
             n_dom = 1 + fanout
         else:
-            pos = np.asarray(env.agent_positions, dtype=np.float64)
+            pos = (self._pos_view[i] if self.position_receive_prob < 1.0 and self._pos_view is not None
+                   else np.asarray(env.agent_positions, dtype=np.float64))
             others = members[members != i]
             d = np.hypot(pos[others, 0] - pos[i, 0], pos[others, 1] - pos[i, 1]) * cell
-            n_dom = 1 + int(np.count_nonzero(d <= cs))
+            n_dom = 1 + int(np.count_nonzero((d <= cs) | ~np.isfinite(d)))
         _c, s_msg, s_ack = self._message_sizes(env)
         rho = rho_hat_value(n_dom, fanout, rate, float(prof.mac_efficiency), s_msg, s_ack, float(env.micro_step_s))
         info.update(n_dom=n_dom, msg_bytes=s_msg, ack_bytes=s_ack)
@@ -938,7 +944,8 @@ class HybridRahPolicy(SyncBlockPolicy):
                 self.relay_robot_s += dt
             else:
                 self.direct_robot_s += dt
-            rho, _info = self.rho_hat(env, comm_state, i)
+            rho, info = self.rho_hat(env, comm_state, i)
+            self._domains[i] = info.get("n_dom", 1)
             if rho is not None and (self.rho_hat_max is None or rho > self.rho_hat_max):
                 self.rho_hat_max = float(rho)
             if self.mode_lock == "relay":
@@ -963,15 +970,27 @@ class HybridRahPolicy(SyncBlockPolicy):
             rtt = transport.rtt_estimate(i, j) if self._tcp else None
             self._timer[pair] = rah_stall_timer(rtt, self.opt["stall_kappa"], self.opt["stall_floor_s"],
                                                 self.opt["stall_cap_s"], self._pair_rate(env, i, j), self._eta,
-                                                self.S_MAX_BYTES)
+                                                self.S_MAX_BYTES, n_domain=self._domains.get(i, 1))
         return self._timer[pair]
 
     def _queue_gate(self, env: Any, transport: Any, i: int) -> bool:
-        """관문 (c): 자기 송신 큐의 대기 시간 ``queued_bytes(i) x 8 / (r̂_i x η)`` ≤ τ_q. r̂_i가 없으면(이웃 없음) 막는다."""
+        """관문 (c): 공유 채널 서비스율로 환산한 자기 송신 큐 대기 시간이 τ_q 이하일 때 통과."""
         rate = self.robot_rate(env, i)
         if rate is None or rate <= 0:
             return False
-        return transport.queued_bytes(i) * 8.0 / (rate * self._eta) <= self.opt["queue_limit_s"]
+        delay = transport.queued_bytes(i) * 8.0 * self._domains.get(i, 1) / (rate * self._eta)
+        return delay <= self.opt["queue_limit_s"]
+
+    def _submit(self, env: Any, transport: Any, message: Any) -> None:
+        """자기 연결에 공유 채널 직렬화와 ACK 대기 여유를 전달한다."""
+        if self.design_a and self._tcp:
+            i, j = message.origin, message.receiver
+            rate = self._pair_rate(env, i, j)
+            if rate is not None:
+                serialization = rah_serialization_s(rate, self._eta, self.S_MAX_BYTES, self._domains[i])
+                transport.enqueue(message, tcp_rto_floor_s=serialization + self.opt["queue_limit_s"])
+                return
+        transport.enqueue(message)
 
     def _connection_gate(self, transport: Any, i: int, j: int, message: Any) -> bool:
         """관문 (b): ``conn is None or (not conn.waiting and conn.admits(size))``. ``tcp_like``가 아니면 통과. 크기는 순번 0의
@@ -1021,11 +1040,14 @@ class HybridRahPolicy(SyncBlockPolicy):
                             self._acknowledge(pair, positions)
                         continue
                     if state == "pending":
-                        if self.design_a and t - t0 >= self.stall_timer(env, transport, pair[0], pair[1]) \
-                                and transport.abandon(key):
-                            self.stall_abandons += 1
-                            self.stats.rewinds += 1          # 위치는 대기에 남아 다시 나간다(되감기)
-                            continue
+                        if self.design_a:
+                            stall_s = self.stall_timer(env, transport, *pair)
+                            # 제출 나이는 빠른 제외 조건이다. TCP 포기 시점은 전송 장부에서 확인한다.
+                            if t - t0 >= stall_s and transport.abandon(
+                                    key, wait_for_source=True, tcp_stall_s=stall_s if self._tcp else None):
+                                self.stall_abandons += 1
+                                self.stats.rewinds += 1          # 위치는 대기에 남아 다시 나간다(되감기)
+                                continue
                         keep.append((key, positions, t0))
                         continue
                     self.stats.rewinds += 1                  # exhausted: 되감기
@@ -1048,11 +1070,11 @@ class HybridRahPolicy(SyncBlockPolicy):
         self._rate, self._timer, self._summary_cache = {}, {}, {}
         endpoint, export = BaselinePolicy.endpoint_export(env)
         self._absorb_own(env)
-        self._settle_all(env, transport, t)
-        self._update_modes(env, comm_state, t)
         lossy = self.position_receive_prob < 1.0
         if lossy:
             self._update_position_view(env, comm_state)
+        self._update_modes(env, comm_state, t)
+        self._settle_all(env, transport, t)
         comp = self._components(env, comm_state)
         for i in range(self.n):
             self._acting = i
@@ -1088,9 +1110,6 @@ class HybridRahPolicy(SyncBlockPolicy):
                 continue
             hold = (self.stall_timer(env, transport, i, j) + 1.0) if self.design_a else hold_default
             self._queue_new(i, j)
-            if self.design_a and not self._queue_gate(env, transport, i):
-                self.gate_deferrals["queue"] += 1
-                continue
             pend = self.pending.get(pair)
             if not pend:
                 continue
@@ -1113,6 +1132,9 @@ class HybridRahPolicy(SyncBlockPolicy):
                 gone = set(drop)
                 self.pending[pair] = [p for p in pend if p not in gone]
             if not cand:
+                continue
+            if self.design_a and not self._queue_gate(env, transport, i):
+                self.gate_deferrals["queue"] += 1
                 continue
             # 창 W의 묶음은 한 번 훑은 후보에서 차례로 자른다. 같은 enqueue 안에서는 has, 보류, 위치가 바뀌지 않으므로 묶음마다
             # 다시 훑는 것(이전 구현)과 같은 칸과 순서다: 남은 후보가 상한보다 많으면 정렬 순서의 다음 상한개, 아니면 남은
@@ -1144,7 +1166,7 @@ class HybridRahPolicy(SyncBlockPolicy):
                     break
                 env._msg_seq += 1
                 message = _comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, env._msg_seq, t, payload)
-                transport.enqueue(message)
+                self._submit(env, transport, message)
                 self.stats.sent(transport, message, len(payload))
                 self.relay_messages += 1
                 outs = outs + [(transport._key(message), sel, t)]
@@ -1185,9 +1207,6 @@ class HybridRahPolicy(SyncBlockPolicy):
                 continue
             self._queue_new_direct(i, j, len(own))
             while len(outs) < self.window:
-                if self.design_a and not self._queue_gate(env, transport, i):
-                    self.gate_deferrals["queue"] += 1
-                    break
                 pend = self.pending_D.get(pair)
                 if not pend:
                     break
@@ -1209,19 +1228,29 @@ class HybridRahPolicy(SyncBlockPolicy):
                     self.pending_D[pair] = [p for p in pend if p not in gone]
                 if not cand:
                     break
+                if self.design_a and not self._queue_gate(env, transport, i):
+                    self.gate_deferrals["queue"] += 1
+                    break
                 rows = [[own[p][0], own[p][1], own[p][2]] for p in cand]
 
-                def size_of(k: int, rows=rows) -> int:
-                    return len(encode_compact(_comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, 0, t, rows[:k])))
+                def payload_of(k: int) -> list:
+                    payload = rows[:k]
+                    if self.sort_cells:
+                        payload.sort(key=lambda c: (c[1], c[0]))
+                    return payload
+
+                def size_of(k: int) -> int:
+                    return len(encode_compact(_comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, 0, t, payload_of(k))))
+
                 k = rah_frame_fit(len(rows), self.cap_direct, mtu, size_of, self.FRAME_LADDER)
-                cand, payload = cand[:k], rows[:k]
+                cand, payload = cand[:k], payload_of(k)
                 if self.design_a and not self._connection_gate(
                         transport, i, j, _comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, 0, t, payload)):
                     self.gate_deferrals["connection"] += 1
                     break
                 env._msg_seq += 1
                 message = _comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, env._msg_seq, t, payload)
-                transport.enqueue(message)
+                self._submit(env, transport, message)
                 self.stats.sent(transport, message, len(payload))
                 self.direct_messages += 1
                 outs = outs + [(transport._key(message), cand, t)]
@@ -1270,15 +1299,15 @@ class HybridRahPolicy(SyncBlockPolicy):
                 if not (fresh_link or due or pair in self.sync_deferred):
                     continue
                 payload = self._summary_for(env, i)
-                if self.design_a and not self._connection_gate(
-                        transport, i, j, _comm.Message(_comm.MessageKind(self.SUMMARY_KIND), i, i, j, 0, t, payload)):
+                if self.design_a and (not self._queue_gate(env, transport, i) or not self._connection_gate(
+                        transport, i, j, _comm.Message(_comm.MessageKind(self.SUMMARY_KIND), i, i, j, 0, t, payload))):
                     self.sync_deferred.add(pair)
                     self.gate_deferrals["summary"] += 1
                     continue
                 self.sync_deferred.discard(pair)
                 env._msg_seq += 1
                 message = _comm.Message(_comm.MessageKind(self.SUMMARY_KIND), i, i, j, env._msg_seq, t, payload)
-                transport.enqueue(message)
+                self._submit(env, transport, message)
                 key = transport._key(message)
                 size = int(transport._sizes.get(key, 0))
                 self.sync_messages += 1

@@ -331,3 +331,65 @@ def test_job_runs_in_process_and_detached(work, tmp_path):
     rows = nbs.job_status(d / "pb", ep)
     mine = next(r for r in rows if r["작업"] == job2.name)
     assert mine["상태"] == "COMPLETED" and mine["진행"] == "2/2", Path(started["표준 출력"]).read_text(encoding="utf-8")
+
+
+def test_micro_recording_and_gen1_visual_suite(work, tmp_path):
+    """마이크로스텝 기록, 그림 1(초기·종료), 부드러운 6fps GIF, 그림 2·3(학습·PPO) 동작을 검증한다."""
+    import io
+    import matplotlib.pyplot as plt
+    from PIL import Image
+    from sim2d_gen3.nbtools import catalog as nbcat
+
+    r = work["records"]["R0"]
+    a = r["arrays"]
+    total_micro = int(a["micro_steps"].sum())
+    assert total_micro == T * 5
+    assert a["micro_positions"].shape == (total_micro + 1, N, 2) and a["micro_positions"].dtype == np.int16
+    assert a["micro_decision"].shape == (total_micro + 1,) and a["micro_decision"][0] == 0
+    assert a["micro_coverage"].shape == (total_micro + 1,)
+    assert np.all(np.diff(np.nan_to_num(a["micro_coverage"], nan=0.0)) >= -1e-6)
+    disc = a["discover_micro"]
+    assert disc.shape == a["gt_map"].shape and disc.dtype == np.int32
+    assert disc.max() <= total_micro and (disc >= 0).any()
+
+    before = len(plt.get_fignums())
+    fig1 = nbs.initial_final_figure(r)
+    assert len(fig1.axes) == 2
+    png1 = nbs.fig_to_png_bytes(fig1, dpi=90)
+    assert png1[:8] == b"\x89PNG\r\n\x1a\n"
+    assert len(plt.get_fignums()) == before
+
+    gif_data = nbs.render_episode_gif(r, tmp_path / "ep.gif", max_frames=20, fps=6.0)
+    assert gif_data[:6] in (b"GIF89a", b"GIF87a") and (tmp_path / "ep.gif").read_bytes() == gif_data
+    with Image.open(io.BytesIO(gif_data)) as im:
+        assert im.n_frames == min(20, total_micro + 1) and im.n_frames > T + 1
+        assert im.size[0] >= 1000
+        assert im.info.get("duration") in (160, 170)
+
+    # 합성 LearnRun으로 그림 2(학습·평가 진행) 및 그림 3(PPO 진단) 검증
+    logs = tmp_path / "learn" / "logs" / "20260101_000000_240x160_16agents_gen3_b0_nominal_deadbeef_s7"
+    model_d = tmp_path / "learn" / "model" / logs.name
+    logs.mkdir(parents=True)
+    model_d.mkdir(parents=True)
+    rows = [
+        {"mode": "train", "update": 1, "reward": 10.0, "coverage": 0.4, "entropy": 5.0,
+         "collisions": 80, "invalid_goals": 1, "value_loss": 20.0, "approx_kl": 0.01, "policy_loss": -0.002},
+        {"mode": "train", "update": 2, "reward": 20.0, "coverage": 0.7, "entropy": 4.5,
+         "collisions": 40, "invalid_goals": 0, "value_loss": 12.0, "approx_kl": 0.005, "policy_loss": -0.001},
+        {"mode": "eval", "update": 2, "reward": 22.0, "coverage": 0.85, "steps": 90.0, "d95": 90.0},
+    ]
+    (logs / "metrics.jsonl").write_text("\n".join(json.dumps(x) for x in rows) + "\n", encoding="utf-8")
+    (logs / "status.json").write_text(json.dumps({"update": 2, "best": {"update": 2}}), encoding="utf-8")
+    run = nbcat.LearnRun(name=logs.name, root=tmp_path / "learn", model_dir=model_d, logs_dir=logs,
+                         status={"update": 2, "best": {"update": 2}}, spec={"method": {"name": "b0"}},
+                         capacity={}, seed=7, checkpoints={"best.pt": model_d / "best.pt"})
+    syn_rec = {"meta": {"model": {"checkpoint": str(model_d / "best.pt")}}}
+    found_run, ck = nbs.find_learn_run_for_record(syn_rec, [run])
+    assert found_run is run and ck == "best.pt"
+    figs2 = nbs.training_progress_figures(run, ckpt_name=ck)
+    figs3 = nbs.ppo_diagnostic_figures(run, ckpt_name=ck)
+    assert len(figs2) == 2 and all(len(f.axes) == 2 for f in figs2)
+    assert len(figs3) == 3 and all(len(f.axes) == 2 for f in figs3)
+    for f in (*figs2, *figs3):
+        assert nbs.fig_to_png_bytes(f, dpi=80)[:8] == b"\x89PNG\r\n\x1a\n"
+    assert len(plt.get_fignums()) == before

@@ -764,9 +764,9 @@ def _model_cells(number: str, label: str, description: str) -> list:
     """모델 하나의 소절: 제목·설명 마크다운과 ``show_model(label)`` 코드 셀(저장된 재생 기록만 읽는다)."""
     slug = re.sub(r"[^A-Za-z0-9]+", "-", label).strip("-").lower()
     md_cell = _role_md(f"nb12-model-{slug}-md", f"##### {number} {label}\n\n- {description}")
-    header = (f"# 이 셀이 하는 일: 모델 {label}의 모델 카드, 장면 그림, 애니메이션(GIF), 장면 진단을 보인다(저장된 재생 기록만 읽는다).\n"
-              "# 바꿔도 되는 값: 1.1절의 SHOW_GIFS, MAX_FRAMES, GIF_FPS, DIAG.\n"
-              "# 실행 시간 대략: 5~20초(GIF 포함).\n")
+    header = (f"# 이 셀이 하는 일: 모델 {label}의 요약 표, 그림 1(시뮬레이션), 대표 에피소드 재생 영상, 그림 2(학습·평가 진행), 그림 3(PPO 진단)을 보인다(저장된 기록만 읽는다).\n"
+              "# 바꿔도 되는 값: 1.1절의 SHOW_GIFS.\n"
+              "# 실행 시간 대략: 3~15초(GIF 포함).\n")
     code_cell = {"cell_type": "code", "id": f"nb12-model-{slug}", "source": header + f'show_model("{label}")',
                  "tags": [HEAVY]}
     return [md_cell, code_cell]
@@ -865,7 +865,7 @@ def _build_role_cells() -> list:
         | {_nw("**1**")} | 재생 변수 및 모델 구성:<br>- 1.1 **재생 변수 선택(핵심 셀)**: 모델, 지도 집합, 지도·배치 시드, 팀 크기, 링크 조건, 최대 결정 수, 디코더<br>- 1.2 모델 스캔 표(체크포인트, 기준선) | 스위치 정의 | 1~3초 |
         | {_nw("**2**")} | 재생 실행 및 기록 관리:<br>- 2.1 재생 기록 및 작업 상태 조회<br>- 2.2 재생 시작 전 자원 점검(GPU·커밋·CPU)<br>- 2.3 재생 실행(기본은 독립 프로세스, 저장본이 있으면 재사용) | `RUN_PLAYBACK`, `RERUN_PLAYBACK` | 점검 5~15초. 꺼짐 0초,<br>켜면 모델당 수 분<br>(16대, 1,200결정 기준 확인하지 못함) |
         | {_nw("**3**")} | 전체 모델 비교:<br>- 3.1 선택 모델 비교 표<br>- 3.2 저장된 재생 기록 전체 요약<br>- 3.3 같은 시드 나란히 비교 판<br>- 3.4 장면 진단 요약 | 읽기 전용 | 1~3초 |
-        | {_nw("**4**")} | 모델별 시뮬레이션 결과(모델마다 모델 카드, 장면 그림, GIF, 장면 진단):<br>- 4.1 비학습 기준선 6종<br>- 4.2 학습 모델 5종(체크포인트별)<br>- 4.3 그 밖의 저장 모델 | 읽기 전용(GIF 표시는 `SHOW_GIFS`) | 모델당 5~20초(GIF) |
+        | {_nw("**4**")} | 모델별 시뮬레이션 결과(`04_benchmark` Generation 1 형식):<br>- 그림 1. 시뮬레이션(초기·종료)<br>- 대표 에피소드 재생 영상(마이크로스텝 GIF)<br>- 그림 2. 학습·평가 진행(학습 모델)<br>- 그림 3. PPO 진단(학습 모델) | 읽기 전용(GIF 표시는 `SHOW_GIFS`) | 모델당 3~15초(GIF) |
         | {_nw("**5**")} | 결과 저장 및 다음 단계:<br>- 5.1 그림·GIF 저장<br>- 5.2 다음 단계 안내<br>- 5.3 저장된 결과 보기 | `SAVE_OUTPUTS` | 저장 시 모델당 5~20초 |
         | {_nw("**6**")} | 하이브리드 공유 정책 시연(S3):<br>- 6.1 설계 요약<br>- 6.2 구현 상태 확인과 저장된 시연 보기(비교 판, 모드 전환 타임라인, 전체 폭 GIF) | 읽기 전용 | 모델당 5~20초(GIF) |
 
@@ -1126,27 +1126,31 @@ def _build_role_cells() -> list:
         _role_md("nb12-sec6", """
         ### 4. 모델별 시뮬레이션 결과
 
-        - 모델마다 다음 네 가지를 같은 순서로 보인다:
-          - **모델 카드**: 구분, 정책(또는 학습 실행·체크포인트), 분산 조율 규칙, 정보 등급, 디코더, 에피소드 결과 지표
-          - **장면 그림(1x3)**: 지도·전체 경로, 탐색률 곡선(팀 전체, 로봇 믿음 평균·최소), 링크 그래프 성분 수
-          - **애니메이션(GIF)**: 지도(검은 벽), 최근 경로 꼬리, 링크 연결선(색은 속도의 로그, 밝을수록 빠름), 정보 보유 지도(파랑이 진할수록 아는 로봇이 많음), 선택 목표(x). `SHOW_GIFS=False`면 그리지 않는다.
-          - **장면 진단**: 진단 요약 표, 긴 구간 목록, 진단 시계열 그림(진단 항목은 3.4절)
-        - 방법 모듈이 시각화 훅(`describe_visual`)을 제공하면 GIF에 모듈 표시를 더한다(현재 등록된 모듈은 `visual_hooks` 0).
-        - 모델 순서는 4.1 비학습 기준선, 4.2 학습 모델(체크포인트별), 4.3 그 밖의 저장 모델이다.
-        - 모든 그림과 GIF는 저장된 재생 기록에서 그리며, 기록이 없는 모델은 안내만 보인다.
+        - `04_benchmark` Generation 1의 모델별 시뮬레이션 출력 구성에 맞춰 모델마다 아래 네 항목을 같은 순서로 보인다.
+          - **그림 1. 시뮬레이션**: 초기 상태(리셋 직후)와 종료 상태 1x2 지도 비교(탐색 완료 영역과 전체 이동 경로)
+          - **대표 에피소드 재생 영상**: 마이크로스텝 단위 1칸 이동과 LiDAR 탐색 영역 확장을 즉시 반영한 전체 폭 GIF(`6.0 fps`, `SHOW_GIFS=False`면 생략)
+          - **그림 2. 학습·평가 진행**: Train Coverage, Eval Coverage, Eval Steps(D95), Train Invalid Goals & Collisions (학습 모델)
+          - **그림 3. PPO 진단**: Train Return · Policy Entropy, Value Loss · Approx KL, Policy Loss · Eval Return (학습 모델)
+        - 비학습 기준선(`R0`~`R1+AB`)은 학습 과정이 없으므로 그림 1과 대표 에피소드 재생 영상을 보이고, 그림 2와 그림 3은 기준선 안내를 표시한다.
+        - 모델 순서는 4.1 비학습 기준선, 4.2 학습 모델(체크포인트별), 4.3 그 밖의 저장 모델이며, 1x3 장면 진단 그래프와 시계열 진단 표는 3절 요약과 저장 기록에서 확인한다.
+        - 모든 그림과 영상은 저장된 재생 기록 및 학습 로그에서 그리며, 기록이 없는 모델은 안내만 보인다.
 
         #### 4.0 모델별 보기 함수 정의
         """),
 
         _role_code("nb12-show-def", """
-        # 이 셀이 하는 일: 합친 재생 기록(RECORDS)에서 모델 하나의 모델 카드, 장면 그림, GIF, 장면 진단을 차례로 보이는 함수 show_model을 정의한다.
-        # 바꿔도 되는 값: 없음(표시 옵션은 1.1절의 SHOW_GIFS, MAX_FRAMES, GIF_FPS, DIAG).
-        # 실행 시간 대략: 정의는 1초 미만. 모델 하나를 보이는 데 5~20초(GIF 포함).
+        # 이 셀이 하는 일: 합친 재생 기록(RECORDS)에서 모델 하나의 요약 표, 그림 1(시뮬레이션), 대표 에피소드 재생 영상(GIF), 그림 2(학습·평가 진행), 그림 3(PPO 진단)을 보이는 함수 show_model을 정의한다.
+        # 바꿔도 되는 값: SMOOTH_GIF_FPS, SMOOTH_MAX_FRAMES(표시 ON/OFF는 1.1절 SHOW_GIFS).
+        # 실행 시간 대략: 정의는 1초 미만. 모델 하나를 보이는 데 3~15초(GIF 포함).
         from pathlib import PurePath
+        from sim2d_gen3.nbtools import catalog as nbcat
 
         RECORD_BY_LABEL = {r["meta"]["model"]["label"]: r for r in RECORDS}
         DIAG_BY_LABEL = {r["meta"]["model"]["label"]: d for r, d in zip(RECORDS, DIAGS)}
         SHOWN_LABELS = set()
+        LEARN_RUNS = nbcat.scan_runs(nbcat.find_learn_roots(nbc.output_root(ROOT)))
+        SMOOTH_GIF_FPS = 6.0
+        SMOOTH_MAX_FRAMES = 240
 
 
         def _checkpoint_name(model):
@@ -1163,7 +1167,6 @@ def _build_role_cells() -> list:
                 display(Markdown(f"**{label}**: 이 에피소드의 재생 기록이 없다(2.3절에서 재생)."))
                 return
             SHOWN_LABELS.add(label)
-            diag = DIAG_BY_LABEL[label]
             meta = rec["meta"]
             model = meta["model"]
             row = nbs.summary_rows([rec])[0]
@@ -1177,24 +1180,38 @@ def _build_role_cells() -> list:
             if not is_base:
                 card.append({"항목": "학습 manifest 불일치 허용", "값": "예" if meta.get("allow_manifest_mismatch") else "아니오"})
             card += [{"항목": k, "값": v} for k, v in row.items() if k not in ("모델", "정보 등급", "디코더")]
-            display(Markdown("**모델 카드**"))
+            display(Markdown("**모델 요약**"))
             display(Markdown(nbc.table(card)))
-            display(Markdown("**장면 그림 (지도·경로, 탐색률, 링크 성분 수)**"))
-            fig = nbs.scene_figure(rec, diag)
-            plt.show()
-            plt.close(fig)
+
+            _ep_seed = meta["episode"]["seed"]
+            _n_rob = meta["num_agents"]
+            display(Markdown(f"- **그림 1. 시뮬레이션** (시드 {_ep_seed}, {_n_rob}대): 왼쪽 초기화(리셋 직후), 오른쪽 종료"))
+            _fig1 = nbs.initial_final_figure(rec)
+            display(Image(data=nbs.fig_to_png_bytes(_fig1, dpi=120)))
+            del _fig1
+
             if SHOW_GIFS:
-                display(Markdown(f"**애니메이션 (GIF)** (훅 {meta.get('visual_hooks', 0)}개, {GIF_FPS:g} fps)"))
-                data = nbs.render_gif(rec, max_frames=max(MAX_FRAMES, 120), fps=GIF_FPS)
-                display(HTML(nbs.gif_html(data)))
-                del data
-            display(Markdown("**장면 진단**"))
-            display(Markdown(nbc.table(nbs.diagnosis_rows([rec], [diag]))))
-            segs = nbs.segment_rows(rec, diag, limit=5)
-            display(Markdown(nbc.table(segs) if segs else "(문턱을 넘는 구간 없음)"))
-            fig = nbs.diagnosis_figure(rec, diag)
-            plt.show()
-            plt.close(fig)
+                display(Markdown(f"- **대표 에피소드 재생 영상** (시드 {_ep_seed}, {SMOOTH_GIF_FPS:g} fps, 마이크로스텝 연속 재생):"))
+                _data = nbs.render_episode_gif(rec, max_frames=SMOOTH_MAX_FRAMES, fps=SMOOTH_GIF_FPS)
+                display(HTML(nbs.gif_html(_data, caption=f"{model['label']} 대표 에피소드 ({SMOOTH_GIF_FPS:g} fps)")))
+                del _data
+
+            _run, _ck = nbs.find_learn_run_for_record(rec, LEARN_RUNS)
+            if _run is not None:
+                display(Markdown("- **그림 2. 학습·평가 진행**: Train/Eval Coverage, Eval Steps(D95), Train Invalid Goals & Collisions"))
+                for _fig2 in nbs.training_progress_figures(_run, ckpt_name=_ck):
+                    display(Image(data=nbs.fig_to_png_bytes(_fig2, dpi=120)))
+                    del _fig2
+                display(Markdown("- **그림 3. PPO 진단**: Train Return · Policy Entropy, Value Loss · Approx KL, Policy Loss · Eval Return"))
+                for _fig3 in nbs.ppo_diagnostic_figures(_run, ckpt_name=_ck):
+                    display(Image(data=nbs.fig_to_png_bytes(_fig3, dpi=120)))
+                    del _fig3
+            elif is_base:
+                display(Markdown("- **그림 2. 학습·평가 진행**: 비학습 기준선(학습 과정 없음)"))
+                display(Markdown("- **그림 3. PPO 진단**: 비학습 기준선(PPO 학습 지표 없음)"))
+            else:
+                display(Markdown("- **그림 2. 학습·평가 진행**: 해당 실행의 학습 로그(`metrics.jsonl`)를 찾지 못했다."))
+                display(Markdown("- **그림 3. PPO 진단**: 해당 실행의 학습 로그(`metrics.jsonl`)를 찾지 못했다."))
 
 
         print("show_model(label) 정의 완료. 기록이 있는 모델:", ", ".join(RECORD_BY_LABEL) or "없음")
@@ -1218,8 +1235,8 @@ def _build_role_cells() -> list:
         _role_md("nb12-sec6-base-read", """
         **결과를 읽는 법.**
         - 기준선끼리는 정책만 다르고 지도, 로봇 배치, 링크 그늘 난수가 같다.
-        - 모델 카드의 '충돌'과 '무효 목표'가 다른 기준선보다 크면 같은 소절의 진단 표와 시계열 그림에서 구간을 확인한다.
-        - GIF에서 로봇들이 같은 곳으로 몰리거나(x가 겹침) 같은 자리에서 맴돌면 진단의 '같은 목표'와 '고착' 항목과 함께 본다.
+        - 그림 1(초기·종료 지도)과 대표 에피소드 재생 영상에서 로봇들이 한쪽 구석에 몰리거나 막히는 양상, 3.4절 진단 요약의 '같은 목표'·'고착' 수치를 함께 본다.
+        - 비학습 기준선은 학습 과정이 없어 그림 2와 그림 3 대신 기준선 안내를 표시한다.
         """),
 
         _role_md("nb12-sec6-trained", """
@@ -1241,7 +1258,7 @@ def _build_role_cells() -> list:
         _role_md("nb12-sec6-trained-read", """
         **결과를 읽는 법.**
         - 학습 모델의 한 에피소드 결과는 학습 시드와 체크포인트에 따라 크게 다를 수 있다. 같은 시드의 `best`와 `last` 차이도 우연일 수 있다.
-        - D95가 '검열(>1200)'이거나 '충돌'이 매우 큰 모델은 최대 결정 수까지 목표를 찾지 못하고 막혀 있는 상태이므로, 장면 그림의 경로와 진단의 '막힌 이동', '고착'을 먼저 확인한다.
+        - D95가 '검열(>1200)'이거나 '충돌'이 매우 큰 모델은 최대 결정 수까지 목표를 찾지 못하고 막혀 있는 상태이므로 그림 1·재생 영상의 궤적과 3.4절 진단의 '막힌 이동', '고착' 수치를 확인하고, 그림 2·그림 3에서 해당 체크포인트 업데이트(`ckpt upd`) 시점의 학습·평가·PPO 지표를 대조한다.
         - 학습 모델과 기준선의 성능 비교는 이 에피소드 하나로 하지 않고 `04_benchmark`에서 한다.
         """),
 
@@ -1253,9 +1270,9 @@ def _build_role_cells() -> list:
         """),
 
         _role_code("nb12-model-extra", """
-        # 이 셀이 하는 일: 4.1~4.2에서 보이지 않은 저장 모델이 있으면 같은 형식(모델 카드, 장면 그림, GIF, 진단)으로 차례로 보인다.
-        # 바꿔도 되는 값: 없음(표시 옵션은 1.1절의 SHOW_GIFS, MAX_FRAMES, GIF_FPS, DIAG).
-        # 실행 시간 대략: 추가 모델이 없으면 1초 미만, 있으면 모델당 5~20초.
+        # 이 셀이 하는 일: 4.1~4.2에서 보이지 않은 저장 모델이 있으면 같은 형식(그림 1, 재생 영상, 그림 2~3)으로 차례로 보인다.
+        # 바꿔도 되는 값: 1.1절의 SHOW_GIFS.
+        # 실행 시간 대략: 추가 모델이 없으면 1초 미만, 있으면 모델당 3~15초.
         _extra = [_l for _l in RECORD_BY_LABEL if _l not in SHOWN_LABELS]
         if not _extra:
             print("4.1~4.2에 없는 저장 모델이 없다.")

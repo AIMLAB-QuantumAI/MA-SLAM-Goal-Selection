@@ -34,7 +34,7 @@ import sys
 import time
 import traceback
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
@@ -374,6 +374,11 @@ class Recorder:
         self.overlays: Dict[str, Any] = {}
         self.hook_errors: List[str] = []
         self.hybrid_modes: List[np.ndarray] = []
+        self._micro_pos: List[np.ndarray] = []
+        self._micro_dec: List[int] = []
+        self._micro_cov: List[float] = []
+        self._discover_micro: Optional[np.ndarray] = None
+        self._cur_decision: int = 0
         self._orig_step = env.step
 
     # ---------------------------------------------------------------- 상태 읽기
@@ -411,6 +416,31 @@ class Recorder:
             self.hybrid_modes.append(np.asarray([1 if m == "R" else 0 for m in modes], dtype=np.int8))
         return b
 
+    def _record_micro(self, decision: int) -> None:
+        """마이크로스텝 직후 로봇 위치, 팀 누적 발견 시각(``discover_micro``), 탐색률을 읽기만 해 기록한다."""
+        gm = getattr(self.env, "global_map", None)
+        if gm is None:
+            return
+        gm_arr = np.asarray(gm)
+        if self._discover_micro is None:
+            self._discover_micro = np.full(gm_arr.shape, -1, dtype=np.int32)
+        m = len(self._micro_pos)
+        newly = (gm_arr != 0) & (self._discover_micro < 0)
+        self._discover_micro[newly] = m
+        self._micro_pos.append(np.asarray(self.env.agent_positions, np.int16).copy())
+        self._micro_dec.append(int(decision))
+        mask = getattr(self.env, "evaluation_mask", None)
+        total = float(getattr(self.env, "_free_space_total", 0))
+        if mask is not None and total > 0:
+            cov = float(np.count_nonzero((gm_arr == 1) & np.asarray(mask, bool)) / total)
+        else:
+            cov = float("nan")
+        self._micro_cov.append(cov)
+
+    def on_micro(self, env, micro: int) -> None:
+        """``CoordinatedEnv.frame_hook`` 콜백(이동·센싱 직후 매 마이크로스텝 호출, 상태 변경 없음)."""
+        self._record_micro(self._cur_decision)
+
     def _frame(self, t: int, b, obs=None, info=None) -> None:
         if b is None:
             return
@@ -427,6 +457,8 @@ class Recorder:
     # ---------------------------------------------------------------- 감싼 호출
     def policy(self, env, obs, info) -> np.ndarray:
         t = len(self.actions)
+        if t == 0 and not self._micro_pos:
+            self._record_micro(0)
         b = self._snapshot(info)
         if t % self.frame_every == 0:
             self._frame(t, b, obs, info)
@@ -439,6 +471,7 @@ class Recorder:
         except Exception:  # noqa: BLE001 - 목표 칸 복원은 기록용, 실패하면 -1
             g = np.full((self.n, 2), -1, np.int16)
         self.goals.append(g)
+        self._cur_decision = t + 1
         return flat
 
     def step(self, actions):
@@ -482,6 +515,11 @@ class Recorder:
                 out[k] = np.asarray(v, np.float32 if k in ("coverage", "mean_rate_bps") else np.int32)
         if self.hybrid_modes:
             out["hybrid_mode"] = np.stack(self.hybrid_modes)
+        if len(self._micro_pos) > 1 and self._discover_micro is not None:
+            out["micro_positions"] = np.stack(self._micro_pos).astype(np.int16)
+            out["micro_decision"] = np.asarray(self._micro_dec, dtype=np.int32)
+            out["micro_coverage"] = np.asarray(self._micro_cov, dtype=np.float32)
+            out["discover_micro"] = self._discover_micro.astype(np.int32)
         return out
 
 
@@ -557,7 +595,9 @@ def run_playback(root: Path, model: Mapping[str, Any], episode: Mapping[str, Any
             used_decoder = dec + ("" if dec == "argmax" else f" T={temp}")
         hooks = visual_hooks(setup)
         rec = Recorder(env, policy, frame_every=int(episode["frame_every"]), hooks=hooks)
+        prev_hook = getattr(env, "frame_hook", None)
         env.step = rec.step
+        env.frame_hook = rec.on_micro
         try:
             result = h.run_episode(env, rec.policy, seed=int(episode["seed"]), horizon=int(episode["max_decisions"]))
         finally:
@@ -565,6 +605,7 @@ def run_playback(root: Path, model: Mapping[str, Any], episode: Mapping[str, Any
                 del env.step
             except AttributeError:
                 pass
+            env.frame_hook = prev_hook
         rec.finish()
         gt = np.asarray(env.gt_map, np.int8).copy()
         meta = {"model": dict(model), "episode": {k: v for k, v in episode.items()}, "condition": cond.as_dict(),
@@ -1143,6 +1184,392 @@ def save_outputs(records: Sequence[Mapping[str, Any]], diags: Sequence[Mapping[s
     return written
 
 
+# ==================================================================================================== Generation 1 형식 모델별 그림·영상
+def _tick_step(max_dim: int) -> int:
+    if max_dim <= 40:
+        return 5
+    if max_dim <= 80:
+        return 10
+    if max_dim <= 180:
+        return 20
+    return 40
+
+
+def _map_rgb(gt: np.ndarray, known_mask: np.ndarray) -> np.ndarray:
+    """Generation 1 ``visualize_episode.map_rgb`` 색상(미지 회색 214, 빈 칸 흰색 255, 벽 검은색 20)."""
+    H, W = gt.shape
+    rgb = np.full((H, W, 3), 214, dtype=np.uint8)
+    known = np.asarray(known_mask, dtype=bool)
+    wall = np.asarray(gt) == -1
+    rgb[known & ~wall] = (255, 255, 255)
+    rgb[known & wall] = (20, 20, 20)
+    return rgb
+
+
+def _style_map_ax(ax, H: int, W: int) -> None:
+    step_cells = _tick_step(max(H, W))
+    ax.set_xlim(-0.5, W - 0.5)
+    ax.set_ylim(H - 0.5, -0.5)
+    ax.set_xticks(np.arange(0, W, step_cells))
+    ax.set_yticks(np.arange(0, H, step_cells))
+    ax.set_xticks(np.arange(-0.5, W, 10), minor=True)
+    ax.set_yticks(np.arange(-0.5, H, 10), minor=True)
+    ax.tick_params(axis="both", which="major", labelsize=8)
+    ax.tick_params(which="minor", length=0)
+    ax.grid(True, which="minor", linewidth=0.25, alpha=0.25)
+
+
+def fig_to_png_bytes(fig, *, dpi: int = 120) -> bytes:
+    """pyplot에 등록되지 않은 ``Figure``를 PNG 바이트로 변환하고 비운다."""
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    try:
+        FigureCanvasAgg(fig)
+        buf = io.BytesIO()
+        fig.savefig(buf, format="png", dpi=int(dpi))
+        return buf.getvalue()
+    finally:
+        fig.clear()
+
+
+def initial_final_figure(record: Mapping[str, Any]):
+    """그림 1. 시뮬레이션: 왼쪽 초기화(리셋 직후), 오른쪽 종료 상태 1x2 지도 그림."""
+    from matplotlib.figure import Figure
+
+    a, m = record["arrays"], record["meta"]
+    res = m["result"]
+    gt = np.asarray(a["gt_map"], np.int8)
+    H, W = gt.shape
+    has_micro = "discover_micro" in a and "micro_positions" in a
+    pos = np.asarray(a["micro_positions"] if has_micro else a["positions"])
+    n = pos.shape[1]
+    colors = _robot_colors(n)
+    if has_micro:
+        disc = np.asarray(a["discover_micro"], np.int32)
+        known_init = disc == 0
+        known_final = disc >= 0
+        mcov = np.asarray(a["micro_coverage"], float)
+        init_cov = float(mcov[0]) if mcov.size and np.isfinite(mcov[0]) else 0.0
+    else:
+        frames = np.asarray(a["frames"])
+        known_init = (frames[0] > 0) if frames.shape[0] else np.zeros((H, W), dtype=bool)
+        known_final = (frames[-1] > 0) if frames.shape[0] else np.zeros((H, W), dtype=bool)
+        init_cov = float(res["coverage_trace"][0]) if res.get("coverage_trace") else 0.0
+    final_cov = float(res.get("coverage") or 0.0)
+    steps = int(res.get("steps") or max(0, a["positions"].shape[0] - 1))
+    H_lim = int(m["episode"]["max_decisions"])
+    d95 = f">{H_lim} (censored)" if res.get("censored") else str(res.get("d95"))
+    collisions = int(res.get("collisions") or 0)
+    stop_reason = "target_coverage" if not res.get("censored") else "max_decisions"
+
+    fig = Figure(figsize=(15.5, 5.4), layout="constrained")
+    ax0, ax1 = fig.subplots(1, 2)
+    for ax, known, cov_val in ((ax0, known_init, init_cov), (ax1, known_final, final_cov)):
+        ax.imshow(_map_rgb(gt, known), origin="upper", interpolation="nearest")
+        _style_map_ax(ax, H, W)
+        ax.text(0.985, 0.98, f"Explored: {cov_val * 100:.1f}%", transform=ax.transAxes,
+                ha="right", va="top", fontsize=10, fontweight="bold", color="black",
+                bbox=dict(boxstyle="round,pad=0.3", facecolor="white", edgecolor="black", alpha=0.85))
+    ax0.scatter(pos[0, :, 0], pos[0, :, 1], s=48, c=colors, marker="o", edgecolors="black", linewidths=0.75, zorder=4)
+    ax0.set_title(f"initial (after reset) | coverage={init_cov:.3f} | {n} agents", fontsize=10)
+    for r in range(n):
+        ax1.plot(pos[:, r, 0], pos[:, r, 1], "-", color=colors[r], lw=1.15, alpha=0.78, zorder=3)
+    ax1.scatter(pos[-1, :, 0], pos[-1, :, 1], s=48, c=colors, marker="o", edgecolors="black", linewidths=0.75, zorder=4)
+    ax1.set_title(f"final | decisions={steps} | coverage={final_cov:.3f} | collisions={collisions}", fontsize=10)
+    map_short = str(m["map"]["id"]).split("__")[-1]
+    fig.suptitle(f"{m['model']['label']} | {map_short} | seed {m['episode']['seed']} | {n} robots | "
+                 f"D95={d95} | stop: {stop_reason}", fontsize=11.5)
+    return fig
+
+
+def _build_master_palette(mid_rgb: np.ndarray, colors_list, *, max_colors: int = 64):
+    """모든 로봇 색상과 배경 회·백·흑 색상이 빠지지 않도록 대표 프레임과 견본 띠로 고정 팔레트를 만든다."""
+    from PIL import Image
+    h, w, _ = mid_rgb.shape
+    swatches = [(214, 214, 214), (255, 255, 255), (20, 20, 20), (0, 0, 0)]
+    for rgba in colors_list:
+        swatches.append((int(round(rgba[0] * 255)), int(round(rgba[1] * 255)), int(round(rgba[2] * 255))))
+    strip = np.zeros((16, w, 3), dtype=np.uint8)
+    bw = max(1, w // len(swatches))
+    for k, rgb_val in enumerate(swatches):
+        x0 = k * bw
+        x1 = w if k == len(swatches) - 1 else min(w, (k + 1) * bw)
+        if x0 < w:
+            strip[:, x0:x1] = rgb_val
+    combined = np.vstack([mid_rgb, strip])
+    return Image.fromarray(combined).quantize(colors=int(max_colors), method=Image.Quantize.MEDIANCUT)
+
+
+def render_episode_gif(record: Mapping[str, Any], path: Optional[Path] = None, *, max_frames: int = 240,
+                       fps: float = 6.0, dpi: int = 96, width_in: float = 11.0, colors: int = 64) -> bytes:
+    """Generation 1 스타일의 부드러운 마이크로스텝 GIF: 로봇 1칸 이동과 LiDAR 탐색 영역 확장을 즉시 반영한다."""
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+    from PIL import Image
+
+    a, m = record["arrays"], record["meta"]
+    gt = np.asarray(a["gt_map"], np.int8)
+    H, W = gt.shape
+    goals = np.asarray(a["goals"])
+    cov_dec = np.asarray(a["coverage"], float)
+    steps = max(1, int(m["result"].get("steps") or len(cov_dec)))
+
+    has_micro = "discover_micro" in a and "micro_positions" in a
+    if has_micro:
+        pos = np.asarray(a["micro_positions"])
+        disc = np.asarray(a["discover_micro"], np.int32)
+        mdec = np.asarray(a["micro_decision"], np.int32)
+        mcov = np.asarray(a["micro_coverage"], float)
+        total_m = max(0, pos.shape[0] - 1)
+    else:
+        pos = np.asarray(a["positions"])
+        fidx = np.asarray(a["frame_idx"], dtype=np.int64)
+        frames = np.asarray(a["frames"])
+        disc = None
+        mdec = np.arange(pos.shape[0], dtype=np.int32)
+        mcov = np.concatenate(([float(cov_dec[0]) if cov_dec.size else 0.0], cov_dec))[:pos.shape[0]]
+        total_m = max(0, pos.shape[0] - 1)
+
+    n = pos.shape[1]
+    robot_cols = _robot_colors(n)
+    times = np.unique(np.linspace(0, total_m, min(max(1, int(max_frames)), total_m + 1)).round().astype(int))
+    is_wall = gt == -1
+
+    fig = Figure(figsize=(float(width_in), float(width_in) * H / W + 0.55), dpi=dpi)
+    canvas = FigureCanvasAgg(fig)
+    ax = fig.add_axes([0.045, 0.06, 0.94, 0.85])
+    rgb = np.full((H, W, 3), 214, dtype=np.uint8)
+    im = ax.imshow(rgb, origin="upper", interpolation="nearest")
+    _style_map_ax(ax, H, W)
+    traj_lines = [ax.plot([], [], "-", color=robot_cols[r], lw=1.25, alpha=0.78, zorder=3)[0] for r in range(n)]
+    ray_lines = [ax.plot([], [], ":", color=robot_cols[r], lw=0.85, alpha=0.5, zorder=2)[0] for r in range(n)]
+    sc_rob = ax.scatter(pos[0, :, 0], pos[0, :, 1], s=50, c=robot_cols, marker="o",
+                        edgecolors="black", linewidths=0.75, zorder=4)
+    sc_goal = ax.scatter([], [], s=62, marker="*", edgecolors="black", linewidths=0.55, zorder=5)
+    badge = ax.text(0.985, 0.98, "", transform=ax.transAxes, ha="right", va="top", fontsize=10.5,
+                    fontweight="bold", color="black",
+                    bbox=dict(boxstyle="round,pad=0.3", facecolor="white", edgecolor="black", alpha=0.85))
+    title_txt = ax.set_title("", fontsize=11)
+
+    def _draw_state(idx: int, prev_idx: int) -> np.ndarray:
+        idx = int(idx)
+        if disc is not None:
+            newly = (disc > prev_idx) & (disc <= idx) & (disc >= 0)
+            if newly.any():
+                rgb[newly & ~is_wall] = (255, 255, 255)
+                rgb[newly & is_wall] = (20, 20, 20)
+                im.set_data(rgb)
+        else:
+            fi = max(0, min(len(frames) - 1, int(np.searchsorted(fidx, idx, side="right")) - 1))
+            im.set_data(_map_rgb(gt, frames[fi] > 0))
+        d = int(mdec[idx]) if idx < len(mdec) else steps
+        c = float(mcov[idx]) if (idx < len(mcov) and np.isfinite(mcov[idx])) else (float(cov_dec[min(max(0, d - 1), len(cov_dec) - 1)]) if cov_dec.size else 0.0)
+        for r in range(n):
+            traj_lines[r].set_data(pos[:idx + 1, r, 0], pos[:idx + 1, r, 1])
+        sc_rob.set_offsets(pos[idx, :, :].astype(float))
+        gi = d - 1 if d > 0 else -1
+        if 0 <= gi < goals.shape[0]:
+            ok = goals[gi, :, 0] >= 0
+            ok_ids = np.flatnonzero(ok)
+            if ok_ids.size:
+                sc_goal.set_offsets(goals[gi, ok_ids, :].astype(float))
+                sc_goal.set_facecolors([robot_cols[r] for r in ok_ids])
+            else:
+                sc_goal.set_offsets(np.empty((0, 2), dtype=float))
+            for r in range(n):
+                if ok[r]:
+                    ray_lines[r].set_data([pos[idx, r, 0], goals[gi, r, 0]], [pos[idx, r, 1], goals[gi, r, 1]])
+                else:
+                    ray_lines[r].set_data([], [])
+        else:
+            sc_goal.set_offsets(np.empty((0, 2), dtype=float))
+            for r in range(n):
+                ray_lines[r].set_data([], [])
+        badge.set_text(f"Explored: {c * 100:.1f}%")
+        if has_micro:
+            title_txt.set_text(f"{m['model']['label']} | decision={d}/{steps} | micro={idx}/{total_m} | "
+                               f"coverage={c:.3f} | {n} agents")
+        else:
+            title_txt.set_text(f"{m['model']['label']} | decision={d}/{steps} | coverage={c:.3f} | {n} agents")
+        canvas.draw()
+        return np.asarray(canvas.buffer_rgba())[:, :, :3].copy()
+
+    try:
+        mid_idx = int(times[len(times) // 2])
+        mid_rgb = _draw_state(mid_idx, -1)
+        master_pal = _build_master_palette(mid_rgb, robot_cols, max_colors=colors)
+        rgb.fill(214)
+        im.set_data(rgb)
+        prev_idx = -1
+        images = []
+        for idx in times:
+            frame_rgb = _draw_state(int(idx), prev_idx)
+            prev_idx = int(idx)
+            images.append(Image.fromarray(frame_rgb).quantize(palette=master_pal, dither=Image.Dither.NONE))
+    finally:
+        fig.clear()
+        del canvas, fig
+
+    buf = io.BytesIO()
+    images[0].save(buf, format="GIF", save_all=True, append_images=images[1:],
+                   duration=max(20, int(round(1000.0 / float(fps)))), loop=0, optimize=True)
+    data = buf.getvalue()
+    if path is not None:
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        Path(path).write_bytes(data)
+    return data
+
+
+def find_learn_run_for_record(record: Mapping[str, Any], runs: Sequence[Any]) -> Tuple[Optional[Any], Optional[str]]:
+    """재생 기록의 체크포인트 경로에서 학습 실행(``LearnRun``)과 체크포인트 파일명을 찾는다."""
+    ck = ((record.get("meta") or {}).get("model") or {}).get("checkpoint")
+    if not ck:
+        return None, None
+    p = PurePath(str(ck).replace("\\", "/"))
+    run_name, ckpt_name = p.parent.name, p.name
+    run = next((r for r in runs if getattr(r, "name", None) == run_name), None)
+    return run, ckpt_name
+
+
+def _selected_update_for(run: Any, ckpt_name: Optional[str]) -> Optional[int]:
+    if ckpt_name == "last.pt":
+        return getattr(run, "final_update", None)
+    if ckpt_name == "best.pt":
+        return getattr(run, "best_update", None)
+    return getattr(run, "best_update", None)
+
+
+def _plot_train_metric(ax, tr: Sequence[Mapping[str, Any]], key: str, *, title: str, ylabel: str,
+                       run_label: str, color: str = "#1f77b4", mark_update: Optional[int] = None,
+                       smooth_k: int = 7) -> None:
+    from .catalog import _smooth
+    pts = [(int(r["update"]), float(r[key])) for r in tr if r.get("update") is not None and r.get(key) is not None]
+    if not pts:
+        ax.text(0.5, 0.5, "데이터 없음", ha="center", va="center", transform=ax.transAxes)
+        ax.set_title(title)
+        return
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    ax.plot(xs, ys, color=color, alpha=0.25, lw=0.9)
+    ax.plot(xs, _smooth(ys, k=smooth_k), color=color, lw=1.8, label=run_label)
+    if mark_update is not None:
+        ax.axvline(mark_update, color="#d62728", ls="--", lw=1.0, alpha=0.8, label=f"ckpt upd {mark_update}")
+    ax.set_title(title, fontsize=11)
+    ax.set_xlabel("update")
+    ax.set_ylabel(ylabel)
+    ax.grid(alpha=0.25)
+    ax.legend(fontsize=8, loc="best")
+
+
+def _plot_eval_metric(ax, ev: Sequence[Mapping[str, Any]], key: str, *, title: str, ylabel: str,
+                      run_label: str, color: str = "#1f77b4", mark_update: Optional[int] = None,
+                      hline: Optional[float] = None) -> None:
+    pts = [(int(r["update"]), float(r[key])) for r in ev if r.get("update") is not None and r.get(key) is not None]
+    if not pts:
+        ax.text(0.5, 0.5, "평가 기록 없음", ha="center", va="center", transform=ax.transAxes)
+        ax.set_title(title)
+        return
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    ax.plot(xs, ys, "-o", color=color, lw=1.8, ms=5.5, label=run_label)
+    if hline is not None:
+        ax.axhline(hline, color="black", ls=":", lw=0.9, label=f"target {hline:g}")
+    if mark_update is not None:
+        hit = [y for x, y in pts if x == mark_update]
+        if hit:
+            ax.plot([mark_update], [hit[0]], "*", ms=14, color="#d62728", mec="black", zorder=5,
+                    label=f"ckpt upd {mark_update}")
+    ax.set_title(title, fontsize=11)
+    ax.set_xlabel("update")
+    ax.set_ylabel(ylabel)
+    ax.grid(alpha=0.25)
+    ax.legend(fontsize=8, loc="best")
+
+
+def training_progress_figures(run: Any, *, ckpt_name: Optional[str] = None) -> List[Any]:
+    """그림 2. 학습·평가 진행 1x2 두 장: (a) Train/Eval Coverage, (b) Eval Steps & Train Invalid Goals/Collisions."""
+    from matplotlib.figure import Figure
+    from .catalog import _smooth, load_metrics
+
+    m = load_metrics(run)
+    tr, ev = m.get("train") or [], m.get("eval") or []
+    mark = _selected_update_for(run, ckpt_name)
+    raw_label = getattr(run, "label", None)
+    rlabel = str(raw_label() if callable(raw_label) else (raw_label or getattr(run, "name", "run")))
+
+    fig_a = Figure(figsize=(14.5, 4.3), layout="constrained")
+    a0, a1 = fig_a.subplots(1, 2)
+    _plot_train_metric(a0, tr, "coverage", title="Train Coverage", ylabel="coverage", run_label=rlabel, mark_update=mark)
+    _plot_eval_metric(a1, ev, "coverage", title="Eval Coverage", ylabel="eval coverage", run_label=rlabel,
+                      mark_update=mark, hline=0.95)
+    fig_a.suptitle("Train Coverage  &  Eval Coverage", fontsize=12)
+
+    fig_b = Figure(figsize=(14.5, 4.3), layout="constrained")
+    b0, b1 = fig_b.subplots(1, 2)
+    ev_step_key = "d95" if (ev and "d95" in ev[0]) else "steps"
+    _plot_eval_metric(b0, ev, ev_step_key, title="Eval Steps (D95)", ylabel="eval decisions", run_label=rlabel,
+                      mark_update=mark)
+    pts_ig = [(int(r["update"]), float(r["invalid_goals"])) for r in tr
+              if r.get("update") is not None and r.get("invalid_goals") is not None]
+    pts_co = [(int(r["update"]), float(r["collisions"])) for r in tr
+              if r.get("update") is not None and r.get("collisions") is not None]
+    if pts_ig or pts_co:
+        if pts_ig:
+            b1.plot([p[0] for p in pts_ig], _smooth([p[1] for p in pts_ig], k=7),
+                    color="#1f77b4", lw=1.6, label=f"{rlabel}:invalid_goals")
+        if pts_co:
+            cx, cy = [p[0] for p in pts_co], [p[1] for p in pts_co]
+            b1.plot(cx, cy, color="#ff7f0e", alpha=0.22, lw=0.8)
+            b1.plot(cx, _smooth(cy, k=7), color="#ff7f0e", ls="--", lw=1.7, label=f"{rlabel}:collisions")
+        if mark is not None:
+            b1.axvline(mark, color="#d62728", ls="--", lw=1.0, alpha=0.8)
+        b1.set_title("Train Invalid Goals & Collisions", fontsize=11)
+        b1.set_xlabel("update")
+        b1.set_ylabel("count")
+        b1.grid(alpha=0.25)
+        b1.legend(fontsize=8, loc="best")
+    else:
+        b1.text(0.5, 0.5, "데이터 없음", ha="center", va="center", transform=b1.transAxes)
+        b1.set_title("Train Invalid Goals & Collisions", fontsize=11)
+    fig_b.suptitle("Eval Steps  &  Train Invalid Goals / Collisions", fontsize=12)
+    return [fig_a, fig_b]
+
+
+def ppo_diagnostic_figures(run: Any, *, ckpt_name: Optional[str] = None) -> List[Any]:
+    """그림 3. PPO 진단 1x2 세 장: Return/Entropy, Value Loss/Approx KL, Policy Loss/Eval Return."""
+    from matplotlib.figure import Figure
+    from .catalog import load_metrics
+
+    m = load_metrics(run)
+    tr, ev = m.get("train") or [], m.get("eval") or []
+    mark = _selected_update_for(run, ckpt_name)
+    raw_label = getattr(run, "label", None)
+    rlabel = str(raw_label() if callable(raw_label) else (raw_label or getattr(run, "name", "run")))
+
+    specs = [
+        ("Train Return  &  Policy Entropy",
+         ("train", "reward", "Train Return", "episode return"),
+         ("train", "entropy", "Policy Entropy", "entropy")),
+        ("Value Loss  &  Approx KL",
+         ("train", "value_loss", "Value Loss", "value loss"),
+         ("train", "approx_kl", "Approx KL", "approx KL")),
+        ("Policy Loss  &  Eval Return",
+         ("train", "policy_loss", "Policy Loss", "policy loss"),
+         ("eval", "reward", "Eval Return", "eval mean reward")),
+    ]
+    figs = []
+    for sup, left, right in specs:
+        fig = Figure(figsize=(14.5, 4.3), layout="constrained")
+        ax0, ax1 = fig.subplots(1, 2)
+        for ax, (mode, key, title, ylabel) in ((ax0, left), (ax1, right)):
+            if mode == "train":
+                _plot_train_metric(ax, tr, key, title=title, ylabel=ylabel, run_label=rlabel, mark_update=mark)
+            else:
+                _plot_eval_metric(ax, ev, key, title=title, ylabel=ylabel, run_label=rlabel, mark_update=mark)
+        fig.suptitle(sup, fontsize=12)
+        figs.append(fig)
+    return figs
+
+
 # ==================================================================================================== CLI
 def main(argv: Optional[Sequence[str]] = None) -> int:
     ap = argparse.ArgumentParser(description="gen3 notebook 12 playback job runner (detached process entry)")
@@ -1170,6 +1597,7 @@ __all__ = ["BASELINE_MODELS", "PAIRING_NOTE", "SINGLE_EPISODE_NOTE", "LINK_NOTIC
            "record_base", "save_record", "load_record", "list_records", "Recorder", "run_playback", "get_or_run",
            "write_job", "run_job", "job_status", "start_job", "summary_rows", "diagnose", "diagnosis_rows",
            "segment_rows", "scene_figure", "diagnosis_figure", "comparison_board", "gif_html", "render_gif",
-           "save_outputs",
+           "save_outputs", "fig_to_png_bytes", "initial_final_figure", "render_episode_gif",
+           "find_learn_run_for_record", "training_progress_figures", "ppo_diagnostic_figures",
            "visual_hooks", "map_shape_hw", "playback_commit_estimate", "running_playback_jobs",
            "playback_preflight", "PLAYBACK_BASE_COMMIT_GB", "PLAYBACK_MAX_PARALLEL"]

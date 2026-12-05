@@ -979,7 +979,7 @@ S3_ARM_META: Dict[str, Dict[str, str]] = {
     },
     "HB": {
         "label_ko": "제거 대조 B: 설계 A 끔(HB)",
-        "algo_en": "Ablation HB: Hybrid No-Design-A (window=1e6, no stall cap)",
+        "algo_en": "Ablation HB: Hybrid without Design A (W=1, no gates, no stall cap)",
         "plot_label": "Track B: Ablation HB (No A)",
         "track": "Track B",
         "color": "#9467bd",
@@ -1289,9 +1289,19 @@ def s3_method_rows() -> List[Dict[str, Any]]:
 def s3_control_taxonomy_rows(bundle: Optional[Mapping[str, Any]] = None) -> List[Dict[str, Any]]:
     """S3 비교군 분류표(제안 H + Track A 공정 대조군 + Track B 절제 대조군 + S2 문헌 기준선)."""
     loaded = {r["arm"] for r in ((bundle or {}).get("records") or ())}
+    is_eval = (bundle or {}).get("stage") == "eval"
+    # 본 평가(val_v2)에서 돌지 않은 팔의 사유(사전등록 3절, 13.2절)
+    not_run = {"DDS_P1": "본 평가 계획에 없음(재조정 선택값이 P1 설정과 같음)",
+               "HR": "본 평가에서 건너뜀(우선순위 3, 시작 18시간 규칙)",
+               "HD": "본 평가에서 건너뜀(우선순위 3, 시작 18시간 규칙)"}
     rows: List[Dict[str, Any]] = []
     for arm, meta in S3_ARM_META.items():
-        st = "본 표에 집계" if arm in loaded else ("평가 완료 대기 중" if not loaded or meta["tune_shard"] == "" else "조정 집계")
+        if arm in loaded:
+            st = "본 표에 집계"
+        elif is_eval:
+            st = not_run.get(arm, "본 평가 결과 없음")
+        else:
+            st = "평가 완료 대기 중" if not loaded or meta["tune_shard"] == "" else "조정 집계"
         rows.append({
             "트랙": meta["track"],
             "팔 / 코드": f"`{arm}` ({meta['label_ko']})",

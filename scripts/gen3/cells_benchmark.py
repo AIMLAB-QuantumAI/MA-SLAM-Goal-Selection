@@ -2325,7 +2325,7 @@ def _build_role_cells() -> list:
         _role_md("study-s3cmp-load-read", """
         **결과 확인**
         - 상단 요약 줄의 `단계`가 `eval`(`val_v2`)이면 본 평가 9팔(`H`, `HB`, `CUR`, `TCP`, `DDS`, `E2E`, `RP`, `RS`, `TCP_P1`) 집계다. `tune`(`train_v2`)이면 판정 보고가 없어 조정 5팔(`H`, `TCP`, `DDS`, `E2E`, `CUR`)을 읽은 것이다.
-        - `표 12.0-2`의 상태 열에서 본 평가에 없는 팔을 확인한다. `DDS_P1`은 재조정 선택값이 P1 설정과 같아 계획에 없고, `HR`과 `HD`(우선순위 3)는 시작 18시간 규칙으로 건너뛰었다.
+        - `표 12.0-2`의 상태 열에서 본 평가에 없는 팔을 확인한다. `DDS_P1`은 재조정 선택값이 P1 설정과 같아 계획에 없고, `HR`과 `HD`(우선순위 3)는 시작 18시간 규칙으로 건너뛰었고, 같은 동결 계획을 따로 실행한 결과는 13.2절에 있다.
         """),
 
         _role_md("study-s3cmp-cards-md", """
@@ -2566,6 +2566,109 @@ def _build_role_cells() -> list:
         _role_md("study-s3cmp-fig08-read", """
         **결과 해석**
         - 시각화 8(0 기준선 양방향 막대): `CUR`을 0% 기준으로 두어 오른쪽 양(+) 값이 클수록 더 빠른 단축이다. `CUR` 대비 `H(H10)`의 평균 단축률은 용량 제한 영역 20.4%, 비제한 영역 3.6%다. 용량 제한 영역에서는 `HB`(22.8%)가, 비제한 영역에서는 `TCP`(4.3%)가 `H`보다 크다. 비제한 영역 이득은 대부분 `loss30`에서 오고 벽이 많은 환경(`cluttered_degraded`)에서는 `H`가 `CUR`보다 0.6% 느리다. 영역 평균이 양수여도 칸 단위 판정 G3 (b)는 실패했다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 13. TMC 원고 독립 감사 대응 실험
+        _role_md("study-audit-md", """
+        ### 13. TMC 원고 독립 감사 대응 실험
+
+        - TMC 원고 v0.6의 독립 감사(2026-12-07, 총평 2/5)가 지적한 항목을 코드와 원고에 대조해 분류했고, 실험이 필요한 두 항목을 추가로 측정했다.
+        - 감사 원문과 분류 문서: `docs/research/audit/20261207_tmc_v06_review/`의 `review_codex_astra.md`, `triage.md`
+        - 두 추가 실험은 G3 판정과 별개인 기술 비교이며, 판정기와 같은 엔진(지도별 평균 D95의 지도 합 비, 지도 부트스트랩 B = 10,000, 같은 씨앗)으로 분석한다.
+
+        #### 13.1 감사 지적의 분류와 조치
+        """),
+
+        _role_code("study-audit-triage", """
+        # 이 셀이 하는 일: 감사 지적별 판정(타당, 부분 타당, 반영하지 않음)과 이번 개정의 조치 표를 보인다(읽기 전용).
+        # 바꿔도 되는 값: 없음.
+        # 실행 시간 대략: 1초 미만.
+        import importlib
+        from IPython.display import Markdown, display
+        from sim2d_gen3.nbtools import studies as nbst
+
+        if not hasattr(nbst, "s3_audit_triage_rows"):
+            nbst = importlib.reload(nbst)
+        S3_AUDIT = nbst.load_s3_audit_reports(ROOT)
+        display(Markdown("**표 13.1-1. 독립 감사 지적의 분류와 조치**"))
+        display(Markdown(nbc.table(nbst.s3_audit_triage_rows(), nowrap_first=True)))
+        """),
+
+        _role_md("study-audit-triage-read", """
+        **결과 확인**
+        - 실험이 필요한 항목은 W1(모드 전환 효과 분리)과 W4(개발 지도 반복 사용) 두 개이며, 13.2절과 13.3절이 그 결과다.
+        - 나머지 항목은 원고 서술 정정으로 처리했다. 봉인 시험 지도 사용, S2 문헌 기준선 실행, 코드 공개, 초록의 판정 서술은 연구 책임자 결정 항목이다.
+        """),
+
+        _role_md("study-audit-modelock-md", """
+        #### 13.2 모드 고정 팔 비교 (W1, `val_v2` 30장, 시드 0, 두 정책)
+
+        - 사전등록 8.2절의 모드 고정 팔 `HR`(중계 모드 R 고정)과 `HD`(직접 모드 D 고정)를 동결 계획 그대로 실행한 결과(`outputs/gen3/s3_modelock_20261207`)를 같은 시드의 `H`와 비교한다.
+        - 비는 H/고정 팔이며 1 미만이면 `H`가 빠르다. '빠른 고정 모드' 열은 결과를 본 뒤 고른 사후 비교라 기술용이다.
+        """),
+
+        _role_code("study-audit-modelock", """
+        # 이 셀이 하는 일: 조건별 H, HR, HD의 평균 D95와 H/HR, H/HD 비, 고정 팔과 같은 구조의 기존 팔 비 표를 보인다(읽기 전용).
+        # 바꿔도 되는 값: 없음(보고 위치는 nbst.S3_MODELOCK_REPORT_REL).
+        # 실행 시간 대략: 1초 미만.
+        S3_AUDIT = globals().get("S3_AUDIT") or nbst.load_s3_audit_reports(ROOT)
+        _ml_rows = nbst.s3_modelock_rows(S3_AUDIT["modelock"])
+        if not _ml_rows:
+            display(Markdown("모드 고정 비교 보고가 아직 없다(`s3_modelock_20261207/analysis/s3_modelock_report.json`)."))
+        else:
+            display(Markdown("**표 13.2-1. 모드 고정 팔과 RAH의 비교 (`val_v2`, 시드 0)**"))
+            display(Markdown(nbc.table(_ml_rows, nowrap_first=True)))
+            display(Markdown("**표 13.2-2. 구성요소를 맞춘 비교와 가장 빠른 기존 팔 대비 비: 고정 팔(또는 H)/기존 팔 (`val_v2`, 시드 0)**"))
+            display(Markdown(nbc.table(nbst.s3_modelock_matched_rows(S3_AUDIT["modelock"]), nowrap_first=True)))
+        """),
+
+        _role_md("study-audit-modelock-read", """
+        **결과 해석**
+        - 빠른 링크 네 조건(`rate1e5`, `cluttered_degraded`, `wifi24_office`, `wifi5_office`)에서 `H`는 `HD`와 같은 궤적을 내고, `HR`과의 D95 비는 0.965~1.020이며 네 구간 모두 1을 포함한다.
+        - 같은 네 조건에서 `HR`의 에피소드당 생성 응용 바이트는 `H`의 2.5~3.2배이므로, D 모드는 같은 속도를 훨씬 적은 생성 바이트로 낸다(링크 송신 바이트는 다중 홉 전달과 재전송이 더해져 `HR`의 0.84~1.40배다).
+        - `rate1e4`에서 `H`의 D95는 `HR`(1.017, [0.998, 1.040])과도 `HD`(0.938, [0.866, 1.027])와도 구분되지 않지만, `HD`의 전달률은 79.8%로 `H`의 98.5%보다 낮고 평균 지연은 5.09초로 `H`의 1.65초보다 길다.
+        - `loss30`에서는 부하 비가 D를 고르지만 `HR`이 더 빠르며, H/HR 1.132([1.015, 1.268])는 `HR`이 결정 수를 11.7% 줄인다는 뜻이고, 이는 D 모드 다중 홉 경로에서 프레임 손실이 누적되는 것과 일관된다(전달률 76.7% 대 98.0%).
+        - 같은 조건에서 `HR`은 같은 중계 내용을 종단 확인 전송으로 보내는 `RS`보다 결정 수가 16.8% 적어(HR/RS 0.832, [0.774, 0.900]), 창 관리자와 TCP형 전송, 장부를 묶은 R 모드 구성이 손실 조건에서 이득을 낸다(`rate1e4`에서는 HR/RS 1.086).
+        - `loss30`의 `HR`은 생성 바이트가 3.79 MB로 `H`(1.89 MB)의 2.0배이므로, 손실을 읽는 모드 규칙은 바이트 예산과 함께 둔다.
+        - `sub_ghz_lowrate`에서는 부하 비가 R을 고르지만 `HD`가 더 빠르며, H/HD 1.089([1.048, 1.135])는 `HD`가 결정 수를 8.1% 줄인다는 뜻이고 생성 바이트도 2.37 MB로 `H`의 5.25 MB보다 적다.
+        - 이 결과는 창 관리자의 게이트가 D 모드의 부하를 묶어 주는데 부하 비는 게이트 없는 직접 공유를 가정한다는 점과 일관된다(`HD`는 부하 비 최대 3.4에서도 전달률 99.3%).
+        - `sub_ghz_lowrate`에서 `H`는 시간 전부를 R 모드로 보내므로 `HR`과 같은 궤적을 내며, 두 정책 모두 D95, 바이트, 전달률이 정확히 같다(H/HR 1.000, [1.000, 1.000]).
+        - 구성요소를 맞춘 비교에서 `HD`는 같은 직접 구조의 재조정 `TCP`보다 `rate1e4`에서 0.832배, `sub_ghz_lowrate`에서 0.741배의 결정 수로 끝나며, 이 차이는 D 모드의 내용 처리와 창 관리자를 묶은 구성에서 나온다.
+        - 부하 비 규칙은 용량 제한 조건과 빠른 링크를 나누고, `loss30`과 `sub_ghz_lowrate`에서는 고르지 않은 모드가 빠르므로 자기 연결의 프레임 손실과 대기열 상태를 함께 읽는 모드 규칙이 다음 개선이며, 위 두 값(11.7%, 8.1%)은 시드 0에서 잰 고정 팔의 이득이다.
+        - `H`/고정 팔 비교와 '빠른 고정 모드' 열은 시드 0 한 개의 기술 비교이며 G3 판정을 바꾸지 않는다.
+        """),
+
+        _role_md("study-audit-unseen-md", """
+        #### 13.3 조정 격자와 개발 세트 밖의 지도에서의 재측정 (W4, `train_v2` 12장, 시드 0, 두 정책)
+
+        - 평가 실행기는 분할의 정렬 앞 N장만 받으므로 `train_v2` 앞 18장을 돌리고, 조정에 쓴 앞 6장을 뺀 12장(`synthetic_factory__n016_b110006`~`b110017`, 공장 계열)만 비교에 쓴다.
+        - 같은 18장은 S1의 E0 탐색 비교(시드 0과 1, RAH 없음)에도 쓰였고 그 평균이 직접 모드의 확인 장부와 정지 상한의 근거가 됐으므로, 이 12장은 조정 격자와 개발 세트에 대해서만 독립이다.
+        - 일곱 주 팔(`H`, `CUR`, `TCP`, `DDS`, `E2E`, `RP`, `RS`)의 설정은 동결 평가 계획을 그대로 쓰고 분할과 지도만 바꿨다(`outputs/gen3/s3_unseen_20261207`).
+        """),
+
+        _role_code("study-audit-unseen", """
+        # 이 셀이 하는 일: 조정·개발 밖 지도 12장의 조건별 H/비교 팔 비와 최속 팔 대비 부족분, 초록 지표 요약 표를 보인다(읽기 전용).
+        # 바꿔도 되는 값: 없음(보고 위치는 nbst.S3_UNSEEN_REPORT_REL).
+        # 실행 시간 대략: 1초 미만.
+        S3_AUDIT = globals().get("S3_AUDIT") or nbst.load_s3_audit_reports(ROOT)
+        _un_rows = nbst.s3_unseen_rows(S3_AUDIT["unseen"], "unseen")
+        if not _un_rows:
+            display(Markdown("조정·개발 밖 지도 보고가 아직 없다(`s3_unseen_20261207/analysis/s3_unseen_report.json`)."))
+        else:
+            display(Markdown("**표 13.3-1. 조정·개발 밖 지도 12장에서 RAH와 비교 팔의 D95 비 (H/비교 팔, 95% 부트스트랩 구간)**"))
+            display(Markdown(nbc.table(_un_rows, nowrap_first=True)))
+            display(Markdown("**표 13.3-2. 초록 지표의 조정·개발 밖 지도 값과 조정 지도 값(참고)**"))
+            display(Markdown(nbc.table(nbst.s3_unseen_summary_rows(S3_AUDIT["unseen"]), nowrap_first=True)))
+        """),
+
+        _role_md("study-audit-unseen-read", """
+        **결과 해석**
+        - `rate1e4`에서 `H`는 전대전 네 팔(`CUR`, `TCP`, `DDS`, `E2E`)보다 결정 수가 25.4~26.7% 적고, 네 구간이 모두 1 아래다.
+        - `loss30`에서 `H`는 `CUR`보다 12.6% 적고(0.874, [0.776, 0.986]), 가장 빠른 `E2E`보다 1.1% 많다.
+        - `sub_ghz_lowrate`에서 `H`는 일곱 팔 중 평균 D95가 가장 작지만, 지도 12장이라 `DDS`(0.979), `TCP`(0.887), `E2E`(0.845)와는 구간이 1을 포함하고 `CUR`(0.847, [0.722, 0.981])만 1 아래다.
+        - 조건별 최속 팔 대비 `H`의 최대 부족분은 4.2%(`rate1e5`, `RS` 대비)이고, 중계 두 팔은 최소 11.5%, 전대전 네 팔은 최소 36.8% 부족한 조건이 있다.
+        - 개발 지도 30장의 같은 지표(5.2%, 10.4%, 24.9%)와 순서가 같으므로, 조건마다 최속 팔 가까이 머무는 RAH의 성질은 조정 격자와 개발 세트 밖의 지도에서도 순서 수준에서 유지된다(최대 부족분이 나온 조건은 개발 지도의 `loss30`에서 `rate1e5`로 바뀐다).
+        - 범위는 공장 계열 한 종류, 시드 0, 두 정책이며, 계열 일반화는 봉인 시험 분할(`test_family`)의 몫이다.
         """),
 
         # ------------------------------------------------------------------------------------ 저장된 결과 보기 (거버넌스 N10)

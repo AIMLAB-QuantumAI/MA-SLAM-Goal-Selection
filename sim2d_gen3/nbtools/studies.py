@@ -1755,3 +1755,134 @@ def s3_cmp_single_figures(bundle: Optional[Mapping[str, Any]]) -> Dict[str, Figu
     figs["fig08_gain_diverging"] = f8
 
     return figs
+
+
+# ------------------------------------------------------------------------------------------------ S3 독립 감사 대응(2026-12-07)
+#: 모드 고정 팔 비교(``scripts/gen3/analysis/s3_modelock.py``)와 조정·개발 밖 지도 점검(``s3_unseen.py``) 보고. ``outputs/gen3`` 기준.
+S3_MODELOCK_REPORT_REL = "s3_modelock_20261207/analysis/s3_modelock_report.json"
+S3_UNSEEN_REPORT_REL = "s3_unseen_20261207/analysis/s3_unseen_report.json"
+#: 감사 원문과 분류 문서(프로젝트 루트 기준).
+S3_AUDIT_DIR_REL = "docs/research/audit/20261207_tmc_v06_review"
+#: 판정기 조건 이름 -> 짧은 이름(조정·개발 밖 지도 보고는 짧은 이름을 쓴다).
+S3_COND_SHORT = {"rate1e4": "r4", "rate1e5": "r5", "loss30": "l30", "sub_ghz_lowrate": "sg",
+                 "cluttered_degraded": "cl", "wifi24_office": "w24", "wifi5_office": "w5"}
+S3_COND_LABELS = {"r4": "10 kbit/s", "r5": "100 kbit/s", "l30": "30% 손실", "sg": "sub-GHz",
+                  "cl": "혼잡 Wi-Fi", "w24": "사무실 Wi-Fi 2.4 GHz", "w5": "사무실 Wi-Fi 5 GHz"}
+S3_AUDIT_ARM_LABELS = {"H": "RAH (H)", "HR": "모드 R 고정 (HR)", "HD": "모드 D 고정 (HD)", "CUR": "CAP (CUR)",
+                       "TCP": "TCP형", "DDS": "DDS형", "E2E": "E2E", "RP": "NR (RP)", "RS": "NR+S (RS)"}
+#: 감사 지적의 분류 요약(``triage.md`` 1절 표와 같은 내용).
+S3_AUDIT_TRIAGE = (
+    ("W1", "적응 전환 효과 분리", "타당", "모드 고정 팔 HR·HD 14조각 실행, 원고 VII-C와 보충 표"),
+    ("W2", "혼합 모드 전파", "타당(지연이며 손실은 아님)", "V절에 전달 범위 한 문장, H 대 HR 비교로 비용 상한"),
+    ("W3", "창 관리자의 실제 전송 의미", "부분 타당", "메시지 단위 의미와 QUIC 스트림·SCTP 부분 신뢰성 대응 명시"),
+    ("W4", "개발 지도 반복 사용", "타당", "조정 격자·개발 세트 밖 train_v2 지도 12장에서 일곱 주 팔 재측정(S1 E0 탐색 비교에는 쓰인 지도)"),
+    ("W5", "국소 부하 추정의 정보 의존", "부분 타당", "추정 입력을 자기 링크와 성분 상태로 정정"),
+    ("W6", "구성요소를 맞춘 대조군", "부분 타당", "HD 대 TCP형, HR 대 NR+S 비교로 일부 분리, S2 문헌 기준선은 연구 책임자 결정"),
+    ("W7", "D95와 공유 완전성 구분", "타당(보고 보강)", "최소 지식 로봇과 바이트를 VII-B에 함께 제시"),
+    ("W8", "서술 불일치", "절반 타당", "DDS 두 타이머 구분 명확화, TCP형 segment 표현 정정"),
+    ("C2", "초록에 판정 실패 명시", "반영하지 않음", "초록은 기여 중심, 판정 결과는 VII절에 유지"),
+    ("C3", "최속 팔 집합", "타당", "비교한 일곱 방법(제거 변형 제외) 명시"),
+    ("C4", "창 관리자 구성요소 분해", "부분 타당", "TCP형 최소 점수 설정을 S10 표와 연결, 재실행은 하지 않음"),
+    ("C5", "Algorithm 1 상태 갱신", "타당", "정산 메시지 제거 줄과 중계 대기 추가 줄을 코드와 맞춤"),
+    ("C6", "정밀도와 약력 자리", "타당", "1.000으로 반올림되는 비와 0.1 s 미만 지연의 자릿수 보강"),
+)
+
+
+def s3_audit_triage_rows() -> List[Dict[str, Any]]:
+    """감사 지적별 판정과 이번 개정의 조치 표."""
+    return [{"항목": k, "지적": t, "판정": v, "조치": a} for k, t, v, a in S3_AUDIT_TRIAGE]
+
+
+def load_s3_audit_reports(root: Path, modelock_rel: str = S3_MODELOCK_REPORT_REL,
+                          unseen_rel: str = S3_UNSEEN_REPORT_REL) -> Dict[str, Any]:
+    """모드 고정 비교와 조정·개발 밖 지도 점검 보고(없으면 ``None``), 감사 문서 폴더 존재 여부."""
+    out = gen3_out(root)
+    return {"modelock": read_json(out / modelock_rel), "unseen": read_json(out / unseen_rel),
+            "modelock_path": out / modelock_rel, "unseen_path": out / unseen_rel,
+            "audit_dir": Path(root) / S3_AUDIT_DIR_REL, "audit_dir_exists": (Path(root) / S3_AUDIT_DIR_REL).is_dir()}
+
+
+def _ratio_ci(v: Optional[Mapping[str, Any]]) -> str:
+    if not v:
+        return "-"
+    ci = v.get("ci") or [None, None]
+    return f"{_num(v.get('point'))} {_ci(ci[0], ci[1])}"
+
+
+def _cond_short(cond: str) -> str:
+    return S3_COND_SHORT.get(cond, cond)
+
+
+def s3_modelock_rows(report: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """조건별 H(시드 0)와 모드 고정 팔 HR·HD의 평균 D95, H/고정 팔 비와 95% 부트스트랩 구간(1 미만이면 H가 빠름)."""
+    if not report:
+        return []
+    rows = []
+    for cond, row in (report.get("conditions") or {}).items():
+        s = row.get("summary") or {}
+        hv = row.get("H_vs") or {}
+        bf = row.get("best_fixed") or {}
+        rows.append({
+            "조건": S3_COND_LABELS.get(_cond_short(cond), cond),
+            "H D95": _num((s.get("H") or {}).get("d95_mean"), "{:.1f}"),
+            "HR D95": _num((s.get("HR") or {}).get("d95_mean"), "{:.1f}"),
+            "HD D95": _num((s.get("HD") or {}).get("d95_mean"), "{:.1f}"),
+            "H/HR [95% 구간]": _ratio_ci(hv.get("HR")),
+            "H/HD [95% 구간]": _ratio_ci(hv.get("HD")),
+            "빠른 고정 모드(사후)": {"HR": "R", "HD": "D"}.get(bf.get("arm"), "-"),
+            "완료 팔": ", ".join(row.get("complete") or []) or "-",
+        })
+    return rows
+
+
+def s3_modelock_matched_rows(report: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """구성요소를 맞춘 비교(감사 W6): 고정 팔/같은 전달 구조의 기존 팔 비와 95% 구간(1 미만이면 고정 팔이 빠름)."""
+    if not report:
+        return []
+    pairs = (("HR", "RP"), ("HR", "RS"), ("HD", "TCP"), ("HD", "CUR"))
+    rows = []
+    for cond, row in (report.get("conditions") or {}).items():
+        m = row.get("matched") or {}
+        r: Dict[str, Any] = {"조건": S3_COND_LABELS.get(_cond_short(cond), cond)}
+        for a, b in pairs:
+            r[f"{a}/{S3_AUDIT_ARM_LABELS[b]}"] = _ratio_ci(m.get(f"{a}|{b}"))
+        fb = row.get("fastest_baseline") or {}
+        r["가장 빠른 기존 팔(사후)"] = S3_AUDIT_ARM_LABELS.get(fb.get("arm"), "-") if fb.get("arm") else "-"
+        for a in ("H", "HR", "HD"):
+            r[f"{a}/가장 빠른 기존 팔"] = _ratio_ci(fb.get(a))
+        rows.append(r)
+    return rows
+
+
+def s3_unseen_rows(report: Optional[Mapping[str, Any]], which: str = "unseen") -> List[Dict[str, Any]]:
+    """조정·개발 밖 지도(``which='unseen'``) 또는 조정 지도(``'tuning'``, 참고)에서 조건별 H/비교 팔 비와 최속 팔 대비 부족분."""
+    part = (report or {}).get(which) or {}
+    rows = []
+    for cond, row in (part.get("conditions") or {}).items():
+        hv = row.get("H_vs") or {}
+        gap = row.get("gap_to_fastest_pct") or {}
+        r: Dict[str, Any] = {"조건": S3_COND_LABELS.get(_cond_short(cond), cond)}
+        for a in ("CUR", "TCP", "DDS", "E2E", "RP", "RS"):
+            r[f"H/{S3_AUDIT_ARM_LABELS[a]}"] = _ratio_ci(hv.get(a))
+        r["최속 팔"] = S3_AUDIT_ARM_LABELS.get(row.get("fastest"), "-") if row.get("fastest") else "-"
+        r["H 부족분 %"] = _num(gap.get("H"), "{:.1f}")
+        rows.append(r)
+    return rows
+
+
+def s3_unseen_summary_rows(report: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """조정·개발 밖 지도와 조정 지도의 요약 지표(초록·결론 문장과 같은 정의)."""
+    if not report:
+        return []
+    keys = (("gap_h", "RAH의 최속 팔 대비 최대 부족분 %"),
+            ("gap_allpairs_min", "전 쌍 전송 네 방법의 최대 부족분 가운데 최소 %"),
+            ("gap_relay_min", "중계 두 방법의 최대 부족분 가운데 최소 %"),
+            ("capgain_min", "용량 제한 두 조건의 전 쌍 대비 결정 감소 최소 %"),
+            ("capgain_max", "용량 제한 두 조건의 전 쌍 대비 결정 감소 최대 %"),
+            ("gain_cur_l30", "30% 손실에서 CAP 대비 결정 감소 %"))
+    rows = []
+    for k, label in keys:
+        rows.append({"지표": label,
+                     "조정·개발 밖 지도": _num(((report.get("unseen") or {}).get(k)), "{:.1f}"),
+                     "조정 지도(참고)": _num(((report.get("tuning") or {}).get(k)), "{:.1f}")})
+    return rows

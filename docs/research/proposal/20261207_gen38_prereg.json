@@ -2,7 +2,20 @@
  "schema": "s4_gen38_prereg_v0",
  "phase": 0,
  "created": "2026-12-07",
- "version": "v0.1 (draft, before audit)",
+ "version": "v0.2 (draft, first independent audit addressed)",
+ "audit": {
+  "v0.1": {
+   "report": "docs/research/audit/20261207_gen38_prereg_audit/audit_report.md",
+   "model": "gemini-4-carbon (Antigravity)",
+   "verdict": "FAIL",
+   "findings": {
+    "BLOCKER": 0,
+    "MAJOR": 5,
+    "MINOR": 4,
+    "NOTE": 3
+   }
+  }
+ },
  "docs": {
   "prereg": "docs/research/proposal/20261207_gen38_prereg.md",
   "s3_prereg": "docs/research/proposal/20261202_s3_prereg.md",
@@ -65,6 +78,106 @@
   "wifi24_office": "w24",
   "wifi5_office": "w5"
  },
+ "designation": {
+  "rate1e4": {
+   "rho_lo": 2.16,
+   "rho_hi": 2.16,
+   "n_domain": 1,
+   "rate_min_bps": 10000.0,
+   "rate_max_bps": 10000.0,
+   "mac_efficiency": 1.0,
+   "cs_range_m": 0.0,
+   "msg_bytes": 120,
+   "ack_bytes": 60,
+   "cells_per_s": 31,
+   "fanout": 15,
+   "capacity_limited": true
+  },
+  "rate1e5": {
+   "rho_lo": 0.216,
+   "rho_hi": 0.216,
+   "n_domain": 1,
+   "rate_min_bps": 100000.0,
+   "rate_max_bps": 100000.0,
+   "mac_efficiency": 1.0,
+   "cs_range_m": 0.0,
+   "msg_bytes": 120,
+   "ack_bytes": 60,
+   "cells_per_s": 31,
+   "fanout": 15,
+   "capacity_limited": false
+  },
+  "loss30": {
+   "rho_lo": 0.0216,
+   "rho_hi": 0.0216,
+   "n_domain": 1,
+   "rate_min_bps": 1000000.0,
+   "rate_max_bps": 1000000.0,
+   "mac_efficiency": 1.0,
+   "cs_range_m": 0.0,
+   "msg_bytes": 120,
+   "ack_bytes": 60,
+   "cells_per_s": 31,
+   "fanout": 15,
+   "capacity_limited": false
+  },
+  "sub_ghz_lowrate": {
+   "rho_lo": 1.92,
+   "rho_hi": 3.84,
+   "n_domain": 16,
+   "rate_min_bps": 150000.0,
+   "rate_max_bps": 300000.0,
+   "mac_efficiency": 0.6,
+   "cs_range_m": 7000.0,
+   "msg_bytes": 120,
+   "ack_bytes": 60,
+   "cells_per_s": 31,
+   "fanout": 15,
+   "capacity_limited": true
+  },
+  "cluttered_degraded": {
+   "rho_lo": 0.011815384615384615,
+   "rho_hi": 0.11815384615384615,
+   "n_domain": 16,
+   "rate_min_bps": 6500000.0,
+   "rate_max_bps": 65000000.0,
+   "mac_efficiency": 0.45,
+   "cs_range_m": 55.0,
+   "msg_bytes": 120,
+   "ack_bytes": 60,
+   "cells_per_s": 31,
+   "fanout": 15,
+   "capacity_limited": false
+  },
+  "wifi24_office": {
+   "rho_lo": 0.009667132867132867,
+   "rho_hi": 0.09667132867132866,
+   "n_domain": 16,
+   "rate_min_bps": 6500000.0,
+   "rate_max_bps": 65000000.0,
+   "mac_efficiency": 0.55,
+   "cs_range_m": 730.0,
+   "msg_bytes": 120,
+   "ack_bytes": 60,
+   "cells_per_s": 31,
+   "fanout": 15,
+   "capacity_limited": false
+  },
+  "wifi5_office": {
+   "rho_lo": 0.009667132867132867,
+   "rho_hi": 0.09667132867132866,
+   "n_domain": 16,
+   "rate_min_bps": 6500000.0,
+   "rate_max_bps": 65000000.0,
+   "mac_efficiency": 0.55,
+   "cs_range_m": 343.0,
+   "msg_bytes": 120,
+   "ack_bytes": 60,
+   "cells_per_s": 31,
+   "fanout": 15,
+   "capacity_limited": false
+  }
+ },
  "hybrid_fixed": {
   "theta_hi": 0.25,
   "theta_lo": 0.125,
@@ -91,32 +204,180 @@
     "on"
    ],
    "default": "off",
-   "off_contract": "bit-exact with Gen.3.7 (commit d9c37f2) on the stage-0 regression sample",
+   "option_record_rule": "a module whose state is off passes neither its mod_* key nor its parameter keys; giving a parameter key of an off module is an option error; so H37 share_options equal S3 H (share.py 810, 816 record given options only)",
+   "off_contract": "bit-exact with Gen.3.7 (commit d9c37f2) on the stage-0 regression sample; with all modules off the extra_summary key set and gate_deferrals key set (connection, queue, summary) equal the reference code",
    "shadow_contract": "records only; sends, modes and random streams equal to off",
+   "records": "shadow and on modules write only to the extra_summary sub-dict 'modules'; off modules create no entry; gate_deferrals['budget'] exists only when mod_budget == 'on'",
    "information": "I0 as Gen.3.7 RAH (sim2d_gen3/share.py 792-794): own link row, component ids, member positions, radio constants, own connection transport state, own log and own submissions; no new messages",
    "dwell_s": 30.0
   },
+  "options": [
+   {
+    "key": "mod_loss",
+    "type": "enum",
+    "values": [
+     "off",
+     "shadow",
+     "on"
+    ],
+    "default": "off"
+   },
+   {
+    "key": "mod_reach",
+    "type": "enum",
+    "values": [
+     "off",
+     "shadow",
+     "on"
+    ],
+    "default": "off"
+   },
+   {
+    "key": "mod_budget",
+    "type": "enum",
+    "values": [
+     "off",
+     "shadow",
+     "on"
+    ],
+    "default": "off"
+   },
+   {
+    "key": "loss_phi_hi",
+    "symbol": "phi_hi",
+    "type": "float",
+    "range": "(0, 1]",
+    "default": 0.15
+   },
+   {
+    "key": "loss_window",
+    "symbol": "N_L",
+    "type": "int",
+    "range": "[5, 200]",
+    "default": 40
+   },
+   {
+    "key": "loss_min_n",
+    "symbol": "m_L",
+    "type": "int",
+    "range": "[1, loss_window]",
+    "default": 20
+   },
+   {
+    "key": "loss_rho_max",
+    "symbol": "rho_L",
+    "type": "float",
+    "range": "[0, 1]",
+    "default": 0.05
+   },
+   {
+    "key": "loss_psi_lo",
+    "symbol": "psi_lo",
+    "type": "float",
+    "range": "[0, 1]",
+    "default": 0.1
+   },
+   {
+    "key": "loss_unlatch",
+    "type": "bool",
+    "default": true
+   },
+   {
+    "key": "loss_q_window_s",
+    "symbol": "T_q",
+    "type": "float",
+    "range": "(0, 600]",
+    "default": 60.0
+   },
+   {
+    "key": "loss_q_min_n",
+    "symbol": "m_q",
+    "type": "int",
+    "range": "[1, 1000]",
+    "default": 8
+   },
+   {
+    "key": "reach_kappa_min",
+    "symbol": "kappa_min",
+    "type": "float",
+    "range": "(0, 1]",
+    "default": 1.0
+   },
+   {
+    "key": "budget_beta",
+    "symbol": "beta",
+    "type": "float",
+    "range": "[1.0, 3.0]",
+    "default": 1.15
+   },
+   {
+    "key": "budget_burst_bytes",
+    "symbol": "B0",
+    "type": "int",
+    "range": "[0, 100000]",
+    "default": 1000
+   }
+  ],
+  "module_params": {
+   "mod_loss": [
+    "loss_phi_hi",
+    "loss_window",
+    "loss_min_n",
+    "loss_rho_max",
+    "loss_psi_lo",
+    "loss_unlatch",
+    "loss_q_window_s",
+    "loss_q_min_n"
+   ],
+   "mod_reach": [
+    "reach_kappa_min"
+   ],
+   "mod_budget": [
+    "budget_beta",
+    "budget_burst_bytes"
+   ]
+  },
+  "option_cross_checks": [
+   "mod_reach == on requires design_a true",
+   "loss_min_n <= loss_window",
+   "parameter keys of an off module are an error",
+   "mod_loss == on with a protocol other than tcp_like raises in enqueue"
+  ],
   "composition_order": [
    "mode_lock (modules record only)",
    "base proposal p: rah_mode_start on first enqueue, else threshold part of rah_mode_step (no dwell)",
-   "G filter: p == R and design_a and kappa_i >= kappa_min -> D (reason reach)",
-   "L latch update; latched -> R (reason loss); unlatched on first enqueue",
+   "G filter: p == R and design_a and kappa_i defined and kappa_i >= kappa_min -> D (reason reach)",
+   "L latch update from the window filled by the previous _settle_all; latched -> R (reason loss); unlatched on first enqueue",
    "apply p: first enqueue as is, else switch only if dwell_s elapsed since last switch"
   ],
-  "reasons": [
-   "rho",
-   "reach",
-   "loss",
-   "start",
-   "lock"
-  ],
+  "enqueue_order": "unchanged: _update_modes before _settle_all (share.py 1076-1077); the latch at time t uses outcomes settled up to the previous enqueue (one microstep lag)",
+  "reasons": {
+   "values": [
+    "lock",
+    "loss",
+    "reach",
+    "start",
+    "rho"
+   ],
+   "precedence": "lock > loss > reach > start > rho",
+   "rule": "the rule that last set p in steps 1-4; the current mode keeps the reason of the step at which it was set; unchanged while dwell blocks a switch or p equals the current mode",
+   "records": [
+    "robot-seconds per reason",
+    "robot-seconds per module in which it changed p",
+    "switches per reason"
+   ]
+  },
   "L": {
    "option": "mod_loss",
    "protocol": "tcp_like only (error otherwise)",
-   "signal_fD": "failure fraction among the last N_L settled D-mode map messages of robot i (out_D); failure = exhausted or stall abandon; undefined below m_L",
-   "signal_q1": "sum dTimeouts / sum (dTimeouts + dSamples) over own tcp connections (i, j), j current 1-hop neighbour, last T_q seconds, any mode; undefined below m_q",
-   "latch": "unlatched and p == D and fD >= phi_hi and rho <= rho_L and kappa_i < 1",
-   "unlatch": "latched and q1 <= psi_lo; clears the fD window",
+   "signal_fD": "failure fraction among the last N_L settled D-mode map messages of robot i (out_D); failure = exhausted or stall abandon, success = done; undefined below m_L",
+   "fD_observation": "outcomes decided inside _settle_all are queued per robot and, after _settle_all, pushed into the window sorted by (receiver j ascending, message seq ascending)",
+   "signal_q1": "sum_j dTimeouts / sum_j (dTimeouts + dSamples) over j in N1(i, t), any mode; undefined below m_q",
+   "q1_snapshots": "every enqueue in _update_modes before the latch decision, (timeouts, samples) of tcp_connection(i, j) for all j != i with time; (0, 0) when the connection does not exist yet; connections are created once per pair and never replaced (transport.py 1007-1009)",
+   "q1_neighbours": "N1(i, t) = {j != i : adjacency[i, j] and endpoint[j]}",
+   "q1_reference": "latest snapshot with time <= t - T_q; (0, 0) if none",
+   "latch": "unlatched and p == D and fD >= phi_hi and rho <= rho_L and kappa_i defined and kappa_i < 1",
+   "unlatch": "loss_unlatch true and latched and q1 <= psi_lo; clears the fD window",
    "tuned": {
     "loss_phi_hi": [
      0.15,
@@ -128,14 +389,16 @@
     "loss_min_n": 20,
     "loss_rho_max": 0.05,
     "loss_psi_lo": 0.1,
+    "loss_unlatch": true,
     "loss_q_window_s": 60.0,
     "loss_q_min_n": 8
-   }
+   },
+   "binomial_note": "exact P(X >= 6 | n = 40): 0.012 at p = 0.048, 0.930 at p = 0.233"
   },
   "G": {
    "option": "mod_reach",
-   "requires": "design_a true (option cross-check error otherwise)",
-   "signal_kappa": "|members j != i in same component with endpoint capability that are 1-hop (adjacency[i, j])| / |members|; undefined if no members",
+   "requires": "design_a true for on (option cross-check error otherwise)",
+   "signal_kappa": "M_i = {j != i : comp[j] == comp[i], endpoint[j]}, N_i = {j in M_i : adjacency[i, j]}, kappa_i = |N_i| / |M_i|; undefined if comp[i] < 0 or M_i empty (G does not change p, L does not latch)",
    "rule": "p == R and kappa_i >= kappa_min -> D",
    "tuned": {
     "reach_kappa_min": [
@@ -146,15 +409,32 @@
   },
   "B": {
    "option": "mod_budget",
-   "allowance": "A_i: encode_compact length of the all_pairs-equivalent message per member j beyond module cursor u_ij (same send conditions as share.py 169, 175; content as 182); virtual message with seq 0, not submitted; env._msg_seq and env._sent_upto unchanged",
+   "allowance": "A_i: encode_compact length of the all_pairs-equivalent message per member j beyond module cursor u_ij (same send conditions as share.py 169, 175; content as 182); virtual message with seq 0, not submitted; env._msg_seq and env._sent_upto unchanged; updated once per enqueue after _absorb_own and before any map or summary send",
    "spent": "S_i: encoded bytes of every message robot i submits (R map, D map, block summary)",
-   "protected": "map message carrying only own first-send cells",
-   "budgeted": [
-    "map message with any relay cell (origin != i) or re-send cell -> trim to own first-send cells or defer",
-    "block summary -> sync_deferred path, retried next microstep"
+   "first_send_set": "F_ij: keys (x << 16) | y of own cells i has submitted to j in any map message, shared by both modes; updated on submission",
+   "cell_classes": {
+    "first_send": "origin i and key not in F_ij",
+    "relay": "origin != i",
+    "resend": "origin i and key in F_ij"
+   },
+   "map_order": [
+    "build candidates as now (R share.py 1118-1135, D 1213-1230) and check the queue gate (design_a)",
+    "build the message as now (R 1142-1162, D 1234-1246)",
+    "budget check: only first-send cells -> protected, no check; else S_i + size <= beta * A_i + B0 -> keep; else trim: rebuild from the whole pending list keeping first-send cells only (R: filter cand then the same ordering and cap; D: scan all of pending_D minus busy and has, up to cap_direct, then rah_frame_fit); empty -> no submission, gate_deferrals['budget'] += 1, end this pair for this enqueue",
+    "connection gate (design_a) on the final message",
+    "submit, add size to S_i, update F_ij; after a trimmed submission end this pair for this enqueue"
    ],
+   "summary_order": "queue gate -> budget check (always budgeted) -> connection gate; over budget -> sync_deferred, gate_deferrals['budget'] += 1, retried next microstep",
    "condition": "S_i + size <= beta * A_i + B0",
-   "deferral_counter": "gate_deferrals['budget']",
+   "deferral_counter": "gate_deferrals['budget'] counts deferrals only (map and summary); trims counted separately",
+   "records": [
+    "map deferrals",
+    "summary deferrals",
+    "trimmed submissions",
+    "protected bytes",
+    "budgeted bytes",
+    "sum A_i and sum S_i at episode end"
+   ],
    "tuned": {
     "budget_beta": [
      1.15,
@@ -168,8 +448,9 @@
  },
  "arms": {
   "proposal_common": {
-   "share_policy": "hybrid_rah",
+   "share": "hybrid_rah",
    "protocol": "tcp_like",
+   "encoding": "compact",
    "protocol_params": {
     "tcp_initial_rto_s": 1.0
    },
@@ -178,13 +459,22 @@
     "stall_kappa": 2.0,
     "window": 3
    },
-   "modules_values": "H38 selection shared by all factorial arms"
+   "modules_values": "H38 selection shared by all factorial arms",
+   "option_rule": "share_options = H10 options plus, for each module that is on, its mod_* key and its tuned parameter; fixed module parameters are not passed (defaults); loss_unlatch false is passed only if stage 0 turns the unlatch off"
   },
   "factorial": {
    "H38": {
     "mod_loss": "on",
     "mod_reach": "on",
     "mod_budget": "on",
+    "added_share_options": {
+     "mod_loss": "on",
+     "loss_phi_hi": "<H38 selected>",
+     "mod_reach": "on",
+     "reach_kappa_min": "<H38 selected>",
+     "mod_budget": "on",
+     "budget_beta": "<H38 selected>"
+    },
     "priority": 1,
     "role": "proposal (judged)"
    },
@@ -192,13 +482,18 @@
     "mod_loss": "off",
     "mod_reach": "off",
     "mod_budget": "off",
+    "added_share_options": {},
     "priority": 1,
-    "role": "Gen.3.7 reference (= S3 H)"
+    "role": "Gen.3.7 reference (share_options = S3 H)"
    },
    "H-L": {
     "mod_loss": "on",
     "mod_reach": "off",
     "mod_budget": "off",
+    "added_share_options": {
+     "mod_loss": "on",
+     "loss_phi_hi": "<H38 selected>"
+    },
     "priority": 1,
     "role": "add-one"
    },
@@ -206,6 +501,10 @@
     "mod_loss": "off",
     "mod_reach": "on",
     "mod_budget": "off",
+    "added_share_options": {
+     "mod_reach": "on",
+     "reach_kappa_min": "<H38 selected>"
+    },
     "priority": 1,
     "role": "add-one"
    },
@@ -213,6 +512,10 @@
     "mod_loss": "off",
     "mod_reach": "off",
     "mod_budget": "on",
+    "added_share_options": {
+     "mod_budget": "on",
+     "budget_beta": "<H38 selected>"
+    },
     "priority": 1,
     "role": "add-one"
    },
@@ -220,6 +523,12 @@
     "mod_loss": "off",
     "mod_reach": "on",
     "mod_budget": "on",
+    "added_share_options": {
+     "mod_reach": "on",
+     "reach_kappa_min": "<H38 selected>",
+     "mod_budget": "on",
+     "budget_beta": "<H38 selected>"
+    },
     "priority": 1,
     "role": "leave-one-out"
    },
@@ -227,6 +536,12 @@
     "mod_loss": "on",
     "mod_reach": "off",
     "mod_budget": "on",
+    "added_share_options": {
+     "mod_loss": "on",
+     "loss_phi_hi": "<H38 selected>",
+     "mod_budget": "on",
+     "budget_beta": "<H38 selected>"
+    },
     "priority": 1,
     "role": "leave-one-out"
    },
@@ -234,6 +549,12 @@
     "mod_loss": "on",
     "mod_reach": "on",
     "mod_budget": "off",
+    "added_share_options": {
+     "mod_loss": "on",
+     "loss_phi_hi": "<H38 selected>",
+     "mod_reach": "on",
+     "reach_kappa_min": "<H38 selected>"
+    },
     "priority": 1,
     "role": "leave-one-out"
    }
@@ -251,33 +572,39 @@
     "note": "legacy ladder profiles: ACK 10 s, retries 3 (levels.LEGACY_PROTOCOL_OVERRIDES); realistic profiles: ACK 2 s, retries 3"
    },
    "TCP": {
-    "share_policy": "all_pairs",
+    "share": "all_pairs",
     "protocol": "tcp_like",
+    "encoding": "compact",
     "candidate": "TCP08",
     "protocol_params": {
      "tcp_initial_rto_s": 1.0,
      "tcp_min_rto_s": 0.2,
      "tcp_max_rto_s": 10.0,
      "tcp_give_up_s": 100.0
-    }
+    },
+    "share_options": {}
    },
    "DDS": {
-    "share_policy": "all_pairs",
+    "share": "all_pairs",
     "protocol": "dds_reliable_like",
+    "encoding": "compact",
     "candidate": "DDS00",
     "protocol_params": {
      "heartbeat_s": 3.0,
      "durability": "volatile"
-    }
+    },
+    "share_options": {}
    },
    "E2E": {
-    "share_policy": "all_pairs",
+    "share": "all_pairs",
     "protocol": "e2e_message_arq",
+    "encoding": "compact",
     "candidate": "E2E01",
     "protocol_params": {
      "ack_timeout_s": 10.0,
      "max_retries": 9
-    }
+    },
+    "share_options": {}
    },
    "RP": {
     "role": "comparator (previous proposal Relay+prio)",
@@ -304,19 +631,27 @@
   },
   "literature_baselines": {
    "MB": {
-    "share_policy": "marble_diff",
+    "share": "marble_diff",
+    "protocol": "<preselected: T1 or TCP08>",
+    "encoding": "compact",
     "grid_count": 18
    },
    "MO": {
-    "share_policy": "mocha_pull",
+    "share": "mocha_pull",
+    "protocol": "<preselected: T1 or TCP08>",
+    "encoding": "compact",
     "grid_count": 18
    },
    "DC": {
-    "share_policy": "delta_crdt",
+    "share": "delta_crdt",
+    "protocol": "<preselected: T1 or TCP08>",
+    "encoding": "compact",
     "grid_count": 15
    },
    "SH": {
-    "share_policy": "shi_ogm_sync",
+    "share": "shi_ogm_sync",
+    "protocol": "<preselected: T1 or TCP08>",
+    "encoding": "compact",
     "variant": "Shi-C",
     "grid_count": 18
    },
@@ -325,12 +660,18 @@
   },
   "auxiliary": {
    "NM": {
-    "share_policy": "no_map",
+    "share": "no_map",
+    "protocol": "e2e_message_arq",
+    "encoding": "compact",
+    "protocol_rule": "T1 (legacy ladder ACK 10 s, realistic profiles 2 s, retries 3; same as CUR)",
+    "share_options": {},
     "priority": 2
    },
    "HR": {
     "base": "H37",
-    "mode_lock": "relay",
+    "added_share_options": {
+     "mode_lock": "relay"
+    },
     "seeds": [
      5
     ],
@@ -338,13 +679,46 @@
    },
    "HD": {
     "base": "H37",
-    "mode_lock": "direct",
+    "added_share_options": {
+     "mode_lock": "direct"
+    },
     "seeds": [
      5
     ],
     "priority": 3
    }
   }
+ },
+ "implementation": {
+  "new_files": [
+   "sim2d_gen3/rah_modules.py",
+   "scripts/gen3/benchmark_s4_queue.py",
+   "scripts/gen3/benchmark_s4_tune.py",
+   "scripts/gen3/analysis/g4_decide.py",
+   "scripts/gen3/simulate_gen38.py",
+   "tests/gen3/test_rah_modules.py",
+   "tests/gen3/test_share_hybrid_gen38.py"
+  ],
+  "changed_files": [
+   "sim2d_gen3/share.py",
+   "sim2d_gen3/share_baselines/arm.py (ARM_SOURCE_FILES + 'sim2d_gen3/rah_modules.py' only)",
+   "sim2d_gen3/nbtools/studies.py",
+   "scripts/gen3/cells_benchmark.py",
+   "scripts/gen3/cells_mockup.py",
+   "notebooks/04_benchmark.ipynb",
+   "notebooks/05_mockup.ipynb"
+  ],
+  "unchanged": [
+   "scripts/gen3/eval_suite.py",
+   "scripts/gen3/run_benchmark.py",
+   "sim2d_gen3/transport.py",
+   "sim2d_gen3/env.py",
+   "baseline policy code in sim2d_gen3/share_baselines/"
+  ],
+  "arm_source_files_add": [
+   "sim2d_gen3/rah_modules.py"
+  ],
+  "source_globs": "S3 SOURCE_GLOBS (sim2d_gen3/*.py covers rah_modules.py)"
  },
  "tuning": {
   "split": "train_v2",
@@ -453,6 +827,7 @@
     }
    ],
    "count": 8,
+   "count_rule": "8, or 4 or 2 if stage 0 reduces an axis to one value",
    "first": {
     "loss_phi_hi": 0.15,
     "reach_kappa_min": 1.0,
@@ -475,7 +850,8 @@
      "tcp_max_rto_s": 10.0,
      "tcp_give_up_s": 100.0
     },
-    "rule": "first S2 grid setting on both; lower 7-condition score among feasible wins; tie or both infeasible -> T1"
+    "rule": "first S2 grid setting on both; lower 7-condition score among feasible wins; tie or both infeasible -> T1",
+    "report": "both transports' scores and feasibility per method"
    },
    "grid": "S2 spec 11.4 on the chosen transport; first setting reuses the preselection run",
    "feasibility": "S3 5.5 step 3 and S2 11.3 exchange-completion >= 0.50 on the 12 rate1e4 tuning episodes",
@@ -565,7 +941,7 @@
    8,
    9
   ],
-  "seed_rule": "unused in S1-S3 and audit runs; runner checks against existing plan files",
+  "seed_rule": "unused in S1-S3 and audit runs; the runner checks the (split, seed) pairs of benchmark evaluation plan JSONs and result rows under outputs/gen3/; RL training seed specs (spec.json 'seeds', e.g. diag_d5_learn_20261124) are not evaluation seeds and are excluded",
   "policies": [
    "R1",
    "R1+AB"
@@ -603,7 +979,12 @@
     "add-one R(H-X:H37)",
     "leave-one-out R(H38:H38-X)",
     "pairwise interaction ratios"
-   ]
+   ],
+   "metrics": {
+    "D95r": "gates (b-L), (b-G), (e) and report",
+    "bytes": "Y = gen2.transport.app_bytes_generated; gate (b-B) leave-one-out and report"
+   },
+   "report": "module x condition x {R1, R1+AB, pooled} for both metrics"
   },
   "a_gain": {
    "cells": [
@@ -620,20 +1001,24 @@
    "rule": "p_sup <= 0.025 and per-policy point estimate <= 1.00"
   },
   "b_L": {
-   "cell": [
-    "loss30",
-    "pooled"
+   "condition": "loss30",
+   "cells": [
+    "ME_L pooled",
+    "ME_L R1",
+    "ME_L R1+AB",
+    "R(H38:H-GB) pooled"
    ],
-   "stat": "ME_L",
-   "rule": "p_sup <= 0.025"
+   "rule": "ME_L pooled p_sup <= 0.025 and point estimates of ME_L R1, ME_L R1+AB and R(H38:H-GB) all <= 1.00"
   },
   "b_G": {
-   "cell": [
-    "sub_ghz_lowrate",
-    "pooled"
+   "condition": "sub_ghz_lowrate",
+   "cells": [
+    "ME_G pooled",
+    "ME_G R1",
+    "ME_G R1+AB",
+    "R(H38:H-LB) pooled"
    ],
-   "stat": "ME_G",
-   "rule": "p_sup <= 0.025"
+   "rule": "ME_G pooled p_sup <= 0.025 and point estimates of ME_G R1, ME_G R1+AB and R(H38:H-LB) all <= 1.00"
   },
   "b_B": {
    "cells": [
@@ -646,7 +1031,7 @@
      "pooled"
     ]
    ],
-   "stat": "bytes R(H38:H-LG)",
+   "stat": "leave-one-out R(H38:H-LG) of episode gen2.transport.app_bytes_generated",
    "rule": "q975 < 1.00"
   },
   "c_bytes": {
@@ -693,8 +1078,10 @@
    },
    "count": 19,
    "policy": "pooled",
-   "rule": "p_ni(1.05) <= 0.025 and p_worse > 0.025"
+   "rule": "p_ni(1.05) <= 0.025 and p_worse > 0.025",
+   "no_point_rule_reason": "near-null active cells (up to 19) would fail a point <= 1.00 rule by noise with probability about 1 - 0.5^k; material harm is bounded by p_ni and p_worse; small harm masked by a large gain elsewhere is reported in the factorial tables"
   },
+  "multiplicity": "intersection over pre-fixed cells, no correction (as S2 spec 12.5)",
   "fail_codes": [
    "FAIL-FREEZE",
    "FAIL-REGRESS",
@@ -712,6 +1099,7 @@
    "FAIL-CENS",
    "FAIL-MISFIRE"
   ],
+  "freeze_checks": "S3 7.6 (1)-(5); (5) recomputes the designation below with the S1 judge load_ratio",
   "pass": "no fail code"
  },
  "g3r": {
@@ -745,7 +1133,7 @@
    "condition": "rate1e4",
    "policy": "pooled",
    "rule": "p_sup <= 0.025 (intersection)",
-   "individual_statements": "Holm, S2 spec 12.5 step 7"
+   "individual_statements": "Holm, S2 spec 12.5 step 7; none for a FAIL-XCHG baseline"
   },
   "no_harm": {
    "cells": 84,
@@ -762,6 +1150,14 @@
   "baseline_censoring": {
    "cells": 56,
    "rule": "c_B <= 0.25 else FAIL-BCENS"
+  },
+  "exchange": {
+   "definition": "S2 spec 12.3 per-method numerator and denominator (share.exchange_completion)",
+   "condition": "rate1e4",
+   "transport": "the transport chosen for each baseline in tuning (7.2)",
+   "stat": "sum of numerators / sum of denominators over the 300 evaluation episodes",
+   "threshold": 0.5,
+   "fail": "denominator 0 or < 0.50 for any baseline -> FAIL-XCHG"
   },
   "fail_codes": [
    "FAIL-DATA",
@@ -803,14 +1199,86 @@
    "fail": "FAIL-REGRESS"
   },
   "pilot": {
-   "sample": "train_v2 first 2 maps x seed 0 x R1 x 7 conditions, H37 with three modules shadow",
+   "sample": "train_v2 first 2 maps x seed 0 x R1 x 7 conditions, H37 with three modules shadow; 2 episodes pooled per condition",
    "episodes": 14,
-   "reads": "module records only",
+   "reads": "gen2.share.modules only",
    "not_read": [
     "D95",
     "coverage"
    ],
-   "grid_check": {
+   "weights": "robot-seconds (dt per enqueue, as relay_robot_s and direct_robot_s)",
+   "shadow_records": {
+    "histograms": {
+     "bin_width": 0.01,
+     "fD": "defined and p == D",
+     "q1": "defined",
+     "kappa": "defined and p == R",
+     "rho": "defined, [0, 5] plus overflow"
+    },
+    "L_virtual_latches": {
+     "phi": [
+      0.05,
+      0.075,
+      0.1,
+      0.125,
+      0.15,
+      0.175,
+      0.2,
+      0.225,
+      0.25,
+      0.275,
+      0.3,
+      0.325,
+      0.35,
+      0.375,
+      0.4,
+      0.425,
+      0.45,
+      0.475,
+      0.5
+     ],
+     "unlatch_settings": [
+      "psi_lo 0.10",
+      "off"
+     ],
+     "rule": "independent 3.3 state machine per (phi, unlatch setting) with fixed values otherwise; own window clear on release; no dwell (modes unchanged)",
+     "firing": "virtual latch engaged and base p == D"
+    },
+    "G_virtual": {
+     "kappa_min": [
+      0.5,
+      0.55,
+      0.6,
+      0.65,
+      0.7,
+      0.75,
+      0.8,
+      0.85,
+      0.9,
+      0.95,
+      1.0
+     ],
+     "firing": "p == R and design_a and kappa defined and kappa >= v"
+    },
+    "B": {
+     "beta": [
+      1.15,
+      1.05
+     ],
+     "counts": "number and bytes of map messages (not only first-send cells) and summaries with S_i + size > beta * A_i + B0 at submission, by class (summary, with relay cells, resend only); biased upward because shadow does not reduce S_i"
+    }
+   },
+   "firing_fraction": "f_X(v, condition) = firing robot-seconds / (relay_robot_s + direct_robot_s)",
+   "s3_mode_reference": "S3 evaluation H relay_fraction: loss30 and fast four 0.000, sub_ghz_lowrate 1.000, rate1e4 mean 0.968 (300 rows each)",
+   "step1_unlatch": {
+    "rule": "keep psi_lo 0.10 if loss30 q25 of q1 > 0.10 and pooled fast-3-wireless q95 of q1 < 0.10; otherwise loss_unlatch false",
+    "fast3_wireless": [
+     "cluttered_degraded",
+     "wifi24_office",
+     "wifi5_office"
+    ]
+   },
+   "step2_grid_check": {
     "target_firing_min": 0.5,
     "fast4_firing_max": 0.05,
     "fast4": [
@@ -819,14 +1287,25 @@
      "wifi24_office",
      "wifi5_office"
     ],
-    "G_rate1e4_firing_max": 0.1
+    "G_rate1e4_firing_max": 0.1,
+    "L_uses": "virtual latches of the unlatch setting from step 1",
+    "passing_values": "sweep values meeting all checks"
    },
-   "replacement": {
-    "L": "midpoint(fast4 q95 of fD windows, loss30 q25)",
-    "G": "midpoint(sub_ghz q25 of kappa when p == R, rate1e4 q95)",
-    "psi_lo": "midpoint(fast-3-wireless q95, loss30 q25 of q1); no separation -> unlatch off"
+   "separation_interval": {
+    "L": "a = pooled fast4 q95 of fD, b = loss30 q25 of fD",
+    "G": "a = rate1e4 q95 of kappa, b = sub_ghz_lowrate q25 of kappa",
+    "quantiles": "read at histogram bin edges"
    },
-   "separation_failure": "target q25 <= non-target q95 -> PI decision before tuning"
+   "step3_replacement": {
+    "both_pass": "unchanged",
+    "one_fails": "replace it with the passing value, different from the remaining value, nearest to (a + b) / 2",
+    "both_fail": "first the passing value nearest to a + (b - a) / 3, then among the remaining passing values the one nearest to a + 2 (b - a) / 3; axis order L ascending, G descending",
+    "one_distinct_value": "axis reduced to that value; H38 candidates 4 or 2",
+    "ties": "stricter value (larger phi, larger kappa_min)"
+   },
+   "separation_failure": "a replacement is needed and (b <= a or no passing value exists) -> PI decision before tuning; if both grid values pass, b <= a is reported only",
+   "B_rule": "grid unchanged; report would-defer bytes and composition",
+   "freeze": "phase2_freeze.pilot_replacements: quantiles, passing values, replacements, final H38 candidates"
   }
  },
  "scale": {
@@ -846,10 +1325,11 @@
    "h": 3.2
   },
   "total_h": 64,
-  "assumption": "literature baselines and NM times unmeasured (RS and CUR columns)"
+  "assumption": "literature baselines and NM times unmeasured (RS and CUR columns)",
+  "note": "fewer H38 candidates after stage 0 reduce tuning"
  },
  "decisions_pending": [
-  "scope approval (L, G, B, 4 literature baselines, share.py revision)",
+  "scope approval (L, G, B, 4 literature baselines, share.py and arm.py revision)",
   "evaluation data: val_v2 new seeds 5-9",
   "compute ~64 h and reductions",
   "fourth module F (summary-off) or not",

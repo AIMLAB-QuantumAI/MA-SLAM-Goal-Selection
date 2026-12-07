@@ -1,0 +1,867 @@
+{
+ "schema": "s4_gen38_prereg_v0",
+ "phase": 0,
+ "created": "2026-12-07",
+ "version": "v0.1 (draft, before audit)",
+ "docs": {
+  "prereg": "docs/research/proposal/20261207_gen38_prereg.md",
+  "s3_prereg": "docs/research/proposal/20261202_s3_prereg.md",
+  "s2_spec": "docs/research/proposal/20261201_s2_baseline_fidelity_spec.md",
+  "bytes_decomposition": "scripts/gen3/analysis/s3_bytes_decomp.py"
+ },
+ "base_commit": "d9c37f2",
+ "revision_from": "Gen.3.7",
+ "revision_to": "Gen.3.8 (after PI approval)",
+ "common": {
+  "n_robots": 16,
+  "horizon": 1200,
+  "placement": "random",
+  "map_profile": 16,
+  "encoding": "compact",
+  "checkpoints": [
+   25
+  ],
+  "policies": {
+   "R1": "r1_local_window, rules off",
+   "R1+AB": "r1_local_window, rules ab"
+  }
+ },
+ "conditions": {
+  "rate1e4": {
+   "prefix": "r4",
+   "profile": "rate1e4"
+  },
+  "rate1e5": {
+   "prefix": "r5",
+   "profile": "rate1e5"
+  },
+  "loss30": {
+   "prefix": "l30",
+   "profile": "loss30"
+  },
+  "sub_ghz_lowrate": {
+   "prefix": "sg",
+   "profile": "sub_ghz_lowrate"
+  },
+  "cluttered_degraded": {
+   "prefix": "cl",
+   "profile": "cluttered_degraded"
+  },
+  "wifi24_office": {
+   "prefix": "w24",
+   "profile": "wifi24_office"
+  },
+  "wifi5_office": {
+   "prefix": "w5",
+   "profile": "wifi5_office"
+  }
+ },
+ "condition_short": {
+  "rate1e4": "r4",
+  "rate1e5": "r5",
+  "loss30": "l30",
+  "sub_ghz_lowrate": "sg",
+  "cluttered_degraded": "cl",
+  "wifi24_office": "w24",
+  "wifi5_office": "w5"
+ },
+ "hybrid_fixed": {
+  "theta_hi": 0.25,
+  "theta_lo": 0.125,
+  "dwell_s": 30.0,
+  "stall_cap_s": 30.0,
+  "queue_limit_s": 2.0,
+  "cap": 400,
+  "cap_direct": 400,
+  "near_cells": 40.0,
+  "block": 16,
+  "sync_period": 20.0,
+  "transport": {
+   "protocol": "tcp_like",
+   "protocol_params": {
+    "tcp_initial_rto_s": 1.0
+   }
+  }
+ },
+ "modules": {
+  "common": {
+   "states": [
+    "off",
+    "shadow",
+    "on"
+   ],
+   "default": "off",
+   "off_contract": "bit-exact with Gen.3.7 (commit d9c37f2) on the stage-0 regression sample",
+   "shadow_contract": "records only; sends, modes and random streams equal to off",
+   "information": "I0 as Gen.3.7 RAH (sim2d_gen3/share.py 792-794): own link row, component ids, member positions, radio constants, own connection transport state, own log and own submissions; no new messages",
+   "dwell_s": 30.0
+  },
+  "composition_order": [
+   "mode_lock (modules record only)",
+   "base proposal p: rah_mode_start on first enqueue, else threshold part of rah_mode_step (no dwell)",
+   "G filter: p == R and design_a and kappa_i >= kappa_min -> D (reason reach)",
+   "L latch update; latched -> R (reason loss); unlatched on first enqueue",
+   "apply p: first enqueue as is, else switch only if dwell_s elapsed since last switch"
+  ],
+  "reasons": [
+   "rho",
+   "reach",
+   "loss",
+   "start",
+   "lock"
+  ],
+  "L": {
+   "option": "mod_loss",
+   "protocol": "tcp_like only (error otherwise)",
+   "signal_fD": "failure fraction among the last N_L settled D-mode map messages of robot i (out_D); failure = exhausted or stall abandon; undefined below m_L",
+   "signal_q1": "sum dTimeouts / sum (dTimeouts + dSamples) over own tcp connections (i, j), j current 1-hop neighbour, last T_q seconds, any mode; undefined below m_q",
+   "latch": "unlatched and p == D and fD >= phi_hi and rho <= rho_L and kappa_i < 1",
+   "unlatch": "latched and q1 <= psi_lo; clears the fD window",
+   "tuned": {
+    "loss_phi_hi": [
+     0.15,
+     0.25
+    ]
+   },
+   "fixed": {
+    "loss_window": 40,
+    "loss_min_n": 20,
+    "loss_rho_max": 0.05,
+    "loss_psi_lo": 0.1,
+    "loss_q_window_s": 60.0,
+    "loss_q_min_n": 8
+   }
+  },
+  "G": {
+   "option": "mod_reach",
+   "requires": "design_a true (option cross-check error otherwise)",
+   "signal_kappa": "|members j != i in same component with endpoint capability that are 1-hop (adjacency[i, j])| / |members|; undefined if no members",
+   "rule": "p == R and kappa_i >= kappa_min -> D",
+   "tuned": {
+    "reach_kappa_min": [
+     1.0,
+     0.75
+    ]
+   }
+  },
+  "B": {
+   "option": "mod_budget",
+   "allowance": "A_i: encode_compact length of the all_pairs-equivalent message per member j beyond module cursor u_ij (same send conditions as share.py 169, 175; content as 182); virtual message with seq 0, not submitted; env._msg_seq and env._sent_upto unchanged",
+   "spent": "S_i: encoded bytes of every message robot i submits (R map, D map, block summary)",
+   "protected": "map message carrying only own first-send cells",
+   "budgeted": [
+    "map message with any relay cell (origin != i) or re-send cell -> trim to own first-send cells or defer",
+    "block summary -> sync_deferred path, retried next microstep"
+   ],
+   "condition": "S_i + size <= beta * A_i + B0",
+   "deferral_counter": "gate_deferrals['budget']",
+   "tuned": {
+    "budget_beta": [
+     1.15,
+     1.05
+    ]
+   },
+   "fixed": {
+    "budget_burst_bytes": 1000
+   }
+  }
+ },
+ "arms": {
+  "proposal_common": {
+   "share_policy": "hybrid_rah",
+   "protocol": "tcp_like",
+   "protocol_params": {
+    "tcp_initial_rto_s": 1.0
+   },
+   "share_options": {
+    "stall_floor_s": 10.0,
+    "stall_kappa": 2.0,
+    "window": 3
+   },
+   "modules_values": "H38 selection shared by all factorial arms"
+  },
+  "factorial": {
+   "H38": {
+    "mod_loss": "on",
+    "mod_reach": "on",
+    "mod_budget": "on",
+    "priority": 1,
+    "role": "proposal (judged)"
+   },
+   "H37": {
+    "mod_loss": "off",
+    "mod_reach": "off",
+    "mod_budget": "off",
+    "priority": 1,
+    "role": "Gen.3.7 reference (= S3 H)"
+   },
+   "H-L": {
+    "mod_loss": "on",
+    "mod_reach": "off",
+    "mod_budget": "off",
+    "priority": 1,
+    "role": "add-one"
+   },
+   "H-G": {
+    "mod_loss": "off",
+    "mod_reach": "on",
+    "mod_budget": "off",
+    "priority": 1,
+    "role": "add-one"
+   },
+   "H-B": {
+    "mod_loss": "off",
+    "mod_reach": "off",
+    "mod_budget": "on",
+    "priority": 1,
+    "role": "add-one"
+   },
+   "H-GB": {
+    "mod_loss": "off",
+    "mod_reach": "on",
+    "mod_budget": "on",
+    "priority": 1,
+    "role": "leave-one-out"
+   },
+   "H-LB": {
+    "mod_loss": "on",
+    "mod_reach": "off",
+    "mod_budget": "on",
+    "priority": 1,
+    "role": "leave-one-out"
+   },
+   "H-LG": {
+    "mod_loss": "on",
+    "mod_reach": "on",
+    "mod_budget": "off",
+    "priority": 1,
+    "role": "leave-one-out"
+   }
+  },
+  "transport_comparators": {
+   "CUR": {
+    "role": "comparator (status quo)",
+    "share": "all_pairs",
+    "protocol": "e2e_message_arq",
+    "encoding": "compact",
+    "protocol_params": {},
+    "share_options": {},
+    "tuned": false,
+    "priority": 1,
+    "note": "legacy ladder profiles: ACK 10 s, retries 3 (levels.LEGACY_PROTOCOL_OVERRIDES); realistic profiles: ACK 2 s, retries 3"
+   },
+   "TCP": {
+    "share_policy": "all_pairs",
+    "protocol": "tcp_like",
+    "candidate": "TCP08",
+    "protocol_params": {
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 0.2,
+     "tcp_max_rto_s": 10.0,
+     "tcp_give_up_s": 100.0
+    }
+   },
+   "DDS": {
+    "share_policy": "all_pairs",
+    "protocol": "dds_reliable_like",
+    "candidate": "DDS00",
+    "protocol_params": {
+     "heartbeat_s": 3.0,
+     "durability": "volatile"
+    }
+   },
+   "E2E": {
+    "share_policy": "all_pairs",
+    "protocol": "e2e_message_arq",
+    "candidate": "E2E01",
+    "protocol_params": {
+     "ack_timeout_s": 10.0,
+     "max_retries": 9
+    }
+   },
+   "RP": {
+    "role": "comparator (previous proposal Relay+prio)",
+    "share": "neighbor_relay_prio",
+    "protocol": "e2e_message_arq",
+    "encoding": "compact",
+    "protocol_params": {},
+    "share_options": {},
+    "tuned": false,
+    "priority": 1
+   },
+   "RS": {
+    "role": "comparator (previous proposal Relay+syncb)",
+    "share": "neighbor_relay_syncb",
+    "protocol": "e2e_message_arq",
+    "encoding": "compact",
+    "protocol_params": {},
+    "share_options": {},
+    "tuned": false,
+    "priority": 1
+   },
+   "rule": "S3 frozen settings, not retuned",
+   "priority": 1
+  },
+  "literature_baselines": {
+   "MB": {
+    "share_policy": "marble_diff",
+    "grid_count": 18
+   },
+   "MO": {
+    "share_policy": "mocha_pull",
+    "grid_count": 18
+   },
+   "DC": {
+    "share_policy": "delta_crdt",
+    "grid_count": 15
+   },
+   "SH": {
+    "share_policy": "shi_ogm_sync",
+    "variant": "Shi-C",
+    "grid_count": 18
+   },
+   "spec": "docs/research/proposal/20261201_s2_baseline_fidelity_spec.md v3.1 (grids 11.4, direct rule 21)",
+   "priority": 1
+  },
+  "auxiliary": {
+   "NM": {
+    "share_policy": "no_map",
+    "priority": 2
+   },
+   "HR": {
+    "base": "H37",
+    "mode_lock": "relay",
+    "seeds": [
+     5
+    ],
+    "priority": 3
+   },
+   "HD": {
+    "base": "H37",
+    "mode_lock": "direct",
+    "seeds": [
+     5
+    ],
+    "priority": 3
+   }
+  }
+ },
+ "tuning": {
+  "split": "train_v2",
+  "maps": {
+   "rule": "train_v2 map_id sorted, first 6 (same maps as S2 spec 11.3)",
+   "ids": [
+    "synthetic_factory__n016_b110000",
+    "synthetic_factory__n016_b110001",
+    "synthetic_factory__n016_b110002",
+    "synthetic_factory__n016_b110003",
+    "synthetic_factory__n016_b110004",
+    "synthetic_factory__n016_b110005"
+   ],
+   "sha256": {
+    "synthetic_factory__n016_b110000": "f02e9be91952bc633fa43a46dd82ccc6017288ffa9e1bad7a84fc25932aba3f6",
+    "synthetic_factory__n016_b110001": "94a2c5a471ff489aabcfe3a39c7b606ff614842c0e1592a3b203bc8d2e953cf1",
+    "synthetic_factory__n016_b110002": "d50e14711cb131113d5c761aff48e2bd4d682274e940b01881bc4bb1f7bc3fd5",
+    "synthetic_factory__n016_b110003": "6f2f91c780f283157b4a6279c8db9e59241498eba0f9c84aa0ce4b3a2d1fd3f9",
+    "synthetic_factory__n016_b110004": "1154042b422a47c6ea16f3a7d491bf02801334c14c2f45307a806ba63fd97a07",
+    "synthetic_factory__n016_b110005": "d0c9e86fe6a543ff84e8f0f52d461b96c93f7fc6a75f0efba2406e45f249ac94"
+   }
+  },
+  "seeds": [
+   0,
+   1
+  ],
+  "policies": [
+   "R1"
+  ],
+  "conditions": [
+   "rate1e4",
+   "rate1e5",
+   "loss30",
+   "sub_ghz_lowrate",
+   "cluttered_degraded",
+   "wifi24_office",
+   "wifi5_office"
+  ],
+  "episodes_per_setting": 84,
+  "reference_arm": "CUR",
+  "selection": "S3 prereg 5.5 (CUR-normalised score, map-cluster SE, Bapp25 tie-break, frozen order)",
+  "H38": {
+   "order": [
+    [
+     "loss_phi_hi",
+     [
+      0.15,
+      0.25
+     ]
+    ],
+    [
+     "reach_kappa_min",
+     [
+      1.0,
+      0.75
+     ]
+    ],
+    [
+     "budget_beta",
+     [
+      1.15,
+      1.05
+     ]
+    ]
+   ],
+   "candidates": [
+    {
+     "loss_phi_hi": 0.15,
+     "reach_kappa_min": 1.0,
+     "budget_beta": 1.15
+    },
+    {
+     "loss_phi_hi": 0.15,
+     "reach_kappa_min": 1.0,
+     "budget_beta": 1.05
+    },
+    {
+     "loss_phi_hi": 0.15,
+     "reach_kappa_min": 0.75,
+     "budget_beta": 1.15
+    },
+    {
+     "loss_phi_hi": 0.15,
+     "reach_kappa_min": 0.75,
+     "budget_beta": 1.05
+    },
+    {
+     "loss_phi_hi": 0.25,
+     "reach_kappa_min": 1.0,
+     "budget_beta": 1.15
+    },
+    {
+     "loss_phi_hi": 0.25,
+     "reach_kappa_min": 1.0,
+     "budget_beta": 1.05
+    },
+    {
+     "loss_phi_hi": 0.25,
+     "reach_kappa_min": 0.75,
+     "budget_beta": 1.15
+    },
+    {
+     "loss_phi_hi": 0.25,
+     "reach_kappa_min": 0.75,
+     "budget_beta": 1.05
+    }
+   ],
+   "count": 8,
+   "first": {
+    "loss_phi_hi": 0.15,
+    "reach_kappa_min": 1.0,
+    "budget_beta": 1.15
+   },
+   "values_after_stage0_replacement": true,
+   "feasibility": "S3 5.5 step 3 and F-C: per-condition Bapp(c) / Bapp(CUR) over 6 maps <= 1.15",
+   "futility": "per condition loss30 and sub_ghz_lowrate: mean over 6 maps of map-mean z(H38) - z(H37) (12 episodes); >= 0 in either -> FAIL-FUTILE, no evaluation"
+  },
+  "H37": {
+   "role": "futility reference only, not selected",
+   "settings": 1
+  },
+  "literature": {
+   "transport_preselection": {
+    "T1": "e2e_message_arq, ACK ladder 10 s, realistic profiles 2 s, retries 3",
+    "TCP08": {
+     "tcp_initial_rto_s": 1.0,
+     "tcp_min_rto_s": 0.2,
+     "tcp_max_rto_s": 10.0,
+     "tcp_give_up_s": 100.0
+    },
+    "rule": "first S2 grid setting on both; lower 7-condition score among feasible wins; tie or both infeasible -> T1"
+   },
+   "grid": "S2 spec 11.4 on the chosen transport; first setting reuses the preselection run",
+   "feasibility": "S3 5.5 step 3 and S2 11.3 exchange-completion >= 0.50 on the 12 rate1e4 tuning episodes",
+   "settings": {
+    "MB": 19,
+    "MO": 19,
+    "DC": 16,
+    "SH": 19
+   },
+   "cap": 21
+  },
+  "total_settings": 83,
+  "total_episodes": 6972
+ },
+ "evaluation": {
+  "split": "val_v2",
+  "maps": {
+   "ids": [
+    "synthetic_factory__n016_b210000",
+    "synthetic_factory__n016_b210001",
+    "synthetic_factory__n016_b210002",
+    "synthetic_factory__n016_b210003",
+    "synthetic_factory__n016_b210004",
+    "synthetic_factory__n016_b210005",
+    "synthetic_factory__n016_b210006",
+    "synthetic_factory__n016_b210007",
+    "synthetic_factory__n016_b210008",
+    "synthetic_factory__n016_b210009",
+    "synthetic_logistics__n016_b220000",
+    "synthetic_logistics__n016_b220001",
+    "synthetic_logistics__n016_b220002",
+    "synthetic_logistics__n016_b220003",
+    "synthetic_logistics__n016_b220004",
+    "synthetic_logistics__n016_b220005",
+    "synthetic_logistics__n016_b220006",
+    "synthetic_logistics__n016_b220007",
+    "synthetic_logistics__n016_b220008",
+    "synthetic_logistics__n016_b220009",
+    "synthetic_office__n016_b200000",
+    "synthetic_office__n016_b200001",
+    "synthetic_office__n016_b200002",
+    "synthetic_office__n016_b200003",
+    "synthetic_office__n016_b200004",
+    "synthetic_office__n016_b200005",
+    "synthetic_office__n016_b200006",
+    "synthetic_office__n016_b200007",
+    "synthetic_office__n016_b200008",
+    "synthetic_office__n016_b200009"
+   ],
+   "sha256": {
+    "synthetic_factory__n016_b210000": "c610d81fce4d017a7ed934163f24448463914d719edf11a7307d11c910341592",
+    "synthetic_factory__n016_b210001": "9df92c9d895070c176973071a76e3cec8a3823a1d16ccd8d7c13c212fc277656",
+    "synthetic_factory__n016_b210002": "88fd93fffcbfb28d520f03ba294774fa96312c33f388fb49e81cb4c8745ca0f4",
+    "synthetic_factory__n016_b210003": "5303c8c58b5d3c3c8bff2a42cd21d882923bf1aa61394f6675098d7f70792dc4",
+    "synthetic_factory__n016_b210004": "aa7855cf1ffa9e256d803c63aa7cea012e98ecb8f0984253ab0f2de62c2ade8d",
+    "synthetic_factory__n016_b210005": "419d806f886d4930b3201f16702405ed3c456e79b2a502d5d6c38804c7908e24",
+    "synthetic_factory__n016_b210006": "936c83b16d7172d19fd3b7ea9f0b0214cf0949dca3ca95d336672936e0ce8e58",
+    "synthetic_factory__n016_b210007": "0ebc099506eb90e09faa4557d252817d2b0b66fc3307e3473aa05bd19091c395",
+    "synthetic_factory__n016_b210008": "93f539a816cfee9205f9f8c740cbbb012722a354c4fd9cf33b22cd7ff85e9758",
+    "synthetic_factory__n016_b210009": "27ec71c0bc53f21034a1d355eb05445a464b854851f045c11b0eb95932ab2562",
+    "synthetic_logistics__n016_b220000": "35b0f25a580f2d8f11c860e22b83f5d510e9340f2280f80d46976024e9cb231b",
+    "synthetic_logistics__n016_b220001": "474bb28c84c73ce75e6ee6502abd0b8397e2626ea884758e3433e745b3d74810",
+    "synthetic_logistics__n016_b220002": "9023667bb7b595c2465965a05e38f9b5f6dc7f369759c7561025f4eaa3adc69b",
+    "synthetic_logistics__n016_b220003": "73a935b8975d6e5b96c847679bb3ed9dce6904e03f2dc9880b94e7a818de8038",
+    "synthetic_logistics__n016_b220004": "f23a228d33c38fd0c638ba35906890cf11a2f3297240a13aac749221b3a8c663",
+    "synthetic_logistics__n016_b220005": "995caca8d151a4481f700c646025b61a19d13f222a179b3272678a857ff1319c",
+    "synthetic_logistics__n016_b220006": "503c5b35213de13c39681782b143373c2b1409d6e64d3babcf84021138428e23",
+    "synthetic_logistics__n016_b220007": "7d106d037410d6f4880479273f7def9e524f949529248a1a7d50e3119d07541e",
+    "synthetic_logistics__n016_b220008": "dcfabac4256c61fb6785f978bb9abbc650f91be1383b291aebb9cf7c8fe56407",
+    "synthetic_logistics__n016_b220009": "bbe5c4ca457949cefb37019d6f874e91ff99a86526e0d68bffa2d1893265ac1e",
+    "synthetic_office__n016_b200000": "3b646012cd7bc3905ce547e13ec5a9386f2e322ed8eb299e4b2ffa64de641431",
+    "synthetic_office__n016_b200001": "728d28aff92b46d0e2e44f81c1cfb531954a1efaa2b46ef0564cff798ff437e4",
+    "synthetic_office__n016_b200002": "69320b1b79b3b13fc570b778dd2b47f44eaa9fd69cac7cf15faac172140b76cf",
+    "synthetic_office__n016_b200003": "717600dae179e2fac6d2c8455388919500871aa10039696b40dd4b20f99517b6",
+    "synthetic_office__n016_b200004": "a5c3bee1a80b51564de14b8bfb367c13f6343102e164d9cc86965b95b66a9bd5",
+    "synthetic_office__n016_b200005": "a6882fadaafb6e3da89ec282b07a3638da1e35e3a17ece8052cc85347c1ad070",
+    "synthetic_office__n016_b200006": "87c09b2a0ea0bd373c06df6e572f4d3aafc7dd2c3dd20e4f3859befa3c91e48c",
+    "synthetic_office__n016_b200007": "47dbcc7308b87233044b3b4b29eec0e24310a425241c09699fb59a9058a6ad04",
+    "synthetic_office__n016_b200008": "87847a86349336c0149297692393cb3e8db055e949c6af760ddb546b82ac8c4f",
+    "synthetic_office__n016_b200009": "f08aa648281caf5400689d5fd84a2d1959ee8b0942f8a73b037e8a0d09d3d04e"
+   }
+  },
+  "seeds": [
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "seed_rule": "unused in S1-S3 and audit runs; runner checks against existing plan files",
+  "policies": [
+   "R1",
+   "R1+AB"
+  ],
+  "conditions": [
+   "rate1e4",
+   "rate1e5",
+   "loss30",
+   "sub_ghz_lowrate",
+   "cluttered_degraded",
+   "wifi24_office",
+   "wifi5_office"
+  ],
+  "episodes_per_arm_condition": 300,
+  "label": "development-set (val_v2) new-seed comparison"
+ },
+ "statistics": {
+  "metric": "D95r = min(D95, 1200)",
+  "aggregate": "ratio of 30-map sums",
+  "B": 10000,
+  "rng": "numpy.random.Generator(numpy.random.PCG64(20261201))",
+  "resampling": "family-stratified map resampling (factory, logistics, office; 10 each)",
+  "index_matrix": "built once per S4 evaluation, shared by every cell of G4, G3r, G2r",
+  "quantile": "linear, +inf endpoint rule (S2 spec 12.5)",
+  "p_sup": "(1 + #{R* >= 1.00}) / (B + 1)",
+  "p_ni": "(1 + #{R* >= 1.05}) / (B + 1)",
+  "p_worse": "(1 + #{R* <= 1.00}) / (B + 1)",
+  "p_kni": "(1 + #{R*_K <= 0.95}) / (B + 1)",
+  "bytes": "gen2.transport.app_bytes_generated (episode) and checkpoint 25 (C11)"
+ },
+ "g4": {
+  "factorial_effects": {
+   "main_effect": "ME_X(k, P) = sum_s sum_m Y_{s+X} / sum_s sum_m Y_s over the 4 backgrounds s",
+   "also_reported": [
+    "add-one R(H-X:H37)",
+    "leave-one-out R(H38:H38-X)",
+    "pairwise interaction ratios"
+   ]
+  },
+  "a_gain": {
+   "cells": [
+    [
+     "loss30",
+     "pooled"
+    ],
+    [
+     "sub_ghz_lowrate",
+     "pooled"
+    ]
+   ],
+   "ratio": "H38:H37",
+   "rule": "p_sup <= 0.025 and per-policy point estimate <= 1.00"
+  },
+  "b_L": {
+   "cell": [
+    "loss30",
+    "pooled"
+   ],
+   "stat": "ME_L",
+   "rule": "p_sup <= 0.025"
+  },
+  "b_G": {
+   "cell": [
+    "sub_ghz_lowrate",
+    "pooled"
+   ],
+   "stat": "ME_G",
+   "rule": "p_sup <= 0.025"
+  },
+  "b_B": {
+   "cells": [
+    [
+     "loss30",
+     "pooled"
+    ],
+    [
+     "wifi5_office",
+     "pooled"
+    ]
+   ],
+   "stat": "bytes R(H38:H-LG)",
+   "rule": "q975 < 1.00"
+  },
+  "c_bytes": {
+   "cells": 14,
+   "ratio": "H38:CUR",
+   "rule": "point estimate <= 1.20 (episode and C11 25)"
+  },
+  "d_no_regression": {
+   "cells": 21,
+   "ratio": "H38:H37",
+   "rule": "p_ni(1.05) <= 0.025 and p_worse > 0.025 and point <= 1.00"
+  },
+  "d_censoring": {
+   "cells": 14,
+   "rule": "c_H38 <= min(c_H37 + 0.02, 0.05)"
+  },
+  "e_misfire": {
+   "cells": {
+    "ME_L": [
+     "rate1e4",
+     "rate1e5",
+     "sub_ghz_lowrate",
+     "cluttered_degraded",
+     "wifi24_office",
+     "wifi5_office"
+    ],
+    "ME_G": [
+     "rate1e4",
+     "rate1e5",
+     "loss30",
+     "cluttered_degraded",
+     "wifi24_office",
+     "wifi5_office"
+    ],
+    "ME_B": [
+     "rate1e4",
+     "rate1e5",
+     "loss30",
+     "sub_ghz_lowrate",
+     "cluttered_degraded",
+     "wifi24_office",
+     "wifi5_office"
+    ]
+   },
+   "count": 19,
+   "policy": "pooled",
+   "rule": "p_ni(1.05) <= 0.025 and p_worse > 0.025"
+  },
+  "fail_codes": [
+   "FAIL-FREEZE",
+   "FAIL-REGRESS",
+   "FAIL-INFEAS",
+   "FAIL-FUTILE",
+   "FAIL-KEYS",
+   "FAIL-DATA",
+   "FAIL-VALUE",
+   "FAIL-GAIN",
+   "FAIL-MOD-L",
+   "FAIL-MOD-G",
+   "FAIL-MOD-B",
+   "FAIL-BYTES",
+   "FAIL-REG",
+   "FAIL-CENS",
+   "FAIL-MISFIRE"
+  ],
+  "pass": "no fail code"
+ },
+ "g3r": {
+  "rule": "S3 prereg 7.3-7.6 verbatim with H replaced by H38",
+  "comparators": [
+   "CUR",
+   "TCP",
+   "DDS",
+   "E2E",
+   "RP",
+   "RS"
+  ],
+  "cells": {
+   "superiority": 12,
+   "no_harm": 126,
+   "censoring": 84,
+   "comparator_censoring": 42,
+   "bytes": 14
+  },
+  "role": "reporting verdict; does not decide Gen.3.8 adoption"
+ },
+ "g2r": {
+  "baselines": [
+   "MB",
+   "MO",
+   "DC",
+   "SH"
+  ],
+  "superiority": {
+   "cells": 4,
+   "condition": "rate1e4",
+   "policy": "pooled",
+   "rule": "p_sup <= 0.025 (intersection)",
+   "individual_statements": "Holm, S2 spec 12.5 step 7"
+  },
+  "no_harm": {
+   "cells": 84,
+   "rule": "p_ni(1.05) <= 0.025 and p_worse > 0.025 and point <= 1.00"
+  },
+  "censoring": {
+   "cells": 56,
+   "rule": "c_H38 <= min(c_B + 0.02, 0.05)"
+  },
+  "knowledge": {
+   "cells": 84,
+   "rule": "p_kni(0.95) <= 0.025"
+  },
+  "baseline_censoring": {
+   "cells": 56,
+   "rule": "c_B <= 0.25 else FAIL-BCENS"
+  },
+  "fail_codes": [
+   "FAIL-DATA",
+   "FAIL-INFEAS",
+   "FAIL-BCENS",
+   "FAIL-PERF",
+   "FAIL-NEG",
+   "FAIL-CENS",
+   "FAIL-KNOW",
+   "FAIL-KEYS",
+   "FAIL-VALUE",
+   "FAIL-XCHG"
+  ],
+  "secondary": {
+   "conditions": [
+    "sub_ghz_lowrate",
+    "loss30"
+   ],
+   "cells": 8,
+   "rule": "Holm family 8 at 2.5%, not gating"
+  }
+ },
+ "stage0": {
+  "regression": {
+   "reference_commit": "d9c37f2",
+   "bundles": {
+    "C10": 102,
+    "H37_off": 42,
+    "H37_shadow": 42,
+    "HB_HR_HD": 54,
+    "baselines_r4": 24
+   },
+   "episodes": {
+    "reference_code": 222,
+    "new_code": 264,
+    "total": 486
+   },
+   "items": "S2 spec 15.3",
+   "fail": "FAIL-REGRESS"
+  },
+  "pilot": {
+   "sample": "train_v2 first 2 maps x seed 0 x R1 x 7 conditions, H37 with three modules shadow",
+   "episodes": 14,
+   "reads": "module records only",
+   "not_read": [
+    "D95",
+    "coverage"
+   ],
+   "grid_check": {
+    "target_firing_min": 0.5,
+    "fast4_firing_max": 0.05,
+    "fast4": [
+     "rate1e5",
+     "cluttered_degraded",
+     "wifi24_office",
+     "wifi5_office"
+    ],
+    "G_rate1e4_firing_max": 0.1
+   },
+   "replacement": {
+    "L": "midpoint(fast4 q95 of fD windows, loss30 q25)",
+    "G": "midpoint(sub_ghz q25 of kappa when p == R, rate1e4 q95)",
+    "psi_lo": "midpoint(fast-3-wireless q95, loss30 q25 of q1); no separation -> unlatch off"
+   },
+   "separation_failure": "target q25 <= non-target q95 -> PI decision before tuning"
+  }
+ },
+ "scale": {
+  "episode_seconds_source": "S3 prereg 11.1 (lines 281-293), concurrency 10",
+  "regression_h": 0.4,
+  "pilot_h": 0.1,
+  "tuning": {
+   "episodes": 6972,
+   "h": 11.9
+  },
+  "evaluation_required": {
+   "episodes": 37800,
+   "h": 47.9
+  },
+  "evaluation_auxiliary": {
+   "episodes": 2940,
+   "h": 3.2
+  },
+  "total_h": 64,
+  "assumption": "literature baselines and NM times unmeasured (RS and CUR columns)"
+ },
+ "decisions_pending": [
+  "scope approval (L, G, B, 4 literature baselines, share.py revision)",
+  "evaluation data: val_v2 new seeds 5-9",
+  "compute ~64 h and reductions",
+  "fourth module F (summary-off) or not",
+  "G2r secondary hypothesis gating",
+  "ordering"
+ ],
+ "phase2_freeze": {
+  "pilot_replacements": null,
+  "selected": null,
+  "plans": null,
+  "harness_sha256": null,
+  "source_sha256": null,
+  "arm_source_sha256": null
+ }
+}

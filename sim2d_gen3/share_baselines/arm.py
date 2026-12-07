@@ -36,7 +36,7 @@ ARM_SOURCE_FILES = ("sim2d_gen3/share.py", "sim2d_gen3/share_baselines/__init__.
                     "sim2d_gen3/share_baselines/no_map.py", "sim2d_gen3/share_baselines/marble.py",
                     "sim2d_gen3/share_baselines/mocha.py", "sim2d_gen3/share_baselines/shi.py",
                     "sim2d_gen3/share_baselines/shi_codec.py", "sim2d_gen3/share_baselines/arm.py",
-                    "sim2d_gen3/transport.py", "sim2d_gen3/env.py")
+                    "sim2d_gen3/transport.py", "sim2d_gen3/env.py", "sim2d_gen3/rah_modules.py")
 ARM_FIELDS = ("share", "share_options", "protocol", "representation", "queue", "direct", "info", "profile",
               "profile_hash", "source")
 

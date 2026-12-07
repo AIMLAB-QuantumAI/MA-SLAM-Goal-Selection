@@ -48,6 +48,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from .rah_modules import RHO_BINS, ByteBudget, LossSwitch, ReachAdmit, rho_bin
+
 #: [Gen.3.7] 기존 다중 로봇 지도 공유 방법 기준선(``sim2d_gen3.share_baselines``). 이름만 여기 두고 구현은 지연 임포트한다.
 BASELINE_SHARE_POLICIES = ("delta_crdt", "no_map", "marble_diff", "mocha_pull", "shi_ogm_sync")
 #: [Gen.3.7] S3 제안 정책(용량 적응 하이브리드, 명세 `docs/research/proposal/20261202_s3_hybrid_spec.md`). 기준선 등록부가
@@ -762,7 +764,28 @@ def _hybrid_option_schema() -> Dict[str, Any]:
         "i0_positions": S("bool", True),
         "position_receive_prob": S("float", 1.0, lo=0.0, hi=1.0, lo_open=True),
         "sort_cells": S("bool", False),
+        # [Gen.3.8] 모듈 L, G, B(사전등록 20261207_gen38_prereg.md 3.7절)
+        "mod_loss": S("str", "off", choices=MODULE_STATES),
+        "mod_reach": S("str", "off", choices=MODULE_STATES),
+        "mod_budget": S("str", "off", choices=MODULE_STATES),
+        "loss_phi_hi": S("float", 0.15, lo=0.0, hi=1.0, lo_open=True),
+        "loss_window": S("int", 40, lo=5, hi=200),
+        "loss_min_n": S("int", 20, lo=1, hi=200),
+        "loss_rho_max": S("float", 0.05, lo=0.0, hi=1.0),
+        "loss_psi_lo": S("float", 0.10, lo=0.0, hi=1.0),
+        "loss_unlatch": S("bool", True),
+        "loss_q_window_s": S("float", 60.0, lo=0.0, hi=600.0, lo_open=True),
+        "loss_q_min_n": S("int", 8, lo=1, hi=1000),
+        "reach_kappa_min": S("float", 1.0, lo=0.0, hi=1.0, lo_open=True),
+        "budget_beta": S("float", 1.15, lo=1.0, hi=3.0),
+        "budget_burst_bytes": S("int", 1000, lo=0, hi=100000),
     }
+
+
+#: [Gen.3.8] 모듈 상태와 모듈별 매개변수 키의 접두어.
+MODULE_STATES = ("off", "shadow", "on")
+_MODULE_PREFIXES = (("mod_loss", "loss_"), ("mod_reach", "reach_"), ("mod_budget", "budget_"))
+_MODE_REASONS = ("lock", "loss", "reach", "start", "rho")
 
 
 def _hybrid_cross_check(given: Dict[str, Any]) -> None:
@@ -774,6 +797,16 @@ def _hybrid_cross_check(given: Dict[str, Any]) -> None:
     if not v["stall_floor_s"] <= v["stall_cap_s"]:
         raise ValueError(f"options of {HYBRID_SHARE!r} need stall_floor_s <= stall_cap_s, got {v['stall_floor_s']} "
                          f"and {v['stall_cap_s']}")
+    # [Gen.3.8] 3.1절 옵션 기록 규칙과 3.7절 교차 검사
+    for module, prefix in _MODULE_PREFIXES:
+        extra = sorted(k for k in given if k.startswith(prefix))
+        if extra and v[module] == "off":
+            raise ValueError(f"options of {HYBRID_SHARE!r}: {extra} need {module} to be shadow or on")
+    if v["mod_reach"] == "on" and not v["design_a"]:
+        raise ValueError(f"options of {HYBRID_SHARE!r}: mod_reach=on needs design_a")
+    if not v["loss_min_n"] <= v["loss_window"]:
+        raise ValueError(f"options of {HYBRID_SHARE!r} need loss_min_n <= loss_window, got {v['loss_min_n']} and "
+                         f"{v['loss_window']}")
 
 
 class HybridRahPolicy(SyncBlockPolicy):
@@ -840,6 +873,37 @@ class HybridRahPolicy(SyncBlockPolicy):
         self.relay_messages = self.direct_messages = 0
         self.gate_deferrals = {"connection": 0, "queue": 0, "summary": 0}
         self.rho_hat_max: Optional[float] = None
+        self._init_modules()
+
+    def _init_modules(self) -> None:
+        """[Gen.3.8] 상태가 ``off``인 모듈은 객체를 만들지 않는다(갈고리가 아무것도 하지 않는다)."""
+        opt, locked = self.opt, self.mode_lock != "auto"
+        self.loss = None if opt["mod_loss"] == "off" else LossSwitch(
+            self.n, opt["mod_loss"], phi_hi=opt["loss_phi_hi"], window=opt["loss_window"], min_n=opt["loss_min_n"],
+            rho_max=opt["loss_rho_max"], psi_lo=opt["loss_psi_lo"], unlatch=opt["loss_unlatch"],
+            q_window_s=opt["loss_q_window_s"], q_min_n=opt["loss_q_min_n"], locked=locked)
+        self.reach = None if opt["mod_reach"] == "off" else ReachAdmit(
+            opt["mod_reach"], kappa_min=opt["reach_kappa_min"], design_a=self.design_a, locked=locked)
+        self.budget = None if opt["mod_budget"] == "off" else ByteBudget(
+            self.n, opt["mod_budget"], beta=opt["budget_beta"], burst_bytes=opt["budget_burst_bytes"])
+        self._modules = any(m is not None for m in (self.loss, self.reach, self.budget))
+        if self.budget is not None and self.budget.acts:
+            self.gate_deferrals["budget"] = 0
+        self.reason: List[str] = []                # 로봇별 현재 모드의 사유(3.2절)
+        self.reason_robot_s = {k: 0.0 for k in _MODE_REASONS}
+        self.rho_hist = [0.0] * (RHO_BINS + 1)
+
+    def _module_summary(self) -> Dict[str, Any]:
+        """6.2절 shadow 기록(``gen2.share.modules``)."""
+        out: Dict[str, Any] = {
+            "states": {"L": self.opt["mod_loss"], "G": self.opt["mod_reach"], "B": self.opt["mod_budget"]},
+            "robot_s_total": float(self.relay_robot_s + self.direct_robot_s),
+            "reason_robot_s": {k: float(v) for k, v in self.reason_robot_s.items()},
+            "rho_hist": list(self.rho_hist)}
+        for name, module in (("L", self.loss), ("G", self.reach), ("B", self.budget)):
+            if module is not None:
+                out[name] = module.summary()
+        return out
 
     # ------------------------------------------------------------------ 기록과 콜백
     def extra_summary(self) -> Dict[str, Any]:
@@ -851,6 +915,8 @@ class HybridRahPolicy(SyncBlockPolicy):
                     "relay_messages": int(self.relay_messages), "direct_messages": int(self.direct_messages),
                     "gate_deferrals": {k: int(v) for k, v in sorted(self.gate_deferrals.items())},
                     "rho_hat_max": self.rho_hat_max})
+        if self._modules:
+            out["modules"] = self._module_summary()
         return out
 
     def on_delivered(self, env: Any, message: Any, added: List[Tuple[int, int, int]]) -> None:
@@ -938,17 +1004,31 @@ class HybridRahPolicy(SyncBlockPolicy):
         first = not self.mode
         if first:
             self.mode, self.since = ["D"] * self.n, [t] * self.n
+        if self._modules:
+            if first:
+                self.reason = ["start"] * self.n
+            comp, transport, endpoint = None, None, None
+            if self.loss is not None or self.reach is not None:
+                from .share_baselines.common import BaselinePolicy
+                comp = self._components(env, comm_state)
+                endpoint = np.asarray(BaselinePolicy.endpoint_export(env)[0], dtype=bool)
+                if self.loss is not None:
+                    transport = env._ensure_transport()
         for i in range(self.n):
             self._acting = i
             if self.mode[i] == "R":
                 self.relay_robot_s += dt
             else:
                 self.direct_robot_s += dt
+            if self._modules:
+                self.reason_robot_s[self.reason[i]] += dt
             rho, info = self.rho_hat(env, comm_state, i)
             self._domains[i] = info.get("n_dom", 1)
             if rho is not None and (self.rho_hat_max is None or rho > self.rho_hat_max):
                 self.rho_hat_max = float(rho)
-            if self.mode_lock == "relay":
+            if self._modules:
+                self._module_mode(env, transport, comp, endpoint, i, rho, t, dt, first)
+            elif self.mode_lock == "relay":
                 self.mode[i] = "R"
             elif self.mode_lock == "direct":
                 self.mode[i] = "D"
@@ -961,6 +1041,50 @@ class HybridRahPolicy(SyncBlockPolicy):
                     self.mode_switches += 1
                 self.mode[i], self.since[i] = new, since
         self._acting = None
+
+    def _module_mode(self, env: Any, transport: Any, comp: Any, endpoint: Any, i: int, rho: Optional[float],
+                     t: float, dt: float, first: bool) -> None:
+        """[Gen.3.8] 3.2절 결합 순서: 고정 → 기존 문턱 규칙의 제안 → G → L → 체류 시간. L, G가 없거나 ``shadow``면 모드는
+        ``rah_mode_start``, ``rah_mode_step``과 같다."""
+        if rho is not None:
+            self.rho_hist[rho_bin(rho)] += dt
+        lock = {"relay": "R", "direct": "D"}.get(self.mode_lock)
+        if lock is not None:                                                  # 1단계
+            p, reason = lock, "lock"
+        elif first:                                                           # 2단계
+            p, reason = rah_mode_start(rho, self.opt["theta_hi"]), "start"
+        else:
+            p, _ = rah_mode_step(self.mode[i], -math.inf, rho, t, self.opt["theta_hi"], self.opt["theta_lo"], 0.0)
+            reason = "rho"
+        if self.loss is not None or self.reach is not None:
+            adjacency = np.asarray(env.wire_state.adjacency[i], dtype=bool)
+            kappa = ReachAdmit.ratio(adjacency, comp, endpoint, i)
+            if self.reach is not None:                                        # 3단계
+                p, why = self.reach.filter_mode(p, kappa, dt)
+                reason = why or reason
+            if self.loss is not None:                                         # 4단계
+                timeouts = np.zeros(self.n, dtype=np.int64)
+                samples = np.zeros(self.n, dtype=np.int64)
+                for j in range(self.n):
+                    conn = transport.tcp_connection(i, j) if j != i else None
+                    if conn is not None:
+                        timeouts[j], samples[j] = conn.timeouts, conn.samples
+                self.loss.observe_snapshot(i, t, timeouts, samples)
+                neighbours = np.flatnonzero(adjacency & endpoint)
+                q1 = self.loss.loss_ratio(i, t, neighbours[neighbours != i])
+                p, why = self.loss.filter_mode(i, p, rho, kappa, q1, dt)
+                reason = why or reason
+        if lock is not None:
+            self.mode[i], self.reason[i] = p, reason
+        elif first:
+            self.mode[i], self.reason[i] = p, reason
+        elif p != self.mode[i] and t - self.since[i] >= self.opt["dwell_s"]:   # 5단계
+            self.mode_switches += 1
+            self.mode[i], self.since[i], self.reason[i] = p, t, reason
+            if reason == "loss":
+                self.loss.reason_switches += 1
+            elif reason == "reach":
+                self.reach.reason_switches += 1
 
     # ------------------------------------------------------------------ A3 타이머, A1 관문
     def stall_timer(self, env: Any, transport: Any, i: int, j: int) -> float:
@@ -981,7 +1105,62 @@ class HybridRahPolicy(SyncBlockPolicy):
         delay = transport.queued_bytes(i) * 8.0 * self._domains.get(i, 1) / (rate * self._eta)
         return delay <= self.opt["queue_limit_s"]
 
-    def _submit(self, env: Any, transport: Any, message: Any) -> None:
+    def _submit(self, env: Any, transport: Any, message: Any, kind: Optional[str] = None,
+                own_keys: Sequence[int] = ()) -> None:
+        """제출 하나. [Gen.3.8] B가 있으면 부호화 바이트를 S_i에 더하고 F_ij를 갱신한다(``kind``는 메시지 구성)."""
+        self._transmit(env, transport, message)
+        if self.budget is not None:
+            size = int(transport._sizes.get(transport._key(message), 0))
+            self.budget.observe_submit(int(message.origin), int(message.receiver), size, kind, own_keys)
+
+    def _compose(self, i: int, j: int, cells: Sequence[Tuple[int, int, int]]) -> Tuple[str, List[int]]:
+        """[Gen.3.8] 지도 메시지의 구성(3.5절)과 자기 칸 키. ``cells``는 (x, y, 출처)."""
+        first = self.budget.first_keys(i, j)
+        keys = [(x << 16) | y for x, y, src in cells if src == i]
+        if len(keys) < len(cells):
+            return "with_relay", keys
+        return ("resend_only" if any(k in first for k in keys) else "protected"), keys
+
+    def _over_budget(self, i: int, j: int, t: float, kind: str, payload: list) -> bool:
+        """[Gen.3.8] 보호 송신(첫 송신 칸만)은 검사하지 않는다."""
+        if not self.budget.acts or kind == "protected":
+            return False
+        from sim2d import comm as _comm
+        from .transport import encode_compact
+        size = len(encode_compact(_comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, 0, t, payload)))
+        return not self.budget.allows(i, size)
+
+    def _defer_map(self) -> None:
+        self.gate_deferrals["budget"] += 1
+        self.budget.deferred_map += 1
+
+    def _update_allowance(self, env: Any, t: float, endpoint: np.ndarray, export: np.ndarray,
+                          comp: np.ndarray) -> None:
+        """[Gen.3.8] A_i: ``all_pairs``였다면 지금 만들었을 지도 메시지의 부호화 바이트. 제출하지 않고 환경의 순번과 송신
+        지점을 바꾸지 않는다."""
+        from sim2d import comm as _comm
+        from .transport import encode_compact
+        for i in range(self.n):
+            self._acting = i
+            if not (endpoint[i] and export[i] and comp[i] >= 0):
+                continue
+            log = env._own_log[i]
+            if not log:
+                continue
+            sizes: Dict[int, int] = {}                 # 시작 위치 -> 바이트(봉투 머리는 고정 길이라 수신자와 무관)
+            for j in np.flatnonzero((comp == comp[i]) & endpoint):
+                j = int(j)
+                start = self.budget.cursor(i, j)
+                if j == i or start >= len(log):
+                    continue
+                if start not in sizes:
+                    payload = [list(entry) for entry in log[start:]]
+                    sizes[start] = len(encode_compact(
+                        _comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, 0, t, payload)))
+                self.budget.observe_allowance(i, j, sizes[start], len(log))
+        self._acting = None
+
+    def _transmit(self, env: Any, transport: Any, message: Any) -> None:
         """자기 연결에 공유 채널 직렬화와 ACK 대기 여유를 전달한다."""
         if self.design_a and self._tcp:
             i, j = message.origin, message.receiver
@@ -1033,7 +1212,10 @@ class HybridRahPolicy(SyncBlockPolicy):
                 keep = []
                 for key, positions, t0 in outs:
                     state = transport.message_state(key)
+                    observe = self.loss if direct else None      # [Gen.3.8] L: D 모드 메시지의 결과
                     if state == "done":
+                        if observe is not None:
+                            observe.observe_outcome(*pair, key[3], False)
                         if direct:
                             self._ack_direct(env, pair, positions)
                         else:
@@ -1047,15 +1229,21 @@ class HybridRahPolicy(SyncBlockPolicy):
                                     key, wait_for_source=True, tcp_stall_s=stall_s if self._tcp else None):
                                 self.stall_abandons += 1
                                 self.stats.rewinds += 1          # 위치는 대기에 남아 다시 나간다(되감기)
+                                if observe is not None:
+                                    observe.observe_outcome(*pair, key[3], True)
                                 continue
                         keep.append((key, positions, t0))
                         continue
                     self.stats.rewinds += 1                  # exhausted: 되감기
+                    if observe is not None:
+                        observe.observe_outcome(*pair, key[3], True)
                 if keep:
                     table[pair] = keep
                 else:
                     del table[pair]
         self._acting = None
+        if self.loss is not None:
+            self.loss.flush()
 
     # ------------------------------------------------------------------ 송신
     def enqueue(self, env: Any, comm_state: Any, t_s: float) -> None:
@@ -1063,6 +1251,8 @@ class HybridRahPolicy(SyncBlockPolicy):
         if env.protocol.name not in ACKED_PROTOCOLS or env.protocol.encoding != "compact":
             raise ValueError(f"share policy {HYBRID_SHARE!r} needs an acknowledged protocol {ACKED_PROTOCOLS} and the "
                              f"compact encoding, got {env.protocol.name!r}/{env.protocol.encoding!r} (spec section 4)")
+        if self.opt["mod_loss"] == "on" and env.protocol.name != "tcp_like":
+            raise ValueError(f"mod_loss=on of {HYBRID_SHARE!r} needs the tcp_like protocol, got {env.protocol.name!r}")
         t = float(t_s)
         transport = env._ensure_transport()
         self._tcp = env.protocol.name == "tcp_like"
@@ -1076,6 +1266,8 @@ class HybridRahPolicy(SyncBlockPolicy):
         self._update_modes(env, comm_state, t)
         self._settle_all(env, transport, t)
         comp = self._components(env, comm_state)
+        if self.budget is not None:
+            self._update_allowance(env, t, endpoint, export, comp)
         for i in range(self.n):
             self._acting = i
             if not (endpoint[i] and export[i]):
@@ -1139,38 +1331,59 @@ class HybridRahPolicy(SyncBlockPolicy):
             # 창 W의 묶음은 한 번 훑은 후보에서 차례로 자른다. 같은 enqueue 안에서는 has, 보류, 위치가 바뀌지 않으므로 묶음마다
             # 다시 훑는 것(이전 구현)과 같은 칸과 순서다: 남은 후보가 상한보다 많으면 정렬 순서의 다음 상한개, 아니면 남은
             # 후보 전부를 로그 순서로.
-            ordered = cand
-            if self.cap is not None and len(cand) > self.cap and self.prio:
+            def order(positions: List[int]) -> List[int]:
+                if self.cap is None or len(positions) <= self.cap or not self.prio:
+                    return positions
                 pj = self._pos_view[i, j] if lossy else pos[j]
                 px, py = float(pj[0]), float(pj[1])
                 if not self.i0_positions or (lossy and not (np.isfinite(px) and np.isfinite(py))):
-                    ordered = sorted(cand, key=lambda p: -p)
+                    return sorted(positions, key=lambda p: -p)
+                r2 = self.near_cells ** 2
+                return sorted(positions, key=lambda p: ((know[p][0] - px) ** 2 + (know[p][1] - py) ** 2 > r2, -p))
+
+            def batch(ordered_: List[int], taken_: int) -> Tuple[List[int], list]:
+                if self.cap is not None and len(ordered_) - taken_ > self.cap:
+                    sel_ = ordered_[taken_: taken_ + self.cap]
                 else:
-                    r2 = self.near_cells ** 2
-                    ordered = sorted(cand, key=lambda p: ((know[p][0] - px) ** 2 + (know[p][1] - py) ** 2 > r2, -p))
+                    sel_ = sorted(ordered_[taken_:])
+                payload_ = [[know[p][0], know[p][1], know[p][2]] for p in sel_]
+                if self.sort_cells:
+                    payload_.sort(key=lambda c: (c[1], c[0]))
+                return sel_, payload_
+
+            ordered = order(cand)
             taken = 0
             while taken < len(ordered):
                 if taken and self.design_a and not self._queue_gate(env, transport, i):
                     self.gate_deferrals["queue"] += 1
                     break
-                if self.cap is not None and len(ordered) - taken > self.cap:
-                    sel = ordered[taken: taken + self.cap]
-                else:
-                    sel = sorted(ordered[taken:])
-                payload = [[know[p][0], know[p][1], know[p][2]] for p in sel]
-                if self.sort_cells:
-                    payload.sort(key=lambda c: (c[1], c[0]))
+                sel, payload = batch(ordered, taken)
+                kind, keys, trimmed = None, (), False
+                if self.budget is not None:                      # [Gen.3.8] 큐 관문 → 예산 → 연결 관문
+                    kind, keys = self._compose(i, j, [(know[p][0], know[p][1], know[p][3]) for p in sel])
+                    if self._over_budget(i, j, t, kind, payload):
+                        first = self.budget.first_keys(i, j)
+                        mine = [p for p in cand if know[p][3] == i and ((know[p][0] << 16) | know[p][1]) not in first]
+                        if not mine:
+                            self._defer_map()
+                            break
+                        sel, payload = batch(order(mine), 0)
+                        kind, keys = self._compose(i, j, [(know[p][0], know[p][1], i) for p in sel])
+                        trimmed = True
                 if self.design_a and not self._connection_gate(
                         transport, i, j, _comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, 0, t, payload)):
                     self.gate_deferrals["connection"] += 1
                     break
                 env._msg_seq += 1
                 message = _comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, env._msg_seq, t, payload)
-                self._submit(env, transport, message)
+                self._submit(env, transport, message, kind, keys)
                 self.stats.sent(transport, message, len(payload))
                 self.relay_messages += 1
                 outs = outs + [(transport._key(message), sel, t)]
                 self.out_R[pair] = outs
+                if trimmed:                                      # 축소 송신 뒤 이 쌍의 송신을 끝낸다
+                    self.budget.trimmed_sends += 1
+                    break
                 taken += len(sel)
                 if len(outs) >= self.window:
                     break
@@ -1231,30 +1444,56 @@ class HybridRahPolicy(SyncBlockPolicy):
                 if self.design_a and not self._queue_gate(env, transport, i):
                     self.gate_deferrals["queue"] += 1
                     break
-                rows = [[own[p][0], own[p][1], own[p][2]] for p in cand]
+                def fit(positions: List[int]) -> Tuple[List[int], list]:
+                    rows = [[own[p][0], own[p][1], own[p][2]] for p in positions]
 
-                def payload_of(k: int) -> list:
-                    payload = rows[:k]
-                    if self.sort_cells:
-                        payload.sort(key=lambda c: (c[1], c[0]))
-                    return payload
+                    def payload_of(k: int) -> list:
+                        payload = rows[:k]
+                        if self.sort_cells:
+                            payload.sort(key=lambda c: (c[1], c[0]))
+                        return payload
 
-                def size_of(k: int) -> int:
-                    return len(encode_compact(_comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, 0, t, payload_of(k))))
+                    def size_of(k: int) -> int:
+                        return len(encode_compact(
+                            _comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, 0, t, payload_of(k))))
 
-                k = rah_frame_fit(len(rows), self.cap_direct, mtu, size_of, self.FRAME_LADDER)
-                cand, payload = cand[:k], payload_of(k)
+                    k = rah_frame_fit(len(rows), self.cap_direct, mtu, size_of, self.FRAME_LADDER)
+                    return positions[:k], payload_of(k)
+
+                cand, payload = fit(cand)
+                kind, keys, trimmed = None, (), False
+                if self.budget is not None:                      # [Gen.3.8] 큐 관문 → 예산 → 연결 관문
+                    kind, keys = self._compose(i, j, [(own[p][0], own[p][1], i) for p in cand])
+                    if self._over_budget(i, j, t, kind, payload):
+                        first = self.budget.first_keys(i, j)
+                        mine = []                                # 대기 목록 전체에서 첫 송신 칸만
+                        for p in self.pending_D.get(pair, []):
+                            key = (own[p][0] << 16) | own[p][1]
+                            if p in busy or key in has or key in first:
+                                continue
+                            mine.append(p)
+                            if len(mine) >= self.cap_direct:
+                                break
+                        if not mine:
+                            self._defer_map()
+                            break
+                        cand, payload = fit(mine)
+                        kind, keys = self._compose(i, j, [(own[p][0], own[p][1], i) for p in cand])
+                        trimmed = True
                 if self.design_a and not self._connection_gate(
                         transport, i, j, _comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, 0, t, payload)):
                     self.gate_deferrals["connection"] += 1
                     break
                 env._msg_seq += 1
                 message = _comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, env._msg_seq, t, payload)
-                self._submit(env, transport, message)
+                self._submit(env, transport, message, kind, keys)
                 self.stats.sent(transport, message, len(payload))
                 self.direct_messages += 1
                 outs = outs + [(transport._key(message), cand, t)]
                 self.out_D[pair] = outs
+                if trimmed:
+                    self.budget.trimmed_sends += 1
+                    break
 
     # ------------------------------------------------------------------ 요약
     def _summary_for(self, env: Any, i: int) -> Dict[str, Any]:
@@ -1299,7 +1538,17 @@ class HybridRahPolicy(SyncBlockPolicy):
                 if not (fresh_link or due or pair in self.sync_deferred):
                     continue
                 payload = self._summary_for(env, i)
-                if self.design_a and (not self._queue_gate(env, transport, i) or not self._connection_gate(
+                queue_ok = not self.design_a or self._queue_gate(env, transport, i)
+                if queue_ok and self.budget is not None and self.budget.acts:     # [Gen.3.8] 요약은 늘 예산 송신
+                    from .transport import encode_compact
+                    size = len(encode_compact(
+                        _comm.Message(_comm.MessageKind(self.SUMMARY_KIND), i, i, j, 0, t, payload)))
+                    if not self.budget.allows(i, size):
+                        self.sync_deferred.add(pair)
+                        self.gate_deferrals["budget"] += 1
+                        self.budget.deferred_summary += 1
+                        continue
+                if not queue_ok or (self.design_a and not self._connection_gate(
                         transport, i, j, _comm.Message(_comm.MessageKind(self.SUMMARY_KIND), i, i, j, 0, t, payload))):
                     self.sync_deferred.add(pair)
                     self.gate_deferrals["summary"] += 1
@@ -1307,7 +1556,7 @@ class HybridRahPolicy(SyncBlockPolicy):
                 self.sync_deferred.discard(pair)
                 env._msg_seq += 1
                 message = _comm.Message(_comm.MessageKind(self.SUMMARY_KIND), i, i, j, env._msg_seq, t, payload)
-                self._submit(env, transport, message)
+                self._submit(env, transport, message, "summary")
                 key = transport._key(message)
                 size = int(transport._sizes.get(key, 0))
                 self.sync_messages += 1

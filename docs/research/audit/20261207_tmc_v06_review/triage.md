@@ -77,8 +77,9 @@ C2(초록에 판정 실패 명시)는 반영하지 않는다. 판정 결과는 V
 | Shi et al., IROS 2024 (Real-time Bandwidth-efficient OGM Synchronization) | 있음, 전문 확인(S2 명세 3절, Crossref 확인) | II절에 압축 기반 동기화로 인용 |
 | Rossano, Lim, How, arXiv 2609.12502 (MACE) | 있음 | II절에 이동 기반 통신 창 적응으로 인용(규약 구조 적응과 직교) |
 | RFC 3758 (SCTP 부분 신뢰성) | RFC 문서 | rfc-editor 기록 확인 뒤 V절 전송 의미 문장에 인용 |
-| Leitão et al., Epidemic Broadcast Trees, SRDS 2007 | 없음 | 다운로드 요청, 확인 전 인용하지 않음 |
-| Achey et al., arXiv 2602.12074 (RF-Modulated Adaptive Communication) | 없음 | 다운로드 요청, 확인 전 인용하지 않음 |
+| Leitão et al., Epidemic Broadcast Trees, SRDS 2007 | 있음(12-07 수령), 전문 확인, Crossref로 서지 확인 | II절과 표 S8에 인용. 중복·누락 도착으로 eager/lazy 링크를 바꾸는 사건 구동 혼합이며 부하로 구조를 고르지 않는다는 점을 RAH와의 차이로 적음 |
+| Achey et al., arXiv 2602.12074 (RF-Modulated Adaptive Communication) | 있음(12-07 수령), 전문 확인, arXiv API로 출판 정보 없음 확인 | 표 S8에만 인용. 신호 세기와 전송량으로 로봇 이동(송신 지점)을 바꾸는 2대 탐사이며 중계가 없어 RAH의 전달 구조 적응과 직교 |
+| Lee et al. 2025, Choi et al. 2026 (무선 ROS 2 시험대) | 있음, 12-07 전문 재확인 | 묶음 인용을 분리: Lee는 링크 단절 뒤 버퍼 표본 폭주만, Choi는 동기 기동 시 발견 폭주만 뒷받침. V절 DDS형 문장과 표 S2 행도 같은 범위로 정정 |
 
 ## 4. 연구 책임자 결정이 필요한 항목
 

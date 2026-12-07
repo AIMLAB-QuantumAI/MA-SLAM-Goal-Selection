@@ -1761,6 +1761,10 @@ def s3_cmp_single_figures(bundle: Optional[Mapping[str, Any]]) -> Dict[str, Figu
 #: 모드 고정 팔 비교(``scripts/gen3/analysis/s3_modelock.py``)와 조정·개발 밖 지도 점검(``s3_unseen.py``) 보고. ``outputs/gen3`` 기준.
 S3_MODELOCK_REPORT_REL = "s3_modelock_20261207/analysis/s3_modelock_report.json"
 S3_UNSEEN_REPORT_REL = "s3_unseen_20261207/analysis/s3_unseen_report.json"
+#: 시드 0에서 고르지 않은 모드가 빨랐던 두 칸의 시드 1~4 확인(``scripts/gen3/analysis/s3_modelock_seeds.py``).
+S3_MODELOCK_SEEDS_REPORT_REL = "s3_modelock_seeds_20261207/analysis/s3_modelock_seeds_report.json"
+#: 시드 묶음 이름(보고의 키) -> 표에 쓰는 이름. 주 대상은 시드 1~4다.
+S3_SEED_SET_LABELS = {"seeds_1_4": "시드 1~4 (주 대상)", "seeds_0_4": "시드 0~4", "seed_0": "시드 0 (발견)"}
 #: 감사 원문과 분류 문서(프로젝트 루트 기준).
 S3_AUDIT_DIR_REL = "docs/research/audit/20261207_tmc_v06_review"
 #: 판정기 조건 이름 -> 짧은 이름(조정·개발 밖 지도 보고는 짧은 이름을 쓴다).
@@ -1794,11 +1798,14 @@ def s3_audit_triage_rows() -> List[Dict[str, Any]]:
 
 
 def load_s3_audit_reports(root: Path, modelock_rel: str = S3_MODELOCK_REPORT_REL,
-                          unseen_rel: str = S3_UNSEEN_REPORT_REL) -> Dict[str, Any]:
-    """모드 고정 비교와 조정·개발 밖 지도 점검 보고(없으면 ``None``), 감사 문서 폴더 존재 여부."""
+                          unseen_rel: str = S3_UNSEEN_REPORT_REL,
+                          modelock_seeds_rel: str = S3_MODELOCK_SEEDS_REPORT_REL) -> Dict[str, Any]:
+    """모드 고정 비교, 그 시드 1~4 확인, 조정·개발 밖 지도 점검 보고(없으면 ``None``), 감사 문서 폴더 존재 여부."""
     out = gen3_out(root)
     return {"modelock": read_json(out / modelock_rel), "unseen": read_json(out / unseen_rel),
+            "modelock_seeds": read_json(out / modelock_seeds_rel),
             "modelock_path": out / modelock_rel, "unseen_path": out / unseen_rel,
+            "modelock_seeds_path": out / modelock_seeds_rel,
             "audit_dir": Path(root) / S3_AUDIT_DIR_REL, "audit_dir_exists": (Path(root) / S3_AUDIT_DIR_REL).is_dir()}
 
 
@@ -1851,6 +1858,56 @@ def s3_modelock_matched_rows(report: Optional[Mapping[str, Any]]) -> List[Dict[s
         for a in ("H", "HR", "HD"):
             r[f"{a}/가장 빠른 기존 팔"] = _ratio_ci(fb.get(a))
         rows.append(r)
+    return rows
+
+
+def s3_modelock_seeds_rows(report: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """두 칸(30% 손실의 HR, sub-GHz의 HD)의 시드 묶음별 H/고정 팔 비와 사전 기준 판정(1보다 크면 고정 팔이 빠름)."""
+    rows = []
+    for short, t in ((report or {}).get("targets") or {}).items():
+        arm = t.get("locked_arm")
+        for key, label in S3_SEED_SET_LABELS.items():
+            row = (t.get("sets") or {}).get(key) or {}
+            if not row.get("complete"):
+                rows.append({"조건": S3_COND_LABELS.get(short, short), "고정 팔": S3_AUDIT_ARM_LABELS.get(arm, arm),
+                             "시드 묶음": label, "H/고정 팔 [95% 구간]": "미완료"})
+                continue
+            pp = row.get("h_over_locked_per_policy") or {}
+            ps = list((row.get("h_over_locked_per_seed") or {}).values())
+            fb = row.get("fastest_baseline")
+            by = row.get("bytes") or {}
+            rows.append({
+                "조건": S3_COND_LABELS.get(short, short),
+                "고정 팔": S3_AUDIT_ARM_LABELS.get(arm, arm),
+                "시드 묶음": label,
+                "H/고정 팔 [95% 구간]": _ratio_ci(row.get("h_over_locked")),
+                "FP 점 비": _num(pp.get("R1")),
+                "FP+C 점 비": _num(pp.get("R1+AB")),
+                "시드별 점 비 범위": f"{_num(min(ps))}~{_num(max(ps))}" if ps else "-",
+                "사전 기준": "확인" if row.get("confirmed") else "확인 안 됨",
+                "가장 빠른 기존 팔(사후)": S3_AUDIT_ARM_LABELS.get(fb, "-") if fb else "-",
+                "고정 팔/가장 빠른 기존 팔": _ratio_ci((row.get("locked_vs") or {}).get(fb)) if fb else "-",
+                "생성 바이트 고정 팔/CAP": _num(by.get("locked_over_cap"), "{:.2f}"),
+            })
+    return rows
+
+
+def s3_modelock_seeds_baseline_rows(report: Optional[Mapping[str, Any]], key: str = "seeds_1_4") -> List[Dict[str, Any]]:
+    """한 시드 묶음에서 고정 팔과 H의 기존 여섯 팔 대비 비와 95% 구간(1 미만이면 앞의 팔이 빠름), 전달률과 최소 지식."""
+    rows = []
+    for short, t in ((report or {}).get("targets") or {}).items():
+        arm = t.get("locked_arm")
+        row = (t.get("sets") or {}).get(key) or {}
+        if not row.get("complete"):
+            continue
+        s = row.get("summary") or {}
+        for a, vs in ((arm, row.get("locked_vs") or {}), ("H", row.get("h_vs") or {})):
+            r: Dict[str, Any] = {"조건": S3_COND_LABELS.get(short, short), "팔": S3_AUDIT_ARM_LABELS.get(a, a)}
+            for b in ("CUR", "TCP", "DDS", "E2E", "RP", "RS"):
+                r[f"/{S3_AUDIT_ARM_LABELS[b]}"] = _ratio_ci(vs.get(b))
+            r["전달률 %"] = _num((s.get(a) or {}).get("deliv_pct"), "{:.1f}")
+            r["최소 지식"] = _num((s.get(a) or {}).get("min_know"))
+            rows.append(r)
     return rows
 
 

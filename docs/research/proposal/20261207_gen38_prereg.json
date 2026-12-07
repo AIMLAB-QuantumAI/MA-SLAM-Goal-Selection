@@ -1,8 +1,8 @@
 {
  "schema": "s4_gen38_prereg_v0",
- "phase": 0,
+ "phase": 1,
  "created": "2026-12-07",
- "version": "v0.2.1 (draft, re-audit PASS, minor and note recommendations applied)",
+ "version": "v1.0 (phase 1 freeze, 2026-12-08; rules, cells and thresholds unchanged from v0.2.1)",
  "audit": {
   "v0.1": {
    "report": "docs/research/audit/20261207_gen38_prereg_audit/audit_report.md",
@@ -1380,14 +1380,68 @@
   "assumption": "literature baselines and NM times unmeasured (RS and CUR columns)",
   "note": "fewer H38 candidates after stage 0 reduce tuning"
  },
- "decisions_pending": [
-  "scope approval (L, G, B, 4 literature baselines, share.py and arm.py revision)",
-  "evaluation data: val_v2 new seeds 5-9",
-  "compute ~64 h and reductions",
-  "fourth module F (summary-off) or not",
-  "G2r secondary hypothesis gating",
-  "ordering"
- ],
+ "decisions": {
+  "date": "2026-12-08",
+  "by": "chair, delegated by the PI (user) on 2026-12-08: decide the open items and run the orchestration",
+  "items": [
+   {
+    "item": "scope",
+    "decision": "approved: modules L, G, B; four literature baselines; share.py revision and arm.py one entry; new freeze",
+    "note": "S3 freeze checks hold only on the S3 freeze commit d9c37f2; S3 reproduction uses a copy of that commit"
+   },
+   {
+    "item": "evaluation data",
+    "decision": "val_v2 new seeds 5-9; sealed test splits stay closed"
+   },
+   {
+    "item": "compute",
+    "decision": "full design (~64 h); reductions (a) and (b) not used",
+    "reason": "(a) lowers power of the per-module contribution split; (b) weakens tuning parity between the proposal and the baselines"
+   },
+   {
+    "item": "fourth module F",
+    "decision": "not added; the marginal-excess cells stay a hypothesis for B's summary budget, checked in G3r"
+   },
+   {
+    "item": "G2r secondary hypothesis",
+    "decision": "kept as the prespecified secondary hypothesis (8 cells, Holm); not promoted to verdict cells"
+   },
+   {
+    "item": "schedule",
+    "decision": "baseline tuning runs in the same tuning queue right after the phase-2 freeze: sub-stage tune_a (H38 candidates, H37, CUR, baseline transport pre-selection) then tune_b (remaining baseline grids on the chosen transports); futility check right after tune_a; one evaluation plan after all selections are frozen"
+   }
+  ]
+ },
+ "novelty_boundary": {
+  "checked_on": "2026-12-08",
+  "source": "local full texts (thesis/raw)",
+  "novelty_1": {
+   "closest_local": [
+    "RICMAN (UIC 2007; h-hop zone routing table vs delivery-probability forwarding, periodic profile exchange)",
+    "MoRoCo (operator-requested switch between intermittent and continuous connectivity)",
+    "Plumtree (eager/lazy push per link)"
+   ],
+   "claim_limited_to": "combination of four local signals read per robot without extra messages to choose the map-sharing delivery structure (R, D)",
+   "unverified_no_local_text": [
+    "HYMAD",
+    "CoMANDR and other hybrid MANET-DTN routing"
+   ]
+  },
+  "novelty_2": {
+   "closest_local": [
+    "ACHORD token bucket",
+    "Hermes per-interval bandwidth cap",
+    "Marcotte 2019 round-robin bandwidth share",
+    "Shi 2024 per-second send threshold with deferred split"
+   ],
+   "claim_limited_to": "budget referenced to the all-pairs equivalent bytes of the same trajectory, own first sends protected, relays, resends and summaries bound by one budget",
+   "unverified_no_local_text": [
+    "Spray and Wait copy limit",
+    "RAPID",
+    "anti-entropy flow control (Scuttlebutt)"
+   ]
+  }
+ },
  "phase2_freeze": {
   "pilot_replacements": null,
   "selected": null,

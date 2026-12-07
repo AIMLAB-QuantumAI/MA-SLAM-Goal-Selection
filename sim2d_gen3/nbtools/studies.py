@@ -1,4 +1,4 @@
-"""[Gen.3.7] 통신 규약 연구(P1, S1, S2, S3, 실제 통신 스택 재생) 결과를 역할 노트북에서 읽는 도구.
+"""[Gen.3.7] 통신 규약 연구(P1, S1, S2, S3, S4 사전등록, 실제 통신 스택 재생) 결과를 역할 노트북에서 읽는 도구.
 
 역할 노트북 ``00_setup``, ``03_aux``, ``04_benchmark``, ``05_mockup``의 Generation 3 절이 쓴다.
 
@@ -33,6 +33,7 @@ DOCS = {"p1": "docs/research/proposal/20261201_p1_protocol_results.md",
         "s2_spec": "docs/research/proposal/20261201_s2_baseline_fidelity_spec.md",
         "s3_spec": "docs/research/proposal/20261202_s3_hybrid_spec.md",
         "s3_prereg": "docs/research/proposal/20261202_s3_prereg.md",
+        "s4_prereg": "docs/research/proposal/20261207_gen38_prereg.md",
         "wsl": "docs/research/proposal/20261201_wsl_linux_environment.md",
         "real": "scripts/gen3/real_protocol/README.md"}
 
@@ -1943,3 +1944,382 @@ def s3_unseen_summary_rows(report: Optional[Mapping[str, Any]]) -> List[Dict[str
                      "조정·개발 밖 지도": _num(((report.get("unseen") or {}).get(k)), "{:.1f}"),
                      "조정 지도(참고)": _num(((report.get("tuning") or {}).get(k)), "{:.1f}")})
     return rows
+
+
+# ------------------------------------------------------------------------------------------------ S4(Gen.3.8 사전등록, 2026-12-07)
+#: S4 사전등록 사양 JSON과 본문(프로젝트 루트 기준). 노트북 표는 사양 JSON에서 읽고, JSON에 없는 서술 표(사전 예상,
+#: 연구 책임자 결정, 목업 계획)는 본문의 같은 절을 옮긴 아래 상수를 쓴다(시험이 본문과 대조한다).
+S4_PREREG_REL = "docs/research/proposal/20261207_gen38_prereg.json"
+S4_PREREG_MD_REL = "docs/research/proposal/20261207_gen38_prereg.md"
+S4_AUDIT_DIR_REL = "docs/research/audit/20261207_gen38_prereg_audit"
+#: 평가 판정 보고(구현 단계의 ``scripts/gen3/analysis/g4_decide.py``가 ``outputs/gen3/s4_eval_*/analysis/``에 쓴다).
+S4_EVAL_GLOB = "s4_eval_*"
+S4_REPORT_NAME = "g4_report.json"
+S4_MODULE_ORDER = ("L", "G", "B")
+#: 모듈 설명(사전등록 0절, 3.3~3.5절 요약).
+S4_MODULE_INFO: Dict[str, Dict[str, str]] = {
+    "L": {"name": "손실 인지 R 전환",
+          "signal": "D 모드 지도 메시지의 종단 실패율 f̂_D(최근 40개), 1홉 시도 손실률 q̂_1(최근 60초)",
+          "rule": "D 모드에서 f̂_D ≥ φ_hi, ρ̂ ≤ 0.05, κ < 1이면 R로 걸쇠를 걸고, q̂_1 ≤ 0.10이면 푼다",
+          "basis": "모드 고정 시드 1~4에서 30% 손실 H/HR 1.060 [1.027, 1.094]"},
+    "G": {"name": "직접 도달 D 허용",
+          "signal": "직접 도달 비 κ(같은 성분 구성원 가운데 1홉 이웃의 비율)",
+          "rule": "R 모드에서 κ ≥ κ_min이면 D로 간다(설계 A가 켜진 팔에서만)",
+          "basis": "모드 고정 시드 1~4에서 sub-GHz H/HD 1.083 [1.059, 1.108]"},
+    "B": {"name": "로봇별 바이트 예산",
+          "signal": "사용량 S_i와 전대전 등가 허용량 A_i(같은 궤적에서 all_pairs였다면 만들었을 지도 바이트)",
+          "rule": "자기 칸의 첫 송신은 보호하고, 중계 칸·재송신 칸·블록 요약은 S_i + 크기 ≤ β·A_i + B0일 때만 보낸다",
+          "basis": "사무실 5 GHz 바이트 초과분의 97.4%가 블록 요약, 30% 손실 R 고정의 생성 바이트는 CAP의 1.45배"},
+}
+S4_FACTORIAL_ORDER = ("H38", "H37", "H-L", "H-G", "H-B", "H-GB", "H-LB", "H-LG")
+S4_ROLE_LABELS = {"proposal (judged)": "제안(판정 대상)", "Gen.3.7 reference (share_options = S3 H)": "Gen.3.7 기준(S3의 H와 같은 동작)",
+                  "add-one": "하나 더하기", "leave-one-out": "하나 빼기"}
+#: G4 부분 -> (표기, 실패 코드). 순서는 사전등록 9.3절 표와 같다.
+S4_G4_PARTS = (("a_gain", "(a) 개정 이득", "FAIL-GAIN"), ("b_L", "(b-L) L 기여", "FAIL-MOD-L"),
+               ("b_G", "(b-G) G 기여", "FAIL-MOD-G"), ("b_B", "(b-B) B 기여", "FAIL-MOD-B"),
+               ("c_bytes", "(c) 바이트", "FAIL-BYTES"), ("d_no_regression", "(d) 무회귀", "FAIL-REG"),
+               ("d_censoring", "(d-cens) 검열", "FAIL-CENS"), ("e_misfire", "(e) 오작동 없음", "FAIL-MISFIRE"))
+#: 사전등록 11절 표(사전 예상과 위험 칸 예보, 판정과 무관). 본문 표의 세 열을 그대로 옮긴다.
+S4_PRE_EXPECTATIONS = (
+    ("L 발동", "30% 손실에서 R 시간 비율 0.8 이상, 빠른 네 조건에서 0.05 미만", "표 1-1 전달률과 ρ̂ 분포"),
+    ("G 발동", "sub-GHz에서 D 시간 비율 0.8 이상, 10 kbit/s에서 0.10 미만", "sub-GHz ρ̂ 최대 3.3~3.4, 한 충돌 영역"),
+    ("(a) 크기", "상한은 고정 팔: 30% 손실 약 0.94(1/1.060), sub-GHz 약 0.92(1/1.083). B가 30% 손실에서 R 모드의 중계를 줄이면 "
+                 "이득 일부가 줄 수 있음", "시드 1~4"),
+    ("G3r (a)", "30% 손실 대 TCP 우위는 실패 가능성이 높음(R 고정 상한이 TCP와 같은 수준 0.990). 대 E2E는 통과 예상(0.840)",
+     "시드 1~4"),
+    ("G3r (b)", "30% 손실 대 TCP 3칸은 L로 풀릴 수 있음. 10 kbit/s 대 RS·RP 4칸과 100 kbit/s 2칸은 세 모듈이 겨냥하지 않아 남을 "
+                "가능성이 높음. 벽이 많은 Wi-Fi 12칸과 사무실 2.4 GHz 6칸(점추정 1.0007~1.011)은 H가 D 모드로 CUR과 같은 지도 "
+                "바이트를 보내고 요약만 더 보내는 조건이라(표 1-2), B가 요약을 줄이면 일부가 풀릴 수 있음(기전 가설, 미확인)",
+     "G3 보고, 표 1-2"),
+    ("G3r (c)", "사무실 5 GHz 에피소드 바이트 1.270이 B로 약 1.16까지 내려와 1.20 아래가 될 것으로 예상", "표 1-2, 3.5절 산술"),
+    ("G2r", "사전 자료 없음(S2 기준선은 아직 한 번도 평가하지 않음)", ""),
+)
+#: 사전등록 15절(연구 책임자 결정 항목) 요약. 번호와 순서는 본문과 같다.
+S4_PI_DECISIONS = (
+    ("Gen.3.8 범위 승인", "모듈 L, G, B와 기존 방법 네 종 편입, `share.py` 개정과 새 동결"),
+    ("평가 자료", "val_v2 새 시드 5~9(권장), 봉인 시험은 계속 닫는다"),
+    ("계산 예산 약 64시간", "줄이는 안 (가) 하나 더하기와 하나 빼기 여섯 팔을 시드 5~7로만(약 5.4시간 절약), "
+                       "(나) 기존 방법 조정을 시드 하나로(약 5.5시간 절약)"),
+    ("근소 초과 칸과 네 번째 모듈 F", "B의 요약 예산 가설로 두고 모듈을 더하지 않는다(권장). F를 넣으면 2⁴ 16팔, 평가 필수 약 18시간 증가"),
+    ("G2r 보조 가설", "sub-GHz와 30% 손실 우위를 판정 칸으로 올릴지"),
+    ("일정", "기존 방법 조정은 Gen.3.8 구현 동결 뒤에 시작한다(팔 소스 해시가 같은 코드에서 조정과 평가를 한다)"),
+)
+#: 사전등록 10.1절 목업 계획(05_mockup, 판정에 쓰지 않음).
+S4_MOCKUP_PLAN = (
+    ("합성 신호 목업 L", "실패 열을 넣어 걸쇠가 걸리고 풀리는 시점을 보인다", "시뮬레이터 없이 `rah_modules`의 클래스만 쓴다"),
+    ("합성 신호 목업 G", "인접 행렬별 κ와 모드 결정을 보인다", "시뮬레이터 없이 `rah_modules`의 클래스만 쓴다"),
+    ("합성 신호 목업 B", "허용량과 사용량 곡선, 미룸 시점을 보인다", "시뮬레이터 없이 `rah_modules`의 클래스만 쓴다"),
+    ("재생 목업", "`simulate_gen38.py`가 요인 여덟 팔을 네 조건(30% 손실, sub-GHz, 사무실 5 GHz, 10 kbit/s)으로 재생한다",
+     "train_v2 앞 지도 1장, 시드 0, R1, 팔마다 4 에피소드(합 32)"),
+    ("재생 목업 표시", "팔별 D95·생성 바이트·전달률·모드 사유별 시간 비율·모듈 발동 수, 로봇별 모드 타임라인, 하나 더하기와 하나 빼기 비",
+     "\"시연용, 판정 아님\" 표시"),
+)
+#: 구현 단계에서 생길 파일(사양 JSON ``implementation.new_files``가 없을 때의 기본값, 시험 파일 제외).
+S4_IMPL_FILES = ("sim2d_gen3/rah_modules.py", "scripts/gen3/simulate_gen38.py", "scripts/gen3/benchmark_s4_queue.py",
+                 "scripts/gen3/benchmark_s4_tune.py", "scripts/gen3/analysis/g4_decide.py")
+S4_MODULE_OPTIONS = ("mod_loss", "mod_reach", "mod_budget")
+
+
+def load_s4_prereg(root: Path, rel: str = S4_PREREG_REL) -> Optional[Dict[str, Any]]:
+    """S4 사전등록 사양 JSON(``docs/research/proposal/20261207_gen38_prereg.json``)을 읽는다(쓰기 없음)."""
+    return read_json(Path(root) / rel)
+
+
+def _cond_label(cond: str) -> str:
+    return S3_COND_LABELS.get(_cond_short(cond), cond)
+
+
+def _n_cells(v: Any) -> int:
+    if isinstance(v, bool):
+        return 0
+    if isinstance(v, int):
+        return v
+    if isinstance(v, Mapping):
+        return sum(_n_cells(x) for x in v.values())
+    if isinstance(v, (list, tuple)):
+        return len(v)
+    return 0
+
+
+def _opts_text(opts: Optional[Mapping[str, Any]]) -> str:
+    if not opts:
+        return "없음"
+    return ", ".join(f"`{k}={v}`" for k, v in opts.items())
+
+
+def s4_status_rows(prereg: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """S4 사전등록의 판, 단계, 기준 코드, 독립 감사 이력, 2단계 동결 상태 표."""
+    if not prereg:
+        return []
+    rows: List[Dict[str, Any]] = [
+        {"항목": "판", "값": prereg.get("version", "-")},
+        {"항목": "단계(phase)", "값": prereg.get("phase", "-")},
+        {"항목": "기준 코드", "값": f"`{prereg.get('base_commit', '-')}` ({prereg.get('revision_from', '-')})"},
+        {"항목": "개정 대상", "값": prereg.get("revision_to", "-")},
+    ]
+    for ver, a in (prereg.get("audit") or {}).items():
+        f = a.get("findings") or {}
+        counts = ", ".join(f"{k} {v}" for k, v in f.items())
+        rows.append({"항목": f"독립 감사 ({ver})",
+                     "값": f"{a.get('verdict', '-')} ({counts}), 대상 `{a.get('target_commit', '-')}`, `{a.get('report', '-')}`"})
+    p2 = prereg.get("phase2_freeze") or {}
+    filled = [k for k, v in p2.items() if v not in (None, {}, [])]
+    rows.append({"항목": "2단계 동결", "값": "동결 전" if not filled else "기록됨: " + ", ".join(filled)})
+    ev = prereg.get("evaluation") or {}
+    rows.append({"항목": "평가 자료(예정)",
+                 "값": f"{ev.get('split', '-')}, 시드 {ev.get('seeds', '-')}, 정책 {', '.join(ev.get('policies') or [])}, "
+                       f"팔과 조건마다 {ev.get('episodes_per_arm_condition', '-')} 에피소드"})
+    rows.append({"항목": "선행 연구 경계", "값": "미확인(1단계 동결 전에 로컬 문헌부터 확인, 사전등록 2절)"})
+    return rows
+
+
+def s4_module_rows(prereg: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """모듈 L, G, B의 옵션, 판정 목표, 신호, 규칙, 조정 격자, 고정 값, 근거 표."""
+    if not prereg:
+        return []
+    mods = prereg.get("modules") or {}
+    g4 = prereg.get("g4") or {}
+    targets = {"L": _cond_label((g4.get("b_L") or {}).get("condition", "-")) + "(D95)",
+               "G": _cond_label((g4.get("b_G") or {}).get("condition", "-")) + "(D95)",
+               "B": ", ".join(_cond_label(c[0]) for c in (g4.get("b_B") or {}).get("cells") or []) + "(생성 바이트)"}
+    rows = []
+    for m in S4_MODULE_ORDER:
+        spec = mods.get(m) or {}
+        info = S4_MODULE_INFO[m]
+        tuned = spec.get("tuned") or {}
+        fixed = spec.get("fixed") or {}
+        rows.append({
+            "모듈": f"{m} {info['name']}",
+            "옵션": f"`{spec.get('option', '-')}`",
+            "판정 목표": targets[m],
+            "신호": info["signal"],
+            "규칙": info["rule"],
+            "조정 격자": ", ".join(f"`{k}` ∈ {{{', '.join(str(x) for x in v)}}}" for k, v in tuned.items()) or "-",
+            "고정 값": _opts_text(fixed) if fixed else "-",
+            "근거": info["basis"],
+        })
+    return rows
+
+
+def s4_factorial_rows(prereg: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """제안 계열 2³ 요인 배치 여덟 팔의 모듈 상태, 역할, H10 옵션에 더하는 키 표."""
+    fac = ((prereg or {}).get("arms") or {}).get("factorial") or {}
+    rows = []
+    for name in S4_FACTORIAL_ORDER:
+        a = fac.get(name)
+        if not a:
+            continue
+        added = a.get("added_share_options") or {}
+        rows.append({
+            "팔": name,
+            "L": a.get("mod_loss", "-"), "G": a.get("mod_reach", "-"), "B": a.get("mod_budget", "-"),
+            "역할": S4_ROLE_LABELS.get(a.get("role"), a.get("role", "-")),
+            "H10 옵션에 더하는 키": ", ".join(f"`{k}`" for k in added) if added else "없음(S3 H와 같음)",
+        })
+    return rows
+
+
+def s4_comparator_rows(prereg: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """비교 팔 표: 전송 규약 여섯(S3 동결 설정), 기존 지도 공유 방법 넷(S2 명세 v3.1), 보조 셋."""
+    arms = (prereg or {}).get("arms") or {}
+    rows = []
+    for name, a in (arms.get("transport_comparators") or {}).items():
+        if not isinstance(a, Mapping):
+            continue
+        rows.append({"팔": name, "구분": "전송 규약(S3 동결 설정, 재조정 없음)", "공유 정책": f"`{a.get('share', '-')}`",
+                     "전송": f"`{a.get('protocol', '-')}`", "설정": a.get("candidate") or "S3 고정값",
+                     "우선순위": a.get("priority", 1)})
+    lit_prio = (arms.get("literature_baselines") or {}).get("priority", 1)
+    for name, a in (arms.get("literature_baselines") or {}).items():
+        if not isinstance(a, Mapping):
+            continue
+        label = BASELINE_LABELS.get(a.get("share"), a.get("share", "-"))
+        rows.append({"팔": name, "구분": f"기존 지도 공유 방법({label})", "공유 정책": f"`{a.get('share', '-')}`",
+                     "전송": "T1 또는 TCP08(조정에서 사전 선택)", "설정": f"S2 격자 {a.get('grid_count', '-')}개에서 조정",
+                     "우선순위": lit_prio})
+    for name, a in (arms.get("auxiliary") or {}).items():
+        if not isinstance(a, Mapping):
+            continue
+        if "base" in a:
+            share, proto = f"{a['base']} 설정", "`tcp_like`"
+            setting = _opts_text(a.get("added_share_options")) + f", 시드 {a.get('seeds', '-')}"
+        else:
+            share, proto, setting = f"`{a.get('share', '-')}`", f"`{a.get('protocol', '-')}`", "T1 규칙(CUR과 같은 ACK와 재시도)"
+        rows.append({"팔": name, "구분": "보조(판정 상태를 바꾸지 않음)", "공유 정책": share, "전송": proto, "설정": setting,
+                     "우선순위": a.get("priority", "-")})
+    return rows
+
+
+def _g4_cell_text(key: str, part: Mapping[str, Any]) -> str:
+    if key == "a_gain":
+        return ", ".join(_cond_label(c[0]) for c in part.get("cells") or []) + f" (풀링), {part.get('ratio', '')}"
+    if key in ("b_L", "b_G"):
+        return f"{_cond_label(part.get('condition', '-'))}: " + ", ".join(part.get("cells") or [])
+    if key == "b_B":
+        return ", ".join(_cond_label(c[0]) for c in part.get("cells") or []) + " (풀링), 하나 빼기 R(H38:H-LG)의 생성 바이트"
+    if key == "e_misfire":
+        cells = part.get("cells") or {}
+        return ", ".join(f"{k} {len(v)}조건" for k, v in cells.items()) + " (풀링, 목표 조건 제외)"
+    if key == "c_bytes":
+        return f"7조건 x {{에피소드, 25결정}}, {part.get('ratio', '')}"
+    if key == "d_no_regression":
+        return f"7조건 x {{R1, R1+AB, 풀링}}, {part.get('ratio', '')}"
+    return "7조건 x 두 정책, H38과 H37"
+
+
+def s4_g4_rows(prereg: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """G4(개정 채택 판정)의 부분별 칸, 칸 수, 통과 조건(사양 JSON의 규칙 그대로), 실패 코드 표."""
+    g4 = (prereg or {}).get("g4") or {}
+    rows = []
+    for key, label, code in S4_G4_PARTS:
+        part = g4.get(key)
+        if not part:
+            continue
+        n = part.get("count") if key == "e_misfire" else (len(part.get("cells") or []) if key in ("b_L", "b_G")
+                                                           else _n_cells(part.get("cells")))
+        rows.append({"부분": label, "칸": _g4_cell_text(key, part), "칸 수": n,
+                     "통과 조건": f"`{part.get('rule', '-')}`", "실패 코드": code})
+    return rows
+
+
+def s4_verdict_rows(prereg: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """세 판정(G4, G3r, G2r)의 역할, 칸 수, 실패 코드 수 표."""
+    if not prereg:
+        return []
+    g4 = prereg.get("g4") or {}
+    g3r = prereg.get("g3r") or {}
+    g2r = prereg.get("g2r") or {}
+    g4_n = sum(int(r["칸 수"] or 0) for r in s4_g4_rows(prereg))
+    g2r_n = sum(_n_cells((g2r.get(k) or {}).get("cells"))
+                for k in ("superiority", "no_harm", "censoring", "knowledge", "baseline_censoring"))
+    return [
+        {"판정": "G4", "역할": "Gen.3.8 채택 판정(제안 H38 대 Gen.3.7 기준 H37, 요인 배치로 모듈 기여 분리)",
+         "칸 수": g4_n, "실패 코드 수": len(g4.get("fail_codes") or [])},
+        {"판정": "G3r", "역할": "G3 규칙을 문턱 그대로 H38에 다시 적용(보고용, 채택을 정하지 않음), 비교 상대 "
+                               + ", ".join(g3r.get("comparators") or []),
+         "칸 수": _n_cells(g3r.get("cells")), "실패 코드 수": "S3 7.6절과 같음"},
+        {"판정": "G2r", "역할": "기존 지도 공유 방법 " + ", ".join(g2r.get("baselines") or []) + " 대비(S2 G2 개정판, 7조건)",
+         "칸 수": g2r_n, "실패 코드 수": len(g2r.get("fail_codes") or [])},
+    ]
+
+
+def s4_pre_expectation_rows() -> List[Dict[str, Any]]:
+    """사전등록 11절의 사전 예상과 위험 칸 예보(결과를 보기 전에 적은 것, 판정과 무관)."""
+    return [{"항목": k, "예상": e, "근거": b or "-"} for k, e, b in S4_PRE_EXPECTATIONS]
+
+
+def s4_scale_rows(prereg: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """사전등록 13절 실행 규모(사양 JSON ``scale``) 표. 기존 방법과 NM의 시간은 미측정 가정이다."""
+    sc = (prereg or {}).get("scale") or {}
+    if not sc:
+        return []
+    rows = [{"단계": "회귀(6.1절)", "에피소드": "486", "벽시계(시간)": _num(sc.get("regression_h"), "{:.1f}")},
+            {"단계": "신호 시운전(6.2절)", "에피소드": "14", "벽시계(시간)": _num(sc.get("pilot_h"), "{:.1f}")}]
+    for key, label in (("tuning", "조정(train_v2)"), ("evaluation_required", "평가 필수(val_v2)"),
+                       ("evaluation_auxiliary", "평가 보조")):
+        v = sc.get(key) or {}
+        rows.append({"단계": label, "에피소드": f"{v.get('episodes', 0):,}", "벽시계(시간)": _num(v.get("h"), "{:.1f}")})
+    rows.append({"단계": "합계", "에피소드": "-", "벽시계(시간)": f"약 {sc.get('total_h', '-')}"})
+    return rows
+
+
+def s4_pi_decision_rows() -> List[Dict[str, Any]]:
+    """사전등록 15절 연구 책임자 결정 항목(1단계 동결 전에 정한다)."""
+    return [{"번호": i, "항목": k, "내용": v} for i, (k, v) in enumerate(S4_PI_DECISIONS, start=1)]
+
+
+def find_s4_eval_report(root: Path, folder: Optional[str] = None) -> Dict[str, Any]:
+    """저장된 S4 판정 보고(``outputs/gen3/s4_eval_*/analysis/g4_report.json``)를 찾는다(읽기 전용, 파일 쓰지 않음).
+
+    보고는 구현 단계의 판정기가 쓴다. 이 노트북 도구가 읽는 키는 ``first_lines``(사전등록 9.6절의 첫 세 줄 문자열 목록)와
+    ``module_summary``(모듈 L, G, B마다 ``d95r``, ``bytes``, ``misfire`` 문자열)이며, 없는 키는 "보고에 없음"으로 보인다.
+    """
+    base = gen3_out(root)
+    if folder:
+        cands = [base / folder]
+    else:
+        cands = sorted(p for p in base.glob(S4_EVAL_GLOB) if p.is_dir()) if base.is_dir() else []
+    for cand in reversed(cands):
+        p = cand / "analysis" / S4_REPORT_NAME
+        doc = read_json(p)
+        if isinstance(doc, Mapping):
+            return {"folder": cand, "report": doc, "file": p}
+    last = cands[-1] if cands and cands[-1].is_dir() else None
+    return {"folder": last, "report": None, "file": None}
+
+
+def s4_first_line_rows(report: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """세 판정의 첫 줄(보고 원문 그대로). 보고가 없으면 모두 "평가 전"이다."""
+    lines = [str(x) for x in ((report or {}).get("first_lines") or [])]
+    rows = []
+    for g in ("G4", "G3r", "G2r"):
+        if not report:
+            text = "평가 전"
+        else:
+            text = next((ln for ln in lines if ln.startswith(f"{g}:")), "보고에 없음")
+        rows.append({"판정": g, "첫 줄": f"`{text}`" if text not in ("평가 전", "보고에 없음") else text})
+    return rows
+
+
+def s4_module_contribution_rows(prereg: Optional[Mapping[str, Any]],
+                                report: Optional[Mapping[str, Any]] = None) -> List[Dict[str, Any]]:
+    """모듈 기여 요약(사전등록 10.2절): 모듈마다 D95r 기여 칸, 바이트 기여 칸, 비목표 조건 오작동 검사 칸과 그 결과.
+
+    결과 열은 판정 보고의 ``module_summary``를 그대로 옮기고, 보고가 없으면 "평가 전"이다. 세 칸은 같은 요인 배치와
+    같은 부트스트랩 색인 행렬에서 나온다.
+    """
+    if not prereg:
+        return []
+    g4 = prereg.get("g4") or {}
+    mis = (g4.get("e_misfire") or {}).get("cells") or {}
+    b_b = g4.get("b_B") or {}
+    d95_cells = {
+        "L": _g4_cell_text("b_L", g4.get("b_L") or {}),
+        "G": _g4_cell_text("b_G", g4.get("b_G") or {}),
+        "B": "판정 칸 없음(D95r 요인 효과 표로 보고)",
+    }
+    byte_cells = {
+        "L": "판정 칸 없음(바이트 요인 효과 표로 보고)",
+        "G": "판정 칸 없음(바이트 요인 효과 표로 보고)",
+        "B": _g4_cell_text("b_B", b_b),
+    }
+    summary = (report or {}).get("module_summary") or {}
+    pending = "평가 전" if not report else "보고에 없음"
+    rows = []
+    for m in S4_MODULE_ORDER:
+        s = summary.get(m) or {}
+        conds = mis.get(f"ME_{m}") or []
+        rows.append({
+            "모듈": f"{m} {S4_MODULE_INFO[m]['name']}",
+            "D95r 기여 칸": d95_cells[m],
+            "바이트 기여 칸": byte_cells[m],
+            "오작동 검사 칸": f"ME_{m} {len(conds)}조건(풀링)",
+            "D95r 기여": s.get("d95r", pending),
+            "바이트 기여": s.get("bytes", pending),
+            "오작동 검사": s.get("misfire", pending),
+        })
+    return rows
+
+
+def s4_impl_status(root: Path, prereg: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+    """Gen.3.8 구현 상태: 구현 단계에서 생길 파일의 존재와 ``hybrid_rah`` 옵션 스키마의 모듈 옵션 등록 여부(쓰기 없음)."""
+    files = [f for f in (((prereg or {}).get("implementation") or {}).get("new_files") or S4_IMPL_FILES)
+             if not f.startswith("tests/")]
+    exists = {f: (Path(root) / f).is_file() for f in files}
+    hy = hybrid_status()
+    opts = set(hy.get("options") or ())
+    options = {k: (k in opts) for k in S4_MODULE_OPTIONS}
+    return {"files": exists, "options": options, "implemented": all(exists.values()) and all(options.values())}
+
+
+def s4_impl_rows(status: Mapping[str, Any]) -> List[Dict[str, Any]]:
+    """:func:`s4_impl_status` 결과를 표 행으로 만든다."""
+    rows = [{"항목": f"`{f}`", "상태": "있음" if ok else "구현 전"} for f, ok in (status.get("files") or {}).items()]
+    rows += [{"항목": f"`hybrid_rah` 옵션 `{k}`", "상태": "등록됨" if ok else "구현 전"}
+             for k, ok in (status.get("options") or {}).items()]
+    return rows
+
+
+def s4_mockup_plan_rows() -> List[Dict[str, Any]]:
+    """사전등록 10.1절 목업 계획(구현 뒤 05_mockup에 들어갈 내용, 판정에 쓰지 않음)."""
+    return [{"목업": k, "보이는 것": v, "범위": r} for k, v, r in S4_MOCKUP_PLAN]

@@ -1149,10 +1149,12 @@ def _build_role_cells() -> list:
         | {_nw("**10**")} | **기존 방법 기준선 조정과 G2 판정 (S2)**: 조정 계획 확인(10.1), 조정 선택과 G2 판정(10.2), 끝으로 저장된 결과 보기 | `RUN_S2_SELECT`, `RUN_G2_JUDGE` | 꺼짐 1~3초 / 켜면 수 분 |
         | {_nw("**11**")} | **S3 하이브리드 조정 결과와 G3 평가 준비**: 조정 선택 결과(11.1), G3 평가 동결 상태와 실행·판정 명령(11.2) | 읽기 전용 | 1~2초 |
         | {_nw("**12**")} | **대조군 설정 및 통신·지도 공유 비교 실험 (S3 중심)**: 구성(12.0), 팔별 시뮬레이션 카드(12.1~12.2), 종합 대시보드(12.3), 정량 비교표 3종·8종 단일 시각화(12.4) | 읽기 전용(`S3_CMP_SHOW_GIFS`) | 10~40초(GIF 포함) |
+        | {_nw("**13**")} | **TMC 원고 독립 감사 대응 실험**: 지적 분류(13.1), 모드 고정 팔 비교(13.2), 조정·개발 밖 지도(13.3), 시드 1~4 확인(13.4) | 읽기 전용 | 1초 미만 |
+        | {_nw("**14**")} | **S4 사전등록 (Gen.3.8 모듈형 모드 규칙)**: 모듈·팔·단계 상태(14.1), 판정 칸과 사전 예상(14.2), 판정 보고와 모듈 기여 요약(14.3) | 읽기 전용 | 1초 미만 |
 
         - 카탈로그·모델 카드·비교 시각화만 확인할 때는 **0.3절 → 1.1절**만 실행한 뒤 2~4절, 5.1절, 6.1절, 7.1절, 8.1절을 바로 실행한다.
         - 정식 벤치마크 평가·짝 비교·목표 판정은 **0.3절 → 1.2절**부터 순서대로 실행한다.
-        - 통신 규약 연구 결과(9절), 기준선 조정 계획(10절), S3 조정 결과와 동결 상태(11절)는 **0.3절**만 실행한 뒤 바로 실행한다.
+        - 통신 규약 연구 결과(9절), 기준선 조정 계획(10절), S3 조정 결과와 동결 상태(11절), 감사 대응 실험(13절), S4 사전등록(14절)은 **0.3절**만 실행한 뒤 바로 실행한다.
         - **실행 증거의 범위:** 저장소의 이 파일은 조립기(`scripts/assembly/build_role_notebooks.py`)가 출력 없이 만든 것이다. 2026-11-19 J1a에서 F5 이전 판의 복사본을 실제 커널에서 실행해 기준선 G0 평가 시작·생존·멈춤을 확인했다(`docs/research/proposal/20261119_real_scale_notes.md`). F5 적재 분기와 F6 자원 점검 변경은 합성 입력 시험으로 확인했다.
         """),
 
@@ -2711,6 +2713,122 @@ def _build_role_cells() -> list:
         - `loss30`의 `HR`은 전달률이 97.9%로 `H`의 75.0%보다 높지만, 생성 바이트가 `CUR`의 1.45배라 S3 바이트 기준(1.2배)을 넘으므로 이 규칙은 바이트 예산과 함께 둔다.
         - 사전 기준표에 따라 두 규칙(손실을 읽어 R로 가는 규칙, sub-GHz에서 D를 허용하는 규칙)을 함께 Gen.3.8 개정안으로 올리며, 채택은 연구 책임자가 정한다.
         - 이 비교는 G3 판정과 별개인 기술 비교이며 G3 결과(FAIL)를 바꾸지 않는다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 14. S4 사전등록 (Gen.3.8)
+        _role_md("study-s4-md", """
+        ### 14. S4 사전등록: Gen.3.8 모듈형 모드 규칙과 기존 방법 비교
+
+        - 이 절은 13.4절에서 확인한 두 규칙(손실을 읽어 R로 가는 규칙, sub-GHz에서 D를 허용하는 규칙)과 바이트 예산을 독립 모듈 세 개(L, G, B)로 나눈 Gen.3.8 개정안의 사전등록을 보인다.
+        - 근거 문서는 `docs/research/proposal/20261207_gen38_prereg.md`와 같은 이름의 사양 JSON이고, 독립 감사 보고는 `docs/research/audit/20261207_gen38_prereg_audit/`에 있다.
+        - 모듈마다 `off`, `shadow`, `on` 세 상태를 두고 2³ 요인 배치 여덟 팔을 같은 표본에서 돌리므로, 같은 평가에서 모듈별 D95 기여와 바이트 기여를 따로 읽는다.
+        - 같은 평가에 전송 규약 여섯 팔(S3 동결 설정)과 S2의 기존 지도 공유 방법 네 종(MARBLE형, MOCHA형, δ-CRDT형, Shi형)을 함께 넣는다.
+        - 현재 단계는 0단계 초안이며 연구 책임자 승인 뒤 1단계로 동결한다.
+        - 구현과 평가를 아직 하지 않았으므로 판정 칸은 "평가 전"으로 보인다.
+
+        #### 14.1 모듈, 팔, 단계 상태
+        """),
+
+        _role_code("study-s4-prereg", """
+        # 이 셀이 하는 일: S4 사전등록 사양 JSON을 읽어 단계와 감사 상태, 모듈 정의, 요인 배치 여덟 팔, 비교 팔 표를 보인다(읽기 전용).
+        # 바꿔도 되는 값: 없음(사양 위치는 nbst.S4_PREREG_REL).
+        # 실행 시간 대략: 1초 미만.
+        import importlib
+        from IPython.display import Markdown, display
+        from sim2d_gen3.nbtools import studies as nbst
+
+        if not hasattr(nbst, "load_s4_prereg"):
+            nbst = importlib.reload(nbst)
+        S4_PREREG = nbst.load_s4_prereg(ROOT)
+        if not S4_PREREG:
+            display(Markdown("S4 사전등록 사양 파일을 읽지 못했다(`docs/research/proposal/20261207_gen38_prereg.json`)."))
+        else:
+            display(Markdown("**표 14.1-1. S4 사전등록 단계와 독립 감사 상태**"))
+            display(Markdown(nbc.table(nbst.s4_status_rows(S4_PREREG), nowrap_first=True)))
+            display(Markdown("**표 14.1-2. Gen.3.8 모듈 정의 (기본 `off`, `shadow`는 기록만, `on`은 모드와 송신을 바꾼다)**"))
+            display(Markdown(nbc.table(nbst.s4_module_rows(S4_PREREG), nowrap_first=True)))
+            display(Markdown("**표 14.1-3. 제안 계열 2³ 요인 배치 (모듈 값은 조정에서 고른 하나를 여덟 팔이 함께 쓴다)**"))
+            display(Markdown(nbc.table(nbst.s4_factorial_rows(S4_PREREG), nowrap_first=True)))
+            display(Markdown("**표 14.1-4. 비교 팔 (전송 규약 여섯, 기존 지도 공유 방법 넷, 보조 셋)**"))
+            display(Markdown(nbc.table(nbst.s4_comparator_rows(S4_PREREG), nowrap_first=True)))
+        """),
+
+        _role_md("study-s4-prereg-read", """
+        **결과 확인**
+        - 표 14.1-1의 단계가 0이고 2단계 동결이 "동결 전"이면 판정 규칙은 정했지만 구현, 조정, 평가는 시작하지 않은 상태다.
+        - v0.1 독립 감사의 지적 12건을 v0.2에 반영해 재감사 PASS를 받았고, 재감사의 권고 4건은 v0.2.1에 반영했다.
+        - 표 14.1-3에서 H37은 세 모듈을 모두 끈 팔로 S3의 H와 같은 옵션을 쓰므로 Gen.3.7 기준 역할을 한다.
+        - 하나 더하기 팔(H-L, H-G, H-B)은 모듈 하나만 켠 효과를, 하나 빼기 팔(H-GB, H-LB, H-LG)은 H38에서 모듈 하나를 끈 효과를 보인다.
+        - 기존 지도 공유 방법 네 종은 S2 명세 v3.1의 이식 구현이며 S4 조정에서 처음 조정한다.
+        """),
+
+        _role_md("study-s4-gates-md", """
+        #### 14.2 판정 칸과 사전 예상
+
+        - 세 판정은 결과를 보기 전에 칸과 문턱을 고정했으며, 통과 조건 열은 사양 JSON의 규칙 문자열을 그대로 옮긴 것이다.
+        - 사전 예상 표는 결과를 보기 전에 적은 예보이며 판정에 쓰지 않고 결과를 본 뒤에도 고치지 않는다.
+        """),
+
+        _role_code("study-s4-gates", """
+        # 이 셀이 하는 일: G4 부분별 칸과 통과 조건, 세 판정 요약, 사전 예상과 위험 칸 예보, 실행 규모 표를 보인다(읽기 전용).
+        # 바꿔도 되는 값: 없음.
+        # 실행 시간 대략: 1초 미만.
+        S4_PREREG = globals().get("S4_PREREG") or nbst.load_s4_prereg(ROOT)
+        if not S4_PREREG:
+            display(Markdown("S4 사전등록 사양 파일을 읽지 못했다."))
+        else:
+            display(Markdown("**표 14.2-1. G4 개정 채택 판정의 부분별 칸과 통과 조건 (모두 교집합, 다중성 보정 없음)**"))
+            display(Markdown(nbc.table(nbst.s4_g4_rows(S4_PREREG), nowrap_first=True)))
+            display(Markdown("**표 14.2-2. 세 판정의 역할과 칸 수**"))
+            display(Markdown(nbc.table(nbst.s4_verdict_rows(S4_PREREG), nowrap_first=True)))
+            display(Markdown("**표 14.2-3. 사전 예상과 위험 칸 예보 (사전등록 11절, 판정과 무관)**"))
+            display(Markdown(nbc.table(nbst.s4_pre_expectation_rows(), nowrap_first=True)))
+            display(Markdown("**표 14.2-4. 실행 규모 (사전등록 13절, 기존 방법과 NM의 에피소드 시간은 미측정 가정)**"))
+            display(Markdown(nbc.table(nbst.s4_scale_rows(S4_PREREG), nowrap_first=True)))
+        """),
+
+        _role_md("study-s4-gates-read", """
+        **결과 확인**
+        - G4는 목표 조건의 개정 이득(a), 모듈별 기여(b-L, b-G, b-B), 바이트(c), H37 대비 무회귀(d, d-cens), 비목표 조건 오작동 없음(e)을 모두 만족해야 통과한다.
+        - (b-L)과 (b-G)는 묶은 주효과의 우위에 더해 정책별 점추정과 하나 빼기 비가 1.00 이하여야 하므로, 다른 배경에서 생긴 이득에 끌려 통과하는 경우를 막는다.
+        - G3r은 G3 규칙을 문턱 그대로 다시 적용하는 보고용 판정이고, Gen.3.8 채택은 G4만 정한다.
+        - 사전 예상 표는 30% 손실 대 TCP 우위(G3r a)를 R 고정 상한이 TCP와 같은 수준(0.990)인 칸으로 미리 적어 두었다.
+        """),
+
+        _role_md("study-s4-report-md", """
+        #### 14.3 판정 보고와 모듈 기여 요약
+
+        - 판정 보고(`outputs/gen3/s4_eval_*/analysis/g4_report.json`)가 생기면 세 판정의 첫 줄과 모듈 기여 요약을 보고에서 그대로 옮긴다.
+        - `S4_EVAL_SUBDIR`가 `None`이면 `outputs/gen3/s4_eval_*` 가운데 이름순 마지막 폴더를 찾는다.
+        - 보고가 없으면 모든 결과 칸이 "평가 전"으로 보이며, 이 셀은 평가 결과 행을 열지 않는다.
+        """),
+
+        _role_code("study-s4-report", """
+        # 이 셀이 하는 일: S4 판정 보고를 찾아 세 판정의 첫 줄, 모듈 기여 요약, 연구 책임자 결정 항목 표를 보인다(읽기 전용).
+        # 바꿔도 되는 값: S4_EVAL_SUBDIR
+        # 실행 시간 대략: 1초 미만.
+        S4_EVAL_SUBDIR = None
+
+        S4_PREREG = globals().get("S4_PREREG") or nbst.load_s4_prereg(ROOT)
+        S4_REPORT = nbst.find_s4_eval_report(ROOT, S4_EVAL_SUBDIR)
+        if S4_REPORT["report"] is None:
+            display(Markdown("저장된 S4 판정 보고가 아직 없다(`outputs/gen3/s4_eval_*/analysis/g4_report.json`). 아래 표의 결과 칸은 평가 전이다."))
+        else:
+            display(Markdown(f"판정 보고: `{S4_REPORT['file']}`"))
+        display(Markdown("**표 14.3-1. 세 판정의 첫 줄 (보고 원문)**"))
+        display(Markdown(nbc.table(nbst.s4_first_line_rows(S4_REPORT["report"]), nowrap_first=True)))
+        display(Markdown("**표 14.3-2. 모듈 기여 요약 (같은 요인 배치와 같은 부트스트랩 색인 행렬)**"))
+        display(Markdown(nbc.table(nbst.s4_module_contribution_rows(S4_PREREG, S4_REPORT["report"]), nowrap_first=True)))
+        display(Markdown("**표 14.3-3. 1단계 동결 전 연구 책임자 결정 항목 (사전등록 15절)**"))
+        display(Markdown(nbc.table(nbst.s4_pi_decision_rows(), nowrap_first=True)))
+        """),
+
+        _role_md("study-s4-report-read", """
+        **결과 확인**
+        - 평가 전에는 표 14.3-1과 표 14.3-2의 결과 칸이 모두 "평가 전"으로 보이는 것이 정상이다.
+        - 모듈 기여 요약의 세 칸(D95r 기여, 바이트 기여, 오작동 검사)은 같은 여덟 팔과 같은 색인 행렬에서 나오므로 모듈마다 기여가 따로 읽힌다.
+        - L과 G는 D95r로, B는 생성 바이트로 기여를 판정하고, 판정 칸이 없는 지표는 요인 효과 표로 보고한다.
+        - 표 14.3-3의 항목이 정해지고 연구 책임자가 승인하면 사양 JSON의 단계를 1로 올리고 구현을 시작한다.
         """),
 
         # ------------------------------------------------------------------------------------ 저장된 결과 보기 (거버넌스 N10)

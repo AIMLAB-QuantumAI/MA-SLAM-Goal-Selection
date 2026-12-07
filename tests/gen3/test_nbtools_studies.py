@@ -274,6 +274,67 @@ def test_s3_tuning_eval_and_demo_helpers(tmp_path, monkeypatch):
     assert no_hm_fig.axes and no_hm_fig.axes[0].texts
 
 
+def _md_section_table(md_text, start, end):
+    body = md_text.split(start, 1)[1].split(end, 1)[0]
+    rows = [ln for ln in body.splitlines() if ln.startswith("|")]
+    return [tuple(c.strip() for c in ln.strip().strip("|").split("|")) for ln in rows[2:]]
+
+
+def test_s4_prereg_readers_follow_the_spec_json(tmp_path, monkeypatch):
+    prereg = st.load_s4_prereg(ROOT)
+    if prereg is None:
+        pytest.skip("S4 사전등록 사양 JSON이 없다")
+    status = {r["항목"]: r["값"] for r in st.s4_status_rows(prereg)}
+    assert status["단계(phase)"] == prereg["phase"] and status["2단계 동결"] == "동결 전"
+    assert [r["모듈"][0] for r in st.s4_module_rows(prereg)] == ["L", "G", "B"]
+    fac = st.s4_factorial_rows(prereg)
+    assert [r["팔"] for r in fac] == list(st.S4_FACTORIAL_ORDER)
+    assert fac[1]["H10 옵션에 더하는 키"] == "없음(S3 H와 같음)"            # H37은 S3 H와 같은 옵션이다
+    g4 = st.s4_g4_rows(prereg)
+    assert [r["칸 수"] for r in g4] == [2, 4, 4, 2, 14, 21, 14, 19]
+    assert all(r["통과 조건"].strip("`") == prereg["g4"][k]["rule"] for r, (k, _, _) in zip(g4, st.S4_G4_PARTS))
+    assert len(st.s4_comparator_rows(prereg)) == 13
+    assert [r["판정"] for r in st.s4_verdict_rows(prereg)] == ["G4", "G3r", "G2r"]
+    assert st.s4_scale_rows(prereg)[-1]["벽시계(시간)"] == f"약 {prereg['scale']['total_h']}"
+    assert st.s4_status_rows(None) == [] and st.s4_module_rows(None) == [] and st.s4_g4_rows(None) == []
+
+    md = (ROOT / st.S4_PREREG_MD_REL).read_text(encoding="utf-8")
+    assert _md_section_table(md, "## 11.", "## 12.") == [tuple(x) for x in st.S4_PRE_EXPECTATIONS]
+    pi_items = [ln for ln in md.split("## 15.", 1)[1].split("## 16.", 1)[0].splitlines() if ln[:2].rstrip(".").isdigit()]
+    assert len(pi_items) == len(st.S4_PI_DECISIONS) == len(st.s4_pi_decision_rows())
+
+    out_root = tmp_path / "gen3_out"
+    monkeypatch.setenv("MA_SLAM_GEN3_OUT", str(out_root))
+    before = _tree(tmp_path)
+    found = st.find_s4_eval_report(tmp_path)
+    assert found["report"] is None and _tree(tmp_path) == before
+    assert [r["첫 줄"] for r in st.s4_first_line_rows(None)] == ["평가 전"] * 3
+    assert {r["D95r 기여"] for r in st.s4_module_contribution_rows(prereg)} == {"평가 전"}
+
+    rep_dir = out_root / "s4_eval_20270101" / "analysis"
+    rep_dir.mkdir(parents=True)
+    (rep_dir / st.S4_REPORT_NAME).write_text(json.dumps({
+        "first_lines": ["G4: PASS ()", "G3r: FAIL (FAIL-NEG)"],
+        "module_summary": {"L": {"d95r": "ME_L 0.95 [0.91, 0.99]"}}}), encoding="utf-8")
+    found = st.find_s4_eval_report(tmp_path)
+    assert found["file"] == rep_dir / st.S4_REPORT_NAME
+    lines = {r["판정"]: r["첫 줄"] for r in st.s4_first_line_rows(found["report"])}
+    assert lines == {"G4": "`G4: PASS ()`", "G3r": "`G3r: FAIL (FAIL-NEG)`", "G2r": "보고에 없음"}
+    contrib = st.s4_module_contribution_rows(prereg, found["report"])
+    assert contrib[0]["D95r 기여"] == "ME_L 0.95 [0.91, 0.99]" and contrib[0]["바이트 기여"] == "보고에 없음"
+
+
+def test_s4_impl_status_reads_files_and_options(tmp_path, monkeypatch):
+    monkeypatch.setattr(st, "hybrid_status", lambda: {"policy": "hybrid_rah", "registered": True,
+                                                       "options": ["mod_loss", "window"]})
+    stt = st.s4_impl_status(tmp_path)
+    assert set(stt["files"]) == set(st.S4_IMPL_FILES) and not any(stt["files"].values())
+    assert stt["options"] == {"mod_loss": True, "mod_reach": False, "mod_budget": False} and not stt["implemented"]
+    rows = st.s4_impl_rows(stt)
+    assert len(rows) == len(st.S4_IMPL_FILES) + 3 and rows[-3]["상태"] == "등록됨"
+    assert len(st.s4_mockup_plan_rows()) == len(st.S4_MOCKUP_PLAN)
+
+
 def test_s3_section12_comparison_tables_and_figures(tmp_path, monkeypatch):
     import numpy as np
 

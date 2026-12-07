@@ -1,6 +1,7 @@
 """[Gen.3.8] 0단계 도구(`scripts/gen3/regress_gen38.py`, `gen38_pilot.py`)의 합성 입력 시험. 시뮬레이션은 돌리지 않는다."""
 import copy
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -131,6 +132,17 @@ def test_analyze_synthetic_report_and_markdown():
     b = rep["B"]["loss30"]["beta"]["1.15"]
     assert b["would_defer_bytes"] == 60.0 and b["would_defer_fraction_of_sum_S"] == 0.1
     assert "최종 H38 후보" in P.markdown(rep)
+
+
+def test_pilot_replacements_hold_no_null():
+    """도구 감사 MINOR-3: 정의되지 않은 분위수와 구간 끝은 동결 값에 null 대신 "undefined"로 쓴다."""
+    data = {c: [_modules(c), _modules(c)] for c in SPEC["tuning"]["conditions"]}
+    for m in data["rate1e4"]:
+        m["G"]["hist_kappa"] = [0.0] * 100                 # 가중치 0: κ 분위수와 G 구간 끝이 정의되지 않는다
+    rep = P.analyze(data, SPEC)
+    flat = json.dumps(rep["pilot_replacements"])
+    assert "null" not in flat and "undefined" in flat
+    assert P._undefined({"a": None, "b": [1, None], "c": False}) == {"a": "undefined", "b": [1, "undefined"], "c": False}
 
 
 def test_analyze_rejects_non_shadow_state():

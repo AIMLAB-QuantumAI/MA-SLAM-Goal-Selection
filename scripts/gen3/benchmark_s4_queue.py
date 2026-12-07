@@ -280,6 +280,8 @@ def cmd_freeze_values(a) -> int:
         raise QueueError("freeze-values takes --stage tune or eval")
     if a.write and a.stage == "tune" and (prereg.get("phase") != 1 or p2.get("plans")):
         raise QueueError("writing the tuning freeze needs phase 1 and no frozen plans")
+    if a.write and a.stage == "eval" and (prereg.get("phase") != 1 or (p2.get("plans") or {}).get("eval")):
+        raise QueueError("writing the evaluation freeze needs phase 1 and no frozen evaluation plan")
     if a.stage == "eval":
         print("seed check:", json.dumps(check_seeds(prereg, seed_roots(a.seed_root), _exclude_current())))
     spec_only = p2.get("pilot_replacements") is None
@@ -343,7 +345,31 @@ def transports_of(prereg: Mapping[str, Any], out: Path, tune_a: Optional[str] = 
     else:
         record.parent.mkdir(parents=True, exist_ok=True)
         record.write_text(json.dumps(got, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    futility_of(prereg, out, Path(src).expanduser())
     return new
+
+
+def futility_of(prereg: Mapping[str, Any], out: Path, tune_a: Path) -> Dict[str, Any]:
+    """15절 6: 무익 검사는 첫 하위 단계(tune_a)가 끝나면 바로 계산한다. tune_b 계획과 실행 전에 계산해
+    ``analysis/s4_futility.json``에 남기고, 계산할 수 없으면(INVALID) tune_b를 거부한다. FAIL-FUTILE과 FAIL-INFEAS는
+    보고만 한다(평가를 막는 판정은 ``select``가 한다)."""
+    rows, failed, _ = tune().read_rows(prereg, tune_a, "tune_a")
+    early = tune().early_futility(prereg, rows, prereg["phase2_freeze"]["arm_source_sha256"], failed)
+    if early["status"] == "INVALID":
+        raise QueueError(f"the futility check (prereg 7.3, section 15 item 6) cannot be computed: "
+                         f"{(early.get('errors') or [])[:5]}")
+    record = out / "analysis" / "s4_futility.json"
+    if record.is_file():
+        old = json.loads(record.read_text(encoding="utf-8"))
+        if (old.get("status"), old.get("chosen")) != (early["status"], early.get("chosen")):
+            raise QueueError(f"the recorded futility check {record} differs from the recomputed one")
+    else:
+        record.parent.mkdir(parents=True, exist_ok=True)
+        record.write_text(json.dumps(early, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    if early["status"] != "SELECTED":
+        print(f"note: early futility check {early['status']}: {early.get('reason', '')} "
+              f"(reported only; select decides the evaluation)", file=sys.stderr)
+    return early
 
 
 def expected_queue(prereg: Mapping[str, Any], stage: str, transports: Optional[Mapping[str, str]] = None

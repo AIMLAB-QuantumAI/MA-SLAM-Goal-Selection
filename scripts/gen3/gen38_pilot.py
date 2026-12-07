@@ -250,7 +250,7 @@ def analyze(by_condition: Mapping[str, Sequence[Mapping[str, Any]]], spec: Mappi
         "separation_failure": failure, "tuning_blocked": bool(failure),
         "H38_candidates": candidates,
     }
-    report["pilot_replacements"] = {
+    report["pilot_replacements"] = _undefined({
         "quantiles": {"q1_loss30_q25": q1_l30, "q1_fast3_q95": q1_fast, "L": interval["L"], "G": interval["G"]},
         "loss_unlatch": unlatch,
         "passing_values": {"L": passing_l, "G": passing_g},
@@ -258,8 +258,18 @@ def analyze(by_condition: Mapping[str, Sequence[Mapping[str, Any]]], spec: Mappi
         "axes": {"loss_phi_hi": axis_l["axis"], "reach_kappa_min": axis_g["axis"], "budget_beta": grid["budget_beta"]},
         "separation_failure": failure,
         "final_H38_candidates": candidates,
-    }
+    })
     return _finite(report)
+
+
+def _undefined(obj: Any) -> Any:
+    """``pilot_replacements`` 안의 정의되지 않은 값(None: 가중치 0인 분위수, 정의되지 않은 구간 끝)은 문자열
+    ``"undefined"``로 쓴다. 실행기와 판정기는 ``phase2_freeze``의 null을 거부하므로 동결 값에 None을 남기지 않는다."""
+    if isinstance(obj, dict):
+        return {k: _undefined(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_undefined(v) for v in obj]
+    return "undefined" if obj is None else obj
 
 
 def _finite(obj: Any) -> Any:

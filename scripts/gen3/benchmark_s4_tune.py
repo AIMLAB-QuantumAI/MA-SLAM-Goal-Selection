@@ -12,6 +12,7 @@
 사용:
     python scripts/gen3/benchmark_s4_tune.py preselect --tune-a <tune_a 출력>
     python scripts/gen3/benchmark_s4_tune.py select --tune-a <tune_a 출력> --tune-b <tune_b 출력> [--write]
+    (tune_a에서 CUR이 실패해 사전 선택이 FAIL-INFEAS이면 ``--tune-b`` 없이 그 상태를 기록한다.)
 """
 from __future__ import annotations
 
@@ -542,21 +543,50 @@ def cmd_preselect(a) -> int:
     return 0 if out["status"] == early["status"] == "SELECTED" else 1
 
 
+def write_refusal(prereg: Mapping[str, Any]) -> Optional[str]:
+    """``select --write``의 덮어쓰기 방지: 이미 기록된 ``selected``나 평가 동결(phase 2) 뒤에는 쓰지 않는다."""
+    if prereg.get("phase") == 2:
+        return "the prereg is already phase 2 (evaluation freeze); phase2_freeze.selected is not rewritten"
+    if (prereg.get("phase2_freeze") or {}).get("selected"):
+        return "phase2_freeze.selected is already written; it is not overwritten"
+    return None
+
+
+def cur_failure_result(prereg: Mapping[str, Any], pre: Mapping[str, Any]) -> Dict[str, Any]:
+    """tune_a에서 CUR이 재실행 뒤에도 실패한 경우의 선택 결과(9.3절 FAIL-INFEAS). tune_b 없이 기록한다."""
+    _cands, unlatch = h38_candidates(prereg)
+    return {"status": "FAIL-INFEAS", "reason": pre.get("reason") or "a CUR episode failed twice (prereg 7.1, S3 5.1)",
+            "arm_source_sha256": pre["arm_source_sha256"], "loss_unlatch": unlatch,
+            "errors": list(pre.get("errors") or []), "preselection": {}}
+
+
 def cmd_select(a) -> int:
     prereg = load_prereg(a.prereg)
-    tune_a, tune_b = Path(a.tune_a).expanduser(), Path(a.tune_b).expanduser()
+    if a.write and write_refusal(prereg):
+        print(f"refused: {write_refusal(prereg)}", file=sys.stderr)
+        return 3
+    tune_a = Path(a.tune_a).expanduser()
     pre = preselect_from(prereg, tune_a)
-    if pre["status"] != "SELECTED":
+    if pre["status"] == "FAIL-INFEAS":
+        result = cur_failure_result(prereg, pre)
+        analysis = tune_a / "analysis"
+    elif pre["status"] != "SELECTED":
         print(f"refused: preselection {pre['status']}: {pre.get('reason') or pre['errors'][:5]}", file=sys.stderr)
         return 1
-    rows_a, failed_a, _ = read_rows(prereg, tune_a, "tune_a")
-    transports = {arm: pre["methods"][arm]["transport"] for arm in LITERATURE}
-    rows_b, failed_b, problems = read_rows(prereg, tune_b, "tune_b", transports)
-    if problems:
-        print("refused:\n  " + "\n  ".join(problems[:20]), file=sys.stderr)
+    elif not a.tune_b:
+        print("refused: select needs --tune-b <tune_b output> when the preselection is SELECTED", file=sys.stderr)
         return 3
-    result = select_all(prereg, rows_a + rows_b, prereg["phase2_freeze"]["arm_source_sha256"], failed_a | failed_b, pre)
-    analysis = tune_b / "analysis"
+    else:
+        tune_b = Path(a.tune_b).expanduser()
+        rows_a, failed_a, _ = read_rows(prereg, tune_a, "tune_a")
+        transports = {arm: pre["methods"][arm]["transport"] for arm in LITERATURE}
+        rows_b, failed_b, problems = read_rows(prereg, tune_b, "tune_b", transports)
+        if problems:
+            print("refused:\n  " + "\n  ".join(problems[:20]), file=sys.stderr)
+            return 3
+        result = select_all(prereg, rows_a + rows_b, prereg["phase2_freeze"]["arm_source_sha256"],
+                            failed_a | failed_b, pre)
+        analysis = tune_b / "analysis"
     analysis.mkdir(parents=True, exist_ok=True)
     blob = json.dumps(result, ensure_ascii=False, indent=1, default=str)
     (analysis / "s4_tune_select.json").write_text(blob, encoding="utf-8")
@@ -581,7 +611,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         p.add_argument("--tune-a", required=True)
         p.add_argument("--prereg", default=None)
         if name == "select":
-            p.add_argument("--tune-b", required=True)
+            p.add_argument("--tune-b", default=None, help="tune_b output (not needed when CUR failed in tune_a)")
             p.add_argument("--write", action="store_true", help="write phase2_freeze.selected into the prereg JSON")
     a = ap.parse_args(argv)
     try:

@@ -6,6 +6,7 @@ import copy
 import importlib.util
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -279,3 +280,94 @@ def test_optional_shards_wait_for_required_ones():
     assert Q.launchable(p2, [req], {}, 100.0, 18.0) == (False, None)
     assert Q.launchable({"priority": 3, "required": False}, [], {}, 100.0, 18.0) == (True, None)
     assert Q.Q3.launchable is Q.launchable and Q.Q3.verify_queue is Q.verify_queue
+
+
+# ------------------------------------------------------------------------------------------------ 도구 감사 MINOR 1, 2, 4
+def _prereg_file(tmp_path, phase=1, **p2):
+    pre = _pre(pilot_replacements={"final_H38_candidates": PRE["tuning"]["H38"]["candidates"], "loss_unlatch": True},
+               **p2)
+    pre["phase"] = phase
+    path = tmp_path / f"prereg_{phase}_{len(list(tmp_path.glob('prereg_*')))}.json"
+    path.write_text(json.dumps(pre, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    return path
+
+
+def test_select_write_records_cur_failure_without_tune_b(tmp_path, monkeypatch):
+    path = _prereg_file(tmp_path)
+    tune_a = tmp_path / "tune_a"
+    monkeypatch.setattr(T, "preselect_from", lambda pre, ta: {
+        "status": "FAIL-INFEAS", "reason": "a CUR episode failed twice (prereg 7.1, S3 5.1)",
+        "arm_source_sha256": "a" * 64, "errors": [], "methods": {}})
+    args = SimpleNamespace(prereg=str(path), tune_a=str(tune_a), tune_b=None, write=True)
+    assert T.cmd_select(args) == 0
+    sel = json.loads(path.read_text(encoding="utf-8"))["phase2_freeze"]["selected"]
+    assert set(sel) == {"status", "reason", "arm_source_sha256", "loss_unlatch", "report_sha256"}
+    assert sel["status"] == "FAIL-INFEAS" and sel["loss_unlatch"] is True and "CUR" in sel["reason"]
+    assert (tune_a / "analysis" / "s4_selected.json").is_file()
+    assert Q.Q3.s3tune().null_paths(sel) == []
+    assert T.cmd_select(args) == 3                                   # 기록된 selected는 덮어쓰지 않는다
+    g4 = _load("t_s4_g4", "scripts/gen3/analysis/g4_decide.py")
+    res = g4.judge(tmp_path / "s4_eval_none", path)                 # 평가 대기열 없이 사전등록 9.3절 첫 줄
+    assert res["gates"]["G4"]["codes"] == ["FAIL-INFEAS"]
+
+
+def test_select_needs_tune_b_and_refuses_writes_after_phase_2(tmp_path, monkeypatch):
+    monkeypatch.setattr(T, "preselect_from", lambda pre, ta: {
+        "status": "SELECTED", "arm_source_sha256": "a" * 64, "errors": [], "methods": {}})
+    one = SimpleNamespace(prereg=str(_prereg_file(tmp_path)), tune_a=str(tmp_path / "a"), tune_b=None, write=False)
+    assert T.cmd_select(one) == 3
+    monkeypatch.setattr(T, "preselect_from", lambda *a: pytest.fail("tune_a was read"))
+    two = SimpleNamespace(prereg=str(_prereg_file(tmp_path, phase=2)), tune_a="x", tune_b="y", write=True)
+    assert T.cmd_select(two) == 3
+
+
+def test_eval_freeze_write_guard(tmp_path):
+    for phase, p2 in ((2, {}), (1, {"plans": {"tune": {"shards": []}, "eval": {"shards": []}}})):
+        args = SimpleNamespace(prereg=str(_prereg_file(tmp_path, phase=phase, **p2)), stage="eval", write=True,
+                               out=None, seed_root=None)
+        with pytest.raises(Q.QueueError, match="evaluation freeze"):
+            Q.cmd_freeze_values(args)
+
+
+def test_tune_b_computes_and_records_the_futility_check(tmp_path, monkeypatch):
+    pre = _pre(arm_source_sha256="a" * 64)
+    tm = Q.tune()
+    early = {"status": "SELECTED", "chosen": "H38_00", "futility": {}}
+    monkeypatch.setattr(tm, "preselect_from", lambda p, ta: {
+        "status": "SELECTED", "methods": {a: {"transport": "T1"} for a in T.LITERATURE}, "tune_a": str(ta)})
+    monkeypatch.setattr(tm, "read_rows", lambda p, ta, stage, transports=None: ([], set(), []))
+    monkeypatch.setattr(tm, "early_futility", lambda p, rows, src, failed=frozenset(): dict(early))
+    out = tmp_path / "tune_b"
+    assert Q.transports_of(pre, out, str(tmp_path / "tune_a")) == T1      # plan: 계산해 기록
+    rec = json.loads((out / "analysis" / "s4_futility.json").read_text(encoding="utf-8"))
+    assert (rec["status"], rec["chosen"]) == ("SELECTED", "H38_00")
+    assert Q.transports_of(pre, out) == T1                                 # run: 기록과 같으면 통과
+    early.update(status="FAIL-FUTILE")
+    with pytest.raises(Q.QueueError, match="futility check"):
+        Q.transports_of(pre, out)                                          # 기록과 다르면 거부
+    assert Q.transports_of(pre, tmp_path / "tune_b2", str(tmp_path / "tune_a")) == T1   # FAIL-FUTILE은 보고만
+    early.clear()
+    early.update(status="INVALID", errors=["H37 failed"])
+    with pytest.raises(Q.QueueError, match="cannot be computed"):
+        Q.transports_of(pre, tmp_path / "tune_b3", str(tmp_path / "tune_a"))
+    monkeypatch.setattr(tm, "preselect_from", lambda p, ta: {      # 기록된 전송과 다시 계산한 전송이 다르면 거부
+        "status": "SELECTED", "methods": dict({a: {"transport": "T1"} for a in T.LITERATURE}, MB={"transport": "TCP08"}),
+        "tune_a": str(ta)})
+    with pytest.raises(Q.QueueError, match="recorded preselection"):
+        Q.transports_of(pre, out)
+
+
+def test_read_rows_refuses_foreign_or_stopped_queues(tmp_path, monkeypatch):
+    pre = _pre(plans={"tune": {"shards": []}}, expect={"tune": {"a": 1}})
+    monkeypatch.setattr(T.s3(), "read_stage_rows", lambda out, view, kind: ([], set(), []))
+    out = tmp_path / "ta"
+    out.mkdir()
+
+    def problems(state):
+        (out / "queue_state.json").write_text(json.dumps(state), encoding="utf-8")
+        return T.read_rows(pre, out, "tune_a")[2]
+    assert problems({"stage": "tune_a", "ended": True}) == []
+    assert any("not a tune_a" in p for p in problems({"stage": "tune_b", "ended": True}))
+    assert any("stopped or skipped" in p for p in problems({"stage": "tune_a", "stopped": True}))
+    assert any("stopped or skipped" in p for p in problems({"stage": "tune_a", "skipped": ["x"]}))
+    assert T.read_rows(PRE, out, "tune_a")[2] == ["phase2_freeze.plans.tune or expect.tune is not frozen"]

@@ -2,18 +2,32 @@
  "schema": "s4_gen38_prereg_v0",
  "phase": 0,
  "created": "2026-12-07",
- "version": "v0.2 (draft, first independent audit addressed)",
+ "version": "v0.2.1 (draft, re-audit PASS, minor and note recommendations applied)",
  "audit": {
   "v0.1": {
    "report": "docs/research/audit/20261207_gen38_prereg_audit/audit_report.md",
    "model": "gemini-4-carbon (Antigravity)",
    "verdict": "FAIL",
+   "target_commit": "0047a2f",
    "findings": {
     "BLOCKER": 0,
     "MAJOR": 5,
     "MINOR": 4,
     "NOTE": 3
    }
+  },
+  "v0.2": {
+   "report": "docs/research/audit/20261207_gen38_prereg_audit/audit_report_v02.md",
+   "model": "gemini-4-carbon (Antigravity)",
+   "verdict": "PASS",
+   "target_commit": "db0e9bd",
+   "findings": {
+    "BLOCKER": 0,
+    "MAJOR": 0,
+    "MINOR": 2,
+    "NOTE": 2
+   },
+   "applied_in": "v0.2.1"
   }
  },
  "docs": {
@@ -378,6 +392,7 @@
    "q1_reference": "latest snapshot with time <= t - T_q; (0, 0) if none",
    "latch": "unlatched and p == D and fD >= phi_hi and rho <= rho_L and kappa_i defined and kappa_i < 1",
    "unlatch": "loss_unlatch true and latched and q1 <= psi_lo; clears the fD window",
+   "update_direction": "one direction per enqueue by the state at entry: unlatched -> latch check only, latched -> unlatch check only (if/elif); a latch set in a microstep is not released in the same microstep; the stage-0 virtual latches follow the same rule",
    "tuned": {
     "loss_phi_hi": [
      0.15,
@@ -717,6 +732,15 @@
   ],
   "arm_source_files_add": [
    "sim2d_gen3/rah_modules.py"
+  ],
+  "share_py_hooks": [
+   "_update_modes",
+   "_settle_all",
+   "_send_relay",
+   "_send_direct",
+   "_send_summaries",
+   "_submit",
+   "extra_summary"
   ],
   "source_globs": "S3 SOURCE_GLOBS (sim2d_gen3/*.py covers rah_modules.py)"
  },
@@ -1100,6 +1124,31 @@
    "FAIL-MISFIRE"
   ],
   "freeze_checks": "S3 7.6 (1)-(5); (5) recomputes the designation below with the S1 judge load_ratio",
+  "input_completeness": {
+   "rule": "FAIL-KEYS, FAIL-DATA, FAIL-VALUE (S3 7.6) check only the arms each gate requires, 7 conditions x 300",
+   "G4": [
+    "H38",
+    "H37",
+    "H-L",
+    "H-G",
+    "H-B",
+    "H-GB",
+    "H-LB",
+    "H-LG",
+    "CUR"
+   ],
+   "G3r": [
+    "H38",
+    "CUR",
+    "TCP",
+    "DDS",
+    "E2E",
+    "RP",
+    "RS"
+   ],
+   "G2r": "H38 and the literature baselines feasible in tuning (7.2)",
+   "infeasible_literature": "counted only as FAIL-INFEAS in G2r, not as missing data in G4 or G3r"
+  },
   "pass": "no fail code"
  },
  "g3r": {
@@ -1213,7 +1262,9 @@
      "fD": "defined and p == D",
      "q1": "defined",
      "kappa": "defined and p == R",
-     "rho": "defined, [0, 5] plus overflow"
+     "rho": "defined, [0, 5] plus overflow",
+     "bins": "[0, 1] signals: 100 bins [0.00, 0.01), ..., [0.98, 0.99), [0.99, 1.00], 1.0 in the last bin; rho: 500 bins on [0, 5] (5.0 in the last bin) plus one overflow bin",
+     "quantile": "q-quantile = right edge of the first bin whose cumulative weight fraction is >= q; undefined if the total weight is 0"
     },
     "L_virtual_latches": {
      "phi": [
@@ -1265,7 +1316,7 @@
       1.15,
       1.05
      ],
-     "counts": "number and bytes of map messages (not only first-send cells) and summaries with S_i + size > beta * A_i + B0 at submission, by class (summary, with relay cells, resend only); biased upward because shadow does not reduce S_i"
+     "counts": "number and bytes of map messages (not only first-send cells) and summaries with S_i + size > beta * A_i + B0 at submission, by class (summary, with relay cells, no relay cells but with resend cells); biased upward because shadow does not reduce S_i"
     }
    },
    "firing_fraction": "f_X(v, condition) = firing robot-seconds / (relay_robot_s + direct_robot_s)",
@@ -1301,9 +1352,10 @@
     "one_fails": "replace it with the passing value, different from the remaining value, nearest to (a + b) / 2",
     "both_fail": "first the passing value nearest to a + (b - a) / 3, then among the remaining passing values the one nearest to a + 2 (b - a) / 3; axis order L ascending, G descending",
     "one_distinct_value": "axis reduced to that value; H38 candidates 4 or 2",
+    "resort": "after any replacement, even of one value, re-sort the axis (L ascending, G descending); the first setting is the first value of each sorted axis",
     "ties": "stricter value (larger phi, larger kappa_min)"
    },
-   "separation_failure": "a replacement is needed and (b <= a or no passing value exists) -> PI decision before tuning; if both grid values pass, b <= a is reported only",
+   "separation_failure": "a replacement is needed and (a or b undefined, b <= a, or no passing value exists) -> PI decision before tuning; if both grid values pass, b <= a is reported only",
    "B_rule": "grid unchanged; report would-defer bytes and composition",
    "freeze": "phase2_freeze.pilot_replacements: quantiles, passing values, replacements, final H38 candidates"
   }
@@ -1340,8 +1392,10 @@
   "pilot_replacements": null,
   "selected": null,
   "plans": null,
+  "expect": null,
   "harness_sha256": null,
   "source_sha256": null,
   "arm_source_sha256": null
- }
+ },
+ "phase2_freeze_note": "expect holds the effective-setting expectations, same structure as S3 s3_expect; the S4 tuner declares all seven keys in its PHASE2_FIELDS"
 }

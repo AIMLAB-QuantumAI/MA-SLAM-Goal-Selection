@@ -253,6 +253,52 @@ def test_g4_judges_a_g_excluded_spec_without_b_g(passing):
         assert res["gates"]["G4"]["cells"] == {} and any(m.startswith("prereg spec:") for m in res["errors"])
 
 
+def test_spec_drift_in_arm_modules_or_cell_counts_is_a_freeze_failure(passing):
+    """팔별 모듈 집합이 뒤바뀌거나 빠지거나, G4 칸 수가 판정기와 다르면 예외 없이 FAIL-FREEZE다(재감사 MINOR-5)."""
+    # 판정기가 실제로 만드는 칸 수 = 사양 구조에서 센 칸 수 = g4.cell_count = 판정기 상수
+    made = {part: len(v) for part, v in passing["gates"]["G4"]["cells"].items()}
+    names = {"a_gain": "a", "b_L": "b_L", "b_B": "b_B", "c_bytes": "c", "d_no_regression": "d",
+             "d_censoring": "d_cens", "e_misfire": "e"}
+    counted = G4.g4_cell_counts(PRE)
+    assert {names[k]: n for k, n in made.items()} == {k: n for k, n in counted.items() if k != "total"}
+    assert counted == G4.G4_CELL_COUNT == PRE["g4"]["cell_count"]
+    assert {a: G4.factorial_arms(PRE)[s] for a, s in G4.FACTORIAL_MODULES.items()} == {a: a for a in FAC}
+
+    def swap_l_and_b(p):
+        f = p["arms"]["factorial"]
+        f["H-L"]["mod_loss"], f["H-L"]["mod_budget"] = "off", "on"
+        f["H-B"]["mod_loss"], f["H-B"]["mod_budget"] = "on", "off"
+
+    def h37_with_loss(p):
+        p["arms"]["factorial"]["H37"]["mod_loss"] = "on"
+
+    def drop_budget_key(p):
+        del p["arms"]["factorial"]["H38"]["mod_budget"]
+
+    def shadow_state(p):
+        p["arms"]["factorial"]["H-B"]["mod_budget"] = "shadow"
+
+    def tamper_cell_count(p):
+        p["g4"]["cell_count"]["e"] = 12
+
+    def add_misfire_target(p):
+        p["g4"]["e_misfire"]["cells"]["ME_L"] = list(p["g4"]["e_misfire"]["cells"]["ME_L"]) + ["loss30"]
+
+    def drop_condition(p):
+        p["evaluation"]["conditions"] = list(p["evaluation"]["conditions"])[:-1]
+    rows = _table()
+    for mutate in (swap_l_and_b, h37_with_loss, drop_budget_key, shadow_state, tamper_cell_count, add_misfire_target,
+                   drop_condition):
+        p = copy.deepcopy(PRE)
+        mutate(p)
+        assert G4.spec_problems(p), mutate.__name__
+        if mutate is drop_condition:
+            continue                                     # 조건이 빠지면 판정 행 대조가 따로 실패하므로 사양 대조만 본다
+        res = G4.decide(rows, SMALL, p, b=100)
+        assert _codes(res) == {g: ["FAIL-FREEZE"] for g in ("G4", "G3r", "G2r")}, mutate.__name__
+        assert res["gates"]["G4"]["cells"] == {}, mutate.__name__
+
+
 # ------------------------------------------------------------------------------------------------ G3r, G2r FAIL 코드
 def test_g3r_uses_the_s3_rules_with_h38():
     slow = lambda a, c, p, mi, s: 150 if (c == "wifi5_office" and a == "RS") else _d95(a, c, p, mi, s)

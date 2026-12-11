@@ -3,6 +3,7 @@
 합성 입력으로 표 행의 형태, 판정 문구의 무변경, 빈 입력 처리, 파일을 쓰지 않음을 확인하고, 저장된 실제 결과가 있으면
 판정기 문구가 원문과 같게 옮겨지는지 대조한다(없으면 그 부분은 건너뛴다).
 """
+import copy
 import hashlib
 import json
 from pathlib import Path
@@ -305,6 +306,19 @@ def test_s4_prereg_readers_follow_the_spec_json(tmp_path, monkeypatch):
     assert [r["판정"] for r in st.s4_verdict_rows(prereg)] == ["G4", "G3r", "G2r"]
     assert st.s4_scale_rows(prereg)[-1]["벽시계(시간)"] == f"약 {prereg['scale']['total_h']}"
     assert st.s4_status_rows(None) == [] and st.s4_module_rows(None) == [] and st.s4_g4_rows(None) == []
+    # 선행 연구 경계 행: 사양 JSON novelty_boundary의 확인 날짜와 원문 없는 미확인 문헌(괄호 앞 이름)을 그대로 읽는다
+    nb = prereg["novelty_boundary"]
+    unverified = [str(x).split(" (")[0] for k in ("novelty_1", "novelty_2")
+                  for x in (nb.get(k) or {}).get("unverified_no_local_text") or []]
+    assert unverified == ["Lakkakorpi et al.", "STAR", "R3"]
+    assert status["선행 연구 경계"] == (f"로컬 원문 확인({nb['checked_on']}), 사전등록 2절. 원문 없어 미확인: "
+                                     + ", ".join(unverified))
+    no_nb = {k: v for k, v in prereg.items() if k != "novelty_boundary"}
+    assert {r["항목"]: r["값"] for r in st.s4_status_rows(no_nb)}["선행 연구 경계"].startswith("미확인(")
+    all_checked = copy.deepcopy(prereg)
+    for k in ("novelty_1", "novelty_2"):
+        (all_checked["novelty_boundary"].get(k) or {}).pop("unverified_no_local_text", None)
+    assert {r["항목"]: r["값"] for r in st.s4_status_rows(all_checked)}["선행 연구 경계"].endswith("미확인 항목 없음")
 
     md = (ROOT / st.S4_PREREG_MD_REL).read_text(encoding="utf-8")
     assert _md_section_table(md, "## 11.", "## 12.") == [tuple(x) for x in st.S4_PRE_EXPECTATIONS]

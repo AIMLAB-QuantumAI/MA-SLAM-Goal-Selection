@@ -23,12 +23,19 @@ def _cells(k, rng):
             zip(rng.integers(0, 60, 40 * k), rng.integers(0, 60, 40 * k), rng.integers(0, 3, 40 * k))]
 
 
+def _transport_copies(tr):
+    """전송 계층이 붙잡고 있는 메시지 사본(확인 대기와 큐의 패킷)."""
+    copies = [rec[0] for rec in tr._pending.values()]
+    copies += [pkt[0] for q in tr._queues for _t, pkt in q]
+    return [m for m in copies if m.kind == MessageKind.MAP_DELTA]
+
+
 def _scenario(protocol, release, profile="loss30", seed=3):
     p = get_profile(profile)
     tr = RealisticTransport(3, protocol, p, seed)
     tr.set_link_state(LinkModel(p, 3).update(CHAIN, GRID, 0.0))
     rng = np.random.default_rng(0)
-    held = []
+    held, seen_copies = [], []
     for k in range(1, 6):
         multi = Message(MessageKind.MAP_DELTA, 0, 0, 2, 10 + k, float(tr.now), canonical_cells(_cells(k, rng)))
         direct = Message(MessageKind.MAP_DELTA, 0, 0, 1, 20 + k, float(tr.now), canonical_cells(_cells(k, rng)))
@@ -37,18 +44,22 @@ def _scenario(protocol, release, profile="loss30", seed=3):
         if protocol.encoding == "compact":                       # COM3 메타 봉투는 compact 부호화에서만 쓴다
             tr.enqueue(direct, direct=True, meta=pack_meta("dcrdt_delta", k), release_payload=release)
             held.append(direct)
+        seen_copies += _transport_copies(tr)                     # 보낸 직후 전송 계층이 붙잡은 사본
         tr.advance(tr.now + 1.0)
     for _ in range(90):
         tr.advance(tr.now + 1.0)
     delivered = [(m.kind, m.origin, m.sender, m.receiver, m.seq, m.payload) for m in tr._delivered]
-    return tr, delivered, held
+    return tr, delivered, held, seen_copies
 
 
 @pytest.mark.parametrize("encoding", ["compact", "json"])
 @pytest.mark.parametrize("name", ["e2e_message_arq", "tcp_like", "hop_arq_only"])
 def test_release_payload_keeps_bytes_deliveries_and_metrics(name, encoding):
-    a, da, held_a = _scenario(ProtocolConfig(name, encoding=encoding), False)
-    b, db, held_b = _scenario(ProtocolConfig(name, encoding=encoding), True)
+    a, da, held_a, copies_a = _scenario(ProtocolConfig(name, encoding=encoding), False)
+    b, db, held_b, copies_b = _scenario(ProtocolConfig(name, encoding=encoding), True)
+    # 비교가 의미 있으려면 해제가 실제로 일어나야 한다: 해제한 쪽의 사본은 모두 비었고, 해제하지 않은 쪽은 칸을 갖는다
+    assert copies_b and all(m.payload == () for m in copies_b)
+    assert copies_a and all(len(m.payload) > 0 for m in copies_a)
     assert da == db and len(da) > 0
     assert a.metrics() == b.metrics()
     assert a._sizes == b._sizes

@@ -17,7 +17,7 @@
    "unchanged": "module code (sim2d_gen3/rah_modules.py, share.py), the stage-0 regression and the implementation audit; thresholds and rules of the remaining cells",
    "added": "execution.heavy_units: concurrency cap for memory-heavy shards (runner option --max-heavy, default 4 after the fix); execution.dc_memory_fix: result-invariant memory fix for the DC rate1e4 episodes (transport.py, share_baselines/common.py, share_baselines/delta_crdt.py)",
    "literature": "novelty_boundary updated after checking the ten v1.0-unverified texts locally (HYMAD, CoMANDR, Raffelsberger hybrid and overview, Spray and Wait x2, RAPID, Scuttlebutt, Epidemic Routing, RFC 4838); novelty 1 no longer rests on 'no extra messages' or the direct-reach ratio; Lakkakorpi et al., STAR, R3 remain unverified (second-hand only)",
-   "audit_status": "independent re-audit pending before tuning"
+   "audit_status": "independent re-audit PASS (2026-12-12, target e1fe874, BLOCKER 0, MAJOR 0, MINOR 5, NOTE 6); the MINOR fixes are applied before tuning"
   }
  },
  "audit": {
@@ -45,6 +45,19 @@
     "NOTE": 2
    },
    "applied_in": "v0.2.1"
+  },
+  "v1.1": {
+   "report": "docs/research/audit/20261212_gen38_v11_audit/audit_report.md",
+   "model": "claude-opus-5-5",
+   "verdict": "PASS",
+   "target_commit": "e1fe874",
+   "findings": {
+    "BLOCKER": 0,
+    "MAJOR": 0,
+    "MINOR": 5,
+    "NOTE": 6
+   },
+   "applied_in": "v1.1 (before tuning)"
   }
  },
  "docs": {
@@ -1318,7 +1331,7 @@
    "total_h": 64
   },
   "assumption": "literature baselines and NM times unmeasured (RS and CUR columns)",
-  "note": "fewer H38 candidates after stage 0 reduce tuning; the DC rate1e4 episode takes 6-12 GB or more and 40 min to 2.5 h each (stage-0 regression observation), so the arithmetic can be exceeded; the runner runs such shards one at a time (execution.heavy_units)"
+  "note": "fewer H38 candidates after stage 0 reduce tuning; the DC rate1e4 episode takes 6-12 GB or more and 40 min to 2.5 h each (stage-0 regression observation), so the arithmetic can be exceeded; the runner runs at most --max-heavy such shards at a time (execution.heavy_units; default 4 after dc_memory_fix, 1 before)"
  },
  "execution": {
   "heavy_units": [
@@ -1329,7 +1342,7 @@
    }
   ],
   "max_heavy_default": 4,
-  "rule": "in tune_a, tune_b and the evaluation run, shards matching a heavy unit run at most --max-heavy at a time (default 4 with dc_memory_fix; 1 was the value before the fix); other shards keep the existing concurrency; the limit is recorded in the queue plan file; result rows and random seeds are not affected",
+  "rule": "in tune_a, tune_b and the evaluation run, shards matching a heavy unit run at most --max-heavy at a time (default 4 with dc_memory_fix; 1 was the value before the fix); other shards keep the existing concurrency; the limit is recorded in queue_<stage>_limits.json next to the queue plan; result rows and random seeds are not affected",
   "dc_memory_fix": {
    "files": ["sim2d_gen3/transport.py", "sim2d_gen3/share_baselines/common.py", "sim2d_gen3/share_baselines/delta_crdt.py"],
    "cause": "transport copies of map messages keep per-cell Python lists until acknowledged or retries exhausted; delta-CRDT resends the unacknowledged interval every second (map b110001 seed 0, decision 60: 3,862 held copies, 22.08M cells)",

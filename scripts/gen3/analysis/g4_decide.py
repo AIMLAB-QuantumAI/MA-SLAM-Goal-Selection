@@ -98,8 +98,30 @@ def load_prereg(path: Optional[Path] = None) -> Dict[str, Any]:
     return json.loads(Path(path or PREREG_PATH).read_text(encoding="utf-8"))
 
 
+#: 요인 팔마다 켠 모듈 집합(9.2절). 사양 JSON의 모듈 상태가 이와 다르면 요인 효과의 팔 대응이 뒤바뀐다.
+FACTORIAL_MODULES = {"H38": frozenset("LB"), "H37": frozenset(), "H-L": frozenset("L"), "H-B": frozenset("B")}
+#: G4 부분별 칸 수(9.3절, v1.1). ``g4.cell_count``와 사양 구조에서 센 판정기의 칸 수를 이 값과 대조한다.
+G4_CELL_COUNT = {"a": 1, "b_L": 4, "b_B": 2, "c": 14, "d": 21, "d_cens": 14, "e": 13, "total": 69}
+
+
+def g4_cell_counts(prereg: Mapping[str, Any]) -> Dict[str, int]:
+    """:func:`gate_g4`가 이 사양으로 만들 칸 수(부분별과 합계). 조건 목록과 G4 칸 정의에서 센다."""
+    g4, conds = prereg["g4"], list(prereg["evaluation"]["conditions"])
+    counts = {"a": len(g4["a_gain"]["cells"]),
+              "b_L": 1 + len(POLICIES) + 1,                       # ME_L 풀링 + 정책별 ME_L + 하나 빼기 비
+              "b_B": len(g4["b_B"]["cells"]),
+              "c": len(conds) * 2,                                # 에피소드 바이트와 C11 25
+              "d": len(conds) * len(POLICY_SETS),
+              "d_cens": len(conds) * len(POLICIES),
+              "e": sum(len(t) for t in g4["e_misfire"]["cells"].values())}
+    counts["total"] = sum(counts.values())
+    return counts
+
+
 def spec_problems(prereg: Mapping[str, Any]) -> List[str]:
-    """사양 JSON(v1.1)과 이 판정기의 상수가 어긋난 곳. 팔 집합, G 제외, 실패 코드 순서, G4 필수 팔, 칸 수를 대조한다."""
+    """사양 JSON(v1.1)과 이 판정기의 상수가 어긋난 곳. 팔 집합, 팔별 모듈 집합, G 제외, 실패 코드 순서, G4 필수 팔, G4 칸 수
+    (``g4.cell_count``와 사양 구조에서 센 칸 수)를 대조한다. 어긋난 사양으로 다른 함수가 예외를 내기 전에 여기서 걸러
+    FAIL-FREEZE로 보고하도록 키가 없어도 예외를 내지 않는다."""
     out: List[str] = []
     arms = prereg["arms"]["factorial"]
     if tuple(arms) != FACTORIAL:
@@ -108,6 +130,12 @@ def spec_problems(prereg: Mapping[str, Any]) -> List[str]:
         for mod, key in EXCLUDED_MODULES.items():
             if spec.get(key) != "off" or key in (spec.get("added_share_options") or {}):
                 out.append(f"arm {arm}: {key} must be off and not passed (module {mod} is excluded from the evaluation)")
+        states = {m: spec.get(key) for m, key in MODULES.items()}
+        if any(s not in ("on", "off") for s in states.values()):
+            out.append(f"arm {arm}: module states {states} must each be 'on' or 'off'")
+        elif arm in FACTORIAL_MODULES and frozenset(m for m, s in states.items() if s == "on") != FACTORIAL_MODULES[arm]:
+            out.append(f"arm {arm}: modules on {sorted(m for m, s in states.items() if s == 'on')} differ from the "
+                       f"judge's {sorted(FACTORIAL_MODULES[arm])}")
     g4 = prereg["g4"]
     if tuple(g4["fail_codes"]) != FAIL_ORDER["G4"]:
         out.append("g4.fail_codes differ from the judge's G4 code order")
@@ -115,6 +143,15 @@ def spec_problems(prereg: Mapping[str, Any]) -> List[str]:
         out.append("g4.input_completeness.G4 differs from the factorial arms plus CUR")
     if "b_G" in g4 or any(k[3:] not in MODULES for k in g4["e_misfire"]["cells"]):
         out.append("g4 still carries cells of an excluded module")
+    if dict(g4.get("cell_count") or {}) != G4_CELL_COUNT:
+        out.append(f"g4.cell_count {g4.get('cell_count')} differs from the judge's {G4_CELL_COUNT}")
+    try:
+        counted = g4_cell_counts(prereg)
+    except (KeyError, TypeError) as exc:
+        out.append(f"g4 cells cannot be counted: {exc!r}")
+    else:
+        if counted != G4_CELL_COUNT:
+            out.append(f"g4 cells counted from the spec {counted} differ from the judge's {G4_CELL_COUNT}")
     return out
 
 

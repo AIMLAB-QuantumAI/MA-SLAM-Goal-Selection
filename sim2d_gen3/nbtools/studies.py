@@ -2323,3 +2323,212 @@ def s4_impl_rows(status: Mapping[str, Any]) -> List[Dict[str, Any]]:
 def s4_mockup_plan_rows() -> List[Dict[str, Any]]:
     """사전등록 10.1절 목업 계획(구현 뒤 05_mockup에 들어갈 내용, 판정에 쓰지 않음)."""
     return [{"목업": k, "보이는 것": v, "범위": r} for k, v, r in S4_MOCKUP_PLAN]
+
+
+# ------------------------------------------------------------------------------------------------ S4 목업 기록(시연용)
+#: 목업 기록 폴더(``outputs/gen3`` 아래). ``scripts/gen3/simulate_gen38.py run``과 ``summarize``가 쓴다. 판정에 쓰지 않는다.
+S4_MOCKUP_REL = "s4_mockup_20261208"
+#: 요인 여덟 팔의 모듈 상태(L, G, B 순서, 켬 1 / 끔 0).
+S4_MOCKUP_ARM_STATES = {"H38": (1, 1, 1), "H37": (0, 0, 0), "H-L": (1, 0, 0), "H-G": (0, 1, 0), "H-B": (0, 0, 1),
+                        "H-GB": (0, 1, 1), "H-LB": (1, 0, 1), "H-LG": (1, 1, 0)}
+#: 모드 사유 이름(``rah_modules``의 기록 키): 첫 결정, 부하 비, L 걸쇠, G 직접 도달, 모드 고정.
+S4_REASON_LABELS = {"start": "첫 결정", "rho": "부하 비", "loss": "L 손실 걸쇠", "reach": "G 직접 도달", "lock": "모드 고정"}
+
+
+def _arm_state_text(arm: str) -> str:
+    st = S4_MOCKUP_ARM_STATES.get(arm)
+    if st is None:
+        return "-"
+    on = [m for m, s in zip(S4_MODULE_ORDER, st) if s]
+    return "모두 끔(Gen.3.7 기준)" if not on else "+".join(on)
+
+
+def load_s4_mockup(root: Path, rel: str = S4_MOCKUP_REL) -> Optional[Dict[str, Any]]:
+    """저장된 S4 목업(``mockup_summary.json``과 ``episodes/<조건>__<팔>.json``)을 읽는다. 시뮬레이션을 실행하지 않는다.
+
+    돌려주는 사전: ``dir``, ``summary``(요약 원문), ``episodes``(``(조건, 팔)`` → 에피소드 기록). 요약이 없으면 ``None``.
+    """
+    base = gen3_out(root) / rel
+    summary = read_json(base / "mockup_summary.json")
+    if not isinstance(summary, Mapping):
+        return None
+    episodes: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    for e in summary.get("episodes") or []:
+        doc = read_json(base / str(e.get("episode_file", "")))
+        if isinstance(doc, Mapping) and isinstance(doc.get("record"), Mapping):
+            episodes[(e.get("condition"), e.get("arm"))] = dict(doc["record"])
+    return {"dir": base, "summary": dict(summary), "episodes": episodes}
+
+
+def s4_mockup_info_rows(mock: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """목업 실행 정보(지도, 시드, 지평, 모듈 값, 코드 커밋, 에피소드 수)."""
+    s = (mock or {}).get("summary") or {}
+    if not s:
+        return []
+    vals = s.get("module_values") or {}
+    return [
+        {"항목": "표시", "값": s.get("notice", "-")},
+        {"항목": "지도와 시드", "값": f"{s.get('split', '-')} `{s.get('map_id', '-')}`, 시드 {s.get('seed', '-')}"},
+        {"항목": "지평", "값": f"{s.get('horizon', '-')} 결정(D95가 지평을 넘으면 검열)"},
+        {"항목": "모듈 값(사전등록 조정 첫 후보)", "값": _opts_text(vals)},
+        {"항목": "코드 커밋", "값": ", ".join(f"`{str(c)[:7]}`" for c in s.get("commits") or []) or "-"},
+        {"항목": "에피소드", "값": f"{len(s.get('arms') or [])}팔 x {len(s.get('conditions') or [])}조건 = "
+                                  f"{len(s.get('episodes') or [])}"},
+    ]
+
+
+def s4_mockup_metric_rows(mock: Optional[Mapping[str, Any]], metric: str = "d95r") -> List[Dict[str, Any]]:
+    """팔별 조건별 지표 표. ``metric``: ``d95r``(D95, 결정 수), ``bytes``(생성 응용 바이트, MB), ``delivery``(전달률 %)."""
+    s = (mock or {}).get("summary") or {}
+    if not s:
+        return []
+    conds = list(s.get("conditions") or [])
+    by = {(e.get("condition"), e.get("arm")): e for e in s.get("episodes") or []}
+    rows = []
+    for arm in s.get("arms") or []:
+        r: Dict[str, Any] = {"팔": arm, "켠 모듈": _arm_state_text(arm)}
+        for c in conds:
+            e = by.get((c, arm)) or {}
+            if metric == "d95r":
+                v = e.get("d95r")
+                text = "-" if v is None else (f"검열(>{s.get('horizon')})" if e.get("censored") else str(int(v)))
+            elif metric == "bytes":
+                v = e.get("app_bytes_generated")
+                text = "-" if v is None else _num(float(v) / 1e6, "{:.2f}")
+            elif metric == "delivery":
+                v = e.get("delivery_fraction")
+                text = "-" if v is None else _num(100.0 * float(v), "{:.1f}")
+            else:
+                raise ValueError(f"unknown metric {metric!r}")
+            r[_cond_label(c)] = text
+        rows.append(r)
+    return rows
+
+
+def s4_mockup_ratio_rows(mock: Optional[Mapping[str, Any]], metric: str = "d95r") -> List[Dict[str, Any]]:
+    """모듈별 하나 더하기 비(모듈 하나만 켠 팔 : H37)와 하나 빼기 비(H38 : 그 모듈만 끈 팔). 1보다 작으면 그 모듈이 줄였다.
+
+    ``metric``: ``d95r`` 또는 ``app_bytes_generated``. ``풀링``은 네 조건 합의 비다(목업 요약 원문 그대로)."""
+    s = (mock or {}).get("summary") or {}
+    ratios = (s.get("ratios") or {}).get(metric) or {}
+    if not ratios:
+        return []
+    conds = list(s.get("conditions") or [])
+    rows = []
+    for kind, label in (("add_one", "하나 더하기"), ("leave_one_out", "하나 빼기")):
+        for m in S4_MODULE_ORDER:
+            v = (ratios.get(kind) or {}).get(m) or {}
+            r: Dict[str, Any] = {"비교": label, "모듈": m, "팔": v.get("arms", "-")}
+            for c in conds:
+                r[_cond_label(c)] = _num(v.get(c))
+            r["풀링"] = _num(v.get("pooled"))
+            rows.append(r)
+    return rows
+
+
+def s4_mockup_module_rows(mock: Optional[Mapping[str, Any]], arm: str = "H38") -> List[Dict[str, Any]]:
+    """한 팔의 조건별 모드 사유 시간 비율(로봇-초 기준), 중계 모드 비율, 모드 전환, L 걸쇠, G 사유 전환, B 미룸 수."""
+    s = (mock or {}).get("summary") or {}
+    rows = []
+    for e in s.get("episodes") or []:
+        if e.get("arm") != arm:
+            continue
+        rf = e.get("reason_fraction") or {}
+        mc = e.get("module_counts") or {}
+        lm, gm, bm = mc.get("L") or {}, mc.get("G") or {}, mc.get("B") or {}
+        reasons = ", ".join(f"{S4_REASON_LABELS.get(k, k)} {_num(100.0 * float(v), '{:.0f}')}%"
+                            for k, v in sorted(rf.items(), key=lambda kv: -float(kv[1] or 0)) if v)
+        rows.append({
+            "조건": _cond_label(e.get("condition", "-")),
+            "모드 사유(로봇-초 비율)": reasons or "-",
+            "중계 모드 비율": _num(e.get("relay_fraction")),
+            "모드 전환": e.get("mode_switches", "-"),
+            "L 걸쇠/해제": f"{lm.get('latch_count', '-')}/{lm.get('unlatch_count', '-')}" if lm else "-",
+            "G 사유 전환": gm.get("reason_switches", "-") if gm else "-",
+            "B 미룸(지도/요약)": f"{bm.get('deferred_map', '-')}/{bm.get('deferred_summary', '-')}" if bm else "-",
+        })
+    return rows
+
+
+def s4_mockup_mode_figure(record: Optional[Mapping[str, Any]], title: Optional[str] = None) -> Figure:
+    """목업 에피소드 기록의 ``timeline``(로봇별 [시작 시각, 모드, 사유] 구간)으로 위에는 R 모드 로봇 비율, 아래에는
+    로봇별 R/D 타임라인을 그린다. 가로축은 시뮬레이션 시각(초)이다."""
+    import numpy as np
+    from matplotlib.colors import ListedColormap
+    from matplotlib.patches import Patch
+
+    fig = Figure(figsize=(10.5, 4.0), layout="constrained")
+    line = (record or {}).get("timeline") or {}
+    segs = line.get("segments") or []
+    end_t = line.get("end_t")
+    if not segs or not end_t:
+        ax = fig.add_subplot(1, 1, 1)
+        ax.text(0.5, 0.5, "이 기록에는 모드 타임라인이 없다", ha="center", va="center", transform=ax.transAxes)
+        ax.set_axis_off()
+        return fig
+    n_t = max(2, int(math.ceil(float(end_t))) + 1)
+    arr = np.zeros((n_t, len(segs)), dtype=np.int8)
+    for i, seg in enumerate(segs):
+        for k, (t0, mode, _reason) in enumerate(seg):
+            t1 = seg[k + 1][0] if k + 1 < len(seg) else n_t
+            arr[int(t0):int(math.ceil(t1)), i] = 1 if mode == "R" else 0
+    gs = fig.add_gridspec(2, 1, height_ratios=[1.0, 1.8])
+    ax1 = fig.add_subplot(gs[0])
+    xs = np.arange(n_t)
+    ax1.step(xs, (arr == 1).mean(axis=1), where="post", color="#d62728", lw=1.6)
+    ax1.set_ylim(-0.05, 1.05)
+    ax1.set_xlim(0, n_t - 1)
+    ax1.set_ylabel("R 모드 비율")
+    ax1.grid(alpha=0.3)
+    ax1.set_title(title or "결정 시각별 중계(R)/직접(D) 모드", fontsize=10)
+    ax2 = fig.add_subplot(gs[1], sharex=ax1)
+    ax2.imshow(arr.T, aspect="auto", interpolation="nearest", cmap=ListedColormap(["#1f77b4", "#d62728"]),
+               vmin=0, vmax=1, origin="lower", extent=(0, n_t - 1, -0.5, len(segs) - 0.5))
+    ax2.set_xlabel("시뮬레이션 시각(초)")
+    ax2.set_ylabel("로봇 ID")
+    ax2.set_yticks(list(range(0, len(segs), max(1, len(segs) // 8))))
+    ax2.legend(handles=[Patch(color="#1f77b4", label="직접 모드(D)"), Patch(color="#d62728", label="중계 모드(R)")],
+               loc="upper right", fontsize=8, framealpha=0.9)
+    return fig
+
+
+def s4_synthetic_loss_rows(mock: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """합성 신호 목업 L: 모드나 걸쇠가 바뀐 시점과 처음, 끝 행(f̂_D, q̂_1, 모드, 걸쇠)."""
+    loss = (((mock or {}).get("summary") or {}).get("synthetic") or {}).get("loss") or {}
+    rows_in = loss.get("rows") or []
+    rows, prev = [], None
+    for k, r in enumerate(rows_in):
+        key = (r.get("mode"), r.get("latched"))
+        if k in (0, len(rows_in) - 1) or key != prev or r.get("event"):
+            rows.append({"시각(s)": _num(r.get("t"), "{:.0f}"), "f̂_D": _num(r.get("f_D")), "q̂_1": _num(r.get("q_1")),
+                         "모드": r.get("mode", "-"), "걸쇠": "걸림" if r.get("latched") else "풀림",
+                         "사건": r.get("event") or "-"})
+        prev = key
+    return rows
+
+
+def s4_synthetic_reach_rows(mock: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """합성 신호 목업 G: 인접 행렬(완전, 사슬, 허브)별 로봇의 직접 도달 비 κ와 모드."""
+    reach = (((mock or {}).get("summary") or {}).get("synthetic") or {}).get("reach") or {}
+    names = {"full": "완전 연결", "line": "사슬", "hub": "허브(0번 중심)"}
+    out: Dict[str, Dict[str, Any]] = {}
+    for r in reach.get("rows") or []:
+        sc = r.get("scenario")
+        row = out.setdefault(sc, {"인접 행렬": names.get(sc, sc)})
+        row[f"로봇 {r.get('robot')}"] = f"κ {_num(r.get('kappa'), '{:.2f}')} → {r.get('mode', '-')}"
+    return list(out.values())
+
+
+def s4_synthetic_budget_rows(mock: Optional[Mapping[str, Any]], n: int = 8) -> List[Dict[str, Any]]:
+    """합성 신호 목업 B: 처음 두 시점과 미룸이 생긴 시점(합 ``n``개까지)의 허용량 A, 사용량 S, 한도 β·A + B0, 보낸 것과
+    미룬 것."""
+    bud = (((mock or {}).get("summary") or {}).get("synthetic") or {}).get("budget") or {}
+    src = list(bud.get("rows") or [])
+    picked = [r for k, r in enumerate(src) if k < 2 or r.get("deferred")][:n]
+    rows = []
+    for r in picked:
+        rows.append({"시각(s)": _num(r.get("t"), "{:.0f}"), "허용량 A": r.get("A", "-"), "사용량 S": r.get("S", "-"),
+                     "한도": _num(r.get("limit"), "{:.0f}"),
+                     "보냄": ", ".join(f"{k} {v}" for k, v in r.get("sent") or []) or "-",
+                     "미룸": ", ".join(f"{k} {v}" for k, v in r.get("deferred") or []) or "-"})
+    return rows

@@ -872,7 +872,7 @@ def _build_role_cells() -> list:
         | {_nw("**4**")} | 모델별 시뮬레이션 결과(`04_benchmark` Generation 1 형식):<br>- 그림 1. 시뮬레이션(초기·종료)<br>- 대표 에피소드 재생 영상(마이크로스텝 GIF)<br>- 그림 2. 학습·평가 진행(학습 모델)<br>- 그림 3. PPO 진단(학습 모델) | 읽기 전용(GIF 표시는 `SHOW_GIFS`) | 모델당 3~15초(GIF) |
         | {_nw("**5**")} | 결과 저장 및 다음 단계:<br>- 5.1 그림·GIF 저장<br>- 5.2 다음 단계 안내<br>- 5.3 저장된 결과 보기 | `SAVE_OUTPUTS` | 저장 시 모델당 5~20초 |
         | {_nw("**6**")} | 하이브리드 공유 정책 시연(S3):<br>- 6.1 설계 요약<br>- 6.2 구현 상태 확인과 저장된 시연 보기(비교 판, 모드 전환 타임라인, 전체 폭 GIF) | 읽기 전용 | 모델당 5~20초(GIF) |
-        | {_nw("**7**")} | Gen.3.8 모듈 목업 계획(S4):<br>- 7.1 모듈 설계 요약<br>- 7.2 구현 상태와 목업 계획(결과 없음) | 읽기 전용 | 1초 미만 |
+        | {_nw("**7**")} | Gen.3.8 모듈 목업(S4):<br>- 7.1 모듈 설계 요약<br>- 7.2 구현 상태와 목업 계획<br>- 7.3 재생 목업 결과(32 에피소드, 시연용)<br>- 7.4 합성 신호 목업 | 읽기 전용 | 1~5초 |
 
         - 셀은 위에서부터 차례로 실행한다.
         - **실행 증거의 범위:** 저장소의 이 파일은 조립기(`scripts/assembly/build_role_notebooks.py`)가 출력 없이 만든 것이다. 2026-11-19 J1a에서 F5 이전 판의 복사본(`outputs/gen3/real_scale_20261119/nb_exec/nb12_a_switches_off.ipynb`)을 실제 커널에서 스위치를 끈 채 실행해 "저장된 기록 없음" 경로만 확인했다. 실제 재생(16대, 지평 1,200, Arena 지도)의 시간과 메모리, F6의 자원 점검 셀은 합성 입력 시험으로만 확인했다.
@@ -1455,15 +1455,17 @@ def _build_role_cells() -> list:
         - GIF는 결정마다 갱신된 프레임과 코드 블록 전체 가로 폭(`1008 x 744`), 결정당 0.4초(`2.5 fps`) 속도로 재생한다.
         """),
 
-        # ------------------------------------------------------------------------------------ 7. Gen.3.8 모듈 목업 계획 (S4)
+        # ------------------------------------------------------------------------------------ 7. Gen.3.8 모듈 목업 (S4)
         _role_md("study-s4-mock-md", f"""
-        ### 7. Gen.3.8 모듈 목업 계획 (S4)
+        ### 7. Gen.3.8 모듈 목업 (S4)
 
-        - 이 절은 S4 사전등록(`docs/research/proposal/20261207_gen38_prereg.md` 10.1절)이 정한 Gen.3.8 모듈 목업의 설계와 구현 상태를 보인다.
+        - 이 절은 S4 사전등록(`docs/research/proposal/20261207_gen38_prereg.md` 10.1절)이 정한 Gen.3.8 모듈 목업의 설계, 구현 상태, 목업 결과를 보인다.
         - Gen.3.8은 6절의 `hybrid_rah` 모드 규칙에 서로 독립으로 켜고 끌 수 있는 모듈 세 개(L, G, B)를 더한다.
         - 모듈마다 옵션 하나가 `off`(Gen.3.7과 같은 동작), `shadow`(신호를 계산하고 기록만 함), `on`(모드와 송신을 바꿈) 중 하나를 받는다.
-        - 목업은 모듈마다 규칙 자체를 보이는 합성 신호 목업과, 요인 여덟 팔을 같은 시드로 재생하는 재생 목업 두 가지다.
-        - 구현은 연구 책임자의 범위 승인과 Gen.3.8 개정 선언 뒤에 시작하므로, 이 절에는 아직 재생 기록이나 성능 수치가 없다.
+        - 목업은 요인 여덟 팔을 같은 지도와 시드로 재생하는 재생 목업(7.3절)과, 모듈마다 규칙 자체를 보이는 합성 신호 목업(7.4절) 두 가지다.
+        - 목업은 시연용이며 판정에 쓰지 않는다.
+        - 신호 시운전(사전등록 6.2절) 결과에 따라 G는 평가 설계에서 빼고, 평가는 L과 B의 2² 요인 배치로 한다(결정 문서 `docs/research/proposal/20261208_gen38_stage0_pilot.md` 4절).
+            - 7.3절의 G를 켠 팔은 그 결정의 근거 자료로 남긴다.
 
         #### 7.1 모듈 설계 요약
 
@@ -1475,6 +1477,7 @@ def _build_role_cells() -> list:
 
         - 두 모듈이 함께 켜지면 L이 G보다 우선한다.
         - 세 모듈 모두 기존 체류 시간(30초)을 따르며, 새 메시지 없이 로봇이 이미 아는 값만 읽는다.
+        - G는 시운전 뒤 평가 설계에서 뺐고, 구현(`mod_reach`)은 `off` 기본값으로 남는다.
         """),
 
         _role_code("study-s4-mock-status", """
@@ -1494,15 +1497,128 @@ def _build_role_cells() -> list:
         if S4_PREREG:
             display(Markdown("**표 7.2-2. 모듈 정의 (사양 JSON, 조정 격자와 고정 값)**"))
             display(Markdown(nbc.table(nbst.s4_module_rows(S4_PREREG), nowrap_first=True)))
-        display(Markdown("**표 7.2-3. 구현 뒤 이 절에 들어갈 목업 (사전등록 10.1절, 판정에 쓰지 않음)**"))
+        display(Markdown("**표 7.2-3. 목업 계획 (사전등록 10.1절, 7.3절과 7.4절이 보이는 것, 판정에 쓰지 않음)**"))
         display(Markdown(nbc.table(nbst.s4_mockup_plan_rows(), nowrap_first=True)))
         """),
 
         _role_md("study-s4-mock-read", """
         **결과 확인**
-        - 구현 전에는 표 7.2-1의 모든 항목이 "구현 전"으로 보이는 것이 정상이다.
+        - 구현(`0c779ce`) 뒤에는 표 7.2-1의 모든 항목이 "있음" 또는 "등록됨"으로 보인다.
         - 재생 목업은 조정 분할(`train_v2`)의 지도 한 장만 쓰고 개발 세트(`val_v2`)와 봉인 시험은 쓰지 않는다.
-        - 재생 목업의 하나 더하기와 하나 빼기 비는 팔마다 4 에피소드의 시연 값이며, 모듈 기여의 판정은 `04_benchmark` 14절의 G4가 맡는다.
+        - 모듈 기여의 판정은 `04_benchmark` 14절의 G4가 맡는다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 7.3 재생 목업 결과
+        _role_md("study-s4-mock-play-md", """
+        #### 7.3 재생 목업 결과 (32 에피소드, 시연용)
+
+        - 요인 여덟 팔(L, G, B 각각 켬과 끔)을 네 조건(30% 손실, sub-GHz, 사무실 Wi-Fi 5 GHz, 10 kbit/s)에서 한 에피소드씩 재생한 기록이다.
+        - 지도는 조정 분할 `train_v2`의 첫 지도, 시드는 0, 로봇 정책은 R1, 지평은 1,200결정이다.
+        - 모듈 값은 사전등록 조정 격자의 첫 후보(`loss_phi_hi=0.15`, `reach_kappa_min=1.0`, `budget_beta=1.15`)다.
+        - 기록은 `scripts/gen3/simulate_gen38.py`가 `outputs/gen3/s4_mockup_20261208/`에 쓴 저장본이며, 이 셀은 다시 돌리지 않고 읽기만 한다.
+        - 용어는 다음과 같다.
+            - D95는 탐색률 95%에 이른 결정 수이며 작을수록 빠르다.
+            - 생성 바이트는 에피소드 동안 응용 계층이 만든 지도 메시지 바이트이며 작을수록 통신을 덜 쓴다.
+            - 하나 더하기 비는 모듈 하나만 켠 팔을 Gen.3.7 기준(H37)으로 나눈 값이다.
+            - 하나 빼기 비는 세 모듈을 모두 켠 H38을 그 모듈만 끈 팔로 나눈 값이다.
+            - 두 비 모두 1보다 작으면 그 모듈이 값을 줄였다는 뜻이다.
+        """),
+
+        _role_code("study-s4-mock-play", """
+        # 이 셀이 하는 일: 저장된 S4 재생 목업 32 에피소드의 D95, 생성 바이트, 전달률, 모듈 기여 비, 모듈 발동을 표로 보인다(실행·파일 쓰기 없음).
+        # 바꿔도 되는 값: S4_MOCK_REL(목업 기록 폴더), S4_MODULE_ARM(표 7.3-5의 팔)
+        # 실행 시간 대략: 1초 미만
+        import importlib
+        from sim2d_gen3.nbtools import studies as nbst
+
+        if not hasattr(nbst, "load_s4_mockup"):
+            nbst = importlib.reload(nbst)
+        S4_MOCK_REL = nbst.S4_MOCKUP_REL
+        S4_MODULE_ARM = "H-LB"   # G를 뺀 설계의 제안 팔(L과 B). "H38"이면 세 모듈을 모두 켠 팔
+        S4_MOCK = nbst.load_s4_mockup(ROOT, S4_MOCK_REL)
+        if S4_MOCK is None:
+            print(f"저장된 목업이 없다: {nbst.gen3_out(ROOT) / S4_MOCK_REL}")
+        else:
+            print(f"목업 기록: {S4_MOCK['dir']} (에피소드 {len(S4_MOCK['episodes'])}개)")
+            display(Markdown("**표 7.3-1. 목업 실행 정보**"))
+            display(Markdown(nbc.table(nbst.s4_mockup_info_rows(S4_MOCK), nowrap_first=True)))
+            display(Markdown("**표 7.3-2. 팔별 D95 (결정 수, 작을수록 빠름)**"))
+            display(Markdown(nbc.table(nbst.s4_mockup_metric_rows(S4_MOCK, "d95r"), nowrap_first=True)))
+            display(Markdown("**표 7.3-3. 팔별 생성 응용 바이트 (MB, 작을수록 적게 보냄)**"))
+            display(Markdown(nbc.table(nbst.s4_mockup_metric_rows(S4_MOCK, "bytes"), nowrap_first=True)))
+            display(Markdown("**표 7.3-4. 모듈별 하나 더하기 비와 하나 빼기 비 (위: D95, 아래: 생성 바이트)**"))
+            display(Markdown(nbc.table(nbst.s4_mockup_ratio_rows(S4_MOCK, "d95r"), nowrap_first=True)))
+            display(Markdown(nbc.table(nbst.s4_mockup_ratio_rows(S4_MOCK, "app_bytes_generated"), nowrap_first=True)))
+            display(Markdown(f"**표 7.3-5. {S4_MODULE_ARM} 팔의 모드 사유와 모듈 발동 (조건별)**"))
+            display(Markdown(nbc.table(nbst.s4_mockup_module_rows(S4_MOCK, S4_MODULE_ARM), nowrap_first=True)))
+            display(Markdown("**표 7.3-6. 팔별 전달률 (%, 전달 바이트/생성 바이트)**"))
+            display(Markdown(nbc.table(nbst.s4_mockup_metric_rows(S4_MOCK, "delivery"), nowrap_first=True)))
+        """),
+
+        _role_code("study-s4-mock-timeline", """
+        # 이 셀이 하는 일: 저장된 목업 에피소드에서 로봇별 중계(R)/직접(D) 모드 타임라인을 그린다(실행·파일 쓰기 없음).
+        # 바꿔도 되는 값: S4_TIMELINE_CASES(그릴 (조건, 팔) 목록)
+        # 실행 시간 대략: 그림당 1초 안팎
+        S4_TIMELINE_CASES = [("loss30", "H37"), ("loss30", "H-LB"), ("sub_ghz_lowrate", "H37"), ("sub_ghz_lowrate", "H-G")]
+        if S4_MOCK is None:
+            print("저장된 목업이 없어 타임라인을 그리지 않는다")
+        else:
+            for _k, (_cond, _arm) in enumerate(S4_TIMELINE_CASES, start=1):
+                _rec = S4_MOCK["episodes"].get((_cond, _arm))
+                if _rec is None:
+                    print(f"기록 없음: {_cond}__{_arm}")
+                    continue
+                _title = (f"그림 7.3-{_k}. {nbst._cond_label(_cond)}, {_arm}({nbst._arm_state_text(_arm)}): "
+                          f"D95 {_rec.get('d95r')}, 생성 {float(_rec.get('app_bytes_generated') or 0) / 1e6:.2f} MB")
+                _fig = nbst.s4_mockup_mode_figure(_rec, title=_title)
+                display(_fig)
+                del _fig
+        """),
+
+        _role_md("study-s4-mock-play-read", """
+        **결과 해석**
+        - 30% 손실에서 L을 켠 팔(H-L, H-LB)은 로봇-시간의 71~74%를 L 걸쇠로 R 모드에 두며, D95가 H37의 63에서 57~61로 줄었다.
+            - 그림 7.3-1에서 H37은 끝까지 D 모드에 머물고, 그림 7.3-2에서 H-LB는 30초 안팎에 걸쇠가 걸려 R 모드로 넘어간다.
+        - B를 켠 팔은 sub-GHz와 10 kbit/s에서 생성 바이트를 약 40% 줄였고(하나 더하기 비 0.58, 0.62), 같은 조건의 D95도 늘지 않았다.
+        - sub-GHz에서 H37은 끝까지 R 모드였고(그림 7.3-3), G만 켠 팔(H-G)은 로봇-시간의 약 40%를 D 모드로 보내며 D95가 두 배(224 대 112)였다(그림 7.3-4).
+            - 이 기록과 시운전 결과가 G를 설계에서 뺀 근거다.
+        - G를 뺀 L과 B 조합(H-LB)은 네 조건 모두에서 D95가 H37보다 크지 않았다.
+        - 모든 값은 지도 한 장, 시드 하나의 시연 값이며, 모듈 기여의 크기와 신뢰 구간은 `04_benchmark` 14절의 평가가 정한다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 7.4 합성 신호 목업
+        _role_md("study-s4-mock-syn-md", """
+        #### 7.4 합성 신호 목업
+
+        - 시뮬레이터 없이 `sim2d_gen3.rah_modules`의 세 모듈 클래스에 합성 입력을 넣어 규칙 자체의 동작을 보인다.
+        - L은 처음 150초 동안 D 모드 메시지가 실패하다가 링크가 나아지는 입력에서 걸쇠가 걸리고 풀리는 시점을 보인다.
+        - G는 로봇 다섯 대의 인접 행렬 세 가지(완전 연결, 사슬, 허브)에서 직접 도달 비 κ와 모드를 보인다.
+        - B는 매초 허용량이 1,000바이트씩 늘 때 보호 송신, 요약, 중계 송신이 한도 β·A + B0 안에서 보내지거나 미뤄지는 시점을 보인다.
+        """),
+
+        _role_code("study-s4-mock-syn", """
+        # 이 셀이 하는 일: 목업 요약에 저장된 합성 신호 목업 L, G, B의 결과를 표로 보인다(실행·파일 쓰기 없음).
+        # 바꿔도 되는 값: 없음
+        # 실행 시간 대략: 1초 미만
+        if S4_MOCK is None:
+            print("저장된 목업이 없다")
+        else:
+            _syn = S4_MOCK["summary"].get("synthetic") or {}
+            print("L 매개변수:", (_syn.get("loss") or {}).get("params"))
+            display(Markdown("**표 7.4-1. 합성 신호 목업 L (모드와 걸쇠가 바뀐 시점)**"))
+            display(Markdown(nbc.table(nbst.s4_synthetic_loss_rows(S4_MOCK), nowrap_first=True)))
+            display(Markdown(f"**표 7.4-2. 합성 신호 목업 G (κ_min = {(_syn.get('reach') or {}).get('kappa_min')})**"))
+            display(Markdown(nbc.table(nbst.s4_synthetic_reach_rows(S4_MOCK), nowrap_first=True)))
+            _b = _syn.get("budget") or {}
+            display(Markdown(f"**표 7.4-3. 합성 신호 목업 B (β = {_b.get('beta')}, B0 = {_b.get('burst_bytes')}바이트, 처음 두 시점과 미룸 시점)**"))
+            display(Markdown(nbc.table(nbst.s4_synthetic_budget_rows(S4_MOCK), nowrap_first=True)))
+        """),
+
+        _role_md("study-s4-mock-syn-read", """
+        **결과 해석**
+        - L은 실패가 이어진 25초에 걸쇠를 걸어 R 모드로 가고, 1홉 손실률 q̂_1이 0.10 이하로 내려간 185초에 걸쇠를 풀어 D 모드로 돌아온다.
+        - G는 같은 성분의 모든 구성원이 1홉 이웃인 로봇(완전 연결의 다섯 대, 허브의 0번)만 D 모드를 유지한다.
+        - B는 자기 칸의 보호 송신은 항상 보내고, 사용량이 한도에 닿는 시점부터 중계 송신과 요약을 번갈아 미룬다.
         """),
     ]
 

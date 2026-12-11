@@ -335,6 +335,60 @@ def test_s4_impl_status_reads_files_and_options(tmp_path, monkeypatch):
     assert len(st.s4_mockup_plan_rows()) == len(st.S4_MOCKUP_PLAN)
 
 
+def test_s4_mockup_readers_tables_and_timeline(tmp_path, monkeypatch):
+    out_root = tmp_path / "gen3_out"
+    monkeypatch.setenv("MA_SLAM_GEN3_OUT", str(out_root))
+    assert st.load_s4_mockup(tmp_path) is None and st.s4_mockup_metric_rows(None) == []
+    base = out_root / st.S4_MOCKUP_REL
+    (base / "episodes").mkdir(parents=True)
+    conds, arms = ["loss30", "rate1e4"], ["H37", "H-L"]
+    episodes = []
+    for c in conds:
+        for k, a in enumerate(arms):
+            rec = {"d95r": 60 - 3 * k, "censored": False, "app_bytes_generated": 2e6 * (1 + k),
+                   "delivery_fraction": 0.9, "relay_fraction": 0.5 * k, "mode_switches": k,
+                   "reason_fraction": {"start": 1.0 - 0.7 * k, "loss": 0.7 * k},
+                   "timeline": {"segments": [[[0.0, "D", "start"], [30.0, "R", "loss"]], [[0.0, "D", "start"]]],
+                                "end_t": 100.0}}
+            (base / "episodes" / f"{c}__{a}.json").write_text(json.dumps({"record": rec}), encoding="utf-8")
+            episodes.append({**{x: rec[x] for x in ("d95r", "censored", "app_bytes_generated", "delivery_fraction",
+                                                    "relay_fraction", "mode_switches", "reason_fraction")},
+                             "condition": c, "arm": a, "episode_file": f"episodes/{c}__{a}.json",
+                             "module_counts": {"L": {"latch_count": 3 * k, "unlatch_count": k}}})
+    ratios = {"add_one": {"L": {"loss30": 0.95, "rate1e4": 1.0, "pooled": 0.97, "arms": "H-L : H37"}}}
+    synthetic = {"loss": {"rows": [{"t": 0.0, "f_D": None, "q_1": 0.3, "mode": "D", "latched": False, "event": None},
+                                   {"t": 5.0, "f_D": 0.3, "q_1": 0.3, "mode": "R", "latched": True, "event": "latch"},
+                                   {"t": 10.0, "f_D": 0.3, "q_1": 0.3, "mode": "R", "latched": True, "event": None},
+                                   {"t": 15.0, "f_D": 0.0, "q_1": 0.0, "mode": "R", "latched": True, "event": None}]},
+                 "reach": {"rows": [{"scenario": "line", "robot": 0, "kappa": 0.25, "mode": "R"}]},
+                 "budget": {"rows": [{"t": float(t), "A": 1000 * (t + 1), "S": 900 * (t + 1), "limit": 1.0,
+                                     "sent": [["protected", 800]], "deferred": [["summary", 104]] if t == 4 else []}
+                                    for t in range(6)]}}
+    (base / "mockup_summary.json").write_text(json.dumps({
+        "notice": "시연용, 판정 아님", "conditions": conds, "arms": arms, "horizon": 1200, "map_id": "m0", "seed": 0,
+        "split": "train_v2", "module_values": {"loss_phi_hi": 0.15}, "commits": ["abcdef0123"], "episodes": episodes,
+        "ratios": {"d95r": ratios}, "synthetic": synthetic}), encoding="utf-8")
+    before = _tree(tmp_path)
+    mock = st.load_s4_mockup(tmp_path)
+    assert _tree(tmp_path) == before and len(mock["episodes"]) == 4
+    info = {r["항목"]: r["값"] for r in st.s4_mockup_info_rows(mock)}
+    assert info["에피소드"] == "2팔 x 2조건 = 4" and info["코드 커밋"] == "`abcdef0`"
+    d95 = st.s4_mockup_metric_rows(mock, "d95r")
+    assert [r["팔"] for r in d95] == arms and d95[1]["켠 모듈"] == "L" and d95[1]["30% 손실"] == "57"
+    assert st.s4_mockup_metric_rows(mock, "bytes")[1]["10 kbit/s"] == "4.00"
+    with pytest.raises(ValueError):
+        st.s4_mockup_metric_rows(mock, "nope")
+    rat = st.s4_mockup_ratio_rows(mock, "d95r")
+    assert rat[0]["30% 손실"] == "0.950" and rat[0]["풀링"] == "0.970" and rat[1]["풀링"] == "-"
+    mod = st.s4_mockup_module_rows(mock, "H-L")
+    assert mod[0]["L 걸쇠/해제"] == "3/1" and mod[0]["모드 사유(로봇-초 비율)"].startswith("L 손실 걸쇠 70%")
+    fig = st.s4_mockup_mode_figure(mock["episodes"][("loss30", "H-L")])
+    assert len(fig.axes) == 2 and len(st.s4_mockup_mode_figure(None).axes) == 1
+    assert [r["사건"] for r in st.s4_synthetic_loss_rows(mock)] == ["-", "latch", "-"]
+    assert st.s4_synthetic_reach_rows(mock)[0]["로봇 0"] == "κ 0.25 → R"
+    assert [r["시각(s)"] for r in st.s4_synthetic_budget_rows(mock)] == ["0", "1", "4"]
+
+
 def test_s3_section12_comparison_tables_and_figures(tmp_path, monkeypatch):
     import numpy as np
 

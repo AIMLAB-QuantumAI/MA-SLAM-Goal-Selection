@@ -1955,8 +1955,11 @@ S4_AUDIT_DIR_REL = "docs/research/audit/20261207_gen38_prereg_audit"
 #: 평가 판정 보고(구현 단계의 ``scripts/gen3/analysis/g4_decide.py``가 ``outputs/gen3/s4_eval_*/analysis/``에 쓴다).
 S4_EVAL_GLOB = "s4_eval_*"
 S4_REPORT_NAME = "g4_report.json"
+#: 목업 기록(v1.0의 여덟 팔로 돌린 결정 전 자료)을 읽는 함수가 쓰는 모듈 순서. 평가 설계에는 쓰지 않는다.
 S4_MODULE_ORDER = ("L", "G", "B")
-#: 모듈 설명(사전등록 0절, 3.3~3.5절 요약).
+#: 평가 설계(사전등록 v1.1)의 모듈 순서. G는 평가 설계에서 빠졌다(시운전 신호 분리 실패, 사전등록 15절 결정 7).
+S4_EVAL_MODULE_ORDER = ("L", "B")
+#: 모듈 설명(사전등록 0절, 3.3~3.5절 요약). G는 목업 기록과 정의 보존을 위해 남긴다.
 S4_MODULE_INFO: Dict[str, Dict[str, str]] = {
     "L": {"name": "손실 인지 R 전환",
           "signal": "D 모드 지도 메시지의 종단 실패율 f̂_D(최근 40개), 1홉 시도 손실률 q̂_1(최근 60초)",
@@ -1971,12 +1974,16 @@ S4_MODULE_INFO: Dict[str, Dict[str, str]] = {
           "rule": "자기 칸의 첫 송신은 보호하고, 중계 칸·재송신 칸·블록 요약은 S_i + 크기 ≤ β·A_i + B0일 때만 보낸다",
           "basis": "사무실 5 GHz 바이트 초과분의 97.4%가 블록 요약, 30% 손실 R 고정의 생성 바이트는 CAP의 1.45배"},
 }
-S4_FACTORIAL_ORDER = ("H38", "H37", "H-L", "H-G", "H-B", "H-GB", "H-LB", "H-LG")
-S4_ROLE_LABELS = {"proposal (judged)": "제안(판정 대상)", "Gen.3.7 reference (share_options = S3 H)": "Gen.3.7 기준(S3의 H와 같은 동작)",
+#: 평가 설계의 제안 계열 2² 요인 배치 네 팔(사전등록 5.1절, v1.1). 여덟 팔은 목업 기록(``S4_MOCKUP_ARM_STATES``)에만 남는다.
+S4_FACTORIAL_ORDER = ("H38", "H37", "H-L", "H-B")
+S4_ROLE_LABELS = {"proposal (judged); L + B": "제안(판정 대상), L과 B", "proposal (judged)": "제안(판정 대상)",
+                  "Gen.3.7 reference (share_options = S3 H)": "Gen.3.7 기준(S3의 H와 같은 동작)",
+                  "add-one (L); H38 without B": "하나 더하기(L), B를 뺀 H38",
+                  "add-one (B); H38 without L": "하나 더하기(B), L을 뺀 H38",
                   "add-one": "하나 더하기", "leave-one-out": "하나 빼기"}
-#: G4 부분 -> (표기, 실패 코드). 순서는 사전등록 9.3절 표와 같다.
+#: G4 부분 -> (표기, 실패 코드). 순서는 사전등록 9.3절 표와 같다(v1.1은 (b-G)와 FAIL-MOD-G가 없다).
 S4_G4_PARTS = (("a_gain", "(a) 개정 이득", "FAIL-GAIN"), ("b_L", "(b-L) L 기여", "FAIL-MOD-L"),
-               ("b_G", "(b-G) G 기여", "FAIL-MOD-G"), ("b_B", "(b-B) B 기여", "FAIL-MOD-B"),
+               ("b_B", "(b-B) B 기여", "FAIL-MOD-B"),
                ("c_bytes", "(c) 바이트", "FAIL-BYTES"), ("d_no_regression", "(d) 무회귀", "FAIL-REG"),
                ("d_censoring", "(d-cens) 검열", "FAIL-CENS"), ("e_misfire", "(e) 오작동 없음", "FAIL-MISFIRE"))
 #: 사전등록 11절 표(사전 예상과 위험 칸 예보, 판정과 무관). 본문 표의 세 열을 그대로 옮긴다.
@@ -2003,6 +2010,8 @@ S4_PI_DECISIONS = (
     ("근소 초과 칸과 네 번째 모듈 F", "B의 요약 예산 가설로 두고 모듈을 더하지 않는다(권장). F를 넣으면 2⁴ 16팔, 평가 필수 약 18시간 증가"),
     ("G2r 보조 가설", "sub-GHz와 30% 손실 우위를 판정 칸으로 올릴지"),
     ("일정", "기존 방법 조정은 Gen.3.8 구현 동결 뒤에 시작한다(팔 소스 해시가 같은 코드에서 조정과 평가를 한다)"),
+    ("G 모듈 제외(2026-12-12 추가)", "시운전의 G 신호 분리 실패로 안 (가)를 채택한다. G를 평가 설계에서 빼고 L과 B의 2² 요인 배치로 평가한다. "
+                               "G의 구현은 코드에 남기고 모든 팔에서 `off`로 둔다"),
 )
 #: 사전등록 10.1절 목업 계획(05_mockup, 판정에 쓰지 않음).
 S4_MOCKUP_PLAN = (
@@ -2069,21 +2078,28 @@ def s4_status_rows(prereg: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
     rows.append({"항목": "평가 자료(예정)",
                  "값": f"{ev.get('split', '-')}, 시드 {ev.get('seeds', '-')}, 정책 {', '.join(ev.get('policies') or [])}, "
                        f"팔과 조건마다 {ev.get('episodes_per_arm_condition', '-')} 에피소드"})
-    rows.append({"항목": "선행 연구 경계", "값": "미확인(1단계 동결 전에 로컬 문헌부터 확인, 사전등록 2절)"})
+    nb = prereg.get("novelty_boundary") or {}
+    if not nb:
+        rows.append({"항목": "선행 연구 경계", "값": "미확인(1단계 동결 전에 로컬 문헌부터 확인, 사전등록 2절)"})
+    else:
+        pending = [str(x).split(" (")[0] for key in ("novelty_1", "novelty_2")
+                   for x in ((nb.get(key) or {}).get("unverified_no_local_text") or [])]
+        rows.append({"항목": "선행 연구 경계",
+                     "값": f"로컬 원문 확인({nb.get('checked_on', '-')}), 사전등록 2절. "
+                           + ("원문 없어 미확인: " + ", ".join(pending) if pending else "미확인 항목 없음")})
     return rows
 
 
 def s4_module_rows(prereg: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
-    """모듈 L, G, B의 옵션, 판정 목표, 신호, 규칙, 조정 격자, 고정 값, 근거 표."""
+    """평가 설계의 모듈 L, B의 옵션, 판정 목표, 신호, 규칙, 조정 격자, 고정 값, 근거 표(v1.1: G는 평가 설계에서 뺐다)."""
     if not prereg:
         return []
     mods = prereg.get("modules") or {}
     g4 = prereg.get("g4") or {}
     targets = {"L": _cond_label((g4.get("b_L") or {}).get("condition", "-")) + "(D95)",
-               "G": _cond_label((g4.get("b_G") or {}).get("condition", "-")) + "(D95)",
                "B": ", ".join(_cond_label(c[0]) for c in (g4.get("b_B") or {}).get("cells") or []) + "(생성 바이트)"}
     rows = []
-    for m in S4_MODULE_ORDER:
+    for m in S4_EVAL_MODULE_ORDER:
         spec = mods.get(m) or {}
         info = S4_MODULE_INFO[m]
         tuned = spec.get("tuned") or {}
@@ -2102,7 +2118,7 @@ def s4_module_rows(prereg: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
 
 
 def s4_factorial_rows(prereg: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
-    """제안 계열 2³ 요인 배치 여덟 팔의 모듈 상태, 역할, H10 옵션에 더하는 키 표."""
+    """제안 계열 2² 요인 배치 네 팔의 모듈 상태, 역할, H10 옵션에 더하는 키 표(v1.1: G는 모든 팔에서 꺼져 열을 두지 않는다)."""
     fac = ((prereg or {}).get("arms") or {}).get("factorial") or {}
     rows = []
     for name in S4_FACTORIAL_ORDER:
@@ -2112,7 +2128,7 @@ def s4_factorial_rows(prereg: Optional[Mapping[str, Any]]) -> List[Dict[str, Any
         added = a.get("added_share_options") or {}
         rows.append({
             "팔": name,
-            "L": a.get("mod_loss", "-"), "G": a.get("mod_reach", "-"), "B": a.get("mod_budget", "-"),
+            "L": a.get("mod_loss", "-"), "B": a.get("mod_budget", "-"),
             "역할": S4_ROLE_LABELS.get(a.get("role"), a.get("role", "-")),
             "H10 옵션에 더하는 키": ", ".join(f"`{k}`" for k in added) if added else "없음(S3 H와 같음)",
         })
@@ -2153,10 +2169,10 @@ def s4_comparator_rows(prereg: Optional[Mapping[str, Any]]) -> List[Dict[str, An
 def _g4_cell_text(key: str, part: Mapping[str, Any]) -> str:
     if key == "a_gain":
         return ", ".join(_cond_label(c[0]) for c in part.get("cells") or []) + f" (풀링), {part.get('ratio', '')}"
-    if key in ("b_L", "b_G"):
+    if key == "b_L":
         return f"{_cond_label(part.get('condition', '-'))}: " + ", ".join(part.get("cells") or [])
     if key == "b_B":
-        return ", ".join(_cond_label(c[0]) for c in part.get("cells") or []) + " (풀링), 하나 빼기 R(H38:H-LG)의 생성 바이트"
+        return ", ".join(_cond_label(c[0]) for c in part.get("cells") or []) + " (풀링), 하나 빼기 R(H38:H-L)의 생성 바이트"
     if key == "e_misfire":
         cells = part.get("cells") or {}
         return ", ".join(f"{k} {len(v)}조건" for k, v in cells.items()) + " (풀링, 목표 조건 제외)"
@@ -2175,7 +2191,7 @@ def s4_g4_rows(prereg: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
         part = g4.get(key)
         if not part:
             continue
-        n = part.get("count") if key == "e_misfire" else (len(part.get("cells") or []) if key in ("b_L", "b_G")
+        n = part.get("count") if key == "e_misfire" else (len(part.get("cells") or []) if key == "b_L"
                                                            else _n_cells(part.get("cells")))
         rows.append({"부분": label, "칸": _g4_cell_text(key, part), "칸 수": n,
                      "통과 조건": f"`{part.get('rule', '-')}`", "실패 코드": code})
@@ -2232,7 +2248,7 @@ def find_s4_eval_report(root: Path, folder: Optional[str] = None) -> Dict[str, A
     """저장된 S4 판정 보고(``outputs/gen3/s4_eval_*/analysis/g4_report.json``)를 찾는다(읽기 전용, 파일 쓰지 않음).
 
     보고는 구현 단계의 판정기가 쓴다. 이 노트북 도구가 읽는 키는 ``first_lines``(사전등록 9.6절의 첫 세 줄 문자열 목록)와
-    ``module_summary``(모듈 L, G, B마다 ``d95r``, ``bytes``, ``misfire`` 문자열)이며, 없는 키는 "보고에 없음"으로 보인다.
+    ``module_summary``(모듈 L, B마다 ``d95r``, ``bytes``, ``misfire`` 문자열)이며, 없는 키는 "보고에 없음"으로 보인다.
     """
     base = gen3_out(root)
     if folder:
@@ -2266,7 +2282,7 @@ def s4_module_contribution_rows(prereg: Optional[Mapping[str, Any]],
     """모듈 기여 요약(사전등록 10.2절): 모듈마다 D95r 기여 칸, 바이트 기여 칸, 비목표 조건 오작동 검사 칸과 그 결과.
 
     결과 열은 판정 보고의 ``module_summary``를 그대로 옮기고, 보고가 없으면 "평가 전"이다. 세 칸은 같은 요인 배치와
-    같은 부트스트랩 색인 행렬에서 나온다.
+    같은 부트스트랩 색인 행렬에서 나온다. v1.1은 모듈이 L과 B 둘이다(G는 평가 설계에서 뺐다).
     """
     if not prereg:
         return []
@@ -2275,18 +2291,16 @@ def s4_module_contribution_rows(prereg: Optional[Mapping[str, Any]],
     b_b = g4.get("b_B") or {}
     d95_cells = {
         "L": _g4_cell_text("b_L", g4.get("b_L") or {}),
-        "G": _g4_cell_text("b_G", g4.get("b_G") or {}),
         "B": "판정 칸 없음(D95r 요인 효과 표로 보고)",
     }
     byte_cells = {
         "L": "판정 칸 없음(바이트 요인 효과 표로 보고)",
-        "G": "판정 칸 없음(바이트 요인 효과 표로 보고)",
         "B": _g4_cell_text("b_B", b_b),
     }
     summary = (report or {}).get("module_summary") or {}
     pending = "평가 전" if not report else "보고에 없음"
     rows = []
-    for m in S4_MODULE_ORDER:
+    for m in S4_EVAL_MODULE_ORDER:
         s = summary.get(m) or {}
         conds = mis.get(f"ME_{m}") or []
         rows.append({

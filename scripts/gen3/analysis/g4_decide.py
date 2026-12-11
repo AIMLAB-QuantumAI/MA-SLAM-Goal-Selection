@@ -47,8 +47,10 @@ XCHG_CONDITION = "rate1e4"
 POLICIES = ("R1", "R1+AB")
 POLICY_SETS = (("R1", ("R1",)), ("R1+AB", ("R1+AB",)), ("pooled", POLICIES))
 GATES = ("G4", "G3r", "G2r")
-MODULES = {"L": "mod_loss", "G": "mod_reach", "B": "mod_budget"}
-FACTORIAL = ("H38", "H37", "H-L", "H-G", "H-B", "H-GB", "H-LB", "H-LG")
+#: 평가 설계의 모듈(v1.1: L과 B의 2² 요인 배치). G(``mod_reach``)는 모든 요인 팔에서 ``off``다(:func:`spec_problems`).
+MODULES = {"L": "mod_loss", "B": "mod_budget"}
+EXCLUDED_MODULES = {"G": "mod_reach"}
+FACTORIAL = ("H38", "H37", "H-L", "H-B")
 COMPARATORS = ("CUR", "TCP", "DDS", "E2E", "RP", "RS")
 LITERATURE = ("MB", "MO", "DC", "SH")
 AUXILIARY = ("NM", "HR", "HD")
@@ -57,7 +59,7 @@ PRIMARY = FACTORIAL + COMPARATORS + LITERATURE
 STOP_STATES = ("FAIL-REGRESS", "FAIL-INFEAS", "FAIL-FUTILE")
 FAIL_ORDER = {
     "G4": ("FAIL-FREEZE", "FAIL-REGRESS", "FAIL-INFEAS", "FAIL-FUTILE", "FAIL-KEYS", "FAIL-DATA", "FAIL-VALUE",
-           "FAIL-GAIN", "FAIL-MOD-L", "FAIL-MOD-G", "FAIL-MOD-B", "FAIL-BYTES", "FAIL-REG", "FAIL-CENS", "FAIL-MISFIRE"),
+           "FAIL-GAIN", "FAIL-MOD-L", "FAIL-MOD-B", "FAIL-BYTES", "FAIL-REG", "FAIL-CENS", "FAIL-MISFIRE"),
     "G3r": ("FAIL-FREEZE", "FAIL-REGRESS", "FAIL-INFEAS", "FAIL-FUTILE", "FAIL-KEYS", "FAIL-DATA", "FAIL-VALUE",
             "FAIL-BCENS", "FAIL-SUP", "FAIL-NEG", "FAIL-CENS", "FAIL-BYTES"),
     "G2r": ("FAIL-FREEZE", "FAIL-REGRESS", "FAIL-INFEAS", "FAIL-FUTILE", "FAIL-KEYS", "FAIL-DATA", "FAIL-VALUE",
@@ -94,6 +96,26 @@ def s4tune():
 
 def load_prereg(path: Optional[Path] = None) -> Dict[str, Any]:
     return json.loads(Path(path or PREREG_PATH).read_text(encoding="utf-8"))
+
+
+def spec_problems(prereg: Mapping[str, Any]) -> List[str]:
+    """사양 JSON(v1.1)과 이 판정기의 상수가 어긋난 곳. 팔 집합, G 제외, 실패 코드 순서, G4 필수 팔, 칸 수를 대조한다."""
+    out: List[str] = []
+    arms = prereg["arms"]["factorial"]
+    if tuple(arms) != FACTORIAL:
+        out.append(f"arms.factorial {tuple(arms)} differs from the judge's {FACTORIAL}")
+    for arm, spec in arms.items():
+        for mod, key in EXCLUDED_MODULES.items():
+            if spec.get(key) != "off" or key in (spec.get("added_share_options") or {}):
+                out.append(f"arm {arm}: {key} must be off and not passed (module {mod} is excluded from the evaluation)")
+    g4 = prereg["g4"]
+    if tuple(g4["fail_codes"]) != FAIL_ORDER["G4"]:
+        out.append("g4.fail_codes differ from the judge's G4 code order")
+    if tuple(g4["input_completeness"]["G4"]) != FACTORIAL + ("CUR",):
+        out.append("g4.input_completeness.G4 differs from the factorial arms plus CUR")
+    if "b_G" in g4 or any(k[3:] not in MODULES for k in g4["e_misfire"]["cells"]):
+        out.append("g4 still carries cells of an excluded module")
+    return out
 
 
 def table_keys() -> Tuple[str, ...]:
@@ -193,25 +215,24 @@ def factorial_arms(prereg: Mapping[str, Any]) -> Dict[frozenset, str]:
 
 
 def main_effect_arms(prereg: Mapping[str, Any], x: str) -> Tuple[List[str], List[str]]:
-    """(X를 켠 네 팔, 같은 배경에서 끈 네 팔)."""
+    """(X를 켠 두 팔, 같은 배경(다른 모듈의 두 상태)에서 끈 두 팔). L은 (H-L, H38) 대 (H37, H-B)."""
     by = factorial_arms(prereg)
     backgrounds = [s for s in by if x not in s]
     return [by[s | {x}] for s in backgrounds], [by[s] for s in backgrounds]
 
 
 def factorial_tables(data: Data, prereg: Mapping[str, Any], conds: Sequence[str]) -> Dict[str, Any]:
+    """D95r와 바이트의 요인 효과 표. 배경이 다른 모듈의 두 상태뿐이라 하나 더하기(다른 모듈 꺼짐)와 하나 빼기(다른 모듈
+    켬)가 두 배경의 대비다(9.2절)."""
     by = factorial_arms(prereg)
     full = frozenset(MODULES)
     out: Dict[str, Any] = {}
     for metric, field in (("d95r", "d95"), ("bytes", "bapp")):
         table: Dict[str, Any] = {}
         for x in MODULES:
-            others = [y for y in MODULES if y != x]
             on, off = main_effect_arms(prereg, x)
             contrasts = {"main_effect": (on, off), "add_one": ([by[frozenset(x)]], [by[frozenset()]]),
                          "leave_one_out": ([by[full]], [by[full - {x}]])}
-            for y in others:
-                contrasts[f"with_{y}"] = ([by[frozenset((x, y))]], [by[frozenset(y)]])
             table[x] = {c: {label: {name: cell(data, n, d, c, pols, field, sensitivity=False)
                                     for name, (n, d) in contrasts.items()}
                             for label, pols in POLICY_SETS} for c in conds}
@@ -238,7 +259,7 @@ def factorial_tables(data: Data, prereg: Mapping[str, Any], conds: Sequence[str]
 # ------------------------------------------------------------------------------------------------ G4(9.3절)
 def gate_g4(data: Data, prereg: Mapping[str, Any], conds: Sequence[str]) -> Tuple[List[str], Dict[str, Any]]:
     spec = prereg["g4"]
-    cells: Dict[str, Dict[str, Any]] = {k: {} for k in ("a_gain", "b_L", "b_G", "b_B", "c_bytes", "d_no_regression",
+    cells: Dict[str, Dict[str, Any]] = {k: {} for k in ("a_gain", "b_L", "b_B", "c_bytes", "d_no_regression",
                                                         "d_censoring", "e_misfire")}
     by = factorial_arms(prereg)
     full = frozenset(MODULES)
@@ -248,8 +269,8 @@ def gate_g4(data: Data, prereg: Mapping[str, Any], conds: Sequence[str]) -> Tupl
         per = {p: cell(data, ["H38"], ["H37"], cond, (p,)) for p in POLICIES}
         ok = c["p_sup"] <= ALPHA and all(per[p]["point"] <= 1.0 for p in POLICIES)
         cells["a_gain"][cond] = dict(c, per_policy=per, **{"pass": bool(ok)})
-    # (b-L), (b-G) 모듈 기여
-    for part, x in (("b_L", "L"), ("b_G", "G")):
+    # (b-L) 모듈 기여(G는 v1.1에서 평가 설계 밖이라 (b-G)가 없다)
+    for part, x in (("b_L", "L"),):
         cond = spec[part]["condition"]
         on, off = main_effect_arms(prereg, x)
         pooled = cell(data, on, off, cond, POLICIES)
@@ -285,8 +306,8 @@ def gate_g4(data: Data, prereg: Mapping[str, Any], conds: Sequence[str]) -> Tupl
         for cond in targets:
             c = cell(data, on, off, cond, POLICIES)
             cells["e_misfire"][f"{cond}|{key}"] = dict(c, **{"pass": bool(c["p_ni"] <= ALPHA and c["p_worse"] > ALPHA)})
-    codes = [code for part, code in (("a_gain", "FAIL-GAIN"), ("b_L", "FAIL-MOD-L"), ("b_G", "FAIL-MOD-G"),
-                                     ("b_B", "FAIL-MOD-B"), ("c_bytes", "FAIL-BYTES"), ("d_no_regression", "FAIL-REG"),
+    codes = [code for part, code in (("a_gain", "FAIL-GAIN"), ("b_L", "FAIL-MOD-L"), ("b_B", "FAIL-MOD-B"),
+                                     ("c_bytes", "FAIL-BYTES"), ("d_no_regression", "FAIL-REG"),
                                      ("d_censoring", "FAIL-CENS"), ("e_misfire", "FAIL-MISFIRE"))
              if not all(v["pass"] for v in cells[part].values())]
     return codes, cells
@@ -418,6 +439,11 @@ def decide(table: Sequence[Mapping[str, Any]], maps: Sequence[Tuple[str, str]], 
     걸러진 키(결측으로 다시 세지 않는다)다. ``b``는 시험 전용이다."""
     errors = list(errors or [])
     codes = {g: list((pre_codes or {}).get(g, ())) for g in GATES}
+    drift = spec_problems(prereg)                       # 사양과 판정기 상수의 어긋남은 동결 불일치(통계를 내지 않는다)
+    if drift:
+        errors += [f"prereg spec: {m}" for m in drift]
+        for g in GATES:
+            codes[g].append("FAIL-FREEZE")
     conds = list(prereg["evaluation"]["conditions"])
     seeds = [int(s) for s in prereg["evaluation"]["seeds"]]
     maps = sorted((str(m), str(f)) for m, f in maps)
@@ -726,7 +752,7 @@ def module_summary(res: Mapping[str, Any]) -> Dict[str, Dict[str, str]]:
         n_ok = sum(v["pass"] for v in mis.values())
         misfire = (f"ME_{x} {len(mis)}조건 중 {n_ok}개 통과, 최대 점추정 {mis[worst]['point']:.3f}({worst}), "
                    f"{_mark(n_ok == len(mis))}")
-        if x in ("L", "G"):
+        if x == "L":
             part = cells[f"b_{x}"]
             key = next(k for k in part if k.endswith(f"ME_{x}|pooled"))
             cond = key.split("|")[0]

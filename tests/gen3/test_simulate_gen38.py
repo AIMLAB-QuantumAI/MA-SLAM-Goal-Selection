@@ -1,4 +1,5 @@
 """[Gen.3.8] 목업 생성기(`scripts/gen3/simulate_gen38.py`)의 합성 시험. 시뮬레이션은 돌리지 않는다."""
+import copy
 import importlib.util
 import sys
 from pathlib import Path
@@ -17,10 +18,40 @@ G = {"mod_reach": "on", "reach_kappa_min": 1.0}
 B = {"mod_budget": "on", "budget_beta": 1.15}
 
 
+def _v10_eight_arm_spec():
+    """v1.1 사양 JSON에는 G가 든 네 팔(H-G, H-GB, H-LB, H-LG)과 첫 설정의 ``reach_kappa_min``이 없다. 목업 생성기
+    (``simulate_gen38.py``, 05 노트북 목업이 v1.0 팔 여덟 개로 돌았으므로 v1.1에서 바꾸지 않는다)는 여덟 팔을 전제하므로, 이 시험은
+    v1.0의 여덟 팔 사양을 현행 JSON에서 만들어 쓴다."""
+    spec = copy.deepcopy(SPEC)
+    spec["tuning"]["H38"]["first"]["reach_kappa_min"] = 1.0
+    fac = spec["arms"]["factorial"]
+    for name, mods in (("H38", "LGB"), ("H-L", "L"), ("H-G", "G"), ("H-B", "B"), ("H-GB", "GB"), ("H-LB", "LB"),
+                       ("H-LG", "LG")):
+        added = {}
+        if "L" in mods:
+            added.update(mod_loss="on", loss_phi_hi="<H38 selected>")
+        if "G" in mods:
+            added.update(mod_reach="on", reach_kappa_min="<H38 selected>")
+        if "B" in mods:
+            added.update(mod_budget="on", budget_beta="<H38 selected>")
+        fac[name] = {"added_share_options": added}
+    return spec
+
+
+def test_arm_options_of_the_four_v11_arms_from_the_current_spec():
+    """v1.1 사양 JSON의 네 팔. G는 어느 팔에도 켜지지 않고 ``mod_reach``와 ``reach_kappa_min`` 키는 넘기지 않는다."""
+    assert set(SPEC["arms"]["factorial"]) == {"H38", "H37", "H-L", "H-B"}
+    want = {"H38": {**H10, **L, **B}, "H37": H10, "H-L": {**H10, **L}, "H-B": {**H10, **B}}
+    got = {a: S.arm_options(SPEC, a) for a in want}
+    assert got == want
+    assert all("mod_reach" not in o and "reach_kappa_min" not in o for o in got.values())
+
+
 def test_arm_options_of_all_eight_arms():
+    spec = _v10_eight_arm_spec()
     want = {"H38": {**H10, **L, **G, **B}, "H37": H10, "H-L": {**H10, **L}, "H-G": {**H10, **G},
             "H-B": {**H10, **B}, "H-GB": {**H10, **G, **B}, "H-LB": {**H10, **L, **B}, "H-LG": {**H10, **L, **G}}
-    assert {a: S.arm_options(SPEC, a) for a in S.ARMS} == want
+    assert {a: S.arm_options(spec, a) for a in S.ARMS} == want
     assert len(S.cases()) == 32
     got = sorted(k for i in range(10) for k in S.parse_shard(f"{i}/10", 32))
     assert got == list(range(32))
@@ -100,7 +131,9 @@ def test_timeline_reasons_without_policy_reason():
     assert t.record()["reason_robot_s"] == {"loss": 5.0}
 
 
-def test_cache_reuse_and_summary(tmp_path):
+def test_cache_reuse_and_summary(tmp_path, monkeypatch):
+    spec = _v10_eight_arm_spec()                                         # 여덟 팔 전제는 _v10_eight_arm_spec 설명 참고
+    monkeypatch.setattr(S, "load_spec", lambda: spec)
     calls = []
 
     def fake(cfg, suite_dir):

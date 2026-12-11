@@ -2,7 +2,24 @@
  "schema": "s4_gen38_prereg_v0",
  "phase": 1,
  "created": "2026-12-07",
- "version": "v1.0 (phase 1 freeze, 2026-12-08; rules, cells and thresholds unchanged from v0.2.1)",
+ "version": "v1.1 (phase 1 freeze, 2026-12-12 amendment before any result; module G excluded from the evaluation design after the stage-0 signal-separation failure; cells and thresholds that do not involve G unchanged from v1.0)",
+ "amendment": {
+  "v1.1": {
+   "date": "2026-12-12",
+   "reason": "stage-0 pilot (prereg 6.2): G signal separation failure; PI decision, option (a) adopted (docs/research/proposal/20261208_gen38_stage0_pilot.md sections 3-4)",
+   "change": "G (mod_reach) is excluded from the evaluation design and is off in every S4 arm; the evaluation is the L x B 2^2 factorial H38 (L+B), H37, H-L, H-B",
+   "removed": [
+    "arms H-G, H-GB, H-LB, H-LG and the v1.0 three-module H38",
+    "reach_kappa_min axis of the H38 grid (8 -> 4 candidates)",
+    "G4 (a) sub_ghz_lowrate cell, G4 (b-G), G4 (e) ME_G cells (6), FAIL-MOD-G",
+    "futility check on sub_ghz_lowrate"
+   ],
+   "unchanged": "module code (sim2d_gen3/rah_modules.py, share.py), the stage-0 regression and the implementation audit; thresholds and rules of the remaining cells",
+   "added": "execution.heavy_units: concurrency cap for memory-heavy shards (runner option --max-heavy)",
+   "literature": "novelty_boundary updated after checking the ten v1.0-unverified texts locally (HYMAD, CoMANDR, Raffelsberger hybrid and overview, Spray and Wait x2, RAPID, Scuttlebutt, Epidemic Routing, RFC 4838); novelty 1 no longer rests on 'no extra messages' or the direct-reach ratio; Lakkakorpi et al., STAR, R3 remain unverified (second-hand only)",
+   "audit_status": "independent re-audit pending before tuning"
+  }
+ },
  "audit": {
   "v0.1": {
    "report": "docs/research/audit/20261207_gen38_prereg_audit/audit_report.md",
@@ -32,6 +49,7 @@
  },
  "docs": {
   "prereg": "docs/research/proposal/20261207_gen38_prereg.md",
+  "stage0_pilot": "docs/research/proposal/20261208_gen38_stage0_pilot.md",
   "s3_prereg": "docs/research/proposal/20261202_s3_prereg.md",
   "s2_spec": "docs/research/proposal/20261201_s2_baseline_fidelity_spec.md",
   "bytes_decomposition": "scripts/gen3/analysis/s3_bytes_decomp.py"
@@ -360,7 +378,7 @@
   "composition_order": [
    "mode_lock (modules record only)",
    "base proposal p: rah_mode_start on first enqueue, else threshold part of rah_mode_step (no dwell)",
-   "G filter: p == R and design_a and kappa_i defined and kappa_i >= kappa_min -> D (reason reach)",
+   "G filter: p == R and design_a and kappa_i defined and kappa_i >= kappa_min -> D (reason reach); v1.1: mod_reach is off in every S4 arm, so this step does not run",
    "L latch update from the window filled by the previous _settle_all; latched -> R (reason loss); unlatched on first enqueue",
    "apply p: first enqueue as is, else switch only if dwell_s elapsed since last switch"
   ],
@@ -412,6 +430,7 @@
   },
   "G": {
    "option": "mod_reach",
+   "v1_1_status": "excluded from the S4 evaluation design (off in every arm); implementation kept; definition kept for the implementation and for the kappa condition of L (3.3); the tuned grid below is the v1.0 record and is not run",
    "requires": "design_a true for on (option cross-check error otherwise)",
    "signal_kappa": "M_i = {j != i : comp[j] == comp[i], endpoint[j]}, N_i = {j in M_i : adjacency[i, j]}, kappa_i = |N_i| / |M_i|; undefined if comp[i] < 0 or M_i empty (G does not change p, L does not latch)",
    "rule": "p == R and kappa_i >= kappa_min -> D",
@@ -475,23 +494,21 @@
     "window": 3
    },
    "modules_values": "H38 selection shared by all factorial arms",
-   "option_rule": "share_options = H10 options plus, for each module that is on, its mod_* key and its tuned parameter; fixed module parameters are not passed (defaults); loss_unlatch false is passed only if stage 0 turns the unlatch off"
+   "option_rule": "share_options = H10 options plus, for each module that is on, its mod_* key and its tuned parameter; fixed module parameters are not passed (defaults); loss_unlatch false is passed only if stage 0 turns the unlatch off; v1.1: mod_reach is off in every arm, so neither mod_reach nor reach_kappa_min is passed"
   },
   "factorial": {
    "H38": {
     "mod_loss": "on",
-    "mod_reach": "on",
+    "mod_reach": "off",
     "mod_budget": "on",
     "added_share_options": {
      "mod_loss": "on",
      "loss_phi_hi": "<H38 selected>",
-     "mod_reach": "on",
-     "reach_kappa_min": "<H38 selected>",
      "mod_budget": "on",
      "budget_beta": "<H38 selected>"
     },
     "priority": 1,
-    "role": "proposal (judged)"
+    "role": "proposal (judged); L + B"
    },
    "H37": {
     "mod_loss": "off",
@@ -510,18 +527,7 @@
      "loss_phi_hi": "<H38 selected>"
     },
     "priority": 1,
-    "role": "add-one"
-   },
-   "H-G": {
-    "mod_loss": "off",
-    "mod_reach": "on",
-    "mod_budget": "off",
-    "added_share_options": {
-     "mod_reach": "on",
-     "reach_kappa_min": "<H38 selected>"
-    },
-    "priority": 1,
-    "role": "add-one"
+    "role": "add-one (L); H38 without B"
    },
    "H-B": {
     "mod_loss": "off",
@@ -532,46 +538,7 @@
      "budget_beta": "<H38 selected>"
     },
     "priority": 1,
-    "role": "add-one"
-   },
-   "H-GB": {
-    "mod_loss": "off",
-    "mod_reach": "on",
-    "mod_budget": "on",
-    "added_share_options": {
-     "mod_reach": "on",
-     "reach_kappa_min": "<H38 selected>",
-     "mod_budget": "on",
-     "budget_beta": "<H38 selected>"
-    },
-    "priority": 1,
-    "role": "leave-one-out"
-   },
-   "H-LB": {
-    "mod_loss": "on",
-    "mod_reach": "off",
-    "mod_budget": "on",
-    "added_share_options": {
-     "mod_loss": "on",
-     "loss_phi_hi": "<H38 selected>",
-     "mod_budget": "on",
-     "budget_beta": "<H38 selected>"
-    },
-    "priority": 1,
-    "role": "leave-one-out"
-   },
-   "H-LG": {
-    "mod_loss": "on",
-    "mod_reach": "on",
-    "mod_budget": "off",
-    "added_share_options": {
-     "mod_loss": "on",
-     "loss_phi_hi": "<H38 selected>",
-     "mod_reach": "on",
-     "reach_kappa_min": "<H38 selected>"
-    },
-    "priority": 1,
-    "role": "leave-one-out"
+    "role": "add-one (B); H38 without L"
    }
   },
   "transport_comparators": {
@@ -794,13 +761,6 @@
      ]
     ],
     [
-     "reach_kappa_min",
-     [
-      1.0,
-      0.75
-     ]
-    ],
-    [
      "budget_beta",
      [
       1.15,
@@ -811,55 +771,30 @@
    "candidates": [
     {
      "loss_phi_hi": 0.15,
-     "reach_kappa_min": 1.0,
      "budget_beta": 1.15
     },
     {
      "loss_phi_hi": 0.15,
-     "reach_kappa_min": 1.0,
-     "budget_beta": 1.05
-    },
-    {
-     "loss_phi_hi": 0.15,
-     "reach_kappa_min": 0.75,
-     "budget_beta": 1.15
-    },
-    {
-     "loss_phi_hi": 0.15,
-     "reach_kappa_min": 0.75,
      "budget_beta": 1.05
     },
     {
      "loss_phi_hi": 0.25,
-     "reach_kappa_min": 1.0,
      "budget_beta": 1.15
     },
     {
      "loss_phi_hi": 0.25,
-     "reach_kappa_min": 1.0,
-     "budget_beta": 1.05
-    },
-    {
-     "loss_phi_hi": 0.25,
-     "reach_kappa_min": 0.75,
-     "budget_beta": 1.15
-    },
-    {
-     "loss_phi_hi": 0.25,
-     "reach_kappa_min": 0.75,
      "budget_beta": 1.05
     }
    ],
-   "count": 8,
-   "count_rule": "8, or 4 or 2 if stage 0 reduces an axis to one value",
+   "count": 4,
+   "count_rule": "4 (L 2 values x B 2 values); 2 if stage 0 reduces the L axis to one value (the B grid is never replaced); v1.0 had 8 with the kappa_min axis",
    "first": {
     "loss_phi_hi": 0.15,
-    "reach_kappa_min": 1.0,
     "budget_beta": 1.15
    },
    "values_after_stage0_replacement": true,
    "feasibility": "S3 5.5 step 3 and F-C: per-condition Bapp(c) / Bapp(CUR) over 6 maps <= 1.15",
-   "futility": "per condition loss30 and sub_ghz_lowrate: mean over 6 maps of map-mean z(H38) - z(H37) (12 episodes); >= 0 in either -> FAIL-FUTILE, no evaluation"
+   "futility": "condition loss30 only: mean over 6 maps of map-mean z(H38) - z(H37) (12 episodes); >= 0 -> FAIL-FUTILE, no evaluation (v1.0 also checked sub_ghz_lowrate, dropped in v1.1 with G)"
   },
   "H37": {
    "role": "futility reference only, not selected",
@@ -887,8 +822,8 @@
    },
    "cap": 21
   },
-  "total_settings": 83,
-  "total_episodes": 6972
+  "total_settings": 79,
+  "total_episodes": 6636
  },
  "evaluation": {
   "split": "val_v2",
@@ -998,14 +933,14 @@
  },
  "g4": {
   "factorial_effects": {
-   "main_effect": "ME_X(k, P) = sum_s sum_m Y_{s+X} / sum_s sum_m Y_s over the 4 backgrounds s",
+   "main_effect": "ME_L(k, P) = sum_m (Y_L + Y_LB) / sum_m (Y_0 + Y_B); ME_B(k, P) = sum_m (Y_B + Y_LB) / sum_m (Y_0 + Y_L); Y_0 = H37, Y_L = H-L, Y_B = H-B, Y_LB = H38; the background is the two states of the other module",
    "also_reported": [
     "add-one R(H-X:H37)",
-    "leave-one-out R(H38:H38-X)",
-    "pairwise interaction ratios"
+    "leave-one-out R(H38:H38-X): L -> R(H38:H-B), B -> R(H38:H-L)",
+    "L x B interaction ratio R(H38:H-B) / R(H-L:H37)"
    ],
    "metrics": {
-    "D95r": "gates (b-L), (b-G), (e) and report",
+    "D95r": "gates (b-L), (e) and report",
     "bytes": "Y = gen2.transport.app_bytes_generated; gate (b-B) leave-one-out and report"
    },
    "report": "module x condition x {R1, R1+AB, pooled} for both metrics"
@@ -1015,14 +950,11 @@
     [
      "loss30",
      "pooled"
-    ],
-    [
-     "sub_ghz_lowrate",
-     "pooled"
     ]
    ],
    "ratio": "H38:H37",
-   "rule": "p_sup <= 0.025 and per-policy point estimate <= 1.00"
+   "rule": "p_sup <= 0.025 and per-policy point estimate <= 1.00",
+   "v1_1_note": "the v1.0 sub_ghz_lowrate cell is dropped with G (it was the cell G targeted); sub_ghz_lowrate stays in (d) and (e)"
   },
   "b_L": {
    "condition": "loss30",
@@ -1030,19 +962,9 @@
     "ME_L pooled",
     "ME_L R1",
     "ME_L R1+AB",
-    "R(H38:H-GB) pooled"
+    "R(H38:H-B) pooled"
    ],
-   "rule": "ME_L pooled p_sup <= 0.025 and point estimates of ME_L R1, ME_L R1+AB and R(H38:H-GB) all <= 1.00"
-  },
-  "b_G": {
-   "condition": "sub_ghz_lowrate",
-   "cells": [
-    "ME_G pooled",
-    "ME_G R1",
-    "ME_G R1+AB",
-    "R(H38:H-LB) pooled"
-   ],
-   "rule": "ME_G pooled p_sup <= 0.025 and point estimates of ME_G R1, ME_G R1+AB and R(H38:H-LB) all <= 1.00"
+   "rule": "ME_L pooled p_sup <= 0.025 and point estimates of ME_L R1, ME_L R1+AB and R(H38:H-B) all <= 1.00"
   },
   "b_B": {
    "cells": [
@@ -1055,7 +977,7 @@
      "pooled"
     ]
    ],
-   "stat": "leave-one-out R(H38:H-LG) of episode gen2.transport.app_bytes_generated",
+   "stat": "leave-one-out R_bytes(H38:H-L) of episode gen2.transport.app_bytes_generated",
    "rule": "q975 < 1.00"
   },
   "c_bytes": {
@@ -1082,14 +1004,6 @@
      "wifi24_office",
      "wifi5_office"
     ],
-    "ME_G": [
-     "rate1e4",
-     "rate1e5",
-     "loss30",
-     "cluttered_degraded",
-     "wifi24_office",
-     "wifi5_office"
-    ],
     "ME_B": [
      "rate1e4",
      "rate1e5",
@@ -1100,10 +1014,20 @@
      "wifi5_office"
     ]
    },
-   "count": 19,
+   "count": 13,
    "policy": "pooled",
    "rule": "p_ni(1.05) <= 0.025 and p_worse > 0.025",
-   "no_point_rule_reason": "near-null active cells (up to 19) would fail a point <= 1.00 rule by noise with probability about 1 - 0.5^k; material harm is bounded by p_ni and p_worse; small harm masked by a large gain elsewhere is reported in the factorial tables"
+   "no_point_rule_reason": "near-null active cells (up to 13) would fail a point <= 1.00 rule by noise with probability about 1 - 0.5^k; material harm is bounded by p_ni and p_worse; small harm masked by a large gain elsewhere is reported in the factorial tables"
+  },
+  "cell_count": {
+   "a": 1,
+   "b_L": 4,
+   "b_B": 2,
+   "c": 14,
+   "d": 21,
+   "d_cens": 14,
+   "e": 13,
+   "total": 69
   },
   "multiplicity": "intersection over pre-fixed cells, no correction (as S2 spec 12.5)",
   "fail_codes": [
@@ -1116,7 +1040,6 @@
    "FAIL-VALUE",
    "FAIL-GAIN",
    "FAIL-MOD-L",
-   "FAIL-MOD-G",
    "FAIL-MOD-B",
    "FAIL-BYTES",
    "FAIL-REG",
@@ -1130,11 +1053,7 @@
     "H38",
     "H37",
     "H-L",
-    "H-G",
     "H-B",
-    "H-GB",
-    "H-LB",
-    "H-LG",
     "CUR"
    ],
    "G3r": [
@@ -1351,13 +1270,21 @@
     "both_pass": "unchanged",
     "one_fails": "replace it with the passing value, different from the remaining value, nearest to (a + b) / 2",
     "both_fail": "first the passing value nearest to a + (b - a) / 3, then among the remaining passing values the one nearest to a + 2 (b - a) / 3; axis order L ascending, G descending",
-    "one_distinct_value": "axis reduced to that value; H38 candidates 4 or 2",
+    "one_distinct_value": "axis reduced to that value; v1.0: H38 candidates 4 or 2 (of 8); v1.1: 2 (only the L axis can be replaced, of 4)",
     "resort": "after any replacement, even of one value, re-sort the axis (L ascending, G descending); the first setting is the first value of each sorted axis",
     "ties": "stricter value (larger phi, larger kappa_min)"
    },
    "separation_failure": "a replacement is needed and (a or b undefined, b <= a, or no passing value exists) -> PI decision before tuning; if both grid values pass, b <= a is reported only",
    "B_rule": "grid unchanged; report would-defer bytes and composition",
-   "freeze": "phase2_freeze.pilot_replacements: quantiles, passing values, replacements, final H38 candidates"
+   "freeze": "phase2_freeze.pilot_replacements: quantiles, passing values, replacements, final H38 candidates",
+   "v1_1_result": {
+    "date": "2026-12-12",
+    "report": "docs/research/proposal/20261208_gen38_stage0_pilot.md section 2",
+    "L": "unlatch kept (psi_lo 0.10: loss30 q25 of q1 0.430, fast-3-wireless q95 0.010); both grid values 0.15 and 0.25 pass; no replacement",
+    "G": "signal separation failure: rate1e4 firing 0.44 or more at every threshold, no passing value, a 1.00 and b 0.67 (b <= a); G excluded from the evaluation design (PI decision, option (a))",
+    "B": "grid kept; report only",
+    "pilot_replacements_record": "L grid [0.15, 0.25] (no replacement), unlatch kept (psi_lo 0.10), G 'excluded (v1.1)', B grid [1.15, 1.05] (no replacement); the G separation failure does not block tuning"
+   }
   }
  },
  "scale": {
@@ -1365,20 +1292,38 @@
   "regression_h": 0.4,
   "pilot_h": 0.1,
   "tuning": {
-   "episodes": 6972,
-   "h": 11.9
+   "episodes": 6636,
+   "h": 11.5
   },
   "evaluation_required": {
-   "episodes": 37800,
-   "h": 47.9
+   "episodes": 29400,
+   "h": 38.9
   },
   "evaluation_auxiliary": {
    "episodes": 2940,
    "h": 3.2
   },
-  "total_h": 64,
+  "total_h": 54,
+  "v1_0": {
+   "tuning_episodes": 6972,
+   "tuning_h": 11.9,
+   "evaluation_required_episodes": 37800,
+   "evaluation_required_h": 47.9,
+   "total_h": 64
+  },
   "assumption": "literature baselines and NM times unmeasured (RS and CUR columns)",
-  "note": "fewer H38 candidates after stage 0 reduce tuning"
+  "note": "fewer H38 candidates after stage 0 reduce tuning; the DC rate1e4 episode takes 6-12 GB or more and 40 min to 2.5 h each (stage-0 regression observation), so the arithmetic can be exceeded; the runner runs such shards one at a time (execution.heavy_units)"
+ },
+ "execution": {
+  "heavy_units": [
+   {
+    "arm": "DC",
+    "condition": "rate1e4",
+    "reason": "0단계 회귀에서 에피소드당 6~12 GB 이상, 40분~2.5시간"
+   }
+  ],
+  "max_heavy_default": 1,
+  "rule": "in tune_a, tune_b and the evaluation run, shards matching a heavy unit run at most --max-heavy at a time (default 1); other shards keep the existing concurrency; the limit is recorded in the queue plan file; result rows and random seeds are not affected"
  },
  "decisions": {
   "date": "2026-12-08",
@@ -1409,22 +1354,38 @@
    {
     "item": "schedule",
     "decision": "baseline tuning runs in the same tuning queue right after the phase-2 freeze: sub-stage tune_a (H38 candidates, H37, CUR, baseline transport pre-selection) then tune_b (remaining baseline grids on the chosen transports); futility check right after tune_a; one evaluation plan after all selections are frozen"
+   },
+   {
+    "item": "G module exclusion",
+    "date": "2026-12-12",
+    "decision": "option (a) adopted: G is excluded from the evaluation design; L x B 2^2 factorial (H38 = L+B, H37, H-L, H-B); G stays implemented and off in every arm",
+    "reason": "stage-0 signal separation failure of G (rate1e4 firing 0.44 or more at every threshold, no passing value)",
+    "note": "module code unchanged, so the 6.1 regression and the implementation audit stay valid; G4 (a) sub-GHz cell, (b-G) and the (e) ME_G cells are removed; G signal redesign gets its own preregistration in the next study (docs/research/proposal/20261208_gen38_stage0_pilot.md section 4); decisions 1 and 3 keep their 2026-12-08 wording, and their module set (L, G, B) and 2^3 factorial become L, B and 2^2, and ~64 h becomes ~54 h (section 13)"
    }
   ]
  },
  "novelty_boundary": {
-  "checked_on": "2026-12-08",
+  "checked_on": "2026-12-08; hybrid MANET-DTN and replication/flow-control families 2026-12-12",
   "source": "local full texts (thesis/raw)",
   "novelty_1": {
    "closest_local": [
     "RICMAN (UIC 2007; h-hop zone routing table vs delivery-probability forwarding, periodic profile exchange)",
     "MoRoCo (operator-requested switch between intermittent and continuous connectivity)",
-    "Plumtree (eager/lazy push per link)"
+    "Plumtree (eager/lazy push per link)",
+    "HYMAD (diameter-bounded groups: distance-vector inside, Spray and Wait between groups; extra control messages for grouping)",
+    "CoMANDR (ADHOC-NOW 2014; end-to-end route if a valid routing-table entry exists, otherwise buffer or hand to a higher-utility neighbour)",
+    "Raffelsberger hybrid scheme (Pervasive Networks for Emergency Management workshop 2013; store only when no routing-table entry or link not refreshed; existing routing control messages only)"
    ],
-   "claim_limited_to": "combination of four local signals read per robot without extra messages to choose the map-sharing delivery structure (R, D)",
+   "switch_signals_in_prior_work": "route existence, connected-component membership, link refresh time; end-to-end delivery kept while an end-to-end route exists",
+   "claim_limited_to": "latch rule choosing R or D inside the same connected component from the robot's own transmission record (end-to-end failure rate of D-mode messages, one-hop attempt loss rate) and the load ratio; the direct-reach ratio is only an auxiliary filter",
+   "not_claimed": [
+    "absence of extra messages (implementation property only)",
+    "use of the direct-reach ratio as a signal"
+   ],
    "unverified_no_local_text": [
-    "HYMAD",
-    "CoMANDR and other hybrid MANET-DTN routing"
+    "Lakkakorpi et al. (MSWiM 2010; source chooses MANET or DTN from local information, second-hand via the Raffelsberger overview, ECEASST 56, 2013)",
+    "STAR (WoWMoM 2011; second-hand)",
+    "R3 (MobiCom 2011; second-hand)"
    ]
   },
   "novelty_2": {
@@ -1432,15 +1393,20 @@
     "ACHORD token bucket",
     "Hermes per-interval bandwidth cap",
     "Marcotte 2019 round-robin bandwidth share",
-    "Shi 2024 per-second send threshold with deferred split"
+    "Shi 2024 per-second send threshold with deferred split",
+    "Spray and Wait (SIGCOMM 2005 workshop; ToN 2008) per-message copy limit L",
+    "Epidemic Routing (hop count and per-node buffer slots)",
+    "RAPID (ToN 2010; per-contact byte budget, metadata shares the transfer opportunity, source keeps own packets until acknowledged)",
+    "Scuttlebutt anti-entropy flow control (deltas per gossip message and per-participant update rate, AIMD on local overflow)",
+    "RFC 4838 DTN architecture (custody transfer, priority classes)"
    ],
+   "limit_bases_in_prior_work": "copies, hops, buffer slots, contact capacity, message size",
+   "closest": "RAPID (data and metadata share one contact capacity)",
    "claim_limited_to": "budget referenced to the all-pairs equivalent bytes of the same trajectory, own first sends protected, relays, resends and summaries bound by one budget",
-   "unverified_no_local_text": [
-    "Spray and Wait copy limit",
-    "RAPID",
-    "anti-entropy flow control (Scuttlebutt)"
-   ]
-  }
+   "scope_note": "checked against the ten local texts only",
+   "unverified_no_local_text": []
+  },
+  "terminology_note": "'direct transmission' / 'Direct delivery' in Spray and Wait and RAPID means holding until meeting the destination; this study's D mode is multi-hop end-to-end delivery. Distinguish at first use in the manuscript."
  },
  "phase2_freeze": {
   "pilot_replacements": null,

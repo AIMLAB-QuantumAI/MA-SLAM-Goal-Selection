@@ -26,7 +26,7 @@ PRE = G4.load_prereg()
 CONDS = list(PRE["evaluation"]["conditions"])
 SEEDS = list(PRE["evaluation"]["seeds"])
 POL = ("R1", "R1+AB")
-FAC = ("H38", "H37", "H-L", "H-G", "H-B", "H-GB", "H-LB", "H-LG")
+FAC = ("H38", "H37", "H-L", "H-B")                  # v1.1: 2x2 요인 배치(G는 평가 설계에서 뺐다)
 CMP = ("CUR", "TCP", "DDS", "E2E", "RP", "RS")
 LIT = ("MB", "MO", "DC", "SH")
 ALL = tuple(dict.fromkeys(FAC + CMP + LIT))
@@ -51,7 +51,7 @@ def _d95(a, c, p, mi, s):
     """모든 관문이 통과하는 합성 D95: 모듈마다 모든 조건에서 조금 빠르고, 비교 상대는 H38보다 느리다."""
     if a in FAC:
         v = 200.0
-        for mod, gain in (("mod_loss", 10), ("mod_reach", 10), ("mod_budget", 2)):
+        for mod, gain in (("mod_loss", 10), ("mod_budget", 2)):
             v -= gain if _has(a, mod) else 0
         return int(v) + mi % 3
     return 260 + mi % 3
@@ -99,11 +99,13 @@ def test_cell_counts_match_the_spec_json(passing):
     assert _codes(res) == {"G4": [], "G3r": [], "G2r": []}, res["errors"][:5]
     g4 = res["gates"]["G4"]["cells"]
     spec = PRE["g4"]
-    want = {"a_gain": len(spec["a_gain"]["cells"]), "b_L": len(spec["b_L"]["cells"]), "b_G": len(spec["b_G"]["cells"]),
+    want = {"a_gain": len(spec["a_gain"]["cells"]), "b_L": len(spec["b_L"]["cells"]),
             "b_B": len(spec["b_B"]["cells"]), "c_bytes": spec["c_bytes"]["cells"],
             "d_no_regression": spec["d_no_regression"]["cells"], "d_censoring": spec["d_censoring"]["cells"],
             "e_misfire": spec["e_misfire"]["count"]}
-    assert {k: len(v) for k, v in g4.items()} == want and sum(want.values()) == 80
+    assert {k: len(v) for k, v in g4.items()} == want and sum(want.values()) == spec["cell_count"]["total"] == 69
+    assert want == {"a_gain": 1, "b_L": 4, "b_B": 2, "c_bytes": 14, "d_no_regression": 21, "d_censoring": 14,
+                    "e_misfire": 13}
     g3 = res["gates"]["G3r"]["cells"]
     assert len(g3["superiority"]) == 12 and len(g3["no_harm"]) == 126 and len(g3["censoring"]) == 84
     assert len(g3["comparator_censoring"]) == 42 and 2 * len(g3["bytes"]) == 14
@@ -112,7 +114,7 @@ def test_cell_counts_match_the_spec_json(passing):
     for k in ("superiority", "no_harm", "censoring", "knowledge", "baseline_censoring"):
         assert len(g2[k]) == PRE["g2r"][k]["cells"], k
     assert len(res["gates"]["G2r"]["secondary"]["cells"]) == PRE["g2r"]["secondary"]["cells"]
-    assert res["cell_counts"] == {"G4": 80, "G3r": 278, "G2r": 284}
+    assert res["cell_counts"] == {"G4": 69, "G3r": 278, "G2r": 284}
 
 
 def test_one_index_matrix_for_all_gates(passing):
@@ -122,22 +124,26 @@ def test_one_index_matrix_for_all_gates(passing):
 
 # ------------------------------------------------------------------------------------------------ 요인 효과 산술
 def test_factorial_effects_by_hand():
-    # 팔마다 상수 D95: 손 계산
-    v = {"H37": 400, "H-L": 200, "H-G": 300, "H-B": 500, "H-GB": 600, "H-LB": 250, "H-LG": 150, "H38": 100}
+    # 팔마다 상수 D95: 손 계산. L은 (H-L + H38) 대 (H37 + H-B), B는 (H-B + H38) 대 (H37 + H-L)
+    v = {"H37": 400, "H-L": 200, "H-B": 500, "H38": 100}
     res = _decide(_table(d95=lambda a, c, p, mi, s: v.get(a, 700),
                          bapp=lambda a, c, p, mi, s: v.get(a, 700) * 10))
     for metric in ("d95r", "bytes"):
         fx = res["factorial"][metric]
+        assert set(fx) == {"L", "B", "interaction"} and set(fx["interaction"]) == {"LB"}        # G 항목 없음
         cell = fx["L"]["loss30"]["pooled"]
-        assert cell["main_effect"]["point"] == pytest.approx((200 + 150 + 250 + 100) / (400 + 300 + 500 + 600))
-        assert cell["add_one"]["point"] == pytest.approx(200 / 400)
-        assert cell["leave_one_out"]["point"] == pytest.approx(100 / 600)
-        assert cell["with_G"]["point"] == pytest.approx(150 / 300)
-        assert cell["with_B"]["point"] == pytest.approx(250 / 500)
-        assert fx["G"]["rate1e4"]["R1"]["leave_one_out"]["point"] == pytest.approx(100 / 250)
-        assert fx["B"]["rate1e4"]["R1+AB"]["leave_one_out"]["point"] == pytest.approx(100 / 150)
-        inter = fx["interaction"]["LG"]["loss30"]["pooled"]
-        assert inter["point"] == pytest.approx((150 / 300) / (200 / 400))
+        assert set(cell) == {"main_effect", "add_one", "leave_one_out"}                          # with_<모듈> 대비는 없다
+        assert cell["main_effect"]["point"] == pytest.approx((200 + 100) / (400 + 500))
+        assert cell["add_one"]["point"] == pytest.approx(200 / 400)              # H-L 대 H37
+        assert cell["leave_one_out"]["point"] == pytest.approx(100 / 500)        # H38 대 H-B
+        cell = fx["B"]["loss30"]["pooled"]
+        assert cell["main_effect"]["point"] == pytest.approx((500 + 100) / (400 + 200))
+        assert cell["add_one"]["point"] == pytest.approx(500 / 400)              # H-B 대 H37
+        assert cell["leave_one_out"]["point"] == pytest.approx(100 / 200)        # H38 대 H-L
+        assert fx["B"]["rate1e4"]["R1"]["leave_one_out"]["point"] == pytest.approx(100 / 200)
+        assert fx["L"]["rate1e4"]["R1+AB"]["leave_one_out"]["point"] == pytest.approx(100 / 500)
+        inter = fx["interaction"]["LB"]["loss30"]["pooled"]
+        assert inter["point"] == pytest.approx((100 / 500) / (200 / 400))        # R(H38 : H-B) / R(H-L : H37)
         assert inter["ci"][0] == pytest.approx(inter["point"])
 
 
@@ -146,6 +152,7 @@ def test_main_effect_resums_each_resample():
     def d95(a, c, p, mi, s):
         return (100 + 100 * mi) if (a in FAC and not _has(a, "mod_loss")) else 100
     cell = _decide(_table(d95=d95))["factorial"]["d95r"]["L"]["loss30"]["pooled"]["main_effect"]
+    # L을 켠 두 팔은 지도마다 100, L을 끈 두 팔(H37, H-B)은 지도마다 100 + 100 mi: 분자 2 x 600, 분모 2 x 2100
     assert cell["point"] == pytest.approx(600 / sum(100 + 100 * mi for mi in range(6)))
     assert cell["ci"][0] < cell["ci"][1]
 
@@ -156,27 +163,25 @@ def _one_fac(**kw):
 
 
 def test_g4_fail_codes():
-    # (a) H38이 sub-GHz에서 H37과 같으면 우위 실패
-    flat = lambda a, c, p, mi, s: 200 if (c == "sub_ghz_lowrate" and a in ("H38", "H37")) else _d95(a, c, p, mi, s)
+    # (a) H38이 30% 손실에서 H37과 같으면 우위 실패(v1.1의 (a)는 이 한 칸뿐이다)
+    flat = lambda a, c, p, mi, s: 200 if (c == "loss30" and a in ("H38", "H37")) else _d95(a, c, p, mi, s)
     assert "FAIL-GAIN" in _one_fac(d95=flat)
-    # (b-L) 30% 손실에서 H38 안의 L을 끈 팔(H-GB)이 더 빠름
-    loo = lambda a, c, p, mi, s: 150 if (c == "loss30" and a == "H-GB") else _d95(a, c, p, mi, s)
+    # (b-L) 30% 손실에서 H38 안의 L을 끈 팔(H-B)이 더 빠름
+    loo = lambda a, c, p, mi, s: 150 if (c == "loss30" and a == "H-B") else _d95(a, c, p, mi, s)
     assert _one_fac(d95=loo) == ["FAIL-MOD-L"]
-    loo = lambda a, c, p, mi, s: 150 if (c == "sub_ghz_lowrate" and a == "H-LB") else _d95(a, c, p, mi, s)
-    assert _one_fac(d95=loo) == ["FAIL-MOD-G"]
-    # (b-B) 97.5% 분위수 < 1.00: 정확히 1.00이면 실패
-    same = lambda a, c, p, mi, s: 900 if (c == "wifi5_office" and a in ("H38", "H-LG")) else _bapp(a, c, p, mi, s)
+    # (b-B) 97.5% 분위수 < 1.00: 하나 빼기 비 R(H38 : H-L)이 정확히 1.00이면 실패
+    same = lambda a, c, p, mi, s: 900 if (c == "wifi5_office" and a in ("H38", "H-L")) else _bapp(a, c, p, mi, s)
     assert _one_fac(bapp=same) == ["FAIL-MOD-B"]
     # (c) 1.20 초과(1.20은 통과)
-    big = lambda a, c, p, mi, s: (1201 if a == "H38" else 1300) if (c == "wifi24_office" and a in ("H38", "H-LG")) \
+    big = lambda a, c, p, mi, s: (1201 if a == "H38" else 1300) if (c == "wifi24_office" and a in ("H38", "H-L")) \
         else _bapp(a, c, p, mi, s)
     assert _one_fac(bapp=big) == ["FAIL-BYTES"]
-    edge = lambda a, c, p, mi, s: (1200 if a == "H38" else 1300) if (c == "wifi24_office" and a in ("H38", "H-LG")) \
+    edge = lambda a, c, p, mi, s: (1200 if a == "H38" else 1300) if (c == "wifi24_office" and a in ("H38", "H-L")) \
         else _bapp(a, c, p, mi, s)
     assert _one_fac(bapp=edge) == []
     # (d) H37이 rate1e5에서 H38보다 빠름
     reg = lambda a, c, p, mi, s: 170 if (c == "rate1e5" and a == "H37") else _d95(a, c, p, mi, s)
-    # H37은 모든 주효과의 분모에도 들어가므로 ME_B의 유의 악화(p_worse)가 함께 난다
+    # H37은 두 주효과의 분모에도 들어가므로 ME_L과 ME_B의 유의 악화(p_worse)가 함께 난다
     assert _one_fac(d95=reg) == ["FAIL-REG", "FAIL-MISFIRE"]
     # (d-cens) H38 검열 6지도 x 5시드 중 2개(0.067 > 0.05)
     cens = lambda a, c, p, mi, s: a == "H38" and c == "rate1e4" and p == "R1" and mi == 0 and s < 7
@@ -186,6 +191,66 @@ def test_g4_fail_codes():
                                   - (20 if a == "H38" else 0)) if (c == "cluttered_degraded" and a in FAC) \
         else _d95(a, c, p, mi, s)
     assert _one_fac(d95=mis) == ["FAIL-MISFIRE"]
+
+
+def test_a_per_policy_point_rule_fails_alone_while_pooled_p_sup_passes():
+    """(a)는 풀링 p_sup과 정책별 점추정이 모두 필요하다. R1+AB에서만 H38이 H37보다 근소하게 느리고 R1에서는 크게 빠르면
+    풀링 p_sup은 문턱 안이지만 칸은 정책별 규칙 하나로 떨어진다(같은 칸이 (d)의 R1+AB 칸에서도 점추정 1.00 초과다)."""
+    def d95(a, c, p, mi, s):
+        if c == "loss30" and a == "H38":
+            return 120 if p == "R1" else 204          # R1 0.60 쪽으로 크게, R1+AB 1.02 쪽으로 근소하게
+        return _d95(a, c, p, mi, s)
+    res = _decide(_table(d95=d95), b=1000)
+    a = res["gates"]["G4"]["cells"]["a_gain"]["loss30"]
+    assert a["p_sup"] <= G4.ALPHA                                           # 풀링 문턱은 통과
+    assert a["per_policy"]["R1"]["point"] <= 1.0 < a["per_policy"]["R1+AB"]["point"]
+    assert a["pass"] is False                                              # 정책별 점추정 규칙 하나로 칸이 떨어진다
+    assert "FAIL-GAIN" in res["gates"]["G4"]["codes"]
+    # 같은 R1+AB 비의 (d) 칸도 함께 떨어지고, R1 칸과 풀링 칸은 영향이 없다
+    d = res["gates"]["G4"]["cells"]["d_no_regression"]
+    assert d["loss30|R1+AB"]["pass"] is False and d["loss30|R1"]["pass"] is True and d["loss30|pooled"]["pass"] is True
+
+
+def test_g4_judges_a_g_excluded_spec_without_b_g(passing):
+    """v1.1의 G4는 (b-G)와 FAIL-MOD-G, ME_G 오작동 칸이 없다. 사양이 G를 되살리면 통계를 내지 않고 동결 불일치로 막는다."""
+    assert G4.spec_problems(PRE) == []
+    assert tuple(PRE["arms"]["factorial"]) == FAC and all(a["mod_reach"] == "off" for a in PRE["arms"]["factorial"].values())
+    assert "b_G" not in PRE["g4"] and "FAIL-MOD-G" not in PRE["g4"]["fail_codes"] and "FAIL-MOD-G" not in G4.FAIL_ORDER["G4"]
+    assert set(PRE["g4"]["e_misfire"]["cells"]) == {"ME_L", "ME_B"} and "G" not in G4.MODULES
+    res = passing
+    g4 = res["gates"]["G4"]
+    assert g4["state"] == "PASS" and set(g4["cells"]) == {"a_gain", "b_L", "b_B", "c_bytes", "d_no_regression",
+                                                          "d_censoring", "e_misfire"}
+    assert not any("ME_G" in k or "H-G" in k or "H-LG" in k for part in g4["cells"].values() for k in part)
+    assert set(res["factorial"]["d95r"]) == {"L", "B", "interaction"}
+    # 관문별 필수 팔은 요인 네 팔과 CUR이다(G가 있던 여덟 팔이 아니다)
+    assert G4.required_arms(None)["G4"] == FAC + ("CUR",)
+    # 사양이 G를 되살리면 세 관문 모두 FAIL-FREEZE이고 통계(셀)를 내지 않는다
+    def revive_b_g(p):
+        p["g4"]["b_G"] = {"condition": "sub_ghz_lowrate", "cells": []}
+
+    def switch_reach_on(p):
+        p["arms"]["factorial"]["H38"]["mod_reach"] = "on"
+
+    def pass_reach_option(p):
+        p["arms"]["factorial"]["H-L"]["added_share_options"]["mod_reach"] = "on"
+
+    def add_h_g_arm(p):
+        p["arms"]["factorial"]["H-G"] = dict(p["arms"]["factorial"]["H-L"])
+
+    def restore_me_g(p):
+        p["g4"]["e_misfire"]["cells"]["ME_G"] = ["rate1e4"]
+
+    def restore_fail_code(p):
+        p["g4"]["fail_codes"] = list(p["g4"]["fail_codes"]) + ["FAIL-MOD-G"]
+    rows = _table()
+    for mutate in (revive_b_g, switch_reach_on, pass_reach_option, add_h_g_arm, restore_me_g, restore_fail_code):
+        p = copy.deepcopy(PRE)
+        mutate(p)
+        assert G4.spec_problems(p), mutate.__name__
+        res = G4.decide(rows, SMALL, p, b=100)
+        assert _codes(res) == {g: ["FAIL-FREEZE"] for g in ("G4", "G3r", "G2r")}, mutate.__name__
+        assert res["gates"]["G4"]["cells"] == {} and any(m.startswith("prereg spec:") for m in res["errors"])
 
 
 # ------------------------------------------------------------------------------------------------ G3r, G2r FAIL 코드
@@ -226,7 +291,8 @@ def test_g2r_secondary_does_not_gate():
 
 
 # ------------------------------------------------------------------------------------------------ 입력 완전성의 관문별 분리
-@pytest.mark.parametrize("arm,gates", [("H-LB", {"G4"}), ("CUR", {"G4", "G3r"}), ("TCP", {"G3r"}), ("MB", {"G2r"}),
+@pytest.mark.parametrize("arm,gates", [("H-L", {"G4"}), ("H-B", {"G4"}), ("H37", {"G4"}), ("CUR", {"G4", "G3r"}),
+                                       ("TCP", {"G3r"}), ("MB", {"G2r"}),
                                        ("H38", {"G4", "G3r", "G2r"})])
 def test_completeness_is_per_gate(arm, gates):
     table = _table()
@@ -246,6 +312,31 @@ def test_infeasible_literature_counts_only_in_g2r():
     assert len(res["gates"]["G2r"]["cells"]["no_harm"]) == 63          # 남은 기준선은 기술 값으로 보고
 
 
+def test_infeasible_baseline_stays_in_the_secondary_holm_family_at_p_one(monkeypatch):
+    """보조 가설의 Holm 가족은 항상 8칸이다. 조정에서 실행 불가가 된 기준선의 두 칸은 p = 1.0으로 가족에 남고 기각되지 않으며,
+    그 칸이 가족 크기를 줄여 나머지 칸의 문턱(0.025 / 8)을 느슨하게 만들지 않는다."""
+    calls = []
+    real = G4.g2().holm
+
+    def spy(p, order):
+        calls.append((dict(p), list(order)))
+        return real(p, order)
+    monkeypatch.setattr(G4.g2(), "holm", spy)
+    sel = {"status": "SELECTED", "literature": {a: {"status": "SELECTED"} for a in LIT}}
+    sel["literature"]["MO"] = {"status": "INFEASIBLE", "g2r": "FAIL-INFEAS"}
+    res = _decide(_table(arms=[a for a in ALL if a != "MO"]), selected=sel, b=1000)
+    g2r = res["gates"]["G2r"]
+    sec = g2r["secondary"]
+    assert len(sec["cells"]) == PRE["g2r"]["secondary"]["cells"] == 8
+    mo = {k: v for k, v in sec["cells"].items() if k.endswith("|MO")}
+    assert len(mo) == 2 and all(v["p_sup"] == 1.0 and v["point"] is None for v in mo.values())
+    assert not any(k.endswith("|MO") for k in sec["rejected"]) and len(sec["rejected"]) == 6
+    family = [c for c in calls if len(c[1]) == 8]
+    assert len(family) == 1 and family[0][0] == {k: v["p_sup"] for k, v in sec["cells"].items()}
+    assert [c for c in calls if len(c[1]) == 4][0][0]["MO"] == 1.0          # 개별 문장 가족도 MO를 p = 1.0으로 둔다
+    assert g2r["codes"] == ["FAIL-INFEAS"] and g2r["individual_statements"] == []
+
+
 # ------------------------------------------------------------------------------------------------ 보고
 def test_report_key_contract(passing, tmp_path):
     from sim2d_gen3.nbtools import studies
@@ -253,7 +344,7 @@ def test_report_key_contract(passing, tmp_path):
     label = "개발 세트(val_v2) 새 시드 비교"
     assert [ln.split(":")[0] for ln in rep["first_lines"]] == ["G4", "G3r", "G2r"]
     assert rep["first_lines"][0].startswith("G4: PASS ()") and all(label in ln for ln in rep["first_lines"])
-    assert set(rep["module_summary"]) == {"L", "G", "B"}
+    assert set(rep["module_summary"]) == {"L", "B"}
     for m in rep["module_summary"].values():
         assert set(m) == {"d95r", "bytes", "misfire"} and all(isinstance(v, str) and label in v for v in m.values())
     assert [r["첫 줄"] for r in studies.s4_first_line_rows(rep)][0].startswith("`G4: PASS ()")
@@ -264,7 +355,7 @@ def test_report_key_contract(passing, tmp_path):
     md = (tmp_path / "analysis" / "g4_report.md").read_text(encoding="utf-8")
     assert md.splitlines()[0].startswith("G4: ") and label in md and "ME_L" in md
     bad = G4.build_report(_decide(_table()[1:], b=100))
-    assert bad["first_lines"][0].startswith("G4: FAIL (FAIL-DATA)") and set(bad["module_summary"]) == {"L", "G", "B"}
+    assert bad["first_lines"][0].startswith("G4: FAIL (FAIL-DATA)") and set(bad["module_summary"]) == {"L", "B"}
 
 
 def test_module_records_are_summed():

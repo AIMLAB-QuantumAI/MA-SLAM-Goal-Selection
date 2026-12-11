@@ -98,7 +98,8 @@ def test_passing_values_limits_are_inclusive():
 
 
 # ------------------------------------------------------------------------------------------------ 보고 전체
-def _modules(cond):
+def _modules(cond, *, l_fires=True, g_fires=True):
+    """``l_fires``/``g_fires``가 거짓이면 그 모듈의 목표 조건 발동이 0이라 통과 값이 없고 분리 실패가 된다."""
     sweep = SPEC["stage0"]["pilot"]["shadow_records"]
     phi, kappa = sweep["L_virtual_latches"]["phi"], sweep["G_virtual"]["kappa_min"]
 
@@ -107,8 +108,8 @@ def _modules(cond):
         h[k] = 10.0
         return h
 
-    fire_l = {f"{v:.3f}": 80.0 if cond == "loss30" and v <= 0.2 else 0.0 for v in phi}
-    fire_g = {f"{v:.2f}": 90.0 if cond == "sub_ghz_lowrate" else 0.0 for v in kappa}
+    fire_l = {f"{v:.3f}": 80.0 if l_fires and cond == "loss30" and v <= 0.2 else 0.0 for v in phi}
+    fire_g = {f"{v:.2f}": 90.0 if g_fires and cond == "sub_ghz_lowrate" else 0.0 for v in kappa}
     rho = [0.0] * 501
     rho[1] = 1.0
     cls = {k: {"n": 1, "bytes": 10} for k in P.B_CLASSES}
@@ -126,12 +127,53 @@ def test_analyze_synthetic_report_and_markdown():
     assert rep["L"]["passing_values"] == [0.05, 0.075, 0.1, 0.125, 0.15, 0.175, 0.2]
     assert (rep["L"]["a"], rep["L"]["b"]) == (0.04, 0.24)
     assert rep["L"]["axis"] == [0.125, 0.15]            # 0.25 탈락, 중점 0.14 -> 남은 0.15를 뺀 가장 가까운 0.125
-    assert rep["G"]["axis"] == KAPPA
-    assert len(rep["H38_candidates"]) == 8
-    assert rep["H38_candidates"][0] == {"loss_phi_hi": 0.125, "reach_kappa_min": 1.0, "budget_beta": 1.15}
+    assert rep["G"]["axis"] == KAPPA                    # 시운전 기록은 G도 그대로 남긴다
+    assert len(rep["H38_candidates"]) == 4              # v1.1: L 축 2값 x B 축 2값, G 축 없음
+    assert rep["H38_candidates"] == [{"loss_phi_hi": phi, "budget_beta": beta}
+                                     for phi in (0.125, 0.15) for beta in (1.15, 1.05)]
+    assert all("reach_kappa_min" not in c for c in rep["H38_candidates"])
+    assert rep["tuning_blocked"] is False and rep["separation_failure"] == []
     b = rep["B"]["loss30"]["beta"]["1.15"]
     assert b["would_defer_bytes"] == 60.0 and b["would_defer_fraction_of_sum_S"] == 0.1
     assert "최종 H38 후보" in P.markdown(rep)
+
+
+def test_pilot_replacements_record_g_as_excluded_and_keep_l_and_b_axes():
+    """v1.1: ``pilot_replacements``는 G를 "excluded (v1.1)"로 적고 L 축은 시운전 결과, B 축은 격자 그대로 둔다."""
+    data = {c: [_modules(c), _modules(c)] for c in SPEC["tuning"]["conditions"]}
+    rep = P.analyze(data, SPEC)
+    pr = rep["pilot_replacements"]
+    assert P.EXCLUDED_MODULES == {"G": "excluded (v1.1)"}
+    assert pr["axes"] == {"loss_phi_hi": [0.125, 0.15], "reach_kappa_min": "excluded (v1.1)", "budget_beta": [1.15, 1.05]}
+    assert pr["excluded_modules"] == {"G": "excluded (v1.1)"} == rep["excluded_modules"]
+    assert pr["loss_unlatch"] is True and pr["blocking_failure"] == [] and pr["separation_failure"] == []
+    assert pr["final_H38_candidates"] == rep["H38_candidates"] and len(pr["final_H38_candidates"]) == 4
+    assert pr["replacements"] == {"L": rep["L"]["replacements"]}            # G 교체는 적지 않는다
+
+
+def test_g_separation_failure_is_recorded_but_does_not_block_tuning():
+    """G는 평가 설계에서 빠졌으므로 G의 분리 실패는 기록만 하고 조정을 막지 않는다. 후보는 G 축 없이 네 개다."""
+    data = {c: [_modules(c, g_fires=False), _modules(c, g_fires=False)] for c in SPEC["tuning"]["conditions"]}
+    rep = P.analyze(data, SPEC)
+    assert rep["G"]["separation_failure"] and rep["G"]["axis"] is None
+    assert rep["separation_failure"] == ["G"] and rep["tuning_blocked"] is False
+    assert len(rep["H38_candidates"]) == 4
+    pr = rep["pilot_replacements"]
+    assert pr["separation_failure"] == ["G"] and pr["blocking_failure"] == []
+    assert pr["axes"]["reach_kappa_min"] == "excluded (v1.1)" and len(pr["final_H38_candidates"]) == 4
+    assert "평가 설계에서 뺀 모듈이라 조정을 막지 않음" in P.markdown(rep)
+
+
+def test_l_separation_failure_still_blocks_tuning():
+    """L의 분리 실패는 그대로 조정을 막는다(후보 없음, 동결 값은 null 대신 undefined)."""
+    data = {c: [_modules(c, l_fires=False), _modules(c, l_fires=False)] for c in SPEC["tuning"]["conditions"]}
+    rep = P.analyze(data, SPEC)
+    assert rep["L"]["separation_failure"] and rep["tuning_blocked"] is True
+    assert rep["H38_candidates"] is None and "L" in rep["separation_failure"]
+    pr = rep["pilot_replacements"]
+    assert pr["blocking_failure"] == ["L"] and pr["final_H38_candidates"] == "undefined"
+    assert "null" not in json.dumps(pr)
+    assert "연구 책임자 결정 전 조정 시작 금지" in P.markdown(rep)
 
 
 def test_pilot_replacements_hold_no_null():

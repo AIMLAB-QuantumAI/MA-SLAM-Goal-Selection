@@ -286,13 +286,21 @@ def test_s4_prereg_readers_follow_the_spec_json(tmp_path, monkeypatch):
         pytest.skip("S4 사전등록 사양 JSON이 없다")
     status = {r["항목"]: r["값"] for r in st.s4_status_rows(prereg)}
     assert status["단계(phase)"] == prereg["phase"] and status["2단계 동결"] == "동결 전"
-    assert [r["모듈"][0] for r in st.s4_module_rows(prereg)] == ["L", "G", "B"]
+    assert [r["모듈"][0] for r in st.s4_module_rows(prereg)] == ["L", "B"]          # v1.1: G는 평가 설계에서 뺐다
+    assert st.S4_EVAL_MODULE_ORDER == ("L", "B") and st.S4_MODULE_ORDER == ("L", "G", "B")   # 후자는 목업 기록 읽기용
     fac = st.s4_factorial_rows(prereg)
-    assert [r["팔"] for r in fac] == list(st.S4_FACTORIAL_ORDER)
+    assert [r["팔"] for r in fac] == list(st.S4_FACTORIAL_ORDER) == ["H38", "H37", "H-L", "H-B"]
+    assert all("G" not in r for r in fac) and all(r["L"] in ("on", "off") for r in fac)
+    assert [(r["L"], r["B"]) for r in fac] == [("on", "on"), ("off", "off"), ("on", "off"), ("off", "on")]
     assert fac[1]["H10 옵션에 더하는 키"] == "없음(S3 H와 같음)"            # H37은 S3 H와 같은 옵션이다
+    assert all(not r["역할"].startswith(("proposal", "add-one")) for r in fac)   # 역할 문구는 한국어 라벨로 옮긴다
     g4 = st.s4_g4_rows(prereg)
-    assert [r["칸 수"] for r in g4] == [2, 4, 4, 2, 14, 21, 14, 19]
+    assert [r["칸 수"] for r in g4] == [1, 4, 2, 14, 21, 14, 13] and sum(r["칸 수"] for r in g4) == prereg["g4"]["cell_count"]["total"] == 69
+    assert [k for k, _, _ in st.S4_G4_PARTS] == ["a_gain", "b_L", "b_B", "c_bytes", "d_no_regression", "d_censoring", "e_misfire"]
+    assert "FAIL-MOD-G" not in {c for _, _, c in st.S4_G4_PARTS}
     assert all(r["통과 조건"].strip("`") == prereg["g4"][k]["rule"] for r, (k, _, _) in zip(g4, st.S4_G4_PARTS))
+    assert [r["실패 코드"] for r in g4] == [c for _, _, c in st.S4_G4_PARTS]
+    assert all("H-LG" not in r["칸"] for r in g4) and "H-L)" in g4[2]["칸"]
     assert len(st.s4_comparator_rows(prereg)) == 13
     assert [r["판정"] for r in st.s4_verdict_rows(prereg)] == ["G4", "G3r", "G2r"]
     assert st.s4_scale_rows(prereg)[-1]["벽시계(시간)"] == f"약 {prereg['scale']['total_h']}"
@@ -301,7 +309,9 @@ def test_s4_prereg_readers_follow_the_spec_json(tmp_path, monkeypatch):
     md = (ROOT / st.S4_PREREG_MD_REL).read_text(encoding="utf-8")
     assert _md_section_table(md, "## 11.", "## 12.") == [tuple(x) for x in st.S4_PRE_EXPECTATIONS]
     pi_items = [ln for ln in md.split("## 15.", 1)[1].split("## 16.", 1)[0].splitlines() if ln[:2].rstrip(".").isdigit()]
-    assert len(pi_items) == len(st.S4_PI_DECISIONS) == len(st.s4_pi_decision_rows())
+    assert len(pi_items) == len(st.S4_PI_DECISIONS) == len(st.s4_pi_decision_rows()) == len(prereg["decisions"]["items"]) == 7
+    assert "G" in st.S4_PI_DECISIONS[-1][0] and "제외" in st.S4_PI_DECISIONS[-1][0]
+    assert [r["모듈"][0] for r in st.s4_module_contribution_rows(prereg)] == ["L", "B"]
 
     out_root = tmp_path / "gen3_out"
     monkeypatch.setenv("MA_SLAM_GEN3_OUT", str(out_root))

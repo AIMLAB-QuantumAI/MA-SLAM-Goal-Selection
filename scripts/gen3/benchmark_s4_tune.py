@@ -35,17 +35,18 @@ PREREG_PATH = ROOT / "docs" / "research" / "proposal" / "20261207_gen38_prereg.j
 PHASE2_FIELDS = ("pilot_replacements", "selected", "plans", "expect", "harness_sha256", "source_sha256",
                  "arm_source_sha256")
 REFERENCE = "CUR"
-FACTORIAL = ("H38", "H37", "H-L", "H-G", "H-B", "H-GB", "H-LB", "H-LG")
+#: v1.1: L과 B의 2² 요인 배치. G(``mod_reach``)는 모든 팔에서 ``off``이고 격자 축이 없다(사전등록 5.1절, 7.3절).
+FACTORIAL = ("H38", "H37", "H-L", "H-B")
 COMPARATORS = ("CUR", "TCP", "DDS", "E2E", "RP", "RS")
 LITERATURE = ("MB", "MO", "DC", "SH")
 TRANSPORTS = ("T1", "TCP08")
-AXES = ("loss_phi_hi", "reach_kappa_min", "budget_beta")
+AXES = ("loss_phi_hi", "budget_beta")
 #: 모듈 옵션 -> 그 모듈의 조정 매개변수(사전등록 5.1절).
-MODULE_PARAM = {"mod_loss": "loss_phi_hi", "mod_reach": "reach_kappa_min", "mod_budget": "budget_beta"}
+MODULE_PARAM = {"mod_loss": "loss_phi_hi", "mod_budget": "budget_beta"}
 FC_LIMIT = 1.15
 EXCHANGE_LIMIT = 0.50
 EXCHANGE_CONDITION = "rate1e4"
-FUTILITY_CONDITIONS = ("loss30", "sub_ghz_lowrate")
+FUTILITY_CONDITIONS = ("loss30",)
 
 _MODS: Dict[str, Any] = {}
 
@@ -92,13 +93,16 @@ def h38_candidates(prereg: Mapping[str, Any], allow_spec: bool = False) -> Tuple
         cands, unlatch = pilot["final_H38_candidates"], pilot["loss_unlatch"]
         if any(c.get("loss_unlatch", unlatch) is not unlatch for c in cands):
             raise ValueError("loss_unlatch of the candidates differs from pilot_replacements.loss_unlatch")
+    extra = sorted({k for c in cands for k in c if k not in AXES and k != "loss_unlatch"})
+    if extra:
+        raise ValueError(f"H38 candidates carry keys outside the L x B grid {extra} (module G is excluded in v1.1)")
     cands = [{k: float(c[k]) for k in AXES} for c in cands]
     axes = [list(dict.fromkeys(c[k] for c in cands)) for k in AXES]
     product = [dict(zip(AXES, v)) for v in itertools.product(*axes)]
-    if (cands != product or len(cands) not in (2, 4, 8) or axes[0] != sorted(axes[0])
-            or axes[1] != sorted(axes[1], reverse=True)
-            or axes[2] != [float(v) for v in prereg["tuning"]["H38"]["order"][2][1]]):
-        raise ValueError("H38 candidates are not the frozen grid order (phi ascending, kappa descending, beta as listed)")
+    beta = [float(x) for x in next(v for k, v in prereg["tuning"]["H38"]["order"] if k == "budget_beta")]
+    if (cands != product or len(cands) not in (2, 4) or axes[0] != sorted(axes[0]) or axes[1] != beta):
+        raise ValueError("H38 candidates are not the frozen grid order (phi ascending, beta as listed; 4, or 2 when "
+                         "the L axis is reduced to one value)")
     return cands, unlatch
 
 
@@ -131,6 +135,8 @@ def proposal_options(prereg: Mapping[str, Any], arm: str, values: Optional[Mappi
         out["mode_lock"] = prereg["arms"]["auxiliary"][arm]["added_share_options"]["mode_lock"]
         return out
     spec = prereg["arms"]["factorial"][arm]
+    if spec.get("mod_reach", "off") != "off":
+        raise ValueError(f"arm {arm}: mod_reach must be off (module G is excluded from the evaluation design, v1.1)")
     for mod, param in MODULE_PARAM.items():
         if spec[mod] != "on":
             continue
@@ -344,7 +350,7 @@ def select_h38(candidates: Mapping[str, Mapping[str, Any]], order: Sequence[str]
 
 
 def futility(h38, h37, reference) -> Dict[str, Any]:
-    """7.3절 무익 검사. 조건마다 d_m = 지도 m의 평균(z(H38) - z(H37))(시드 2), 6장 평균 ≥ 0이면 무익."""
+    """7.3절 무익 검사(v1.1: 30% 손실만). 조건마다 d_m = 지도 m의 평균(z(H38) - z(H37))(시드 2), 6장 평균 ≥ 0이면 무익."""
     za, zb = z_values(h38, reference), z_values(h37, reference)
     out: Dict[str, Any] = {"conditions": {}}
     for c in FUTILITY_CONDITIONS:

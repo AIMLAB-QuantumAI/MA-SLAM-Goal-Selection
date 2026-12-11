@@ -5,6 +5,8 @@ H37 설정에 세 모듈 ``shadow``를 주어 돌린다. 하니스의 표준 출
 
 ``analyze``: 결과 행에서 조건 식별 열과 ``gen2.share.modules``만 읽어 6.2절의 순서 1~3을 적용하고 ``pilot_report.json``과
 ``pilot_report.md``를 쓴다. JSON의 ``pilot_replacements``를 사양 JSON ``phase2_freeze.pilot_replacements``에 옮겨 적는다.
+v1.1: G는 평가 설계에서 빠졌다. G의 통과 값과 분리 판정은 기록으로 남기고(시운전 보고는 그대로), ``pilot_replacements``에는
+G를 "excluded (v1.1)"로 적으며 G의 분리 실패는 조정을 막지 않는다. H38 후보는 L 축 x B 격자다.
 
     python scripts/gen3/gen38_pilot.py run --out DIR [--shard i/n]
     python scripts/gen3/gen38_pilot.py analyze --out DIR
@@ -31,6 +33,9 @@ HORIZON = 1200
 N_MAPS = 2
 SEED = 0
 MODULE_KEYS = ("mod_loss", "mod_reach", "mod_budget")
+#: v1.1에서 평가 설계에서 뺀 모듈(결정 문서 ``20261208_gen38_stage0_pilot.md`` 4절). 시운전은 세 모듈을 모두 ``shadow``로 돌렸으므로
+#: 기록과 분리 판정은 남기고, ``pilot_replacements``에는 이 표시를 적으며 이 모듈의 분리 실패는 조정을 막지 않는다.
+EXCLUDED_MODULES = {"G": "excluded (v1.1)"}
 B_CLASSES = ("summary", "with_relay", "resend_only")
 EPS = 1e-9
 
@@ -213,15 +218,18 @@ def analyze(by_condition: Mapping[str, Sequence[Mapping[str, Any]]], spec: Mappi
                 "G": {"a": quantile(pooled["rate1e4"]["hist_kappa"], 0.95),
                       "b": quantile(pooled["sub_ghz_lowrate"]["hist_kappa"], 0.25)}}
     grid = dict((k, v) for k, v in spec["tuning"]["H38"]["order"])
+    # v1.1: G는 평가 설계에서 빠졌다. 시운전 기록(통과 값, 분리 구간)은 v1.0 격자(``modules.G.tuned``)로 그대로 남기되 H38 후보와
+    # 조정 차단에는 쓰지 않는다.
+    g_grid = spec["modules"]["G"]["tuned"]["reach_kappa_min"]
     axis_l = replace_axis(grid["loss_phi_hi"], passing_l, interval["L"]["a"], interval["L"]["b"], descending=False)
-    axis_g = replace_axis(grid["reach_kappa_min"], passing_g, interval["G"]["a"], interval["G"]["b"],
-                          descending=True)
+    axis_g = replace_axis(g_grid, passing_g, interval["G"]["a"], interval["G"]["b"], descending=True)
     failure = [m for m, x in (("L", axis_l), ("G", axis_g)) if x["separation_failure"]]
+    blocking = [m for m in failure if m not in EXCLUDED_MODULES]
     candidates = None
-    if not failure:
+    if not blocking:
         candidates = []
-        for phi, kappa, beta in itertools.product(axis_l["axis"], axis_g["axis"], grid["budget_beta"]):
-            c = {"loss_phi_hi": phi, "reach_kappa_min": kappa, "budget_beta": beta}
+        for phi, beta in itertools.product(axis_l["axis"], grid["budget_beta"]):
+            c = {"loss_phi_hi": phi, "budget_beta": beta}
             if not unlatch:
                 c["loss_unlatch"] = False
             candidates.append(c)
@@ -247,16 +255,20 @@ def analyze(by_condition: Mapping[str, Sequence[Mapping[str, Any]]], spec: Mappi
         "robot_s_total": {c: pooled[c]["robot_s_total"] for c in conditions},
         "firing": {"L": firing_l, "G": firing_g},
         "L": axis_l, "G": axis_g, "B": budget,
-        "separation_failure": failure, "tuning_blocked": bool(failure),
+        "separation_failure": failure, "excluded_modules": {m: EXCLUDED_MODULES[m] for m in EXCLUDED_MODULES},
+        "tuning_blocked": bool(blocking),
         "H38_candidates": candidates,
     }
     report["pilot_replacements"] = _undefined({
         "quantiles": {"q1_loss30_q25": q1_l30, "q1_fast3_q95": q1_fast, "L": interval["L"], "G": interval["G"]},
         "loss_unlatch": unlatch,
         "passing_values": {"L": passing_l, "G": passing_g},
-        "replacements": {"L": axis_l["replacements"], "G": axis_g["replacements"]},
-        "axes": {"loss_phi_hi": axis_l["axis"], "reach_kappa_min": axis_g["axis"], "budget_beta": grid["budget_beta"]},
+        "replacements": {"L": axis_l["replacements"]},
+        "axes": {"loss_phi_hi": axis_l["axis"], "reach_kappa_min": EXCLUDED_MODULES["G"],
+                 "budget_beta": grid["budget_beta"]},
+        "excluded_modules": {m: EXCLUDED_MODULES[m] for m in EXCLUDED_MODULES},
         "separation_failure": failure,
+        "blocking_failure": blocking,
         "final_H38_candidates": candidates,
     })
     return _finite(report)
@@ -289,8 +301,9 @@ def markdown(report: Mapping[str, Any]) -> str:
     lines = ["# Gen.3.8 신호 시운전 보고 (6.2절, 판정과 선택에 쓰지 않음)", ""]
     if not report.get("official", True):
         lines += ["**공식 시운전 아님**(지평이 1200이 아닌 연기 시험).", ""]
-    lines += [f"- 분리 실패: {', '.join(report['separation_failure']) or '없음'}"
-              + (" (연구 책임자 결정 전 조정 시작 금지)" if report["tuning_blocked"] else ""),
+    note = (" (연구 책임자 결정 전 조정 시작 금지)" if report["tuning_blocked"]
+            else " (평가 설계에서 뺀 모듈이라 조정을 막지 않음, v1.1)" if report["separation_failure"] else "")
+    lines += [f"- 분리 실패: {', '.join(report['separation_failure']) or '없음'}" + note,
               f"- 순서 1: q1(30% 손실) 25% {f(u['q1_loss30_q25'])}, q1(빠른 무선 셋) 95% {f(u['q1_fast3_q95'])}, "
               f"해제 {'유지(psi_lo 0.10)' if u['loss_unlatch'] else '끔'}", ""]
     for m, name, key in (("L", "loss_phi_hi", ".3f"), ("G", "reach_kappa_min", ".2f")):

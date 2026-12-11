@@ -12,10 +12,15 @@
     python scripts/gen3/benchmark_s4_queue.py plan --stage tune_a|tune_b|eval --dry-run
     python scripts/gen3/benchmark_s4_queue.py freeze-values --stage tune|eval [--out F.json] [--write]
     python scripts/gen3/benchmark_s4_queue.py plan --stage tune_a|tune_b|eval [--tune-a <tune_a 출력>]
-    python scripts/gen3/benchmark_s4_queue.py run --stage tune_a|tune_b|eval --max-procs 10 --min-avail-gb 2.5
+    python scripts/gen3/benchmark_s4_queue.py run --stage tune_a|tune_b|eval --max-procs 10 --min-avail-gb 2.5 [--max-heavy 1]
     python scripts/gen3/benchmark_s4_queue.py status --stage tune_a|tune_b|eval
 
 출력 위치는 환경변수 ``MA_SLAM_GEN3_OUT``이며 단계마다 다른 폴더를 쓴다.
+
+무거운 조각(사전등록 12절 9, 사양 JSON ``execution.heavy_units``): 목록의 (팔, 조건)을 가진 조각(조정 조각은 설정 하나의 7조건 전체가
+한 프로세스라 그 조건을 하나라도 가지면 조각 전체)은 동시에 ``--max-heavy``개(기본 1)까지만 돈다. 다른 조각의 동시성(``--max-procs``,
+메모리 확인, STOP 파일)은 그대로다. 제한은 대기열 항목의 ``heavy`` 표시와 ``queue_<단계>_limits.json``에 남고, 결과 행과
+난수 시드는 바꾸지 않는다(실행 순서와 동시성만 바뀐다).
 """
 from __future__ import annotations
 
@@ -35,7 +40,7 @@ if str(ROOT) not in sys.path:
 STAGES = ("tune_a", "tune_b", "eval")
 SEALED = ("test_id", "test_family", "test_external", "test_arena")
 #: 에피소드 시간 열(S3 11.1절 표, 사전등록 13절). 대기열 순서와 예상 시간에만 쓴다.
-SECONDS_OF = {"H38": "H", "H37": "H", "H-L": "H", "H-G": "H", "H-B": "H", "H-GB": "H", "H-LB": "H", "H-LG": "H",
+SECONDS_OF = {"H38": "H", "H37": "H", "H-L": "H", "H-B": "H",
               "CUR": "CUR", "E2E": "CUR", "TCP": "TCP", "DDS": "DDS", "RP": "RP", "RS": "RS", "MB": "RS", "MO": "RS",
               "DC": "RS", "SH": "RS", "NM": "CUR", "HR": "RS", "HD": "H"}
 
@@ -372,14 +377,41 @@ def futility_of(prereg: Mapping[str, Any], out: Path, tune_a: Path) -> Dict[str,
     return early
 
 
+def heavy_units(prereg: Mapping[str, Any]) -> List[Dict[str, str]]:
+    """사양 JSON ``execution.heavy_units``(12절 9). 항목마다 팔과 조건이 사양에 있어야 한다."""
+    units = list((prereg.get("execution") or {}).get("heavy_units") or [])
+    known = set(prereg["conditions"])
+    for u in units:
+        if not isinstance(u, Mapping) or not u.get("arm") or u.get("condition") not in known:
+            raise QueueError(f"execution.heavy_units entry {u!r} needs an arm and a condition of the prereg")
+    return [dict(u) for u in units]
+
+
+def default_max_heavy(prereg: Mapping[str, Any]) -> int:
+    return int((prereg.get("execution") or {}).get("max_heavy_default", 1))
+
+
+def is_heavy(shard: Mapping[str, Any], condition_arm: Mapping[str, Sequence[str]],
+             units: Sequence[Mapping[str, str]]) -> bool:
+    """조각의 (팔, 조건) 가운데 하나라도 무거운 단위 목록에 있으면 무거운 조각이다. 조정 조각은 설정 하나의 7조건을
+    한 프로세스가 순서대로 돌리므로 그 조건을 하나라도 가지면 조각 전체가 무겁다. 평가 조각은 (팔, 조건, 시드) 하나다."""
+    keys = {(u["arm"], u["condition"]) for u in units}
+    return any((condition_arm[c][0], condition_arm[c][1]) in keys for c in shard["conditions"])
+
+
 def expected_queue(prereg: Mapping[str, Any], stage: str, transports: Optional[Mapping[str, str]] = None
                    ) -> List[Dict[str, Any]]:
+    """동결 조각에서 만든 대기열. 항목마다 ``heavy``(무거운 조각 여부)를 더한다. 값은 동결 계획과 사양 JSON에서만 정해져
+    ``verify_queue``가 대기열 파일과 대조한다."""
     kind = "eval" if stage == "eval" else "tune"
     frozen = prereg["phase2_freeze"]["plans"][kind]
     shards = [q for q in frozen["shards"] if stage == "eval" or (q["stage"] == stage and (
         stage == "tune_a" or q["transport"] == transports[q["arm"]]))]
     view = {"phase2_freeze": {"plans": {stage: dict(frozen, shards=shards)}}}
-    return Q3.expected_queue(view, stage)
+    units = heavy_units(prereg)
+    by = {q["shard"]: q for q in shards}
+    return [dict(q, heavy=is_heavy(by[q["shard"]], frozen["condition_arm"], units))
+            for q in Q3.expected_queue(view, stage)]
 
 
 def _out() -> Path:
@@ -394,9 +426,37 @@ def _check_out_stage(out: Path, stage: str) -> None:
             raise QueueError(f"{out} already holds {name}; use a separate MA_SLAM_GEN3_OUT per stage")
 
 
+def limits_path(out: Path, stage: str) -> Path:
+    return out / f"queue_{stage}_limits.json"
+
+
+def check_max_heavy(value: Any) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise QueueError(f"--max-heavy must be an integer >= 1, got {value!r}")
+    return value
+
+
+def write_limits(prereg: Mapping[str, Any], stage: str, out: Path, queue: Sequence[Mapping[str, Any]],
+                 max_heavy: Optional[int] = None, *, run: bool = False) -> Dict[str, Any]:
+    """무거운 조각 제한을 ``queue_<단계>_limits.json``에 적는다(감사자용). ``plan``은 ``max_heavy``(계획 값)를, ``run``은
+    실제로 쓴 값(``run_max_heavy``)을 더한다. 대기열 항목의 ``heavy`` 표시는 사양과 동결 계획에서 정해지므로 여기서 다시
+    적을 뿐이다."""
+    path = limits_path(out, stage)
+    rec = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    limit = check_max_heavy(default_max_heavy(prereg) if max_heavy is None else max_heavy)
+    rec.update(stage=stage, heavy_units=heavy_units(prereg), heavy_shards=sorted(q["shard"] for q in queue if q.get("heavy")),
+               total_shards=len(queue),
+               rule="shards with a (arm, condition) in heavy_units run at most max_heavy at a time; other shards keep "
+                    "the existing concurrency; result rows and random seeds are not affected")
+    rec["run_max_heavy" if run else "max_heavy"] = limit
+    path.write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8")
+    return rec
+
+
 def plan_shards(prereg: Mapping[str, Any], stage: str, out: Path, tune_a: Optional[str] = None,
-                seed_root: Optional[Sequence[str]] = None) -> List[Dict[str, Any]]:
+                seed_root: Optional[Sequence[str]] = None, max_heavy: Optional[int] = None) -> List[Dict[str, Any]]:
     from sim2d_gen3.nbtools import benchmark as nbb, common as nbc
+    limit = check_max_heavy(default_max_heavy(prereg) if max_heavy is None else max_heavy)    # 파일을 쓰기 전에 거부한다
     check_stage(prereg, stage)
     _check_out_stage(out, stage)
     transports = transports_of(prereg, out, tune_a) if stage == "tune_b" else None
@@ -418,6 +478,7 @@ def plan_shards(prereg: Mapping[str, Any], stage: str, out: Path, tune_a: Option
         if errs:
             raise QueueError("; ".join(errs))
     (out / f"queue_{stage}.json").write_text(json.dumps(queue, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_limits(prereg, stage, out, queue, limit)
     return queue
 
 
@@ -442,9 +503,21 @@ def verify_queue(prereg: Mapping[str, Any], stage: str, out: Path) -> List[Dict[
     return want
 
 
+#: 실행 중인 대기열의 무거운 조각 동시 실행 상한. ``cmd_run``이 정하고, ``None``이면 제한하지 않는다(S3 실행기 호출 등).
+HEAVY: Dict[str, Optional[int]] = {"limit": None}
+
+
+def heavy_running(running: Mapping[str, Any]) -> int:
+    return sum(1 for r in running.values() if r[1].get("heavy"))
+
+
 def launchable(q: Mapping[str, Any], pending: Sequence[Mapping[str, Any]], running: Mapping[str, Any],
                elapsed_h: float, deadline_h: float) -> Tuple[bool, Optional[str]]:
-    """우선순위 2, 3은 필수 조각이 모두 끝난 뒤 시작한다. S4에는 마감 건너뛰기가 없다."""
+    """무거운 조각은 이미 도는 무거운 조각이 ``HEAVY["limit"]``개이면 시작하지 않는다(다른 조각은 막지 않으므로 S3 실행기의
+    루프가 대기열의 다음 조각을 본다). 우선순위 2, 3은 필수 조각이 모두 끝난 뒤 시작한다. S4에는 마감 건너뛰기가 없다."""
+    limit = HEAVY["limit"]
+    if q.get("heavy") and limit is not None and heavy_running(running) >= limit:
+        return False, None
     if q["priority"] >= 2 and (any(p["required"] for p in pending) or any(r[1]["required"] for r in running.values())):
         return False, None
     return True, None
@@ -471,18 +544,29 @@ def cmd_plan(a) -> int:
         return 0
     out = _out()
     out.mkdir(parents=True, exist_ok=True)
-    queue = plan_shards(prereg, a.stage, out, a.tune_a, a.seed_root)
-    Q3._s1("event")(out, "plan", stage=a.stage, shards=len(queue))
+    queue = plan_shards(prereg, a.stage, out, a.tune_a, a.seed_root, getattr(a, "max_heavy", None))
+    heavy = sum(1 for q in queue if q.get("heavy"))
+    Q3._s1("event")(out, "plan", stage=a.stage, shards=len(queue), heavy_shards=heavy)
     print(json.dumps(counts(stage_layout(prereg, a.stage, transports_of(prereg, out) if a.stage == "tune_b" else None)),
                      ensure_ascii=False, indent=1))
-    print(f"{len(queue)} {a.stage} shards planned; plan ids, units and contents equal the freeze")
+    print(f"{len(queue)} {a.stage} shards planned ({heavy} heavy); plan ids, units and contents equal the freeze")
     return 0
 
 
 def cmd_run(a) -> int:
-    _out()
+    out = _out()
     a.prereg = a.prereg or str(tune().PREREG_PATH)
-    return Q3.cmd_run(a)
+    prereg = tune().load_prereg(a.prereg)
+    max_heavy = check_max_heavy(default_max_heavy(prereg) if getattr(a, "max_heavy", None) is None else a.max_heavy)
+    queue = verify_queue(prereg, a.stage, out)         # 기록 전에 대기열이 동결과 같은지 확인한다(실행기가 다시 확인한다)
+    write_limits(prereg, a.stage, out, queue, max_heavy, run=True)
+    Q3._s1("event")(out, "heavy_limit", stage=a.stage, max_heavy=max_heavy,
+                    heavy_shards=sum(1 for q in queue if q.get("heavy")))
+    HEAVY["limit"] = max_heavy
+    try:
+        return Q3.cmd_run(a)
+    finally:
+        HEAVY["limit"] = None
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -501,6 +585,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             p.add_argument("--dry-run", action="store_true", help="count shards and episodes without a freeze")
             p.add_argument("--no-build", action="store_true", help="with --dry-run: do not build the plans")
             p.add_argument("--tune-a", default=None, help="tune_a output folder (tune_b only)")
+        if name in ("plan", "run"):
+            p.add_argument("--max-heavy", type=int, default=None,
+                           help="most shards of execution.heavy_units running at a time (default: the prereg's, 1)")
         if name == "run":
             p.add_argument("--max-procs", type=int, default=Q3.DEFAULT_MAX_PROCS)
             p.add_argument("--min-avail-gb", type=float, default=Q3.DEFAULT_MIN_AVAIL_GB)

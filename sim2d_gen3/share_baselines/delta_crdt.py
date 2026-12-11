@@ -39,6 +39,23 @@ _EPS = 1e-9
 _U32_MAX = 0xFFFFFFFF
 
 
+def _pack(cells: Any) -> np.ndarray:
+    """델타 장부의 한 항목을 int32 (k, 3) 배열(x, y, v)로 보관한다. 칸당 12 B로, 같은 칸을 ``[x, y, v]`` 목록으로 두는 것(약 100 B)의 1/8이다."""
+    return np.asarray(cells, dtype=np.int32).reshape(-1, 3)
+
+
+def _interval_cells(parts: List[Any]) -> List[List[int]]:
+    """항목들을 순서대로 이은 합집합. 같은 (x, y)는 먼저 나온 값만 남기고 (y, x) 오름차순으로 돌려준다(``canonical_cells``와 같은 규칙)."""
+    if not parts:
+        return []
+    allc = np.concatenate([_pack(p) for p in parts])
+    order = np.lexsort((allc[:, 0], allc[:, 1]))                # 안정 정렬: 같은 (y, x)에서는 앞 항목이 먼저 온다
+    s = allc[order]
+    keep = np.ones(len(s), dtype=bool)
+    keep[1:] = (s[1:, 0] != s[:-1, 0]) | (s[1:, 1] != s[:-1, 1])
+    return s[keep].tolist()
+
+
 def valid_ack_number(n: Any) -> bool:
     """응용 확인의 ``n``이 u32 정수인가(불, 실수, 문자열 제외)."""
     return isinstance(n, (int, np.integer)) and not isinstance(n, (bool, np.bool_)) and 0 <= int(n) <= _U32_MAX
@@ -120,7 +137,7 @@ class DeltaCrdtPolicy(BaselinePolicy):
         r, j, n = int(message.receiver), int(message.sender), int(values[0])
         if added:                                                # d ⋢ X_r: 새 순번으로 저장(전이 전파)
             cells = message.payload if self.opt["store"] == "whole" else added
-            self.D[r][self.c[r]] = [[int(x), int(y), int(v)] for x, y, v in cells]
+            self.D[r][self.c[r]] = _pack(cells)
             self.c[r] += 1
         if self.opt["ack"] == "app":
             self.ack_intents.append((r, j, n))                  # 발행은 enqueue에서(C1)
@@ -167,7 +184,7 @@ class DeltaCrdtPolicy(BaselinePolicy):
         for i in range(self.n):                                 # 지역 연산(DD5)
             log = env._own_log[i]
             if len(log) > self.own_ptr[i]:
-                self.D[i][self.c[i]] = [[int(x), int(y), int(v)] for x, y, v in log[self.own_ptr[i]:]]
+                self.D[i][self.c[i]] = _pack(log[self.own_ptr[i]:])
                 self.c[i] += 1
                 self.own_ptr[i] = len(log)
         period = float(self.opt["period_s"])
@@ -198,7 +215,7 @@ class DeltaCrdtPolicy(BaselinePolicy):
                 self.counts["full_state_sends"] += 1
                 self.counts["full_state_cells"] += len(cells)
             else:
-                cells = [cell for l in range(a, self.c[i]) if l in self.D[i] for cell in self.D[i][l]]
+                cells = _interval_cells([self.D[i][l] for l in range(a, self.c[i]) if l in self.D[i]])
                 meta = pack_meta("dcrdt_delta", self.c[i])
                 self.counts["delta_sends"] += 1
             if a < self.sent_max[i].get(j, 0):                  # 확인 전 구간을 다시 싣는 재발행(8.4절 reissues)

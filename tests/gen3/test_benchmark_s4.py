@@ -546,7 +546,7 @@ def test_plan_shards_writes_heavy_flags_and_the_limit_into_the_plan_files(tmp_pa
     assert [(u["arm"], u["condition"]) for u in lim["heavy_units"]] == [("DC", "rate1e4")]
     assert "not affected" in lim["rule"]
     Q.plan_shards(s.pre, "tune_a", s.out)                                # 값이 없으면 사양 JSON의 기본값
-    assert json.loads(Q.limits_path(s.out, "tune_a").read_text(encoding="utf-8"))["max_heavy"] == 1
+    assert json.loads(Q.limits_path(s.out, "tune_a").read_text(encoding="utf-8"))["max_heavy"] == PRE["execution"]["max_heavy_default"] == 4
     # 같은 동결에서 한도 값만 다르면 결과 계획 파일은 같다(실행 순서와 동시성만 바뀐다)
     assert Q.plan_shards(s.pre, "tune_a", s.out, max_heavy=3) == queue
     rec = Q.write_limits(s.pre, "tune_a", s.out, queue, 4, run=True)     # run은 실제 쓴 값을 따로 남긴다
@@ -632,7 +632,7 @@ def _hits(layout):
 def test_heavy_units_come_from_the_spec_and_flag_exactly_the_dc_rate1e4_shards():
     units = Q.heavy_units(PRE)
     assert [(u["arm"], u["condition"]) for u in units] == [("DC", "rate1e4")]
-    assert Q.default_max_heavy(PRE) == PRE["execution"]["max_heavy_default"] == 1
+    assert Q.default_max_heavy(PRE) == PRE["execution"]["max_heavy_default"] == 4
     assert sorted(s["shard"] for s in _hits(Q.stage_layout(PRE, "tune_a", allow_spec=True))) == [
         "s4t_DC00_T1", "s4t_DC00_TCP08"]
     hit_b = _hits(Q.stage_layout(PRE, "tune_b", T1, allow_spec=True))     # 조정 조각은 7조건 전체가 한 프로세스다
@@ -751,10 +751,14 @@ def test_run_with_a_larger_cap_starts_that_many_heavy_shards(tmp_path, monkeypat
 
 
 def test_run_uses_the_spec_default_cap_and_refuses_a_bad_one(tmp_path, monkeypatch):
-    queue = _fake_queue(tmp_path, _HEAVY_FIRST)
-    r = _run_fake(tmp_path, monkeypatch, queue, max_procs=5, max_heavy=None)
-    assert r.peak["heavy"] == 1 and r.launched[:5] == ["H1", "N1", "N2", "N3", "N4"]
-    assert [e["max_heavy"] for e in r.events if e["event"] == "heavy_limit"] == [PRE["execution"]["max_heavy_default"]]
+    cap = PRE["execution"]["max_heavy_default"]
+    # 무거운 조각을 기본 한도보다 하나 많이 두어 기본 한도가 실제로 걸리는지 본다.
+    spec = [(f"H{k}", True, 3.0 - k / 10) for k in range(1, cap + 2)] + [(f"N{k}", False, 0.5 - k / 10) for k in range(1, 4)]
+    queue = _fake_queue(tmp_path, spec)
+    r = _run_fake(tmp_path, monkeypatch, queue, max_procs=cap + 2, max_heavy=None)
+    assert r.peak["heavy"] == cap and r.launched[:cap + 2] == [f"H{k}" for k in range(1, cap + 1)] + ["N1", "N2"]
+    assert r.launched.index(f"H{cap + 1}") > r.launched.index("N2")
+    assert [e["max_heavy"] for e in r.events if e["event"] == "heavy_limit"] == [cap]
     for bad in (0, -2):
         with pytest.raises(Q.QueueError, match="--max-heavy"):
             Q.cmd_run(SimpleNamespace(stage="tune_a", prereg=None, max_procs=4, min_avail_gb=2.5, max_heavy=bad))

@@ -716,12 +716,16 @@ class RealisticTransport(CommTransport):
         return tuple(key) in self._direct
 
     def enqueue(self, message: Message, direct: bool = False, meta: Optional[bytes] = None, *,
-                representation: int = COM3_REPR_COMPACT, tcp_rto_floor_s: Optional[float] = None) -> bool:
+                representation: int = COM3_REPR_COMPACT, tcp_rto_floor_s: Optional[float] = None,
+                release_payload: bool = False) -> bool:
         """메시지를 제출한다. [Gen.3.7] ``direct=True``면 경로를 직접 간선 (송신자, 수신자)로 고정하고(재전송, TCP 대기창,
         전송 ACK 포함, 간선이 없으면 ``no_route``) ``meta``가 있으면 지도 메시지를 ``COM3`` 봉투(compact 인코딩 전용)로 싣는다.
         키워드 전용 ``representation``은 ``COM3`` 칸 구역의 표현 태그(0 compact, 1 Shi-R, 2 조밀 래스터 + zlib, 모듈의
         ``COM3_REPR_*`` 설명)이며 메타가 있을 때만 0이 아닐 수 있다. ``tcp_rto_floor_s``는 송신자가 요청한
-        메시지별 재전송 대기 하한이며 TCP 최대 RTO로 자른다."""
+        메시지별 재전송 대기 하한이며 TCP 최대 RTO로 자른다. ``release_payload=True``면 지도 메시지를 바이트로 부호화한 뒤
+        전송 계층이 붙잡는 사본(미결 장부, 큐, 송신 이벤트)에서 칸 목록을 비운다. 재전송과 큐는 ``encoded``만 읽으므로 동작은
+        같고, 칸당 약 100 B인 파이썬 목록 대신 부호화 길이(칸당 약 2 B)만 남는다. ``dds_reliable_like``는 이력 재생에서
+        ``message.payload``를 읽으므로 이 옵션을 무시한다. 호출자가 가진 원래 메시지 객체는 바뀌지 않는다."""
         if tcp_rto_floor_s is not None and (
                 isinstance(tcp_rto_floor_s, bool) or not self._tcp or message.kind == MessageKind.ACK
                 or not math.isfinite(tcp_rto_floor_s) or tcp_rto_floor_s <= 0):
@@ -736,6 +740,8 @@ class RealisticTransport(CommTransport):
             encoded = encode_com3(message, meta, representation)
         else:
             encoded = self._encode(message)
+        if release_payload and message.kind == MessageKind.MAP_DELTA and not self._dds:
+            message = replace(message, payload=())
         if direct:
             self._direct.add(self._key(message))
         if message.fragment_index != 0 or message.fragment_count != 1:

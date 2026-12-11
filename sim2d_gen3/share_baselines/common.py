@@ -267,7 +267,7 @@ class BaselinePolicy(SharePolicy):
         transport = env._ensure_transport()
         env._msg_seq += 1
         message = _comm.Message(_comm.MessageKind.MAP_DELTA, int(i), int(i), int(j), env._msg_seq, float(t_s), payload)
-        transport.enqueue(message, direct=direct, meta=meta)
+        transport.enqueue(message, direct=direct, meta=meta, release_payload=True)   # 전송 계층 사본의 칸 목록은 비운다(메모리)
         self.stats.sent(transport, message, len(payload))
         return transport._key(message)
 

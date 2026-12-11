@@ -15,7 +15,7 @@
     "futility check on sub_ghz_lowrate"
    ],
    "unchanged": "module code (sim2d_gen3/rah_modules.py, share.py), the stage-0 regression and the implementation audit; thresholds and rules of the remaining cells",
-   "added": "execution.heavy_units: concurrency cap for memory-heavy shards (runner option --max-heavy)",
+   "added": "execution.heavy_units: concurrency cap for memory-heavy shards (runner option --max-heavy, default 4 after the fix); execution.dc_memory_fix: result-invariant memory fix for the DC rate1e4 episodes (transport.py, share_baselines/common.py, share_baselines/delta_crdt.py)",
    "literature": "novelty_boundary updated after checking the ten v1.0-unverified texts locally (HYMAD, CoMANDR, Raffelsberger hybrid and overview, Spray and Wait x2, RAPID, Scuttlebutt, Epidemic Routing, RFC 4838); novelty 1 no longer rests on 'no extra messages' or the direct-reach ratio; Lakkakorpi et al., STAR, R3 remain unverified (second-hand only)",
    "audit_status": "independent re-audit pending before tuning"
   }
@@ -1163,6 +1163,12 @@
     "new_code": 264,
     "total": 486
    },
+   "v1_1_unrecordable_case": {
+    "key": "baselines_r4|DC@rate1e4|off|synthetic_factory__n016_b110000|seed0",
+    "reason": "exceeds the WSL memory limit (16 GB plus 4 GB swap) with the unpatched code on both sides",
+    "rule": "record this case with execution.dc_memory_fix applied identically to the reference and the new code and compare; verify the fix itself by re-comparing bundle baselines_r4 between the unpatched reference records and the patched new code; any mismatch is FAIL-REGRESS",
+    "report": "docs/research/proposal/20261208_gen38_stage0_pilot.md section 1.1"
+   },
    "items": "S2 spec 15.3",
    "fail": "FAIL-REGRESS"
   },
@@ -1319,11 +1325,19 @@
    {
     "arm": "DC",
     "condition": "rate1e4",
-    "reason": "0단계 회귀에서 에피소드당 6~12 GB 이상, 40분~2.5시간"
+    "reason": "0단계 회귀에서 에피소드당 6~12 GB 이상, 40분~2.5시간(수정 전). dc_memory_fix 뒤 지도 b110001 시드 0 최대 RSS 약 405 MB(Windows)"
    }
   ],
-  "max_heavy_default": 1,
-  "rule": "in tune_a, tune_b and the evaluation run, shards matching a heavy unit run at most --max-heavy at a time (default 1); other shards keep the existing concurrency; the limit is recorded in the queue plan file; result rows and random seeds are not affected"
+  "max_heavy_default": 4,
+  "rule": "in tune_a, tune_b and the evaluation run, shards matching a heavy unit run at most --max-heavy at a time (default 4 with dc_memory_fix; 1 was the value before the fix); other shards keep the existing concurrency; the limit is recorded in the queue plan file; result rows and random seeds are not affected",
+  "dc_memory_fix": {
+   "files": ["sim2d_gen3/transport.py", "sim2d_gen3/share_baselines/common.py", "sim2d_gen3/share_baselines/delta_crdt.py"],
+   "cause": "transport copies of map messages keep per-cell Python lists until acknowledged or retries exhausted; delta-CRDT resends the unacknowledged interval every second (map b110001 seed 0, decision 60: 3,862 held copies, 22.08M cells)",
+   "change": "enqueue(release_payload=True) empties the cell list of the transport's copies after encoding (only _send_map of the literature baselines passes it; ignored by dds_reliable_like); delta-CRDT ledger entries stored as int32 (k, 3) arrays; unacknowledged interval merged by a stable-sort union with the canonical_cells rule",
+   "result_invariance": "sent bytes, deliveries, ledger values and order unchanged; tests/gen3/test_dc_memory_fix.py; map b110001 ab seed 0: per-decision digests equal to the unpatched code for 60 decisions, 141 decisions completed with peak RSS about 405 MB; stage-0 regression bundle baselines_r4 (24 episodes) re-compared against the reference code",
+   "not_included": "transport encoding speed path (changes the encoding path of every arm)",
+   "arm_id": "the files are in ARM_SOURCE_FILES, so every arm_id changes; arm source hashes are recorded at the phase-2 freeze"
+  }
  },
  "decisions": {
   "date": "2026-12-08",

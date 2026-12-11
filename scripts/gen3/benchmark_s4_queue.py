@@ -12,13 +12,13 @@
     python scripts/gen3/benchmark_s4_queue.py plan --stage tune_a|tune_b|eval --dry-run
     python scripts/gen3/benchmark_s4_queue.py freeze-values --stage tune|eval [--out F.json] [--write]
     python scripts/gen3/benchmark_s4_queue.py plan --stage tune_a|tune_b|eval [--tune-a <tune_a 출력>]
-    python scripts/gen3/benchmark_s4_queue.py run --stage tune_a|tune_b|eval --max-procs 10 --min-avail-gb 2.5 [--max-heavy 1]
+    python scripts/gen3/benchmark_s4_queue.py run --stage tune_a|tune_b|eval --max-procs 10 --min-avail-gb 2.5 [--max-heavy 4]
     python scripts/gen3/benchmark_s4_queue.py status --stage tune_a|tune_b|eval
 
 출력 위치는 환경변수 ``MA_SLAM_GEN3_OUT``이며 단계마다 다른 폴더를 쓴다.
 
 무거운 조각(사전등록 12절 9, 사양 JSON ``execution.heavy_units``): 목록의 (팔, 조건)을 가진 조각(조정 조각은 설정 하나의 7조건 전체가
-한 프로세스라 그 조건을 하나라도 가지면 조각 전체)은 동시에 ``--max-heavy``개(기본 1)까지만 돈다. 다른 조각의 동시성(``--max-procs``,
+한 프로세스라 그 조건을 하나라도 가지면 조각 전체)은 동시에 ``--max-heavy``개(사양 JSON ``execution.max_heavy_default``, v1.1은 4)까지만 돈다. 다른 조각의 동시성(``--max-procs``,
 메모리 확인, STOP 파일)은 그대로다. 제한은 대기열 항목의 ``heavy`` 표시와 ``queue_<단계>_limits.json``에 남고, 결과 행과
 난수 시드는 바꾸지 않는다(실행 순서와 동시성만 바뀐다).
 """
@@ -587,7 +587,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             p.add_argument("--tune-a", default=None, help="tune_a output folder (tune_b only)")
         if name in ("plan", "run"):
             p.add_argument("--max-heavy", type=int, default=None,
-                           help="most shards of execution.heavy_units running at a time (default: the prereg's, 1)")
+                           help="most shards of execution.heavy_units running at a time (default: the prereg's execution.max_heavy_default)")
         if name == "run":
             p.add_argument("--max-procs", type=int, default=Q3.DEFAULT_MAX_PROCS)
             p.add_argument("--min-avail-gb", type=float, default=Q3.DEFAULT_MIN_AVAIL_GB)

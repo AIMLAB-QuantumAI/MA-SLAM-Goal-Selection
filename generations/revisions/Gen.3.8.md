@@ -9,6 +9,9 @@ files:
   - sim2d_gen3/rah_modules.py
   - sim2d_gen3/share.py
   - sim2d_gen3/share_baselines/arm.py
+  - sim2d_gen3/share_baselines/common.py
+  - sim2d_gen3/share_baselines/delta_crdt.py
+  - sim2d_gen3/transport.py
   - sim2d_gen3/nbtools/studies.py
   - scripts/gen3/regress_gen38.py
   - scripts/gen3/gen38_pilot.py
@@ -34,8 +37,18 @@ files:
   - `sim2d_gen3/share.py`: `_hybrid_option_schema`에 옵션 14개(`mod_loss`, `mod_reach`, `mod_budget`과 매개변수), `HybridRahPolicy`의 모드 갱신, 정산, 지도와 요약 송신, 제출, 요약 기록 갈고리. 옵션이 `off`면 갈고리는 아무것도 하지 않는다.
   - `sim2d_gen3/share_baselines/arm.py`: `ARM_SOURCE_FILES`에 `sim2d_gen3/rah_modules.py` 한 항목. 팔 소스 해시가 명시 목록만 해시하므로 이 항목이 없으면 모듈 코드가 팔 식별에서 빠진다.
   - S4 도구: 회귀(`regress_gen38.py`), 시운전(`gen38_pilot.py`), 조정과 평가 실행기(`benchmark_s4_queue.py`, `benchmark_s4_tune.py`), 판정기(`analysis/g4_decide.py`), 목업 재생(`simulate_gen38.py`), 노트북 읽기 함수와 절 모듈, 시험.
-- 바꾸지 않는 것: 하니스(`scripts/gen3/eval_suite.py`, `run_benchmark.py`), `transport.py`, `env.py`, 기존 지도 공유 방법의 정책 코드, 다른 세대, 봉인 공유 라이브러리 `sim2d`, 학습기 코어, 역할 노트북 01~03.
+- 바꾸지 않는 것(2026-12-12 예외는 아래 "추가 변경"): 하니스(`scripts/gen3/eval_suite.py`, `run_benchmark.py`), `transport.py`, `env.py`, 기존 지도 공유 방법의 정책 코드, 다른 세대, 봉인 공유 라이브러리 `sim2d`, 학습기 코어, 역할 노트북 01~03.
 - 결과 재현성에 미치는 영향: 세 모듈이 모두 `off`(기본)거나 `shadow`면 결과는 Gen.3.7(커밋 `d9c37f2`)과 비트 단위로 같아야 한다(사전등록 6.1절 회귀 486 에피소드). 소스 해시와 팔 소스 해시는 바뀌므로 S3 결과 행을 S4 행과 짝 비교하지 않고 S4의 모든 팔을 새로 돈다. S3 동결 대조(`source_problems`)는 S3 동결 커밋 `d9c37f2`의 코드에서만 성립하며, S3 재현은 그 커밋의 사본으로 한다.
+
+## 추가 변경 (2026-12-12, 사전등록 v1.1)
+
+- 범위 축소: 6.2절 시운전의 G 신호 분리 실패에 따라 의장이 결정 문서 `docs/research/proposal/20261208_gen38_stage0_pilot.md`의 안 (가)를 채택했다. G(`mod_reach`)의 코드는 남기고 S4의 모든 팔에서 `off`로 두며, 평가는 L과 B의 2² 요인 배치다. 모듈 코드는 바뀌지 않는다.
+- DC 메모리 수정(결과 불변): 기존 방법 DC의 10 kbit/s 에피소드가 전송 계층이 붙잡는 지도 메시지 사본의 칸 목록 때문에 6~15 GB 이상을 써서 WSL 메모리 한도(16 GB) 안에서 끝나지 않았다. 다음 세 파일을 고친다.
+  - `sim2d_gen3/transport.py`: `enqueue`에 키워드 `release_payload`(기본 거짓)를 더한다. 참이면 부호화한 뒤 전송 계층 사본의 칸 목록만 비우고, `dds_reliable_like`에서는 무시한다.
+  - `sim2d_gen3/share_baselines/common.py`: `_send_map`만 `release_payload=True`를 넘긴다.
+  - `sim2d_gen3/share_baselines/delta_crdt.py`: 장부 항목을 int32 배열로 보관하고, 확인 전 구간은 `canonical_cells`와 같은 규칙의 합집합으로 합친다.
+- 보내는 바이트, 전달 내용, 장부 값과 순서는 같아야 한다. 정의와 검증은 사전등록 12절 10항, 시험은 `tests/gen3/test_dc_memory_fix.py`, 회귀는 6.1절의 `baselines_r4` 묶음 재대조(결정 문서 1절)다. 제안 계열과 전송 규약 팔은 `release_payload`를 넘기지 않으므로 코드 경로가 같다.
+- 세 파일이 팔 소스 목록에 있어 모든 팔의 `arm_id`가 다시 바뀐다. S4는 S3 행과 짝 비교하지 않고, 팔 소스 해시는 2단계 동결 때 기록하므로 동결 절차는 그대로다.
 
 ## 레지스트리
 

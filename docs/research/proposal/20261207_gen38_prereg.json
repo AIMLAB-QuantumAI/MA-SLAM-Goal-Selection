@@ -1490,27 +1490,29 @@
   ]
  },
  "novelty_boundary": {
-  "checked_on": "2026-12-08; hybrid MANET-DTN and replication/flow-control families 2026-12-12",
+  "checked_on": "2026-12-08; hybrid MANET-DTN and replication/flow-control families 2026-12-12; Lakkakorpi et al., STAR, R3 and the HYMAD journal version 2026-12-12 (afternoon)",
   "source": "local full texts (thesis/raw)",
   "novelty_1": {
    "closest_local": [
     "RICMAN (UIC 2007; h-hop zone routing table vs delivery-probability forwarding, periodic profile exchange)",
     "MoRoCo (operator-requested switch between intermittent and continuous connectivity)",
     "Plumtree (eager/lazy push per link)",
-    "HYMAD (diameter-bounded groups: distance-vector inside, Spray and Wait between groups; extra control messages for grouping)",
+    "HYMAD (Computer Communications 33(13) 2010, rechecked on the journal text; diameter-bounded groups: distance-vector inside, Spray and Wait between groups via border nodes; group information rides on the distance-vector broadcast, plus a per-group message list and copy request/reduce messages; both functions always run, no switching rule)",
     "CoMANDR (ADHOC-NOW 2014; end-to-end route if a valid routing-table entry exists, otherwise buffer or hand to a higher-utility neighbour)",
-    "Raffelsberger hybrid scheme (Pervasive Networks for Emergency Management workshop 2013; store only when no routing-table entry or link not refreshed; existing routing control messages only)"
+    "Raffelsberger hybrid scheme (Pervasive Networks for Emergency Management workshop 2013; store only when no routing-table entry or link not refreshed; existing routing control messages only)",
+    "Lakkakorpi et al. (MSWiM 2010, pp. 101-109, DOI 10.1145/1868521.1868539; per message the source sends an AODV probe and picks DTN if size/R > Tl with R = bw/k * n/nref from hop count, averaged neighbour count and link lifetime, or if no probe reply; may pick DTN while a route exists; no own-failure record, no load/capacity ratio, no hysteresis)",
+    "STAR (arXiv 2105.07292 extended version read; each router stores or forwards from short- vs long-term EPTT of the best path, reported by neighbours via Hello/TC with SINR-based rates, and downstream free storage; the paper states these are the only two indicators; the 'store on link saturation' second-hand description does not match)",
+    "R3 (MobiCom 2011, pp. 181-192, DOI 10.1145/2030613.2030634; 1 s probes and 10 s LSAs give link delay distributions; source replicates on a second path from the expected two-path delay and falls back to one path when the acknowledged actual delay reaches 2x the estimate; no load/capacity ratio or queue signal, no one-hop relay mode)"
    ],
-   "switch_signals_in_prior_work": "route existence, connected-component membership, link refresh time; end-to-end delivery kept while an end-to-end route exists",
+   "switch_signals_in_prior_work": "route existence, connected-component membership, link refresh time, probe reply with hop count, averaged neighbour count and link lifetime, SINR-based transfer time and downstream free storage, path delay distributions; the closest self-observed signal is R3's acknowledged actual-to-estimated delay ratio",
+   "checked_hybrid_routing_cards": "docs/reference/cards/H_hybrid_routing_20261212/ (2026-12-12; 47 quoted lines matched to thesis/raw, bibliographic data matched to Crossref)",
    "claim_limited_to": "latch rule choosing R or D inside the same connected component from the robot's own transmission record (end-to-end failure rate of D-mode messages, one-hop attempt loss rate) and the load ratio; the direct-reach ratio is only an auxiliary filter",
    "not_claimed": [
     "absence of extra messages (implementation property only)",
     "use of the direct-reach ratio as a signal"
    ],
    "unverified_no_local_text": [
-    "Lakkakorpi et al. (MSWiM 2010; source chooses MANET or DTN from local information, second-hand via the Raffelsberger overview, ECEASST 56, 2013)",
-    "STAR (WoWMoM 2011; second-hand)",
-    "R3 (MobiCom 2011; second-hand)"
+    "STAR formal WoWMoM 2011 paper (4 pages, DOI 10.1109/WoWMoM.2011.5986209; bibliographic record checked on Crossref, body text not read; the arXiv extended version is checked)"
    ]
   },
   "novelty_2": {

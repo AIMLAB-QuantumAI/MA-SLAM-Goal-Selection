@@ -58,6 +58,7 @@ files:
   - `sim2d_gen3/share_baselines/common.py`: `canonical_cells_array`와 `_send_map`의 배열 분기(`dds_reliable_like`는 목록으로 넘김).
   - `sim2d_gen3/share_baselines/delta_crdt.py`: 구간 합집합과 전체 상태가 배열을 돌려준다.
 - 배열을 넘기는 호출자는 DC뿐이다. 정의는 사전등록 12절 11항, 시험은 `tests/gen3/test_compact_array_path.py`, 회귀는 새 코드 264칸 재대조(결정 문서 1.2절 라, 불일치 0)다. 같은 여섯 DC 칸이 54~878초로 줄었다.
+- v1.2 독립 감사 PASS(BLOCKER와 MAJOR 없음, MINOR 6, 보고 `docs/research/audit/20261212_gen38_v12_audit/audit_report.md`, 대상 커밋 `9517d7a`). 실행 코드는 `9c13edf` 그대로 두고, 보장 범위(정수 (k, 3) 배열과 유효한 머리)를 문서에 좁혀 적고 시험을 보강했다(결정 문서 1.3절).
 
 ## 레지스트리
 

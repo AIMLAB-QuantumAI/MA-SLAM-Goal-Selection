@@ -25,7 +25,7 @@
    "change": "execution.dc_encoding_array_path (commit 9c13edf): transport.encode_compact encodes an integer (k, 3) array with numpy into the same bytes as the list path; BaselinePolicy._send_map has an array branch (canonical_cells_array); the delta-CRDT interval union and full state return arrays; only DC passes arrays, lists and tuples keep the original code",
    "unchanged": "cells, thresholds, arms, samples, tuning grids, the module code (rah_modules.py, share.py) and the other arms' encoding path",
    "evidence": "tests/gen3/test_compact_array_path.py; stage-0 regression re-recorded with 9c13edf and compared (stage-0 doc 1.2 step ra: 263 cells against the unpatched reference records, the remaining cell against the fix-pair reference record, 0 mismatches)",
-   "audit_status": "independent audit before tuning (pending)"
+   "audit_status": "independent audit PASS (audit.v1.2); MINOR findings applied before tuning without changing the run code (stage-0 doc 1.3)"
   }
  },
  "audit": {
@@ -66,6 +66,19 @@
     "NOTE": 6
    },
    "applied_in": "v1.1 (before tuning)"
+  },
+  "v1.2": {
+   "report": "docs/research/audit/20261212_gen38_v12_audit/audit_report.md",
+   "model": "claude-opus-5-5",
+   "verdict": "PASS",
+   "target_commit": "9517d7a",
+   "findings": {
+    "BLOCKER": 0,
+    "MAJOR": 0,
+    "MINOR": 6,
+    "NOTE": 6
+   },
+   "applied_in": "v1.2 (before tuning; documents and tests only, the run code stays 9c13edf)"
   }
  },
  "docs": {
@@ -1359,7 +1372,46 @@
    "rs_assumption": 35,
    "extra_process_h": 27,
    "extra_wall_h_at_10": 2.7,
-   "total_h_with_measured_dc": 57
+   "total_h_with_measured_dc": 57,
+   "cells": [
+    {
+     "map": "synthetic_factory__n016_b110000",
+     "rules": "off",
+     "after_v1_1_s": 15725.4,
+     "after_v1_2_s": 877.8
+    },
+    {
+     "map": "synthetic_factory__n016_b110001",
+     "rules": "off",
+     "after_v1_1_s": 1339.8,
+     "after_v1_2_s": 68.3
+    },
+    {
+     "map": "synthetic_factory__n016_b110002",
+     "rules": "off",
+     "after_v1_1_s": 1109.1,
+     "after_v1_2_s": 53.9
+    },
+    {
+     "map": "synthetic_factory__n016_b110000",
+     "rules": "ab",
+     "after_v1_1_s": 5107.2,
+     "after_v1_2_s": 226.3
+    },
+    {
+     "map": "synthetic_factory__n016_b110001",
+     "rules": "ab",
+     "after_v1_1_s": 1820.2,
+     "after_v1_2_s": 89.0
+    },
+    {
+     "map": "synthetic_factory__n016_b110002",
+     "rules": "ab",
+     "after_v1_1_s": 1727.3,
+     "after_v1_2_s": 80.3
+    }
+   ],
+   "cells_source": "episode times in the regression record logs, baselines_r4|DC@rate1e4|<rules>|<map>|seed0: after_v1_1_s from ~/maslam_out/gen38_regress_dcfix_20261212/logs (87992d3), after_v1_2_s from ~/maslam_out/gen38_regress_speed_20261212/logs (9c13edf), WSL, at most 8 processes; for scheduling only"
   }
  },
  "execution": {
@@ -1391,10 +1443,10 @@
     "sim2d_gen3/share_baselines/common.py",
     "sim2d_gen3/share_baselines/delta_crdt.py"
    ],
-   "change": "encode_compact: integer (k, 3) array payloads go to _encode_compact_array (numpy zigzag varints and 2-bit values, header from the empty-payload COM1 envelope with the length replaced; same bytes and the same ValueError messages as the list path; coordinates beyond 2^60 fall back to the list path); _send_map: array cells are normalised by canonical_cells_array (first value per (x, y), (y, x) order) and passed as an array, except a list for dds_reliable_like; delta-CRDT _interval_cells and _full_state return arrays",
+   "change": "encode_compact: integer (k, 3) array payloads go to _encode_compact_array (numpy zigzag varints and 2-bit values, header from the empty-payload COM1 envelope with the length replaced; coordinates beyond 2^60 fall back to the list path); guaranteed scope: a two-dimensional integer (k, 3) array with a valid header, where the bytes and the ValueError type and message equal the list path; outside it (empty irregular, float, object or 0-d arrays) the array path raises instead of encoding differently, and with both a header fault and a value fault the message can differ because the checks run in another order; _send_map: integer array cells are normalised by canonical_cells_array (first value per (x, y), (y, x) order; scope integer (k, 3); (k, 4), boolean and unsigned values beyond int64 are handled differently from canonical_cells) and passed as an array, except a list for dds_reliable_like; _send_map obtains the transport before the normalisation (no effect: the transport already exists in the publish phase); delta-CRDT _interval_cells (int32 (k, 3)) and _full_state (int64 (k, 3)) return arrays; the module docstring and the array refusal of COM3 representations 1 and 2 are left unchanged (DC uses representation 0)",
    "callers": "only the delta-CRDT baseline passes arrays; lists and tuples keep the original encode_compact and canonical_cells code",
-   "result_invariance": "tests/gen3/test_compact_array_path.py (bytes, errors and round trips of both paths over random cells, dtypes and the fallback range; a four-robot DC scenario on four transports with the old list path forced: sent messages, sizes, metrics, counters, beliefs); stage-0 regression step ra (stage-0 doc 1.2)",
-   "speed": "the six DC rate1e4 regression episodes took 54-878 s (mean about 233 s) instead of 1,109-15,725 s",
+   "result_invariance": "tests/gen3/test_compact_array_path.py (bytes, errors and round trips of both paths over random cells, dtypes and the fallback range; header-fault messages with valid cells; out-of-scope arrays raise; a four-robot DC scenario on four transports against the original list code of ae7e043 (_full_state comprehension, canonical_cells concatenation): sent messages, sizes, metrics, counters, beliefs and every byte string from encode_compact and encode_com3, and the arrays DC passes stay integer (k, 3)); stage-0 regression step ra (stage-0 doc 1.2); the tests were strengthened after the v1.2 audit (stage-0 doc 1.3)",
+   "speed": "the six DC rate1e4 regression episodes took 54-878 s (mean 232.6 s) instead of 1,109-15,725 s (17.9-22.6 times faster, per cell in scale.measured_dc_rate1e4_s.cells)",
    "arm_id": "the files are in ARM_SOURCE_FILES, so every arm_id changes; arm source hashes are recorded at the phase-2 freeze"
   }
  },

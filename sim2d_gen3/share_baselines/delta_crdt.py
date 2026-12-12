@@ -44,16 +44,17 @@ def _pack(cells: Any) -> np.ndarray:
     return np.asarray(cells, dtype=np.int32).reshape(-1, 3)
 
 
-def _interval_cells(parts: List[Any]) -> List[List[int]]:
-    """항목들을 순서대로 이은 합집합. 같은 (x, y)는 먼저 나온 값만 남기고 (y, x) 오름차순으로 돌려준다(``canonical_cells``와 같은 규칙)."""
+def _interval_cells(parts: List[Any]) -> np.ndarray:
+    """항목들을 순서대로 이은 합집합. 같은 (x, y)는 먼저 나온 값만 남기고 (y, x) 오름차순으로 돌려준다(``canonical_cells``와 같은 규칙).
+    [Gen.3.8 v1.2] int32 (k, 3) 배열로 돌려주어 ``_send_map``의 배열 경로로 보낸다(``tolist()``는 이전 반환값과 같다)."""
     if not parts:
-        return []
+        return np.zeros((0, 3), dtype=np.int32)
     allc = np.concatenate([_pack(p) for p in parts])
     order = np.lexsort((allc[:, 0], allc[:, 1]))                # 안정 정렬: 같은 (y, x)에서는 앞 항목이 먼저 온다
     s = allc[order]
     keep = np.ones(len(s), dtype=bool)
     keep[1:] = (s[1:, 0] != s[:-1, 0]) | (s[1:, 1] != s[:-1, 1])
-    return s[keep].tolist()
+    return s[keep]
 
 
 def valid_ack_number(n: Any) -> bool:
@@ -143,10 +144,12 @@ class DeltaCrdtPolicy(BaselinePolicy):
             self.ack_intents.append((r, j, n))                  # 발행은 enqueue에서(C1)
 
     # ------------------------------------------------------------------ 주기 동작
-    def _full_state(self, env: Any, i: int) -> List[List[int]]:
+    def _full_state(self, env: Any, i: int) -> np.ndarray:
+        """자기 믿음의 아는 칸 전부를 int64 (k, 3) 배열(x, y, v)로, (y, x) 오름차순(``np.nonzero``의 행 우선 순서).
+        [Gen.3.8 v1.2] ``tolist()``는 이전의 칸 목록과 같다."""
         belief = np.asarray(env.beliefs[i])
         ys, xs = np.nonzero(belief != env.UNKNOWN)
-        return [[int(x), int(y), int(belief[y, x])] for y, x in zip(ys, xs)]
+        return np.stack([xs, ys, belief[ys, xs]], axis=1).astype(np.int64)
 
     def _gc(self, i: int) -> None:
         if not self.A[i]:

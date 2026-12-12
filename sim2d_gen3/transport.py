@@ -72,15 +72,67 @@ UNSUPPORTED_ORIGINAL_FEATURES = {
 }
 
 
+#: [Gen.3.8 v1.2] 배열 경로가 int64 차분으로 바로 처리하는 좌표 절댓값 상한. 넘으면 목록 경로로 넘긴다(파이썬 정수 의미 보존).
+_ARRAY_COORD_LIMIT = 2**60
+
+
+def _encode_compact_array(message: Message, cells: np.ndarray) -> bytes:
+    """[Gen.3.8 v1.2] 정수 배열 (k, 3) 칸의 ``COM2`` 부호화. 같은 칸을 ``[x, y, v]`` 목록으로 준 목록 경로와 바이트가 같다
+    (시험 ``tests/gen3/test_compact_array_path.py``). 정수 자료형이 아니거나 모양이 (k, 3)이 아니면 목록 경로와 같은
+    ``ValueError``, 값이 {-1, 0, 1, 2} 밖이면 ``'compact cell value'``. 좌표 절댓값이 ``_ARRAY_COORD_LIMIT``를 넘으면 목록으로
+    바꿔 목록 경로로 부호화한다. 목록 경로의 JSON 원본 부호화는 머리(길이 필드 제외)만 쓰므로 빈 칸 목록으로 머리를 만든다."""
+    if cells.ndim != 2 or cells.shape[1] != 3 or not np.issubdtype(cells.dtype, np.integer):
+        raise ValueError('compact cells must be integer triples')
+    if np.issubdtype(cells.dtype, np.unsignedinteger) and cells.size and int(cells.max()) > _ARRAY_COORD_LIMIT:
+        return encode_compact(replace(message, payload=cells.tolist()))
+    a = cells.astype(np.int64, copy=False)
+    xy = a[:, :2]
+    if xy.size and (int(xy.max()) > _ARRAY_COORD_LIMIT or int(xy.min()) < -_ARRAY_COORD_LIMIT):
+        return encode_compact(replace(message, payload=a.tolist()))
+    n = a.shape[0]
+    v = a[:, 2]
+    if n and not np.isin(v, (-1, 0, 1, 2)).all():
+        raise ValueError('compact cell value')
+    head = encode_message(replace(message, payload=[]))[:_MESSAGE_HEADER.size]
+    if n:
+        d = np.diff(xy, axis=0, prepend=np.zeros((1, 2), dtype=np.int64)).reshape(-1)     # (dx0, dy0, dx1, dy1, ...)
+        z = np.where(d >= 0, 2 * d, -2 * d - 1).astype(np.uint64)                         # 지그재그
+        nb = np.ones(z.size, dtype=np.int64)
+        t = z >> np.uint64(7)
+        while t.any():
+            nb += (t > 0)
+            t >>= np.uint64(7)
+        k = np.arange(int(nb.max()))
+        groups = (z[:, None] >> (np.uint64(7) * k.astype(np.uint64))[None, :]) & np.uint64(127)
+        cont = (k[None, :] < (nb[:, None] - 1)).astype(np.uint64) << np.uint64(7)
+        coords = (groups | cont).astype(np.uint8)[k[None, :] < nb[:, None]].tobytes()
+        codes = (v + 1).astype(np.uint8)
+        pad = (-n) % 4
+        if pad:
+            codes = np.concatenate([codes, np.zeros(pad, dtype=np.uint8)])
+        q = codes.reshape(-1, 4)
+        values = (q[:, 0] | (q[:, 1] << 2) | (q[:, 2] << 4) | (q[:, 3] << 6)).astype(np.uint8).tobytes()
+    else:
+        coords = values = b''
+    body = struct.pack('!I', n) + coords + values
+    header = list(_MESSAGE_HEADER.unpack(head))
+    header[0], header[-1] = b'COM2', len(body)
+    return _MESSAGE_HEADER.pack(*header) + body
+
+
 def encode_compact(message: Message) -> bytes:
     """MAP_DELTA: signed delta zigzag varints, packed 2-bit {-1,0,1,2} values.
 
     COM2 retains every original envelope field and replaces only magic/payload.
     Other message kinds retain their original canonical COM1 encoding.
+    [Gen.3.8 v1.2] 칸이 정수 배열 (k, 3)이면 같은 바이트를 내는 배열 경로(``_encode_compact_array``)로 부호화한다.
+    목록과 튜플은 원래 경로 그대로다.
     """
     if message.kind != MessageKind.MAP_DELTA:
         return encode_message(message)
     payload = message.payload
+    if isinstance(payload, np.ndarray):
+        return _encode_compact_array(message, payload)
     # [F1, X3b-06] 셀 목록을 먼저 검사하고 파이썬 정수로 바꾼 뒤 헤더를 만든다(넘파이 정수도 받는다).
     if not isinstance(payload, (list, tuple)):
         raise ValueError('compact MAP_DELTA payload must be a list of [x, y, value] cells')

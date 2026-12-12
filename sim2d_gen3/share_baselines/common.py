@@ -161,6 +161,21 @@ def canonical_cells(cells: Iterable[Sequence[int]]) -> List[List[int]]:
     return [[x, y, seen[(y, x)]] for (y, x) in sorted(seen)]
 
 
+def canonical_cells_array(cells: np.ndarray) -> np.ndarray:
+    """[Gen.3.8 v1.2] ``canonical_cells``의 정수 배열판. int64 (k, 3) 배열을 돌려주며 ``tolist()``가 ``canonical_cells``의
+    결과와 같다(같은 (x, y)는 먼저 나온 값, (y, x) 오름차순). ``np.lexsort``는 안정 정렬이다."""
+    a = np.asarray(cells)
+    if a.size == 0:
+        return np.zeros((0, 3), dtype=np.int64)
+    if not np.issubdtype(a.dtype, np.integer):
+        raise ValueError("canonical_cells_array needs integer cells")
+    a = a.reshape(-1, 3).astype(np.int64, copy=False)
+    s = a[np.lexsort((a[:, 0], a[:, 1]))]
+    keep = np.ones(len(s), dtype=bool)
+    keep[1:] = (s[1:, 0] != s[:-1, 0]) | (s[1:, 1] != s[:-1, 1])
+    return s[keep]
+
+
 class BaselinePolicy(SharePolicy):
     """기준선 정책의 공통 부모. 계약은 모듈 설명을 본다."""
 
@@ -260,11 +275,18 @@ class BaselinePolicy(SharePolicy):
     def _send_map(self, env: Any, i: int, j: int, cells: Iterable[Sequence[int]], t_s: float,
                   meta: Optional[bytes], direct: bool = True):
         """지도 메시지(칸은 중복 제거 후 (y, x) 정렬). 전송 키를 돌려준다. 콜백 단계이거나 C4 능력(공급자 i의 끝점과
-        내보내기, 수신자 j의 끝점)이 없으면 아무것도 바꾸기 전에 ``ShareContractError``."""
+        내보내기, 수신자 j의 끝점)이 없으면 아무것도 바꾸기 전에 ``ShareContractError``.
+        [Gen.3.8 v1.2] ``cells``가 정수 배열이면 같은 칸 목록을 배열로 정리해 전송 계층의 배열 부호화 경로로 보낸다(바이트는
+        목록 경로와 같다). ``dds_reliable_like``는 이력 재생에서 칸 목록을 읽으므로 목록으로 바꿔 넘긴다."""
         from sim2d import comm as _comm
         self._check_send(env, "map", self.can_send_map(env, i, j), i, j)
-        payload = canonical_cells(cells)
         transport = env._ensure_transport()
+        if isinstance(cells, np.ndarray):
+            payload = canonical_cells_array(cells)
+            if getattr(transport, "_dds", False):
+                payload = payload.tolist()
+        else:
+            payload = canonical_cells(cells)
         env._msg_seq += 1
         message = _comm.Message(_comm.MessageKind.MAP_DELTA, int(i), int(i), int(j), env._msg_seq, float(t_s), payload)
         transport.enqueue(message, direct=direct, meta=meta, release_payload=True)   # 전송 계층 사본의 칸 목록은 비운다(메모리)

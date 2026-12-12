@@ -95,9 +95,10 @@ def test_interval_cells_equals_canonical_concatenation():
     for _ in range(200):
         parts = [_pack(_cells(int(rng.integers(0, 3)), rng)) for _ in range(int(rng.integers(0, 6)))]
         old = canonical_cells([cell for part in parts for cell in part.tolist()])
-        new = _interval_cells(parts)
-        assert new == old
-        assert canonical_cells(new) == new                    # _send_map의 정규화가 다시 바꾸지 않는다
+        new = _interval_cells(parts)                          # [Gen.3.8 v1.2] 배열로 돌려준다
+        assert isinstance(new, np.ndarray) and new.shape[1:] == (3,)
+        assert new.tolist() == old
+        assert canonical_cells(new.tolist()) == new.tolist()  # _send_map의 정규화가 다시 바꾸지 않는다
 
 
 def test_pack_keeps_row_count_and_values():

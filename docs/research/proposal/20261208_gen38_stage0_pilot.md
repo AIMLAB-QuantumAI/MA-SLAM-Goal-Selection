@@ -166,3 +166,11 @@
   - (a) 개정 이득의 sub-GHz 칸은 G가 겨냥한 칸이었으므로 함께 뺀다. sub-GHz는 (d) 무회귀와 (e) 오작동 없음 칸으로 남는다. 2.5절 목업에서 B가 sub-GHz를 빠르게 한 것은 지도 한 장의 시연 값이라 판정 칸을 정하는 데 쓰지 않는다.
   - 다음 순서: 사전등록 v1.1(md, JSON) → 판정기, 조정·평가 실행기, 시운전 도구, 노트북 도구의 팔과 칸 목록 수정 → 실행기에 DC 10 kbit/s 조각의 동시 실행 제한 → 재감사 → 시운전 값 동결(2단계) → tune_a.
   - G 신호의 재설계는 다음 연구(S5)에서 따로 사전등록한다.
+
+## 5. 2단계 조정 동결 (2026-12-12)
+
+- 시점: v1.2 독립 감사 PASS와 그 반영(1.3절) 뒤, 조정 결과가 없을 때.
+- 시운전 값: WSL `~/maslam_out/gen38_pilot_20261208_v11analysis/pilot_report.json`(SHA-256 `9ad95537b9bff57f4bc05eb94c0100fe514dbe8bcd923515af5b0f09a53bb6bc`)의 `pilot_replacements`를 사양 JSON `phase2_freeze.pilot_replacements`에 옮겼다(값이 없는 칸은 문자열 `undefined`). 이 보고는 12-08 시운전의 같은 14 에피소드를 v1.1 도구로 다시 분석한 것이다. 행 파일 7개와 메타 파일 7개가 12-08 폴더(`~/maslam_out/gen38_pilot_20261208/`)와 바이트까지 같다. 내용은 2절과 사양 JSON `stage0.pilot.v1_1_result.pilot_replacements_record`와 같다. L 격자는 [0.15, 0.25](교체 없음), 해제는 유지(psi_lo 0.10), G는 제외(v1.1), B 격자는 [1.15, 1.05], H38 후보는 넷이다.
+- 조정 값: `scripts/gen3/benchmark_s4_queue.py freeze-values --stage tune --write`로 조정 계획 144조각(조각마다 `plan_id`, `plan_sha256`), 기대 조건 1,008개, 하니스 해시 `8327dce0…`, 소스 해시 `e009dfd9…`, 팔 소스 해시 `c00385cf…`를 적었다. `phase`는 1 그대로이며 평가 값은 조정이 끝난 뒤 따로 동결한다.
+- 시험: 실제 사양 JSON이 동결 전이라고 가정하던 시험 두 개(`tests/gen3/test_benchmark_s4.py`의 H38 후보 거부, 조정 행 읽기 거부)가 동결을 비운 사본을 쓰도록 고쳤다. S4 실행기, 0단계 도구, 배열 경로 시험 94개가 통과했다.
+- 다음: WSL 작업 트리를 이 커밋으로 맞추고 `tune_a`를 분리 실행한다. 무익 검사(사전등록 7.3절)는 `tune_a`가 끝나면 바로 계산한다.

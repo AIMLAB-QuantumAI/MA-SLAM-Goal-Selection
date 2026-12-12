@@ -129,7 +129,7 @@ def test_pilot_replacements_define_the_h38_grid():
     assert len([s for s in T.tuning_settings(pre) if s["arm"] == "H38"]) == 4
     assert [(c["loss_phi_hi"], c["budget_beta"]) for c in got] == [(0.1, 1.15), (0.1, 1.05), (0.2, 1.15), (0.2, 1.05)]
     with pytest.raises(ValueError):
-        T.h38_candidates(PRE)                                    # 시운전 전에는 운영 값이 없다
+        T.h38_candidates(_pre(pilot_replacements=None))          # 시운전 전에는 운영 값이 없다(동결 뒤의 사양과 무관하게 비운 사본)
     with pytest.raises(ValueError):
         T.h38_candidates(_pre(pilot_replacements={"final_H38_candidates": cands[::-1], "loss_unlatch": False}))
     with pytest.raises(ValueError):
@@ -410,7 +410,8 @@ def test_read_rows_refuses_foreign_or_stopped_queues(tmp_path, monkeypatch):
     assert any("not a tune_a" in p for p in problems({"stage": "tune_b", "ended": True}))
     assert any("stopped or skipped" in p for p in problems({"stage": "tune_a", "stopped": True}))
     assert any("stopped or skipped" in p for p in problems({"stage": "tune_a", "skipped": ["x"]}))
-    assert T.read_rows(PRE, out, "tune_a")[2] == ["phase2_freeze.plans.tune or expect.tune is not frozen"]
+    assert T.read_rows(_pre(plans=None, expect=None), out, "tune_a")[2] == [
+        "phase2_freeze.plans.tune or expect.tune is not frozen"]
 
 
 def test_read_rows_refuses_a_queue_that_has_not_ended(tmp_path, monkeypatch):

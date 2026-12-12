@@ -2,7 +2,7 @@
  "schema": "s4_gen38_prereg_v0",
  "phase": 1,
  "created": "2026-12-07",
- "version": "v1.1 (phase 1 freeze, 2026-12-12 amendment before any result; module G excluded from the evaluation design after the stage-0 signal-separation failure; cells and thresholds that do not involve G unchanged from v1.0)",
+ "version": "v1.2 (phase 1 freeze, 2026-12-12 amendments before any result: v1.1 excludes module G after the stage-0 signal-separation failure; v1.2 adds a result-invariant array encoding path for the DC map messages; cells, thresholds, arms and samples that do not involve G unchanged from v1.0)",
  "amendment": {
   "v1.1": {
    "date": "2026-12-12",
@@ -18,6 +18,14 @@
    "added": "execution.heavy_units: concurrency cap for memory-heavy shards (runner option --max-heavy, default 4 after the fix); execution.dc_memory_fix: result-invariant memory fix for the DC rate1e4 episodes (transport.py, share_baselines/common.py, share_baselines/delta_crdt.py)",
    "literature": "novelty_boundary updated after checking the ten v1.0-unverified texts locally (HYMAD, CoMANDR, Raffelsberger hybrid and overview, Spray and Wait x2, RAPID, Scuttlebutt, Epidemic Routing, RFC 4838); novelty 1 no longer rests on 'no extra messages' or the direct-reach ratio; Lakkakorpi et al., STAR, R3 remain unverified (second-hand only)",
    "audit_status": "independent re-audit PASS (2026-12-12, target e1fe874, BLOCKER 0, MAJOR 0, MINOR 5, NOTE 6); the MINOR fixes are applied before tuning"
+  },
+  "v1.2": {
+   "date": "2026-12-12",
+   "reason": "after execution.dc_memory_fix one DC rate1e4 episode (map b110000 off) still took about 4.4 h at the 1200-decision horizon (wall time grew about as horizon^1.6 between 100 and 200); about 94% of the time was per-cell Python encoding (cProfile at horizon 150: encode_compact 61%, canonical_cells 21%, full state list 9%); tuning and evaluation hold 492 such episodes",
+   "change": "execution.dc_encoding_array_path (commit 9c13edf): transport.encode_compact encodes an integer (k, 3) array with numpy into the same bytes as the list path; BaselinePolicy._send_map has an array branch (canonical_cells_array); the delta-CRDT interval union and full state return arrays; only DC passes arrays, lists and tuples keep the original code",
+   "unchanged": "cells, thresholds, arms, samples, tuning grids, the module code (rah_modules.py, share.py) and the other arms' encoding path",
+   "evidence": "tests/gen3/test_compact_array_path.py; stage-0 regression re-recorded with 9c13edf and compared (stage-0 doc 1.2 step ra: 263 cells against the unpatched reference records, the remaining cell against the fix-pair reference record, 0 mismatches)",
+   "audit_status": "independent audit before tuning (pending)"
   }
  },
  "audit": {
@@ -1183,7 +1191,16 @@
     "report": "docs/research/proposal/20261208_gen38_stage0_pilot.md section 1.1"
    },
    "items": "S2 spec 15.3",
-   "fail": "FAIL-REGRESS"
+   "fail": "FAIL-REGRESS",
+   "result": {
+    "status": "PASS",
+    "date": "2026-12-12",
+    "step_a": "263 of 264 comparison cells recorded with the unpatched code on both sides: 0 mismatches (~/maslam_out/gen38_regress_20261208/logs/compare_partial.log)",
+    "step_b": "the remaining cell recorded with execution.dc_memory_fix on both sides (d9c37f2 patched, 87992d3): 1 compared, 0 mismatches (~/maslam_out/gen38_regress_dcfix_pair_20261212/logs/compare.log)",
+    "step_c": "bundle baselines_r4 recorded with 87992d3 against the unpatched reference: 23 compared, 0 mismatches (~/maslam_out/gen38_regress_dcfix_20261212/logs/compare.log)",
+    "v1_2_step_ra": "all 264 new-code episodes recorded with 9c13edf: 263 compared against the unpatched reference records and 1 against the step-b reference record, 0 mismatches (~/maslam_out/gen38_regress_speed_20261212/logs/compare.log, cell/logs/compare.log)",
+    "report": "docs/research/proposal/20261208_gen38_stage0_pilot.md sections 1.1 and 1.2"
+   }
   },
   "pilot": {
    "sample": "train_v2 first 2 maps x seed 0 x R1 x 7 conditions, H37 with three modules shadow; 2 episodes pooled per condition",
@@ -1331,24 +1348,53 @@
    "total_h": 64
   },
   "assumption": "literature baselines and NM times unmeasured (RS and CUR columns)",
-  "note": "fewer H38 candidates after stage 0 reduce tuning; the DC rate1e4 episode takes 6-12 GB or more and 40 min to 2.5 h each (stage-0 regression observation), so the arithmetic can be exceeded; the runner runs at most --max-heavy such shards at a time (execution.heavy_units; default 4 after dc_memory_fix, 1 before)"
+  "note": "fewer H38 candidates after stage 0 reduce tuning; the DC rate1e4 episode took 6-12 GB or more and 40 min to 2.5 h each before dc_memory_fix and 18 min to 4.4 h after it; after dc_encoding_array_path (v1.2) the six regression episodes took 54-878 s (mean about 233 s), which adds about 27 process hours over the RS assumption (35 s) for the 492 DC rate1e4 episodes, about 2.7 h at 10 processes: about 57 h in total; the runner runs at most --max-heavy such shards at a time (execution.heavy_units; default 4 after dc_memory_fix, 1 before), which takes about 8 h for DC alone and overlaps the other shards; measured on the three regression maps (16 robots), so the tuning and evaluation maps can differ",
+  "measured_dc_rate1e4_s": {
+   "after_v1_2_mean": 233,
+   "after_v1_2_range": [
+    54,
+    878
+   ],
+   "episodes": 492,
+   "rs_assumption": 35,
+   "extra_process_h": 27,
+   "extra_wall_h_at_10": 2.7,
+   "total_h_with_measured_dc": 57
+  }
  },
  "execution": {
   "heavy_units": [
    {
     "arm": "DC",
     "condition": "rate1e4",
-    "reason": "0단계 회귀에서 에피소드당 6~12 GB 이상, 40분~2.5시간(수정 전). dc_memory_fix 뒤 지도 b110001 시드 0 최대 RSS 약 405 MB(Windows)"
+    "reason": "0단계 회귀에서 에피소드당 6~12 GB 이상, 40분~2.5시간(수정 전). dc_memory_fix 뒤 WSL 회귀(87992d3, 동시 3~8개)에서 에피소드 18분~4.4시간(지도 b110000 off가 가장 김), 프로세스 최대 RSS 약 0.6~1.4 GB(결정 문서 1.1절). dc_encoding_array_path 뒤(9c13edf, 동시 8개) 같은 여섯 칸이 54~878초(결정 문서 1.2절)"
    }
   ],
   "max_heavy_default": 4,
   "rule": "in tune_a, tune_b and the evaluation run, shards matching a heavy unit run at most --max-heavy at a time (default 4 with dc_memory_fix; 1 was the value before the fix); other shards keep the existing concurrency; the limit is recorded in queue_<stage>_limits.json next to the queue plan; result rows and random seeds are not affected",
   "dc_memory_fix": {
-   "files": ["sim2d_gen3/transport.py", "sim2d_gen3/share_baselines/common.py", "sim2d_gen3/share_baselines/delta_crdt.py"],
+   "files": [
+    "sim2d_gen3/transport.py",
+    "sim2d_gen3/share_baselines/common.py",
+    "sim2d_gen3/share_baselines/delta_crdt.py"
+   ],
    "cause": "transport copies of map messages keep per-cell Python lists until acknowledged or retries exhausted; delta-CRDT resends the unacknowledged interval every second (map b110001 seed 0, decision 60: 3,862 held copies, 22.08M cells)",
    "change": "enqueue(release_payload=True) empties the cell list of the transport's copies after encoding (only _send_map of the literature baselines passes it; ignored by dds_reliable_like); delta-CRDT ledger entries stored as int32 (k, 3) arrays; unacknowledged interval merged by a stable-sort union with the canonical_cells rule",
-   "result_invariance": "sent bytes, deliveries, ledger values and order unchanged; tests/gen3/test_dc_memory_fix.py; map b110001 ab seed 0: per-decision digests equal to the unpatched code for 60 decisions, 141 decisions completed with peak RSS about 405 MB; stage-0 regression bundle baselines_r4 (24 episodes) re-compared against the reference code",
-   "not_included": "transport encoding speed path (changes the encoding path of every arm)",
+   "result_invariance": "sent bytes, deliveries, ledger values and order unchanged; evidence: tests/gen3/test_dc_memory_fix.py (two runs differing only in the release compared for deliveries, metrics and wire sizes, release asserted, 200 interval merges); stage-0 regression bundle baselines_r4 recorded with 87992d3 and compared against the unpatched reference records (stage-0 doc 1.1 step c); the case without an unpatched record compared with the same fix on both sides (step b). The Windows diagnosis numbers (141 decisions, about 405 MB) came from a scratch patch before the final commit and are not evidence",
+   "not_included": "transport encoding speed path for every arm; the DC-only array path is execution.dc_encoding_array_path (v1.2)",
+   "arm_id": "the files are in ARM_SOURCE_FILES, so every arm_id changes; arm source hashes are recorded at the phase-2 freeze"
+  },
+  "dc_encoding_array_path": {
+   "commit": "9c13edf",
+   "files": [
+    "sim2d_gen3/transport.py",
+    "sim2d_gen3/share_baselines/common.py",
+    "sim2d_gen3/share_baselines/delta_crdt.py"
+   ],
+   "change": "encode_compact: integer (k, 3) array payloads go to _encode_compact_array (numpy zigzag varints and 2-bit values, header from the empty-payload COM1 envelope with the length replaced; same bytes and the same ValueError messages as the list path; coordinates beyond 2^60 fall back to the list path); _send_map: array cells are normalised by canonical_cells_array (first value per (x, y), (y, x) order) and passed as an array, except a list for dds_reliable_like; delta-CRDT _interval_cells and _full_state return arrays",
+   "callers": "only the delta-CRDT baseline passes arrays; lists and tuples keep the original encode_compact and canonical_cells code",
+   "result_invariance": "tests/gen3/test_compact_array_path.py (bytes, errors and round trips of both paths over random cells, dtypes and the fallback range; a four-robot DC scenario on four transports with the old list path forced: sent messages, sizes, metrics, counters, beliefs); stage-0 regression step ra (stage-0 doc 1.2)",
+   "speed": "the six DC rate1e4 regression episodes took 54-878 s (mean about 233 s) instead of 1,109-15,725 s",
    "arm_id": "the files are in ARM_SOURCE_FILES, so every arm_id changes; arm source hashes are recorded at the phase-2 freeze"
   }
  },

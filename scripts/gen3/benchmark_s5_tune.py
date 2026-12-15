@@ -33,6 +33,7 @@ import json
 import math
 import statistics
 import sys
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
@@ -43,7 +44,7 @@ if str(ROOT) not in sys.path:
 PLAN_PATH = ROOT / "docs" / "research" / "proposal" / "20261215_s5_plan_tuning.json"
 PLAN_FORMAT = "s5_tuning_plan_v1"
 #: 계획 파일의 줄바꿈 정규화(CRLF -> LF) SHA-256. 계획을 바꾸면 이 값과 시험이 함께 바뀐다(``tune_select.TUNING_PLAN_SHA256``과 같은 방식).
-PLAN_SHA256 = "62a8e7e449456cc2bf111e4a9c2ba3ce292a60f899efaaff4f5f29b59cc4d935"
+PLAN_SHA256 = "e05ed1a3843187d7fa83c708ff998eeddb09957954c76d48c81516d0f0579937"
 PREREG_PATH = ROOT / "docs" / "research" / "proposal" / "20261215_s5_prereg.json"
 S4_PREREG_PATH = ROOT / "docs" / "research" / "proposal" / "20261207_gen38_prereg.json"
 SPEC = "docs/research/proposal/20261215_s5_baseline_fidelity_spec.md v0.4.2 sections 5.1-5.5"
@@ -72,6 +73,13 @@ FAIL_LIMITS = (3, 2, 5)
 SCOPES = ("pair", "robot")
 KT_PHASES = (60, 30, 120)
 KT_FIXED = {"retry_s": 20}
+#: 명세 2.2절 C3: 새 기준선 세 종과 IK-B의 stall 타이머 공통 값(S4 ``arms.proposal_common``의 H10과 같다). 스키마의 기본값은
+#: ``stall_floor_s`` 5.0, ``stall_kappa`` 4.0이라 계획이 넘기지 않으면 기본값으로 돈다(구현 감사 M1). 모든 격자 후보의 고정 옵션에 넣는다.
+C3_STALL = {"window": 3, "stall_floor_s": 10.0, "stall_kappa": 2.0}
+#: 5.5절 (b) 1단계가 낮추는 IK 용량 단위 상한(``iknap.DP_MAX_UNITS_CHOICES``). 기본 4096이면 옵션을 넘기지 않는다.
+IK_DP_MAX_UNITS = 4096
+IK_DP_MAX_UNITS_LOWERED = 1024
+IK_DP_CHOICES = (IK_DP_MAX_UNITS, IK_DP_MAX_UNITS_LOWERED)
 IK_C = (0.5, 0.25, 1.0)
 IK_PERIODS = (5, 1)
 IK_PERIODS_FALLBACK = (5, 2)                         # 5.5절 (b) 2단계 대체
@@ -119,10 +127,20 @@ def grid(method: str, ik_periods: Sequence[int] = IK_PERIODS) -> List[Dict[str, 
     raise ValueError(f"unknown grid method {method!r}")
 
 
-def ikb_options(ik: Mapping[str, Any], beta: float) -> Dict[str, Any]:
+def fixed_options(method: str, ik_dp_max_units: int = IK_DP_MAX_UNITS) -> Dict[str, Any]:
+    """방법의 고정 옵션(C3 stall 값 포함). KT는 ``retry_s``, IK와 IK-B는 상한을 낮췄을 때만 ``ik_dp_max_units``를 더한다."""
+    out: Dict[str, Any] = dict(KT_FIXED) if method == "KT" else {}
+    out.update(C3_STALL)
+    if method in ("IK", "IKB") and int(ik_dp_max_units) != IK_DP_MAX_UNITS:
+        out["ik_dp_max_units"] = int(ik_dp_max_units)
+    return out
+
+
+def ikb_options(ik: Mapping[str, Any], beta: float, ik_dp_max_units: int = IK_DP_MAX_UNITS) -> Dict[str, Any]:
     """IK-B(5.1절 표): β = P5 선택값, ``period_s``와 ``ik_bundle`` = IK 선택값, 상한은 허용량(``ik_cap``='budget', ``mod_budget``=on).
-    IK의 ``c``는 속도 상한용이라 넣지 않는다(해석: 명세가 IK-B에 ``c``를 정하지 않았다)."""
-    return dict(P5_FIXED, ik_cap="budget", budget_beta=float(beta), period_s=ik["period_s"], ik_bundle=ik["ik_bundle"])
+    IK의 ``c``는 속도 상한용이라 넣지 않는다(해석: 명세가 IK-B에 ``c``를 정하지 않았다). C3 stall 값을 함께 넣는다."""
+    return dict(P5_FIXED, ik_cap="budget", budget_beta=float(beta), period_s=ik["period_s"], ik_bundle=ik["ik_bundle"],
+                **fixed_options("IKB", ik_dp_max_units))
 
 
 def run_counts() -> Dict[str, int]:
@@ -183,13 +201,13 @@ def s4_tuning_maps(path: Path = S4_PREREG_PATH) -> Dict[str, Any]:
     return {"ids": list(maps["ids"]), "sha256": dict(maps["sha256"])}
 
 
-def build_plan(ik_periods: Sequence[int] = IK_PERIODS) -> Dict[str, Any]:
+def build_plan(ik_periods: Sequence[int] = IK_PERIODS, ik_dp_max_units: int = IK_DP_MAX_UNITS) -> Dict[str, Any]:
     """5.1~5.3절 동결 계획. 격자는 이 모듈의 상수에서, 조정 지도는 S4 사전등록에서 다시 만든다(``test_s5_grid_frozen_order...``가
-    파일과 대조한다)."""
+    파일과 대조한다). ``ik_dp_max_units``는 5.5절 (b)의 상한 하향 단계가 발동했을 때만 1024다."""
     methods: Dict[str, Any] = {}
     for m in NEW_METHODS:
         methods[m] = {"share": SHARE_OF[m], "axes": [[k, v] for k, v in AXES[m]],
-                      "fixed_options": dict(KT_FIXED) if m == "KT" else {},
+                      "fixed_options": fixed_options(m, ik_dp_max_units),
                       "transport": "preselect: first setting on T1 and TCP08, the rest on the chosen one",
                       "candidates": [{"name": candidate_name(m, k), "options": o}
                                      for k, o in enumerate(grid(m, ik_periods))]}
@@ -197,6 +215,7 @@ def build_plan(ik_periods: Sequence[int] = IK_PERIODS) -> Dict[str, Any]:
                      "transport": "tcp_like fixed",
                      "candidates": [{"name": candidate_name("P5", k), "options": o} for k, o in enumerate(p5_grid())]}
     methods["IKB"] = {"share": "iknap_dist", "derived": "ik_cap=budget, budget_beta = P5 choice, period_s and ik_bundle = IK choice",
+                      "fixed_options": fixed_options("IKB", ik_dp_max_units),
                       "transport": "the IK choice", "candidates": [{"name": "IKB00", "options": None}]}
     methods["CUR"] = {"share": "all_pairs", "candidates": [{"name": "CUR", "options": {}}]}
     methods["H37"] = {"share": "hybrid_rah", "candidates": [{"name": "H37", "options": {}}]}
@@ -205,7 +224,8 @@ def build_plan(ik_periods: Sequence[int] = IK_PERIODS) -> Dict[str, Any]:
             "conditions": list(CONDITIONS), "faults": "F0", "episodes_per_setting": 84, "reference_arm": REFERENCE,
             "transports": {"T1": {"protocol": "e2e_message_arq", "protocol_params": {}},
                            "TCP08": {"protocol": "tcp_like", "protocol_params": dict(TCP08_PARAMS)}},
-            "ik_periods": list(ik_periods), "methods": methods,
+            "ik_periods": list(ik_periods), "ik_dp_max_units": int(ik_dp_max_units), "c3_stall": dict(C3_STALL),
+            "methods": methods,
             "runs": run_counts(), "episodes": episode_counts(), "fc_limit": FC_LIMIT,
             "selection": "S3 5.5 (CUR-normalised score, map-cluster SE, Bapp25 tie-break, frozen order); exchange filter "
                          "not defined for new policies and counted as passed; F-C applies to P5 only"}
@@ -246,15 +266,26 @@ def check_plan(plan: Mapping[str, Any]) -> None:
     periods = tuple(plan.get("ik_periods") or ())
     if periods not in (IK_PERIODS, IK_PERIODS_FALLBACK):
         raise PlanError(f"plan ik_periods {periods} is neither {IK_PERIODS} nor the frozen fallback {IK_PERIODS_FALLBACK}")
-    want = build_plan(periods)
+    dp = plan.get("ik_dp_max_units")
+    if dp not in IK_DP_CHOICES or isinstance(dp, bool):
+        raise PlanError(f"plan ik_dp_max_units {dp!r} is not one of {IK_DP_CHOICES}")
     got = plan.get("methods") or {}
+    # 명세 2.2절 C3(구현 감사 M1): 새 기준선 세 종과 IK-B의 고정 옵션이 stall 타이머 세 값을 가진다. 격자 전체 비교 앞에서
+    # 따로 검사해, 값이 빠진 계획이 "스키마 기본값으로 도는" 일이 메시지로 드러나게 한다.
+    for m in (*NEW_METHODS, "IKB"):
+        fixed = (got.get(m) or {}).get("fixed_options")
+        if not isinstance(fixed, Mapping) or any(fixed.get(k) != v for k, v in C3_STALL.items()):
+            raise PlanError(f"{m}: fixed_options must carry the C3 stall values {C3_STALL} (found {fixed})")
+    if plan.get("c3_stall") != C3_STALL:
+        raise PlanError(f"plan c3_stall {plan.get('c3_stall')} differs from the frozen {C3_STALL}")
+    want = build_plan(periods, dp)
     if set(got) != set(want["methods"]):
         raise PlanError("plan methods differ from the S5 grid")
     for m, entry in want["methods"].items():
         if got[m] != entry:
             names = [c["name"] for c in (got[m].get("candidates") or [])]
             raise PlanError(f"{m}: plan differs from the frozen grid (candidate names {names[:3]}...)")
-    for key in ("transports", "runs", "episodes", "fc_limit"):
+    for key in ("transports", "runs", "episodes", "fc_limit", "ik_dp_max_units", "c3_stall"):
         if plan.get(key) != want[key]:
             raise PlanError(f"plan {key} differs from the frozen values")
 
@@ -357,7 +388,8 @@ def candidate_condition(plan: Mapping[str, Any], s4_prereg: Mapping[str, Any], m
         return out
     entry = plan["methods"][method]
     if method == "IKB":
-        options, share = dict(derived or {}), SHARE_OF["IK"]
+        # 파생 옵션에 계획의 고정 옵션(C3, 상한)을 덧씌운다: 고정 옵션이 이긴다.
+        options, share = {**dict(derived or {}), **dict(entry.get("fixed_options") or {})}, SHARE_OF["IK"]
     else:
         options = dict(next(c["options"] for c in entry["candidates"] if c["name"] == name))
         options.update(entry.get("fixed_options") or {})
@@ -552,16 +584,18 @@ def q1_nearest_rank(values: Sequence[float]) -> float:
 
 
 def _round_s_f(x: float) -> Tuple[int, bool]:
-    """``round(x)``(파이썬 내장, 정확히 .5이면 짝수 쪽)와 그 동점 여부."""
-    return int(round(x)), abs(x - math.floor(x) - 0.5) < 1e-12
+    """반올림 ``floor(x + 0.5)``(half-up, 사전등록 ``rounding``: 정확히 .5이면 올림)와 그 동점 여부(구현 감사 m7).
+    파이썬 내장 ``round``는 .5에서 짝수 쪽으로 가서(22.5 -> 22) 사전등록과 어긋난다. 분수로 정확히 계산해 부동소수 오차를 피한다."""
+    exact = Fraction(x)
+    return int((exact + Fraction(1, 2)) // 1), (exact - (exact // 1)) == Fraction(1, 2)
 
 
 def s_f_rule(d95_by_condition: Mapping[str, Sequence[int]], factor: float = S_F_FACTOR) -> Dict[str, Any]:
     """4.2절 ``s_f`` 규칙(m9). ``d95_by_condition``: 목표 세 조건마다 CUR 12개의 D95(검열된 에피소드는 지평 1200).
 
-    단일 값 s_f = round(0.25 x 36개의 중앙값). 조건 c마다 Q1_c(최근순위법)를 구하고 세 조건 모두 s_f < Q1_c이면 ``rule`` =
-    ``single``(단일 s_f), 하나라도 어긋나면 ``rule`` = ``per_condition``이고 조건별 s_f_c = round(0.25 x 그 조건 중앙값)의 표를 쓴다.
-    ``tie``는 어느 반올림이 정확히 .5였는지(파이썬 ``round``의 짝수 쪽 규칙이 쓰였다는 표지)를 적는다."""
+    단일 값 s_f = floor(0.25 x 36개의 중앙값 + 0.5)(half-up). 조건 c마다 Q1_c(최근순위법)를 구하고 세 조건 모두 s_f < Q1_c이면
+    ``rule`` = ``single``(단일 s_f), 하나라도 어긋나면 ``rule`` = ``per_condition``이고 조건별 s_f_c = floor(0.25 x 그 조건
+    중앙값 + 0.5)의 표를 쓴다. ``tie``는 어느 반올림이 정확히 .5였는지(half-up으로 올린 경우)를 적는다."""
     if sorted(d95_by_condition) != sorted(TARGET_CONDITIONS):
         raise ValueError(f"need exactly the target conditions {TARGET_CONDITIONS}")
     vals = {c: [min(int(v), CENSORED_D95) for v in d95_by_condition[c]] for c in TARGET_CONDITIONS}
@@ -578,20 +612,45 @@ def s_f_rule(d95_by_condition: Mapping[str, Sequence[int]], factor: float = S_F_
     return dict(out, rule="per_condition", s_f=None, s_f_per_condition=table, tie=tie or any(ties))
 
 
+class PilotReportError(ValueError):
+    """파일럿 (c)/(d) 보고에 원 행 파일의 SHA-256이 없거나 모양이 틀렸다(구현 감사 m8)."""
+
+
+def require_rows_sha256(value: Any) -> str:
+    """보고가 적을 원 행 파일 해시: 64자리 소문자 16진수가 아니면 :class:`PilotReportError`(없으면 보고를 만들지 않는다)."""
+    if not isinstance(value, str) or len(value) != 64 or any(ch not in "0123456789abcdef" for ch in value):
+        raise PilotReportError(f"the pilot report needs rows_sha256 = SHA-256 (64 lowercase hex) of the raw row file, got {value!r}")
+    return value
+
+
 def cur_pilot_report(rows: Sequence[Mapping[str, Any]], raw_sha256: Optional[str] = None) -> Dict[str, Any]:
     """파일럿 (c) 보고. 목표 세 조건의 행에서 ``d95``만 읽고(허용 열) 보고에는 조건별 Q1_c, 규칙 판정, ``s_f``만 싣는다
-    (36개 원값은 싣지 않는다)."""
+    (36개 원값은 싣지 않는다). ``raw_sha256``(원 행 파일의 SHA-256)가 없으면 :class:`PilotReportError`: 재사용 때 대조할
+    해시가 보고에 없으면 보고를 만들지 않는다(m8)."""
+    sha = require_rows_sha256(raw_sha256)
     d95 = {c: [] for c in TARGET_CONDITIONS}
     for r in rows:
         prof = r.get("link_profile")
         if prof in d95:
             d95[prof].append(int(read_columns(r, "c", ("d95",))["d95"]))
     res = s_f_rule(d95)
-    return {"pilot": "c", **{k: res[k] for k in REPORT_FIELDS_C if k in res}, "rows_sha256": raw_sha256}
+    return {"pilot": "c", **{k: res[k] for k in REPORT_FIELDS_C if k in res}, "rows_sha256": sha}
 
 
-def f1_cur_pilot_report(rows: Sequence[Mapping[str, Any]], s_f_by_condition: Mapping[str, int]) -> Dict[str, Any]:
-    """파일럿 (d) 보고: 조건마다 검열된 에피소드 수와 ``s_f``_c + 10 시점의 ``carried``가 참인 에피소드 수(D95 값은 싣지 않는다)."""
+def s_f_table(report_c: Mapping[str, Any]) -> Dict[str, int]:
+    """파일럿 (c) 보고의 ``s_f``를 조건별 표로 푼다: ``single``이면 세 조건이 같은 값, ``per_condition``이면 보고의 표."""
+    if report_c.get("rule") == "single":
+        return {c: int(report_c["s_f"]) for c in TARGET_CONDITIONS}
+    if report_c.get("rule") == "per_condition":
+        return {c: int(report_c["s_f_per_condition"][c]) for c in TARGET_CONDITIONS}
+    raise PilotReportError(f"pilot (c) report has no usable rule: {report_c.get('rule')!r}")
+
+
+def f1_cur_pilot_report(rows: Sequence[Mapping[str, Any]], s_f_by_condition: Mapping[str, int],
+                        raw_sha256: Optional[str] = None) -> Dict[str, Any]:
+    """파일럿 (d) 보고: 조건마다 검열된 에피소드 수와 ``s_f``_c + 10 시점의 ``carried``가 참인 에피소드 수(D95 값은 싣지 않는다).
+    ``raw_sha256``(원 행 파일의 SHA-256)가 없으면 :class:`PilotReportError`(m8). 보고에 ``rows_sha256``을 싣는다."""
+    sha = require_rows_sha256(raw_sha256)
     out: Dict[str, Dict[str, int]] = {c: {"episodes": 0, "censored": 0, "carried_true": 0} for c in TARGET_CONDITIONS}
     for r in rows:
         c = r.get("link_profile")
@@ -601,7 +660,8 @@ def f1_cur_pilot_report(rows: Sequence[Mapping[str, Any]], s_f_by_condition: Map
         out[c]["episodes"] += 1
         out[c]["censored"] += int(bool(v["censored"]))
         out[c]["carried_true"] += int(v["carried"] is True)
-    return {"pilot": "d", "conditions": out}
+    return {"pilot": "d", "conditions": out, "s_f_by_condition": {c: int(s_f_by_condition[c]) for c in TARGET_CONDITIONS},
+            "rows_sha256": sha}
 
 
 def reuse_cur_pilot_rows(report: Mapping[str, Any], data: bytes, plan: Mapping[str, Any],

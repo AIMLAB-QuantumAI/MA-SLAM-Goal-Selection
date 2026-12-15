@@ -2,11 +2,15 @@
 3.3절 16개 시험).
 
 실패 사건은 두 갈래로 만든다. (1) ``_on_direct_outcome``에 사건을 직접 넣는다(진입 신호, 계수, 만료처럼 사건 열이 정확해야 하는
-시험. 사건 시각은 직전 ``enqueue``의 시각 ``f.now``이며 실제 정산과 같다). (2) 지도 메시지의 송신을 막는 대역 전송 변형(``Hole``)과
-``max_retries=0``, ``ack_timeout_s=2.0``으로 실제 소진을 만든다(교대, 전달 종료, 요약, 부분 성분처럼 정책 전체 경로가 필요한 시험).
-링크가 없는 장면에서는 송신이 없으므로 미결 집합(U_i)과 계수를 손으로 정확히 통제한다. 사건이 정산된 마이크로스텝의 모드는 그대로이고
-다음 ``enqueue``의 모드에 반영된다(C9).
+시험. 사건 시각은 직전 ``enqueue``의 시각 ``f.now``이며 실제 정산과 같다). (2) 실제 정산 경로(``_settle_all``)로 만든다. 지도 메시지의
+송신을 막는 대역 전송 변형(``Hole``)은 첫 전송부터 프레임을 내보내지 않아 응답 대기 시간 초과가 예약되지 않으므로 메시지가 계속 미결로 남고
+정지 문턱(``stall_floor_s`` 5 s)에 ``transport.abandon``으로 포기되어 'stall'로 정산된다. 모든 프레임을 링크에서 잃게 하면(``_lossy``)
+응답 대기 2 s에 소진되어 'exhausted'로 정산된다(``max_retries=0``). 교대, 전달 종료, 요약, 부분 성분처럼 정책 전체 경로가 필요한 시험과
+``test_*_reaches_r_through_real_*``가 이 경로를 쓰고 ``_spy``로 정산 종류를 확인한다. 링크가 없는 장면에서는 송신이 없으므로 미결
+집합(U_i)과 계수를 손으로 정확히 통제한다. 사건이 정산된 마이크로스텝의 모드는 그대로이고 다음 ``enqueue``의 모드에 반영된다(C9).
 """
+from dataclasses import replace
+
 import pytest
 
 from sim2d import comm as _comm
@@ -427,6 +431,112 @@ def test_kf_one_microstep_delay():
     nxt = [r for r in rows if r[0] == third[0] + 1.0][0]
     assert nxt[3] == "R" and nxt[2] == 1 and nxt[1] == 0            # 다음 enqueue에서 R, 계수는 진입에서 지워진다
     assert all(r[3] == "D" for r in rows if r[0] <= third[0])
+
+
+def _spy(pol):
+    """``_settle_all``가 정책에 넘기는 D 모드 지도 메시지의 정산 결과를 (시각, 쌍, 종류, 칸 수, 그때의 모드)로 모은다(동작은 그대로).
+    이 파일의 실제 정산 시험은 정책 훅을 직접 부르지 않으므로 여기에 모인 것은 전부 ``_settle_all``이 만든 사건이다."""
+    seen, raw = [], pol._on_direct_outcome
+
+    def spy(env, pair, kind, positions, t):
+        seen.append((t, tuple(pair), kind, len(positions), pol.mode[pair[0]]))
+        return raw(env, pair, kind, positions, t)
+    pol._on_direct_outcome = spy
+    return seen
+
+
+def _lossy(f):
+    """모든 프레임이 링크에서 사라지는 장면: 지도 메시지는 정지 문턱(5 s)보다 먼저 응답 대기(2 s)로 소진된다."""
+    f.transport.profile = replace(f.transport.profile, provenance={}, fixed_frame_loss=1.0, max_link_retries=0)
+
+
+def test_kf_reaches_r_through_real_stall_settlement():
+    """막힌 링크의 D 지도 메시지가 정지 문턱 5 s에 포기되면(``_settle_all``의 stall 경로) 세 번째 센 실패 다음 enqueue에서 R로 들어가고,
+    R 중의 정산은 세지 않으며, ``phase_s`` 뒤 D로 돌아와 계수가 0에서 다시 쌓인다."""
+    f = _mk(KF, 2, links=[(0, 1)], sense={0: A_CELLS}, hole={(0, 1)}, retry_s=5.0, fail_limit=3, phase_s=30.0)
+    pol, tr = f.policy, f.transport
+    seen = _spy(pol)
+    _walk(f, 15)
+    assert [(t, kind, n, m) for t, _p, kind, n, m in seen] == [(5.0, "stall", len(A_CELLS), "D"), (10.0, "stall", len(A_CELLS), "D"),
+                                                               (15.0, "stall", len(A_CELLS), "D")]
+    assert tr.metrics()["drop_reasons"]["abandoned"] == pol.stall_abandons == pol.stats.rewinds == 3     # 전송 계층이 포기한 것
+    assert pol.fail_count == {(0, 1): 3} and pol.mode == ["D", "D"] and pol.r_entries == 0          # C9: 정산한 마이크로스텝은 D
+    _tick(f)
+    assert f.now == 16.0 and pol.mode == ["R", "D"] and pol.r_entries == 1 and pol.fail_count == {} and pol.mode_switches == 1
+    assert (pol.fail_events, pol.counted_failures) == (3, 3)
+    # R 중에 정산되는 D 메시지(t = 20)는 세지 않는다(KF8): 사건이 정책에 오지만 계수와 사건 수는 그대로다
+    _walk(f, 21)
+    assert seen[3] == (20.0, (0, 1), "stall", len(A_CELLS), "R")
+    assert (pol.fail_events, pol.counted_failures, pol.fail_count) == (3, 3, {}) and pol.mode[0] == "R"
+    # 진입 시각 16에서 phase_s = 30 뒤인 t = 46에 D로 돌아온다
+    rows = _walk(f, 46)
+    assert [m for t, m in rows if t < 46.0] == ["R"] * 24 and rows[-1] == (46.0, "D")           # t = 22..45
+    # 돌아온 D에서 계수는 0부터 쌓이고(51, 56, 61) 두 번째 진입은 t = 62다
+    _walk(f, 61)
+    assert [(t, k, m) for t, _p, k, _n, m in seen[4:]] == [(51.0, "stall", "D"), (56.0, "stall", "D"), (61.0, "stall", "D")]
+    assert pol.fail_count == {(0, 1): 3} and pol.mode[0] == "D"
+    _tick(f)
+    assert pol.mode[0] == "R" and pol.r_entries == 2
+    s = pol.extra_summary()
+    assert (s["kf_fail_events"], s["kf_counted_failures"], s["kf_r_entries"]) == (6, 6, 2)
+    assert {k for _t, _p, k, _n, _m in seen} == {"stall"}
+
+
+def test_kf_reaches_r_through_real_exhausted_settlement():
+    """같은 규칙이 응답 대기 소진('exhausted', 정지 문턱 전에 끝나는 정산)에도 적용된다: 소진 사건을 넣는 코드를 부르지 않고 링크 손실로 만든다."""
+    f = _mk(KF, 2, links=[(0, 1)], sense={0: A_CELLS}, retry_s=2.5, fail_limit=3, phase_s=30.0)
+    _lossy(f)
+    pol = f.policy
+    seen = _spy(pol)
+    _walk(f, 9)
+    assert [(t, k, m) for t, _p, k, _n, m in seen] == [(3.0, "exhausted", "D"), (6.0, "exhausted", "D"), (9.0, "exhausted", "D")]
+    assert pol.stall_abandons == 0 and f.transport.metrics()["drop_reasons"].get("abandoned", 0) == 0
+    assert pol.fail_count == {(0, 1): 3} and pol.mode[0] == "D"
+    _tick(f)
+    assert pol.mode[0] == "R" and pol.r_entries == 1 and pol.fail_count == {}
+    _walk(f, 13)
+    assert seen[3][:3] == (12.0, (0, 1), "exhausted") and seen[3][4] == "R"      # R 중의 소진도 세지 않는다
+    assert (pol.fail_events, pol.counted_failures) == (3, 3)
+
+
+def test_kt_reaches_r_through_real_stall_settlement():
+    """KT도 같은 실제 정산 경로로 진입한다. stall 정산의 칸 위치가 실패한 칸(U_i)이 되고, 교대 중의 정산은 사건 수에만 들어가며, R 위상에서
+    전달이 확인되면 교대가 끝난다."""
+    f = _mk(KT, 2, links=[(0, 1)], sense={0: A_CELLS}, hole={(0, 1)}, retry_s=5.0, fail_limit=3, phase_s=30.0)
+    pol, hole = f.policy, f.hole
+    seen = _spy(pol)
+    _walk(f, 5)
+    assert seen == [(5.0, (0, 1), "stall", len(A_CELLS), "D")] and pol.failed == {(0, 1): _keys(A_CELLS)}   # 정산 위치가 칸 키가 된다
+    _walk(f, 15)
+    assert [k for _t, _p, k, _n, _m in seen] == ["stall"] * 3 and pol.fail_count == {(0, 1): 3} and pol.mode[0] == "D"
+    _tick(f)
+    assert pol.mode[0] == "R" and pol.r_entries == 1 and pol._alt == {0: {"t_e": 16.0, "k": 0}} and pol.alt_phases == 1
+    assert pol.fail_count == {} and _undeliv(pol) == len(A_CELLS)
+    _walk(f, 21)                                                    # t = 20의 정산은 교대 중이라 진입 계수를 세지 않는다
+    assert seen[3][2:] == ("stall", len(A_CELLS), "R") and (pol.fail_events, pol.counted_failures, pol.fail_count) == (4, 3, {})
+    rows = _walk(f, 80)                                             # 위상 경계: 16 + 30 k
+    assert _flips(rows, "R") == [(46.0, "D"), (76.0, "R")] and pol.alt_phases == 3 and pol.alt_phases_out_comp == 0
+    assert pol.stops == 0 and pol.failed == {(0, 1): _keys(A_CELLS)} and {k for _t, _p, k, _n, _m in seen} == {"stall"}
+    hole.on = False                                                 # 링크가 풀리면 R 위상의 지도 메시지가 확인되어 교대가 끝난다
+    for _ in range(12):
+        _tick(f)
+    assert pol.stops == 1 and pol._alt == {} and pol.failed == {} and pol.mode[0] == "D" and _keys(A_CELLS) <= pol.has[(0, 1)]
+    s = pol.extra_summary()
+    assert (s["kt_r_entries"], s["kt_alt_phases"], s["kt_stops"]) == (1, 3, 1) and s["kt_fail_events"] == pol.fail_events
+
+
+def test_kt_reaches_r_through_real_exhausted_settlement():
+    f = _mk(KT, 2, links=[(0, 1)], sense={0: A_CELLS}, retry_s=2.5, fail_limit=3, phase_s=30.0)
+    _lossy(f)
+    pol = f.policy
+    seen = _spy(pol)
+    _walk(f, 9)
+    assert [(t, k, m) for t, _p, k, _n, m in seen] == [(3.0, "exhausted", "D"), (6.0, "exhausted", "D"), (9.0, "exhausted", "D")]
+    assert pol.stall_abandons == 0 and pol.failed == {(0, 1): _keys(A_CELLS)} and pol.fail_count == {(0, 1): 3}
+    _tick(f)
+    assert pol.mode[0] == "R" and pol.r_entries == 1 and pol._alt[0]["t_e"] == 10.0
+    _walk(f, 13)
+    assert seen[3][2] == "exhausted" and (pol.fail_events, pol.counted_failures) == (4, 3)
 
 
 def test_kf_failure_counters_reported():

@@ -622,6 +622,60 @@ def test_ik_options_and_modules_guard():
     assert isinstance(ikb, IKnapPolicy) and make_policy(HYBRID_SHARE, 3).BUDGET_STRICT is False
 
 
+def test_ik_dp_max_units_option():
+    """감사 n1: 옵션 ``ik_dp_max_units``(허용값 4096, 1024, 기본 4096)가 풀이의 단위 상한이다. 기본 경로는 상수 4096일 때와 같고, 1024는
+    용량 단위 수가 1024를 넘는 풀이에서만 단위(u)를 키운다(그 아래에서는 4096과 같다). 4096을 넘는 용량에서는 둘 다 키우되 1024가 더 크게 키운다."""
+    assert K.DP_MAX_UNITS == 4096 and K.DP_MAX_UNITS_CHOICES == (4096, 1024)
+    # (a) 순수 함수: 단위 u와 용량 단위 수. 기본 인자는 상수 4096이다
+    for cap in (0.0, 175.9, 16384.0, 16385.0, 65535.0, 65536.0, 70000.0, 1e6):
+        assert K.dp_units(cap) == K.dp_units(cap, max_units=4096) == K.dp_units(cap, K.UNIT_BYTES, K.DP_MAX_UNITS)
+    for cap in (100.0, 5000.0, 16384.0):                              # 용량 단위 수가 1024 이하: 두 상한이 같다
+        assert int(cap // 16) <= 1024 and K.dp_units(cap, max_units=1024) == K.dp_units(cap, max_units=4096) == (16, int(cap // 16))
+    for cap in (16400.0, 30000.0, 65520.0):                           # 1024 초과 4096 이하: 4096은 u = 16 그대로, 1024만 u를 키운다
+        raw = int(cap // 16)
+        assert 1024 < raw <= 4096
+        assert K.dp_units(cap, max_units=4096) == (16, raw)
+        u, units = K.dp_units(cap, max_units=1024)
+        assert u > 16 and u % 16 == 0 and units <= 1024 and units == int(cap // u)
+        assert int(cap // (u - 16)) > 1024                          # 한 배수 작은 단위로는 단위 수가 1024를 넘는다(최소 배수)
+    for cap in (70000.0, 1e6):                                        # 4096 초과: 둘 다 키우고 1024가 더 크게(또는 같게) 키운다
+        u4, n4 = K.dp_units(cap, max_units=4096)
+        u1, n1 = K.dp_units(cap, max_units=1024)
+        assert 16 < u4 <= u1 and n4 <= 4096 and n1 <= 1024
+    # (b) 옵션 검사: 4096과 1024만 받고 기본은 4096이며 주지 않았으면 효과 설정(``options``)에 키가 생기지 않는다
+    for bad in (0, 1, 2048, 8192, "x"):
+        with pytest.raises(ValueError):
+            make_policy(IK, 3, ik_dp_max_units=bad)
+        with pytest.raises(ValueError):
+            validate_options(IK, {"ik_dp_max_units": bad})
+    default, explicit, small = make_policy(IK, 3), make_policy(IK, 3, ik_dp_max_units=4096), make_policy(IK, 3, ik_dp_max_units=1024)
+    assert (default.ik_dp_max_units, explicit.ik_dp_max_units, small.ik_dp_max_units) == (4096, 4096, 1024)
+    assert "ik_dp_max_units" not in default.options and explicit.options == {"ik_dp_max_units": 4096}
+    assert validate_options(IK, {}) == {} and validate_options(IK, {"ik_dp_max_units": "1024"}) == {"ik_dp_max_units": 1024}
+    # (c) 풀이 경로: 수신자 15명, 후보 800칸씩(묶음 100칸 x 8, 최대 선택지가 2개 메시지 약 1.9 kB = 119단위)이라 합이 용량 단위 수보다 커서 동적 계획법이 돈다
+    cells, bundle = _row(800), 100
+    cap = 20000.0                                                     # 단위 수 1250: 4096이면 u = 16, 1024이면 u = 32(단위 수 625)
+    runs = {}
+    for name, opts in (("default", {}), ("explicit4096", {"ik_dp_max_units": 4096}), ("units1024", {"ik_dp_max_units": 1024})):
+        f, pol, members = _solver(16, cells, ik_bundle=bundle, **opts)
+        units = _solve(f, pol, members, cap)
+        runs[name] = (units, {k: list(v) for k, v in sorted(pol.carry.items())}, pol.ik_solves, pol.ik_all_fit_solves,
+                      pol.ik_selected_items, pol.ik_selected_cells, pol.ik_zero_capacity_solves)
+    assert runs["default"][0] == 1250 and runs["units1024"][0] == 625 and runs["default"][3] == 0     # 동적 계획법이 돌았다(단축 아님)
+    assert runs["default"] == runs["explicit4096"]                    # 옵션을 주지 않은 경로는 4096과 같다(선택과 계수까지)
+    # 용량 단위 수가 1024 이하이면 두 상한의 풀이가 같다(1024는 단위를 키우지 않는다)
+    f, pol, members = _solver(16, cells, ik_bundle=bundle, ik_dp_max_units=1024)
+    g, pol2, members2 = _solver(16, cells, ik_bundle=bundle)
+    assert _solve(f, pol, members, 12000.0) == _solve(g, pol2, members2, 12000.0) == 750
+    assert {k: list(v) for k, v in pol.carry.items()} == {k: list(v) for k, v in pol2.carry.items()}
+    # 어느 상한에서도 고른 바이트 합은 용량 이하다(올림 가중치와 내림 용량)
+    f, pol, members = _solver(16, cells, ik_bundle=bundle, ik_dp_max_units=1024)
+    _solve(f, pol, members, cap)
+    c_k, w_k = _costs_of(cells, bundle)
+    chosen = [c_k.index(len(v)) for v in pol.carry.values()]
+    assert chosen and sum(w_k[k] for k in chosen) <= cap and sum(_units(w_k[k], 32) for k in chosen) <= 625
+
+
 def test_ik_lookahead_cap_counter():
     for n_cells, bound in ((300, 0), (400, 0), (401, 1), (500, 1)):
         f, pol, members = _solver(2, _row(n_cells))                  # 한도 8 x 50 = 400칸

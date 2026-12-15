@@ -29,10 +29,12 @@ from ..share import (HybridRahPolicy, _LazyOptionSchema, rah_frame_fit, s5_base_
                      validate_options)
 
 #: 이 모듈이 더하는 옵션 키.
-IK_KEYS = ("ik_cap", "c", "period_s", "ik_bundle", "ik_lookahead")
-#: 동적 계획법 가중치 단위(바이트)와 용량 단위 수 상한(IK7). 5.5절 (b)의 대체 단계는 상한을 1024로 낮춘다.
+IK_KEYS = ("ik_cap", "c", "period_s", "ik_bundle", "ik_lookahead", "ik_dp_max_units")
+#: 동적 계획법 가중치 단위(바이트)와 용량 단위 수 상한(IK7). 5.5절 (b)의 대체 단계는 상한을 1024로 낮춘다. ``DP_MAX_UNITS``는 옵션
+#: ``ik_dp_max_units``의 기본값이고(허용값 ``DP_MAX_UNITS_CHOICES``), 옵션을 주지 않으면 풀이 경로는 상수 4096일 때와 같다.
 UNIT_BYTES = 16
 DP_MAX_UNITS = 4096
+DP_MAX_UNITS_CHOICES = (4096, 1024)
 _VARINT_THRESHOLDS = tuple(1 << (7 * k) for k in range(1, 9))
 _SHIFT = 1 << 40                                  # 효용을 앞에, 실제 바이트를 뒤에 두는 사전식 비교용 키의 자리 수
 _header_cache: List[int] = []
@@ -150,6 +152,8 @@ def _iknap_schema() -> Dict[str, Any]:
         "period_s": S("float", 5.0, lo=0.0, hi=600.0, lo_open=True),
         "ik_bundle": S("int", 50, lo=1, hi=1000),
         "ik_lookahead": S("int", 8, lo=1, hi=8),
+        # 파일럿 (b)가 고르는 동적 계획법 용량 단위 수 상한(IK7). 기본 4096이면 옵션이 없던 때와 같다.
+        "ik_dp_max_units": S("int", DP_MAX_UNITS, choices=DP_MAX_UNITS_CHOICES),
         # IK-B만 모듈 B를 받는다(명세 C2의 예외). 켜면 ik_cap = 'budget'과 짝이다.
         "mod_budget": S("str", "off", choices=("off", "on")),
         "budget_beta": base["budget_beta"],
@@ -189,6 +193,7 @@ class IKnapPolicy(HybridRahPolicy):
         self.period_s = float(val["period_s"])
         self.ik_bundle = int(val["ik_bundle"])
         self.ik_lookahead = int(val["ik_lookahead"])
+        self.ik_dp_max_units = int(val["ik_dp_max_units"])
         self.BUDGET_STRICT = self.ik_cap == "budget"        # IK-B: 보호 송신 예외와 첫 송신 칸 축소를 끈다(IKB2)
         self.carry: Dict[Tuple[int, int], List[int]] = {}   # 이번 풀이 주기에 고른, 아직 내지 못한 칸 위치(로그 순서)
         self.ik_used: Dict[int, int] = {}                   # 이번 풀이 주기에 제출한 부호화 바이트
@@ -330,7 +335,7 @@ class IKnapPolicy(HybridRahPolicy):
                                     self.sort_cells)
             cells.append(c_k)
             costs.append(w_k)
-        u, cap_units = dp_units(cap)
+        u, cap_units = dp_units(cap, max_units=self.ik_dp_max_units)
         weights = [[-(-b // u) for b in w] for w in costs]
         k_no = self._solve_no.get(i, 0)
         self._solve_no[i] = k_no + 1

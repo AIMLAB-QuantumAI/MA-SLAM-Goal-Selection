@@ -9,6 +9,9 @@ P5_path는 P5(H37 + B, ``mod_loss`` 꺼짐, beta 1.15, ``tcp_like``) x train_v2 
 (rate1e4, loss30, sub_ghz_lowrate)이고 P5L_path는 같은 표본에 ``mod_loss``를 켠다. 기준 258, 새 코드 300, 합 558이다.
 S4 평가 시작 커밋이 ``shadow``를 지원하면 ``--shadow-base``로 기준 쪽도 H37_shadow(42)를 돌려 기준 300, 합 600이다
 (재감사 NOTE 7). 이때 shadow 묶음은 기준의 같은 묶음과 대조하고, 아니면 옵션 없는 H37_off와 대조한다.
+S5 회귀는 ``--shadow-base``의 600 에피소드다(총괄 결정). 대조(``--compare``)는 이를 요구한다(구현 감사 m6): 기준 커밋은 40자
+전체 해시여야 하고(접두사는 거부), 두 쪽 기록의 ``shadow_base``가 같은 참이어야 한다. 기록 형식, 지문 계산, 사례 목록, 조각 선택은
+바꾸지 않는다.
 
 회귀 보고는 P5 경로 두 묶음의 ``trimmed_sends`` 합(기준 쪽과 새 코드 쪽)을 적는다(재감사 NOTE 1). 이 값은 판정에 쓰지 않는다.
 
@@ -129,13 +132,27 @@ def check_counts(s4: Mapping[str, Any], s3: Mapping[str, Any], s5: Mapping[str, 
         raise RegressError("duplicate case keys in the sample")
 
 
-def resolve_ref_commit(arg: Optional[str], s5: Mapping[str, Any]) -> str:
-    if arg:
-        return arg
-    declared = str(s5.get("base_commit") or "")
-    if re.fullmatch(r"[0-9a-f]{7,40}", declared):
-        return declared
-    raise RegressError("pass --ref-commit: the S4 evaluation start commit is not filled in the S5 preregistration yet")
+FULL_COMMIT = re.compile(r"[0-9a-f]{40}")
+
+
+def is_full_commit(value: Any) -> bool:
+    """전체 40자 16진 커밋 해시인가(접두사는 아니다)."""
+    return isinstance(value, str) and FULL_COMMIT.fullmatch(value.lower()) is not None
+
+
+def resolve_ref_commit(arg: Optional[str], s5: Mapping[str, Any], *, require_full: bool = False) -> str:
+    """기준 커밋. ``require_full``(대조 쪽)이면 40자 전체 해시여야 하고 접두사는 거부한다(구현 감사 m6). 기준 보관본을 만들 때는
+    ``git rev-parse``가 접두사를 전체로 풀므로 접두사도 받는다."""
+    value = arg
+    if not value:
+        declared = str(s5.get("base_commit") or "")
+        if not re.fullmatch(r"[0-9a-f]{7,40}", declared):
+            raise RegressError("pass --ref-commit: the S4 evaluation start commit is not filled in the S5 preregistration yet")
+        value = declared
+    if require_full and not is_full_commit(value):
+        raise RegressError(f"the reference commit {value!r} must be the full 40-character hash (a prefix does not pass); "
+                           f"--make-base prints it")
+    return value
 
 
 # ------------------------------------------------------------------------------------------------ 실행
@@ -312,14 +329,36 @@ def trimmed_report(base: Mapping[str, Any], new: Mapping[str, Any]) -> Dict[str,
 
 
 def compare_records(base_records: Sequence[Mapping[str, Any]], new_records: Sequence[Mapping[str, Any]], *,
-                    ref_commit: str, allow_partial: bool = False) -> Dict[str, Any]:
+                    ref_commit: str, allow_partial: bool = False, require_shadow_base: bool = True) -> Dict[str, Any]:
+    """기준 쪽과 새 코드 쪽 기록을 대조한다. 구현 감사 m6의 대조 쪽 규칙:
+
+    * 기준 커밋은 40자 전체 해시여야 하고(``ref_commit``과 기록의 커밋 모두), 기록의 커밋이 ``ref_commit``과 같아야 한다. 접두사는
+      통과하지 못한다.
+    * 두 쪽 기록이 ``shadow_base``(불)를 적고 서로 같아야 한다.
+    * S5 회귀는 ``--shadow-base``의 600 에피소드(기준 300 + 새 코드 300)다. ``require_shadow_base``가 거짓이면(558 시험용) 해당
+      사실을 ``incomplete``에 적어 PASS가 될 수 없다.
+    P5 경로 두 묶음의 ``trimmed_sends`` 합은 이전처럼 보고한다(판정 밖)."""
     problems: List[str] = []
     incomplete: List[str] = []
     base, new = _merge(base_records, "base", problems), _merge(new_records, "new", problems)
-    shadow_base = bool(base["shadow_base"])
-    if base["shadow_base"] is not None and base["shadow_base"] != new["shadow_base"]:
+    for side, rec in (("base", base), ("new", new)):
+        if rec["environment"] is not None and not isinstance(rec["shadow_base"], bool):
+            problems.append(f"{side} records do not state the shadow mode (shadow_base is {rec['shadow_base']!r})")
+    shadow_base = base["shadow_base"] is True
+    if (isinstance(base["shadow_base"], bool) and isinstance(new["shadow_base"], bool)
+            and base["shadow_base"] != new["shadow_base"]):
         problems.append(f"shadow_base differs: base {base['shadow_base']}, new {new['shadow_base']}")
-    if base["commit"] is None or not str(base["commit"]).startswith(ref_commit):
+    if not shadow_base and isinstance(base["shadow_base"], bool):
+        note = ("the S5 regression runs 600 episodes with --shadow-base (reference 300 + new 300); this record set has "
+                f"shadow_base False (558 episodes)")
+        (incomplete if not require_shadow_base else problems).append(note)
+    if not is_full_commit(ref_commit):
+        problems.append(f"the reference commit {ref_commit!r} is not a full 40-character hash (a prefix does not pass)")
+    if base["commit"] is None:
+        problems.append("the base records carry no commit")
+    elif not is_full_commit(base["commit"]):
+        problems.append(f"the base record commit {base['commit']!r} is not a full 40-character hash (a prefix does not pass)")
+    elif is_full_commit(ref_commit) and str(base["commit"]).lower() != str(ref_commit).lower():
         problems.append(f"reference commit {base['commit']} is not {ref_commit}")
     if base["environment"] != new["environment"]:
         problems.append(f"environments differ: base {base['environment']} new {new['environment']}")
@@ -409,7 +448,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--dest", default=None, help="--make-base target directory (default: system temp)")
     ap.add_argument("--root", default=str(ROOT), help="code root to load (the extracted base for --record base)")
     ap.add_argument("--commit", default=None, help="commit hash of --root when it is not a git work tree")
-    ap.add_argument("--shadow-base", action="store_true", help="the reference code supports shadow: run H37_shadow on both sides (600)")
+    ap.add_argument("--shadow-base", action="store_true", help="the reference code supports shadow: run H37_shadow on both sides (600, the S5 regression)")
     ap.add_argument("--shard", default="", help="i/n: every n-th case starting at i")
     ap.add_argument("--out", default=None, help="output directory")
     ap.add_argument("--suite-dir", default=None, help="map suite directory used by both sides")
@@ -417,6 +456,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--limit", type=int, default=None, help="smoke test: only the first N selected cases")
     ap.add_argument("--horizon", type=int, default=HORIZON, help="smoke test: shorter horizon")
     ap.add_argument("--allow-partial", action="store_true", help="smoke test: PARTIAL instead of FAIL when incomplete")
+    ap.add_argument("--allow-no-shadow-base", action="store_true",
+                    help="--compare smoke test: records made without --shadow-base (558) are never PASS (PARTIAL with --allow-partial, else FAIL); "
+                         "the S5 regression is 600")
     a = ap.parse_args(argv)
     try:
         if a.make_base:
@@ -438,10 +480,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             tmp.replace(target)
             print(f"recorded {len(record['episodes'])} {a.record} episodes from {record['meta']['commit']} to {target}")
             return 0
-        ref = resolve_ref_commit(a.ref_commit, load_specs()[2])
+        ref = resolve_ref_commit(a.ref_commit, load_specs()[2], require_full=True)
         read = {side: [json.loads(p.read_text(encoding="utf-8")) for p in sorted(out.glob(f"record_{side}_*.json"))]
                 for side in SIDES}
-        result = compare_records(read["base"], read["new"], ref_commit=ref, allow_partial=a.allow_partial)
+        result = compare_records(read["base"], read["new"], ref_commit=ref, allow_partial=a.allow_partial,
+                                 require_shadow_base=not a.allow_no_shadow_base)
     except (RegressError, ValueError) as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 2

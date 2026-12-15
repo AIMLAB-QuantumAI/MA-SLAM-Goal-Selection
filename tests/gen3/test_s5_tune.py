@@ -49,7 +49,10 @@ def test_s5_grid_frozen_order_first_is_original(t, plan, tmp_path):
     assert all(p == 3 * r for r, p, _f, _s in kf)                                                # 원문 비율 phase = 3 x retry
     kt = [(c["options"]["phase_s"], c["options"]["fail_limit"], c["options"]["scope"]) for c in plan["methods"]["KT"]["candidates"]]
     assert kt == list(itertools.product((60, 30, 120), (3, 2, 5), ("pair", "robot")))
-    assert plan["methods"]["KT"]["fixed_options"] == {"retry_s": 20}
+    c3 = {"window": 3, "stall_floor_s": 10.0, "stall_kappa": 2.0}
+    assert plan["methods"]["KT"]["fixed_options"] == {"retry_s": 20, **c3}                      # C3 stall 값(M1)
+    assert plan["methods"]["KF"]["fixed_options"] == c3 and plan["methods"]["IK"]["fixed_options"] == c3
+    assert plan["methods"]["IKB"]["fixed_options"] == c3 and plan["ik_dp_max_units"] == 4096
     ik = [(c["options"]["c"], c["options"]["period_s"], c["options"]["ik_bundle"]) for c in plan["methods"]["IK"]["candidates"]]
     assert ik == list(itertools.product((0.5, 0.25, 1.0), (5, 1), (50, 25, 100)))
     assert [c["options"]["budget_beta"] for c in plan["methods"]["P5"]["candidates"]] == [1.15, 1.05, 1.0]
@@ -239,10 +242,12 @@ def test_s5_pilot_report_allowed_columns_only(t):
     appearing = {int(x) for x in __import__("re").findall(r"\d+", text)}
     leaked = [d for d in raw if d in appearing and d not in rep["q1"].values() and d != rep["s_f"]]
     assert leaked == [], f"raw D95 values reached the report: {leaked}"
-    assert t.f1_cur_pilot_report([{"link_profile": "loss30", "censored": True, "gen2": {"checkpoints": {"30": {"carried": True}}}},
-                                  {"link_profile": "loss30", "censored": False, "gen2": {"checkpoints": {"30": {"carried": False}}}}],
-                                 {"rate1e4": 20, "sub_ghz_lowrate": 20, "loss30": 20})["conditions"]["loss30"] == {
-        "episodes": 2, "censored": 1, "carried_true": 1}
+    d_rep = t.f1_cur_pilot_report(
+        [{"link_profile": "loss30", "censored": True, "gen2": {"checkpoints": {"30": {"carried": True}}}},
+         {"link_profile": "loss30", "censored": False, "gen2": {"checkpoints": {"30": {"carried": False}}}}],
+        {"rate1e4": 20, "sub_ghz_lowrate": 20, "loss30": 20}, raw_sha256="ef" * 32)
+    assert d_rep["conditions"]["loss30"] == {"episodes": 2, "censored": 1, "carried_true": 1}
+    assert d_rep["rows_sha256"] == "ef" * 32
 
 
 def cur_row(plan, cond, map_id, seed, d95=120):
@@ -296,7 +301,7 @@ def test_f1_s_f_rule_quartile_check(t):
     assert t.q1_nearest_rank(list(range(12))) == 2 and t.q1_nearest_rank([9, 1, 5, 7]) == 1
     base = [60, 64, 70, 75, 80, 84, 90, 95, 100, 110, 120, 130]
     single = t.s_f_rule({c: base for c in t.TARGET_CONDITIONS})
-    assert single["rule"] == "single" and single["s_f"] == round(0.25 * 87.0) == 22 and single["s_f_per_condition"] is None
+    assert single["rule"] == "single" and single["s_f"] == 22 and single["s_f_per_condition"] is None      # 0.25 x 87 = 21.75
     assert single["q1"] == {c: 70 for c in t.TARGET_CONDITIONS} and single["pooled_s_f"] == 22
     # 한 조건의 하위 사분위가 단일 s_f 이하이면 조건별 표(s_f = Q1_c도 어긋남: 부등호는 엄격하다)
     low = [14, 17, 22] + [60] * 9                                                # Q1 = 22, 중앙값 60
@@ -307,8 +312,7 @@ def test_f1_s_f_rule_quartile_check(t):
     assert above["s_f_per_condition"]["loss30"] == 50 and above["s_f"] is None
     per = t.s_f_rule({"rate1e4": base, "sub_ghz_lowrate": base, "loss30": [10, 11, 12] + [30] * 9})
     assert per["rule"] == "per_condition" and per["s_f"] is None
-    assert per["s_f_per_condition"] == {"rate1e4": round(0.25 * 87.0), "sub_ghz_lowrate": round(0.25 * 87.0),
-                                        "loss30": round(0.25 * 30.0)} == {"rate1e4": 22, "sub_ghz_lowrate": 22, "loss30": 8}
+    assert per["s_f_per_condition"] == {"rate1e4": 22, "sub_ghz_lowrate": 22, "loss30": 8}     # 21.75 -> 22, 7.5 -> 8(half-up)
     assert per["q1"]["loss30"] == 12 and 22 >= 12                                # 단일 값 22는 loss30의 Q1 12보다 크다
     # 정확히 같으면 어긋난다(s_f < Q1_c가 엄격): 단일 값이 Q1과 같게 만든 입력
     eq_vals = [88] * 12                                                          # 0.25 x 88 = 22, Q1 = 88: 단일
@@ -324,8 +328,153 @@ def test_f1_s_f_rule_quartile_check(t):
     cens = t.s_f_rule({c: [1200] * 12 for c in t.TARGET_CONDITIONS})
     assert cens["s_f"] == 300 and cens["q1"]["rate1e4"] == 1200
     assert t.s_f_rule({c: [5000] * 12 for c in t.TARGET_CONDITIONS})["s_f"] == 300
-    # 반올림이 정확히 .5이면 파이썬 round(짝수 쪽)를 쓰고 tie 표지를 남긴다
+    # 반올림이 정확히 .5이면 올린다(half-up, floor(x + 0.5))고 tie 표지를 남긴다
     tie = t.s_f_rule({c: [62] * 12 for c in t.TARGET_CONDITIONS})
     assert tie["s_f"] == 16 and tie["tie"] is True and t.s_f_rule({c: [64] * 12 for c in t.TARGET_CONDITIONS})["tie"] is False
     with pytest.raises(ValueError, match="target conditions"):
         t.s_f_rule({"rate1e4": base})
+
+
+def test_s5_s_f_rounding_is_half_up_not_python_round(t):
+    """사전등록 반올림은 floor(0.25 x 중앙값 + 0.5)다(구현 감사 m7). 정확히 .5인 값에서 파이썬 ``round``(짝수 쪽)와 다르다:
+    0.25 x 90 = 22.5는 23(파이썬은 22), 0.25 x 10 = 2.5는 3(파이썬은 2), 0.25 x 66 = 16.5는 17(파이썬은 16)."""
+    assert round(22.5) == 22 and round(2.5) == 2 and round(16.5) == 16              # 파이썬 내장은 짝수 쪽(이 시험의 전제)
+    for d95, want in ((90, 23), (10, 3), (66, 17), (62, 16), (86, 22)):              # 마지막 둘은 짝수 쪽이 올림이라 두 방식이 같다
+        res = t.s_f_rule({c: [d95] * 12 for c in t.TARGET_CONDITIONS})
+        assert res["s_f"] == want and res["pooled_s_f"] == want and res["tie"] is True, (d95, res)
+    # 조건별 표(per_condition)의 반올림도 같다: loss30의 Q1이 낮아 단일 값이 어긋나는 입력, 중앙값 90 -> 22.5 -> 23
+    base = [90] * 12
+    per = t.s_f_rule({"rate1e4": base, "sub_ghz_lowrate": base, "loss30": [20, 21, 22] + [90] * 9})
+    assert per["rule"] == "per_condition" and per["s_f_per_condition"]["rate1e4"] == 23 and per["tie"] is True
+    assert t._round_s_f(22.5) == (23, True) and t._round_s_f(22.4999) == (22, False) and t._round_s_f(0.5) == (1, True)
+    assert t._round_s_f(21.75) == (22, False) and t._round_s_f(300.0) == (300, False)
+    # 분수로 정확히 계산한다: 부동소수 오차가 있는 .5 근방도 정확히 .5일 때만 동점으로 센다
+    assert t._round_s_f(0.1 + 0.4) == (1, True) and t._round_s_f(22.5 - 1e-12) == (22, False)
+
+
+# ------------------------------------------------------------------------------------------------ M1: C3 stall 값
+C3 = {"window": 3, "stall_floor_s": 10.0, "stall_kappa": 2.0}
+
+
+@pytest.fixture(scope="module")
+def s4_prereg(t):
+    return t._load_json(t.S4_PREREG_PATH)
+
+
+def _opt_of(t, plan, s4_prereg, method, name, derived=None):
+    """계획의 후보를 평가 조건으로 만들고 ``share.make_policy``로 정책을 세워 ``.opt``를 돌려준다(하니스가 하는 경로)."""
+    from sim2d_gen3.share import make_policy
+    cond = t.candidate_condition(plan, s4_prereg, method, name, "rate1e4", "T1", derived=derived)
+    policy = make_policy(cond["share"], 16, **cond["share_options"])
+    return policy, cond
+
+
+def test_s5_every_tuning_candidate_carries_c3_stall_values(t, plan, s4_prereg):
+    """구현 감사 M1: 스키마 기본값은 ``stall_floor_s`` 5.0, ``stall_kappa`` 4.0이라 계획이 넘기지 않으면 C3(10.0, 2.0)이 아니라 기본값으로
+    돈다. KF, KT, IK의 54개 후보와 IK-B(파생), P5 3개, H37의 정책 ``.opt``가 window 3, stall_floor_s 10.0, stall_kappa 2.0이다."""
+    from sim2d_gen3.share import option_schema
+    schema = option_schema("kang_fallback")
+    assert schema["stall_floor_s"].default == 5.0 and schema["stall_kappa"].default == 4.0     # 기본값이 다르다는 전제
+    seen = 0
+    for m in ("KF", "KT", "IK"):
+        for cand in plan["methods"][m]["candidates"]:
+            policy, cond = _opt_of(t, plan, s4_prereg, m, cand["name"])
+            assert {k: policy.opt[k] for k in C3} == C3, (cand["name"], {k: policy.opt[k] for k in C3})
+            assert all(cond["share_options"][k] == v for k, v in C3.items())                   # 조건 사전(식별자의 입력)에도 있다
+            seen += 1
+    assert seen == 54
+    for cand in plan["methods"]["P5"]["candidates"]:
+        policy, _cond = _opt_of(t, plan, s4_prereg, "P5", cand["name"])
+        assert {k: policy.opt[k] for k in C3} == C3 and policy.opt["mod_budget"] == "on"
+    policy, _cond = _opt_of(t, plan, s4_prereg, "H37", "H37")
+    assert {k: policy.opt[k] for k in C3} == C3
+    # IK-B: 파생 옵션(IK 선택과 P5 선택)으로 만든다. 파생 옵션에 C3가 없어도 계획의 고정 옵션이 채운다
+    ik = {"period_s": 5, "ik_bundle": 50}
+    derived = t.ikb_options(ik, 1.05)
+    assert all(derived[k] == v for k, v in C3.items()) and derived["ik_cap"] == "budget" and derived["budget_beta"] == 1.05
+    policy, cond = _opt_of(t, plan, s4_prereg, "IKB", "IKB00", derived=derived)
+    assert {k: policy.opt[k] for k in C3} == C3 and cond["share"] == "iknap_dist"
+    bare = {k: v for k, v in derived.items() if k not in C3}
+    policy, _cond = _opt_of(t, plan, s4_prereg, "IKB", "IKB00", derived=bare)
+    assert {k: policy.opt[k] for k in C3} == C3
+    # 고정 옵션이 파생 옵션을 이긴다
+    policy, _cond = _opt_of(t, plan, s4_prereg, "IKB", "IKB00", derived=dict(derived, stall_floor_s=5.0))
+    assert policy.opt["stall_floor_s"] == 10.0
+
+
+def test_s5_check_plan_refuses_missing_c3_values_and_bad_dp_cap(t, plan):
+    """``check_plan``가 C3 값이 빠진 계획을 따로 거부한다(생성기와 같은 방식으로 만든 계획이어도 값이 빠지면 안 된다). 용량 단위 상한은
+    4096 또는 1024만 허용하고, 1024일 때 IK와 IK-B의 고정 옵션에 ``ik_dp_max_units``가 든다."""
+    for m in ("KF", "KT", "IK", "IKB"):
+        for key in C3:
+            broken = json.loads(json.dumps(plan))
+            broken["methods"][m]["fixed_options"].pop(key)
+            with pytest.raises(t.PlanError, match=rf"{m}: fixed_options must carry the C3"):
+                t.check_plan(broken)
+        wrong = json.loads(json.dumps(plan))
+        wrong["methods"][m]["fixed_options"]["stall_kappa"] = 4.0                                # 스키마 기본값
+        with pytest.raises(t.PlanError, match="C3"):
+            t.check_plan(wrong)
+    no_top = json.loads(json.dumps(plan))
+    no_top["c3_stall"] = {"window": 3, "stall_floor_s": 5.0, "stall_kappa": 4.0}
+    with pytest.raises(t.PlanError, match="c3_stall"):
+        t.check_plan(no_top)
+    bad_cap = json.loads(json.dumps(plan))
+    bad_cap["ik_dp_max_units"] = 2048
+    with pytest.raises(t.PlanError, match="ik_dp_max_units"):
+        t.check_plan(bad_cap)
+    low = t.build_plan(ik_dp_max_units=1024)
+    t.check_plan(low)
+    assert low["methods"]["IK"]["fixed_options"]["ik_dp_max_units"] == 1024
+    assert low["methods"]["IKB"]["fixed_options"]["ik_dp_max_units"] == 1024
+    assert "ik_dp_max_units" not in low["methods"]["KF"]["fixed_options"]                         # KF, KT에는 없다
+    assert "ik_dp_max_units" not in plan["methods"]["IK"]["fixed_options"]                        # 기본 4096이면 옵션을 넘기지 않는다
+    inconsistent = json.loads(json.dumps(low))
+    inconsistent["methods"]["IK"]["fixed_options"].pop("ik_dp_max_units")
+    with pytest.raises(t.PlanError):
+        t.check_plan(inconsistent)                                                               # 최상위 값과 고정 옵션이 어긋난다
+    assert t.ikb_options({"period_s": 1, "ik_bundle": 25}, 1.0, 1024)["ik_dp_max_units"] == 1024
+
+
+def test_s5_plan_sha256_matches_regenerated_plan(t):
+    """계획 파일은 코드의 ``build_plan()``이 만든 것과 줄바꿈 정규화 뒤 같고, 해시 상수와 맞는다(M1 이후 값)."""
+    text = t.plan_text(t.build_plan())
+    assert t.normalized_sha256(text.encode("utf-8")) == t.PLAN_SHA256
+    assert t.normalized_sha256(t.PLAN_PATH.read_bytes()) == t.PLAN_SHA256
+
+
+# ------------------------------------------------------------------------------------------------ m8: rows_sha256 필수
+def _target_rows(n=12, base=300):
+    rows = []
+    for ci, cond in enumerate(("rate1e4", "sub_ghz_lowrate", "loss30")):
+        for k in range(n):
+            rows.append({"link_profile": cond, "d95": base + 11 * k + 3 * ci, "censored": False,
+                         "gen2": {"checkpoints": {"30": {"carried": bool(k % 2)}}}})
+    return rows
+
+
+def test_s5_pilot_reports_refuse_without_rows_sha256(t):
+    """구현 감사 m8: 파일럿 (c)와 (d)의 보고 함수는 원 행 파일의 SHA-256이 없으면 보고를 만들지 않고, 모양이 틀려도 거부한다."""
+    rows = _target_rows()
+    good = hashlib.sha256(b"raw rows").hexdigest()
+    rep_c = t.cur_pilot_report(rows, raw_sha256=good)
+    assert rep_c["rows_sha256"] == good
+    for bad in (None, "", "ab" * 31, "AB" * 32, "zz" * 32, 123):
+        with pytest.raises(t.PilotReportError, match="rows_sha256"):
+            t.cur_pilot_report(rows, raw_sha256=bad)
+        with pytest.raises(t.PilotReportError, match="rows_sha256"):
+            t.f1_cur_pilot_report(rows, {"rate1e4": 30, "sub_ghz_lowrate": 30, "loss30": 30}, raw_sha256=bad)
+    with pytest.raises(t.PilotReportError):
+        t.cur_pilot_report(rows)                                                                  # 인자를 아예 주지 않아도 거부
+    with pytest.raises(t.PilotReportError):
+        t.f1_cur_pilot_report(rows, {"rate1e4": 30, "sub_ghz_lowrate": 30, "loss30": 30})
+    assert issubclass(t.PilotReportError, ValueError)
+    rep_d = t.f1_cur_pilot_report(rows, t.s_f_table(rep_c), raw_sha256=good)
+    assert rep_d["rows_sha256"] == good and rep_d["s_f_by_condition"] == t.s_f_table(rep_c)
+    assert set(rep_d["conditions"]) == set(t.TARGET_CONDITIONS)
+    # (c) 보고의 s_f를 조건별 표로 푼다: single은 세 조건이 같은 값, per_condition은 표
+    assert len(set(t.s_f_table(rep_c).values())) == 1 and rep_c["rule"] == "single"
+    per = t.cur_pilot_report(rows[:12] + rows[12:24] + [dict(r, d95=r["d95"] // 10) for r in rows[24:]], raw_sha256=good)
+    assert per["rule"] == "per_condition" and t.s_f_table(per) == per["s_f_per_condition"]
+    with pytest.raises(t.PilotReportError):
+        t.s_f_table({"rule": None})

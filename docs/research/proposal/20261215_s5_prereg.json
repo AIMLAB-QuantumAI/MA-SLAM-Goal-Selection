@@ -1,0 +1,1354 @@
+{
+ "schema": "s5_gen39_prereg_v0",
+ "phase": 0,
+ "created": "2026-12-15",
+ "version": "v0.2.1 (2026-12-15, stage 0 draft; v0.2 passed the independent re-audit with 4 MINOR findings and this version applies them (N1 to N4); this version is not re-audited and there is no pre-freeze pilot yet; fields marked fill_before_freeze are empty on purpose)",
+ "status": "draft",
+ "docs": {
+  "prereg": "docs/research/proposal/20261215_s5_prereg.md",
+  "design_draft": "docs/research/proposal/20261215_s5_design_draft.md",
+  "fidelity_spec": "docs/research/proposal/20261215_s5_baseline_fidelity_spec.md",
+  "fidelity_audit": "docs/research/audit/20261215_s5_fidelity_audit/audit_report_v04.md",
+  "prereg_audit_v0.1": "docs/research/audit/20261215_s5_prereg_audit/audit_report.md",
+  "prereg_audit_v0.2": "docs/research/audit/20261215_s5_prereg_audit/audit_report_v02.md",
+  "s4_prereg": "docs/research/proposal/20261207_gen38_prereg.json",
+  "s4_prereg_md": "docs/research/proposal/20261207_gen38_prereg.md",
+  "tune_a_futility": "docs/research/proposal/20261215_gen38_tune_a_futility.md",
+  "baseline_cards": "docs/reference/cards/I_recent_baselines_20261215/_INDEX.md",
+  "tuning_plan": "docs/research/proposal/20261215_s5_plan_tuning.json (to be created after the pilot, frozen with phase 1)"
+ },
+ "source_sha256_at_writing": {
+  "20261215_s5_baseline_fidelity_spec.md": "45F80EC59B8FEBB18B6B5967253D518B7A2FE74A647FDFD1AB55B6D1D4FCDCFC",
+  "20261215_s5_design_draft.md": "834732B7437C6CA1E07720A298810D93DFFD6601BC88ED8CA56297DBBC5D72BB",
+  "20261207_gen38_prereg.json": "2DF9C87273C45BD5BCCA1ACBE6D2713E483BD00B9025246F9F19E94736F1D3FB",
+  "note": "SHA-256 of the listed source documents, recomputed at the end of the v0.2.1 edits (the two prereg files are not hashed); the freeze step recomputes them again"
+ },
+ "audit": {
+  "fidelity_spec_v0.4": {
+   "report": "docs/research/audit/20261215_s5_fidelity_audit/audit_report_v04.md",
+   "verdict": "PASS",
+   "findings": {
+    "BLOCKER": 0,
+    "MAJOR": 0,
+    "MINOR": 3,
+    "NOTE": 9
+   },
+   "applied_in": "fidelity spec v0.4.1 (wording only) and v0.4.2 (not yet committed, so the number is not raised: post-fault checkpoint K_f10 for F1 rows, pilot d, judge/queue/regression tool tests (14 with the four tests added for re-audit N4), strengthened checkpoint read-only test, evaluation time estimate with the measured DC time, automatic downscale; see the v0.4.2 row of the spec); neither is re-audited"
+  },
+  "prereg_v0.1": {
+   "report": "docs/research/audit/20261215_s5_prereg_audit/audit_report.md",
+   "verdict": "FAIL",
+   "findings": {
+    "BLOCKER": 0,
+    "MAJOR": 3,
+    "MINOR": 9,
+    "NOTE": 7
+   },
+   "applied_in": "this file (v0.2 and v0.2.1), prereg md and fidelity spec v0.4.2"
+  },
+  "prereg_v0.2": {
+   "report": "docs/research/audit/20261215_s5_prereg_audit/audit_report_v02.md",
+   "verdict": "PASS",
+   "findings": {
+    "BLOCKER": 0,
+    "MAJOR": 0,
+    "MINOR": 4,
+    "NOTE": 6
+   },
+   "applied_in": "this file (v0.2.1), prereg md v0.2.1 and the v0.4.2 header row of the fidelity spec (N1 to N4 and NOTE A)"
+  },
+  "prereg_v0.2.1": {
+   "status": "not audited"
+  }
+ },
+ "branch": "2d-simul-project",
+ "base_commit": "fill_before_freeze: S4 evaluation start commit (not known yet)",
+ "revision_from": "Gen.3.8",
+ "revision_to": "Gen.3.9",
+ "label": "development-set (val_v2) new-seed comparison",
+ "scope_statement": "development-set (val_v2) new-seed comparison of P5 (S3 RAH plus module B, module L off) against literature baselines; no claim about Gen.3.8 module L or G; the tune_a observations are post hoc and are claimed only after the G5 test on new seeds",
+ "common": {
+  "n_robots": 16,
+  "horizon": 1200,
+  "placement": "random",
+  "map_profile": 16,
+  "encoding": "compact",
+  "checkpoints": [
+   25
+  ],
+  "policies": {
+   "R1": "r1_local_window, rules off",
+   "R1+AB": "r1_local_window, rules ab"
+  },
+  "f1_post_fault_checkpoint": "F1 rows add the decision s_f + 10 (per-condition s_f_c + 10 if the per-condition table is used) to the checkpoint decisions next to 25; the value there is K_f10; F0 rows keep {25}"
+ },
+ "conditions": {
+  "rate1e4": {
+   "prefix": "r4",
+   "profile": "rate1e4",
+   "f1": true,
+   "superiority_target": true
+  },
+  "rate1e5": {
+   "prefix": "r5",
+   "profile": "rate1e5",
+   "f1": false,
+   "superiority_target": false
+  },
+  "loss30": {
+   "prefix": "l30",
+   "profile": "loss30",
+   "f1": true,
+   "superiority_target": false
+  },
+  "sub_ghz_lowrate": {
+   "prefix": "sg",
+   "profile": "sub_ghz_lowrate",
+   "f1": true,
+   "superiority_target": true
+  },
+  "cluttered_degraded": {
+   "prefix": "cl",
+   "profile": "cluttered_degraded",
+   "f1": false,
+   "superiority_target": false
+  },
+  "wifi24_office": {
+   "prefix": "w24",
+   "profile": "wifi24_office",
+   "f1": false,
+   "superiority_target": false
+  },
+  "wifi5_office": {
+   "prefix": "w5",
+   "profile": "wifi5_office",
+   "f1": false,
+   "superiority_target": false
+  }
+ },
+ "fault_axis": {
+  "levels": [
+   "F0",
+   "F1"
+  ],
+  "evaluation_cells": 10,
+  "cells": "7 link conditions at F0 plus rate1e4, sub_ghz_lowrate, loss30 at F1",
+  "tuning": "F0 only; F1 is evaluation only; the only F1 run on train maps is pilot d (CUR, 36 episodes), which is descriptive and not used for any selection",
+  "cell_label_rule": "F0 label is the condition name; F1 label is '<condition>+f1' (rows keyed by (arm, cond, policy, map, seed) need no structural change)"
+ },
+ "arms": {
+  "P5": {
+   "role": "proposal",
+   "composition": "H37 plus module B (mod_budget=on); module L off; module G off",
+   "options": {
+    "mod_budget": "on",
+    "budget_beta": "chosen in tuning from [1.15, 1.05, 1.00]",
+    "budget_burst_bytes": 1000
+   },
+   "transport": "tcp_like fixed",
+   "required": true
+  },
+  "H37": {
+   "role": "ablation of module B; no-regression comparator; futility reference",
+   "composition": "S3 RAH, no modules",
+   "required": true
+  },
+  "CUR": {
+   "role": "normalisation reference for tuning scores and for the F1 fault step; descriptive only in G5",
+   "required": true
+  },
+  "MB": {
+   "role": "literature baseline (MARBLE-like)",
+   "setting": "S4 tune_b select result",
+   "required": true
+  },
+  "MO": {
+   "role": "literature baseline (MOCHA-like)",
+   "setting": "S4 tune_b select result",
+   "required": true
+  },
+  "DC": {
+   "role": "literature baseline (delta-CRDT-like)",
+   "include_rule": "include only if the S4 tuning status is SELECTED; otherwise exclude, name the exclusion in the first line of the verdict, report the S4 tuning descriptive values and do not count it as FAIL-INFEAS",
+   "if_excluded": {
+    "first_line": "G5: <PASS|FAIL> (comparison set <included S arms>, <excluded arms> excluded: tuning infeasible) [development-set (val_v2) new-seed comparison]; the same for G5F",
+    "forbidden_sentence": "the general statement 'faster than existing map-sharing methods'; sentences name the included methods",
+    "report": "S4 tuning descriptive values of the excluded method from the S4 tuning record (10 kbit/s exchange completion and CUR-normalised score; S4 tune_a first settings: DC 0.027, SH 0.339 exchange completion)",
+    "difference_from_S4": "see infeasibility.dc_sh_exclusion_vs_s4"
+   },
+   "include": "S4 tune_b select result: fill_before_freeze",
+   "setting": "S4 tune_b select result: fill_before_freeze",
+   "required": false
+  },
+  "SH": {
+   "role": "literature baseline (Shi-like)",
+   "include_rule": "include only if the S4 tuning status is SELECTED; otherwise exclude, name the exclusion in the first line of the verdict, report the S4 tuning descriptive values and do not count it as FAIL-INFEAS",
+   "if_excluded": {
+    "first_line": "G5: <PASS|FAIL> (comparison set <included S arms>, <excluded arms> excluded: tuning infeasible) [development-set (val_v2) new-seed comparison]; the same for G5F",
+    "forbidden_sentence": "the general statement 'faster than existing map-sharing methods'; sentences name the included methods",
+    "report": "S4 tuning descriptive values of the excluded method from the S4 tuning record (10 kbit/s exchange completion and CUR-normalised score; S4 tune_a first settings: DC 0.027, SH 0.339 exchange completion)",
+    "difference_from_S4": "see infeasibility.dc_sh_exclusion_vs_s4"
+   },
+   "include": "S4 tune_b select result: fill_before_freeze",
+   "setting": "S4 tune_b select result: fill_before_freeze",
+   "required": false
+  },
+  "KF": {
+   "role": "new baseline, switching rule (HSBR-like failure fallback)",
+   "registered_name": "kang_fallback",
+   "spec": "fidelity spec 3.2",
+   "required": true
+  },
+  "KT": {
+   "role": "new baseline, switching rule (Kang rule, alternate while undelivered)",
+   "registered_name": "kang_timer",
+   "spec": "fidelity spec 3.3",
+   "required": true
+  },
+  "IK": {
+   "role": "new baseline, budget selection (distributed iKnap, per-receiver prefix multiple-choice knapsack)",
+   "registered_name": "iknap_dist",
+   "spec": "fidelity spec 3.4",
+   "required": true
+  },
+  "IK-B": {
+   "role": "ablation: IK selection under the P5 allowance; not judged",
+   "include_rule": "include only if the estimated parallel evaluation time with IK-B stays at or below 60 h after the automatic downscale rule (downscale.rule_2)",
+   "required": false
+  },
+  "shared_settings": "new baselines turn block summaries on like P5, modules L, G, B off (IK-B turns B on); window 3, stall_floor_s 10.0, stall_kappa 2.0 (fidelity spec 2.2 C3)",
+  "excluded_candidates": {
+   "DW (DORA)": "trigger decides movement away from exploration, outside the communication layer (fidelity spec 7)",
+   "Zaher et al.": "not a mode choice; coding redundancy conflicts with the byte budget (I folder index)",
+   "Manfredi et al.": "learned forwarding of single-copy destination packets; high cost to transfer to cell sharing (I folder index)",
+   "Rayas Fernandez et al.": "the proposed method needs teammate models; the paper's comparators Always, Never and Ego-reward need none (I folder index lines 14 and 20) but Always is all-measurement sharing like CUR (reported descriptively), Never is no sharing, and Ego-reward is a comparator and not the paper's method, so it is a weak representative of recent methods; not included"
+  }
+ },
+ "f1": {
+  "definition": "at decision step s_f: 2 actuator failures (ACTUATOR_FAILED: cannot move, keeps sensing and radio) and 1 shutdown (SHUTDOWN: loses all capabilities) among 16 robots; random fault rate 0",
+  "schedule_rule": {
+   "digest": "sha256(f\"s5-f1|v1|{map_id}|{seed}|{N}\")",
+   "rng": "numpy.random.default_rng(int.from_bytes(digest[:8], 'big'))",
+   "choice": "r = rng.choice(N, size=3, replace=False)",
+   "schedule": "[(s_f, r[0], 'actuator_failed'), (s_f, r[1], 'actuator_failed'), (s_f, r[2], 'shutdown')]",
+   "depends_on": "map id, episode seed, team size N, s_f only; not on arm, policy or transport",
+   "step_semantics": "0-based decision index, applied at the start of that decision's step()",
+   "config": "FaultConfig(enabled=True, schedule=schedule), other fields default"
+  },
+  "s_f_rule": {
+   "pilot": "CUR on train_v2 first 6 maps x seeds {0, 1} x 7 conditions, F0, 84 episodes (pre-freeze pilot c)",
+   "pooled_value": "round(0.25 * median of the 36 CUR D95 values of the three target conditions rate1e4, sub_ghz_lowrate, loss30)",
+   "quantile_check": "per condition c: Q1_c = lower quartile of its 12 CUR D95 values (nearest rank, third smallest); if s_f < Q1_c for all three conditions, use the single pooled value; otherwise use per-condition s_f_c = round(0.25 * median of the 12 values of condition c)",
+   "censored_d95": 1200,
+   "factor": 0.25,
+   "justification": "the fault arrives in the first quarter of the typical CUR completion time, so most of the exploration is affected, and s_f < Q1_c means at least three quarters of the CUR episodes have not finished yet; the pilot does not read any evaluation D95",
+   "s_f": "fill_before_freeze: integer from the pilot",
+   "s_f_per_condition": "fill_before_freeze: only if the quartile check fails",
+   "tuning_maps": "pilot c uses the S4 tuning maps (the first 6 train_v2 maps, all factory maps, ids as in S4 tuning.maps); kept on purpose for the advantage of the same maps as S4",
+   "limitation": "the logistics and office maps are not in the pilot, so where the fault falls in their completion time is shown only after the evaluation (reporting.descriptive_after_evaluation)"
+  },
+  "schedule_table": {
+   "size": "30 evaluation maps x 5 seeds (10-14) = 150 schedules",
+   "numpy_version": "fill_before_freeze",
+   "entries": "fill_before_freeze: generated after s_f is fixed and frozen in this file; the test compares generated values with this table"
+  },
+  "row_keys": [
+   "faults",
+   "fault_spec",
+   "fault_spec_sha256",
+   "fault_schedule",
+   "fault_events"
+  ],
+  "arm_schedule_check": "the judge compares fault_schedule across all arms for the same (map, seed, condition); any difference stops with FAIL-DATA; fault_events must match fault_schedule (step, shutdown count, actuator failure count)",
+  "spec": "fidelity spec 4",
+  "checkpoint_decisions": {
+   "F0": [
+    25
+   ],
+   "F1": "25 and s_f_c + 10 (union over the three F1 conditions; one value if a single s_f is used)",
+   "carried": "episodes that end before a checkpoint decision carry the last value (sim2d_gen3/env.py:882-887)",
+   "read_only": "recording a checkpoint only reads state; test_f1_post_fault_checkpoint_read_only compares D95, decision count, final belief, generated bytes, per-decision positions, wireless bytes attempted and the environment and transport RNG states at episode end"
+  }
+ },
+ "tuning": {
+  "split": "train_v2",
+  "maps": {
+   "rule": "train_v2 map_id sorted, first 6",
+   "same_as": "20261207_gen38_prereg.json tuning.maps (ids and sha256 are compared by the tool)"
+  },
+  "seeds": [
+   0,
+   1
+  ],
+  "policies": [
+   "R1"
+  ],
+  "conditions": [
+   "rate1e4",
+   "rate1e5",
+   "loss30",
+   "sub_ghz_lowrate",
+   "cluttered_degraded",
+   "wifi24_office",
+   "wifi5_office"
+  ],
+  "faults": "F0 only (pilot d is the only F1 run on train maps and is not used for any selection)",
+  "episodes_per_setting": 84,
+  "reference_arm": "CUR",
+  "selection": "S3 prereg 5.5 (CUR-normalised score, map-cluster SE, Bapp25 tie-break, frozen order)",
+  "feasibility": "S3 5.5 step 3: per condition at most 2 of 12 episodes censored, a failed episode is rerun once; exchange-completion filter 0.50 applies to MB, MO, DC, SH only and is treated as passed for KF, KT, IK, P5, H37",
+  "tool": "scripts/gen3/benchmark_s5_tune.py with tuning plan JSON format s5_tuning_plan_v1; tune_select.GRID_KEYS and the S2 plan file are not touched",
+  "transport_preselection": {
+   "applies_to": [
+    "KF",
+    "KT",
+    "IK"
+   ],
+   "T1": "e2e_message_arq, ACK ladder 10 s, realistic profiles 2 s, retries 3",
+   "TCP08": {
+    "tcp_initial_rto_s": 1.0,
+    "tcp_min_rto_s": 0.2,
+    "tcp_max_rto_s": 10.0,
+    "tcp_give_up_s": 100.0
+   },
+   "rule": "first grid setting on both; lower score among feasible wins; tie or both infeasible -> T1; remaining grid runs on the chosen transport",
+   "existing_methods": "MB, MO, DC, SH keep the S4 tuning result (setting and transport)"
+  },
+  "grids": {
+   "KF": {
+    "order": [
+     [
+      "retry_phase_s",
+      [
+       [
+        20,
+        60
+       ],
+       [
+        10,
+        30
+       ],
+       [
+        40,
+        120
+       ]
+      ]
+     ],
+     [
+      "fail_limit",
+      [
+       3,
+       2,
+       5
+      ]
+     ],
+     [
+      "scope",
+      [
+       "pair",
+       "robot"
+      ]
+     ]
+    ],
+    "settings": 18,
+    "first": "((20, 60), 3, pair), the original-paper values",
+    "runs": 19
+   },
+   "KT": {
+    "order": [
+     [
+      "phase_s",
+      [
+       60,
+       30,
+       120
+      ]
+     ],
+     [
+      "fail_limit",
+      [
+       3,
+       2,
+       5
+      ]
+     ],
+     [
+      "scope",
+      [
+       "pair",
+       "robot"
+      ]
+     ]
+    ],
+    "fixed": {
+     "retry_s": 20,
+     "boundary_anchor": "entry time"
+    },
+    "settings": 18,
+    "first": "(60, 3, pair), the original-paper values",
+    "runs": 19
+   },
+   "IK": {
+    "order": [
+     [
+      "c",
+      [
+       0.5,
+       0.25,
+       1.0
+      ]
+     ],
+     [
+      "period_s",
+      [
+       5,
+       1
+      ]
+     ],
+     [
+      "ik_bundle",
+      [
+       50,
+       25,
+       100
+      ]
+     ]
+    ],
+    "fixed": {
+     "ik_lookahead": 8,
+     "unit_bytes": 16,
+     "unit_cap": 4096
+    },
+    "settings": 18,
+    "first": "(0.5, 5, 50), a reference setting (the paper gives no values)",
+    "runs": 19
+   },
+   "P5": {
+    "order": [
+     [
+      "budget_beta",
+      [
+       1.15,
+       1.05,
+       1.0
+      ]
+     ]
+    ],
+    "fixed": {
+     "budget_burst_bytes": 1000,
+     "transport": "tcp_like",
+     "mod_loss": "off"
+    },
+    "settings": 3,
+    "first": "1.15",
+    "runs": 3,
+    "byte_feasibility_FC": "per condition the ratio of P5 to CUR episode generated bytes summed over the 6 maps must be at most 1.15; if no beta is feasible: FAIL-INFEAS"
+   },
+   "IK-B": {
+    "settings": 1,
+    "runs": 1,
+    "values": "beta = P5 selection, transport and period_s and ik_bundle = IK selection"
+   },
+   "CUR": {
+    "settings": 1,
+    "runs": 1
+   },
+   "H37": {
+    "settings": 1,
+    "runs": 1
+   },
+   "cap_per_method": 21
+  },
+  "total_runs": 63,
+  "total_episodes": 5292,
+  "scope_meaning": {
+   "pair": "failure counter per (robot, member) pair",
+   "robot": "one failure counter per robot"
+  }
+ },
+ "pilot": {
+  "status": "not run",
+  "judging": false,
+  "splits": "train_v2 maps only; F0 for pilots a, b and c and F1 for pilot d; sealed sets, val_v2 and S4 evaluation result rows are not used",
+  "report": "allowed columns only plus the SHA-256 of the raw rows file; raw rows are not opened by people or other tools before the tuning plan and this prereg are frozen; reuse of pilot rows in the tuning run is accepted only if the SHA-256 matches the report",
+  "a_r_entry": {
+   "kind": "descriptive only",
+   "targets": "KF 18 and KT 18 settings (first setting on T1 and TCP08, the rest on T1)",
+   "sample": "train_v2 first 6 maps x seeds {0, 1} x rate1e4, sub_ghz_lowrate, loss30 = 36 episodes, F0",
+   "allowed_columns": [
+    "kf_r_entries or kt_r_entries",
+    "relay_robot_s",
+    "direct_robot_s",
+    "kt_alt_phases",
+    "kf_chain_expiries",
+    "kt_chain_expiries",
+    "kf_nonzero_clears",
+    "kt_nonzero_clears",
+    "kt_entry_skipped"
+   ],
+   "rule": "the KF and KT grids are never changed by this pilot; if the first setting of KF or KT has zero R entries in all 12 episodes of any target condition on any transport, the results document states it and prints the table",
+   "episodes": 1368
+  },
+  "b_ik_time": {
+   "targets": "IK (c 0.5, bundle 50) and (c 1.0, bundle 50) x period_s {5, 1}; reference KF first setting",
+   "sample": "train_v2 first 2 maps x seed 0 x 7 conditions = 14 episodes per setting, F0, T1",
+   "statistic": "r_c = mean episode wall time of IK in condition c / mean episode wall time of the KF first setting on the same episodes",
+   "threshold": 2.0,
+   "rule": "grid unchanged if max over the 7 conditions of r_c is at most 2.0 for both period_s 1 s settings; otherwise (1) lower the unit cap 4096 to 1024 only if some measured solve had W above 1024 and re-measure the two 1 s settings, (2) if still above or step 1 skipped, change period_s {5, 1} to {5, 2} and re-measure, (3) if 2 s is also above, change nothing further and recompute evaluation time from the measured r_c; always re-measure after a replacement",
+   "evaluation_time_input": "IK and IK-B per-episode time = the c 1.0 measurement with the same period_s as the tuned setting",
+   "episodes": 70
+  },
+  "c_cur_s_f": {
+   "sample": "CUR, train_v2 first 6 maps x seeds {0, 1} x 7 conditions, F0 = 84 episodes",
+   "report": "per target condition lower quartile Q1_c, the rule outcome and s_f only; the 36 raw D95 values are not in the report",
+   "reuse": "the same rows serve as the CUR reference rows of the tuning run",
+   "episodes": 84
+  },
+  "d_cur_f1": {
+   "kind": "descriptive; no rule depends on it",
+   "run_after": "pilot c has fixed s_f",
+   "sample": "CUR, train_v2 first 6 maps x seeds {0, 1} x rate1e4, sub_ghz_lowrate, loss30 = 36 episodes, F1 (schedule rule f1.schedule_rule, checkpoint decisions 25 and s_f_c + 10)",
+   "allowed_columns": [
+    "per-condition count of censored episodes out of 12",
+    "per-condition count of episodes with carried true at the K_f10 checkpoint"
+   ],
+   "not_reported": "D95 values, scores and bytes",
+   "reason": "wrecked robots become occupied cells in the planning map only (env.py:10-12, 1478-1486; coverage itself is untouched) and can block corridors equally for every arm; the F1 censoring level was never observed when the thresholds were frozen",
+   "reuse": "none: F1 rows are not used by the tuning run (F0 only)",
+   "episodes": 36
+  },
+  "total_episodes_without_cur": 1474,
+  "total_episodes_with_cur": 1558
+ },
+ "evaluation": {
+  "split": "val_v2",
+  "maps": {
+   "count": 30,
+   "same_as": "20261207_gen38_prereg.json evaluation.maps (ids and sha256 are compared by the tool)"
+  },
+  "seeds": [
+   10,
+   11,
+   12,
+   13,
+   14
+  ],
+  "seed_rule": "S4 used 5-9; the runner scans outputs/gen3 and the WSL roots ~/maslam_out and ~/work/maslam_s4/outputs through the environment variable MA_SLAM_SEED_ROOTS (existing check code: scripts/gen3/benchmark_s4_queue.py:211-266, used_pairs, seed_roots, check_seeds) and checks that no (split, seed) pair 10-14 appears in evaluation plans or result rows; the scanned roots and file counts are recorded in the freeze record; not done yet; RL training seed specs are excluded from the check; the check reads only the (split, seed) keys of result rows and no other field",
+  "policies": [
+   "R1",
+   "R1+AB"
+  ],
+  "conditions": [
+   "rate1e4",
+   "rate1e5",
+   "loss30",
+   "sub_ghz_lowrate",
+   "cluttered_degraded",
+   "wifi24_office",
+   "wifi5_office"
+  ],
+  "faults": {
+   "F0": "all 7 conditions",
+   "F1": [
+    "rate1e4",
+    "sub_ghz_lowrate",
+    "loss30"
+   ]
+  },
+  "cells": 10,
+  "episodes_per_arm_cell": 300,
+  "episodes_per_arm": 3000,
+  "sealed_splits": "test_id, test_family, test_external, test_arena stay closed; any appearance in a plan or row is FAIL-FREEZE",
+  "label": "development-set (val_v2) new-seed comparison",
+  "seed_scan_roots": [
+   "outputs/gen3",
+   "~/maslam_out",
+   "~/work/maslam_s4/outputs"
+  ]
+ },
+ "statistics": {
+  "metric": "D95r = min(D95, 1200)",
+  "aggregate": "ratio of 30-map sums, P5 over the comparison arm; below 1 means P5 is faster",
+  "B": 10000,
+  "rng": "numpy.random.Generator(numpy.random.PCG64(20261201))",
+  "resampling": "family-stratified map resampling (factory, logistics, office; 10 each)",
+  "index_matrix": "built once per S5 evaluation, shared by every cell",
+  "quantile": "linear, +inf endpoint rule",
+  "alpha": 0.025,
+  "p_sup": "(1 + #{R* >= 1.00}) / (B + 1)",
+  "p_ni": "(1 + #{R* >= 1.05}) / (B + 1)",
+  "p_worse": "(1 + #{R* <= 1.00}) / (B + 1)",
+  "p_kni": "(1 + #{R*_K <= 0.95}) / (B + 1)",
+  "ni_margin": 1.05,
+  "know_margin": 0.95,
+  "knowledge_metric": "G5: minimum robot knowledge at checkpoint 25 (K25); G5F: K_f10, the minimum robot knowledge over non-shutdown robots at decision s_f + 10",
+  "censoring_rule": "G5: c_P5 <= min(c_comparison + 0.02, 0.05)",
+  "baseline_censoring_limit": 0.25,
+  "exchange_limit": 0.5,
+  "bytes": "gen2.transport.app_bytes_generated (episode) and checkpoint 25",
+  "policy_sets": [
+   "R1",
+   "R1+AB",
+   "pooled"
+  ],
+  "censoring_rule_g5f": "c_P5 <= c_comparison + 0.02 (relative only, no absolute cap)",
+  "baseline_censoring_scope": "gating in G5 (F0 cells); reported but not gating in G5F",
+  "p_c2": "(1 + #{R*_bytes >= 1.00}) / (B + 1), R*_bytes = resampled ratio of summed episode generated bytes"
+ },
+ "g5": {
+  "name": "G5",
+  "strata": "F0 cells: 7 link conditions",
+  "proposed_arm": "P5",
+  "superiority_set_S": {
+   "members": "MB, MO, KF, KT, IK plus DC and SH when included",
+   "base_case_size": 5,
+   "max_size": 7
+  },
+  "comparison_set_N": {
+   "members": "S plus H37",
+   "base_case_size": 6,
+   "max_size": 8
+  },
+  "superiority": {
+   "conditions": [
+    "rate1e4",
+    "sub_ghz_lowrate"
+   ],
+   "policy": "pooled",
+   "cells": "|S| x 2 (base case 10, maximum 14)",
+   "rule": "p_sup <= 0.025 in every cell (intersection-union, no per-cell level split)",
+   "fail_code": "FAIL-PERF",
+   "holm": {
+    "family": "all superiority p_sup values of the stratum (|S| x 2 cells, base case 10)",
+    "level": 0.025,
+    "individual_statement": "P5 is faster than baseline X only if both cells of X are rejected in the family; none for a baseline with FAIL-XCHG"
+   }
+  },
+  "no_harm_vs_S": {
+   "conditions": "all 7",
+   "policy_sets": [
+    "R1",
+    "R1+AB",
+    "pooled"
+   ],
+   "cells": "|S| x 7 x 3 (base case 105)",
+   "rule": "p_ni(1.05) <= 0.025 and p_worse > 0.025 and point <= 1.00",
+   "fail_code": "FAIL-NEG"
+  },
+  "no_regression_vs_H37": {
+   "conditions": "all 7",
+   "policy_sets": [
+    "R1",
+    "R1+AB",
+    "pooled"
+   ],
+   "cells": 21,
+   "rule": "same as no_harm_vs_S",
+   "fail_code": "FAIL-REG",
+   "note": "H37 is a no-regression comparator only; superiority over H37 is not required"
+  },
+  "censoring": {
+   "comparators": "N",
+   "policies": [
+    "R1",
+    "R1+AB"
+   ],
+   "cells": "|N| x 7 x 2 (base case 84)",
+   "rule": "c_P5 <= min(c_comparison + 0.02, 0.05)",
+   "fail_code": "FAIL-CENS"
+  },
+  "knowledge": {
+   "comparators": "N",
+   "policy_sets": [
+    "R1",
+    "R1+AB",
+    "pooled"
+   ],
+   "cells": "|N| x 7 x 3 (base case 126)",
+   "rule": "p_kni(0.95) <= 0.025",
+   "fail_code": "FAIL-KNOW",
+   "checkpoint": "25 (K25)"
+  },
+  "baseline_censoring": {
+   "comparators": "S",
+   "cells": "|S| x 7 x 2 (base case 70)",
+   "rule": "c_B <= 0.25",
+   "fail_code": "FAIL-BCENS",
+   "gating": "G5 (F0) only"
+  },
+  "exchange": {
+   "applies_to": "MB, MO, DC, SH only",
+   "not_defined_for": "KF, KT, IK, H37 (treated as passed)",
+   "condition": "rate1e4",
+   "transport": "the transport chosen for each baseline in tuning",
+   "stat": "sum of numerators / sum of denominators over the 300 evaluation episodes",
+   "threshold": 0.5,
+   "fail": "denominator 0 or below 0.50 for any included method",
+   "fail_code": "FAIL-XCHG"
+  },
+  "bytes_c2_secondary": {
+   "conditions": [
+    "rate1e4",
+    "sub_ghz_lowrate"
+   ],
+   "policy": "pooled",
+   "stratum": "F0",
+   "statistic": "ratio R*_bytes of summed gen2.transport.app_bytes_generated, P5 over each baseline in S, resampled with the same index matrix as D95",
+   "p_c2": "(1 + #{R*_bytes >= 1.00}) / (B + 1)",
+   "rule": "supported in a cell if p_c2 <= 0.025; otherwise not supported",
+   "holm": {
+    "family": "all p_c2 values of the stratum (number of S arms x 2 cells, base case 10)",
+    "level": 0.025,
+    "individual_statement": "P5 generates at most the bytes of baseline X only if both cells of X are rejected in the family"
+   },
+   "gating": false,
+   "descriptive_only": [
+    "checkpoint-25 byte ratio",
+    "P5 over H37 byte ratio",
+    "F1 byte ratios"
+   ]
+  },
+  "c4_module_b_secondary": {
+   "claim": "C4: module B contribution (P5 = H37 + B, so P5 versus H37 isolates B)",
+   "comparison": "P5 versus H37",
+   "conditions": [
+    "rate1e4",
+    "sub_ghz_lowrate"
+   ],
+   "stratum": "F0",
+   "policy": "pooled",
+   "statistic": "p_sup of the summed D95r ratio, same as the superiority cells",
+   "holm": "family of these two cells only, level 0.025",
+   "gating": false,
+   "statement": "write 'B reduced D95' for a cell only if it is rejected in this family; if G5 is PASS and no C4 cell is rejected, the gain is attributed to the proposed configuration (H37 plus B) as a whole, not to B alone",
+   "descriptive_only": [
+    "rate1e4+f1 and sub_ghz_lowrate+f1 ratios of P5 over H37"
+   ],
+   "added": "chair review of v0.1, 2026-12-15"
+  },
+  "policies_when_downscaled": "if only R1+AB is evaluated, every cell above uses R1+AB alone and the pooled set is dropped",
+  "fail_codes_display_order": [
+   "FAIL-FREEZE",
+   "FAIL-REGRESS",
+   "FAIL-INFEAS",
+   "FAIL-FUTILE",
+   "FAIL-DATA",
+   "FAIL-KEYS",
+   "FAIL-VALUE",
+   "FAIL-BCENS",
+   "FAIL-XCHG",
+   "FAIL-PERF",
+   "FAIL-NEG",
+   "FAIL-REG",
+   "FAIL-CENS",
+   "FAIL-KNOW"
+  ],
+  "verdict_strings": {
+   "PASS": "no reason",
+   "FAIL (codes)": "one or more of the codes above",
+   "FAIL-FREEZE": "freeze mismatch (spec JSON versus tool constants, source hashes, evaluation plan hash, sealed split present, masked hash of this JSON differing from the rules commit), or a rule of this document must change after S4 evaluation results were opened: S5 stops and is re-registered as a new study",
+   "FAIL-REGRESS": "regression sample differs (baseline 258 versus new code 300; 600 if the S4 start commit supports shadow); tuning and evaluation do not start",
+   "FAIL-INFEAS": "no feasible setting for P5, KF, KT or IK; evaluation does not start",
+   "FAIL-FUTILE": "tuning data futility check (i) or (ii); evaluation does not start",
+   "FAIL-DATA, FAIL-KEYS, FAIL-VALUE": "missing rows, duplicate keys, invalid values; differing F1 schedules across arms are FAIL-DATA; S4 and S5 CUR tuning rows whose D95 differs at any (map, seed, condition) key are FAIL-DATA (futility rule ii)",
+   "FAIL-BCENS, FAIL-XCHG": "FAIL-BCENS is judged in G5 (F0) only; FAIL-XCHG applies to MB, MO, DC, SH at F0 only"
+  },
+  "first_line_format": "G5: <PASS|FAIL> (comparison set <S arms>[, <excluded arms> excluded: <reason>][; <fail codes>]) [development-set (val_v2) new-seed comparison]",
+  "input_completeness": "P5, H37, CUR and the included S arms, 10 cells x 300 episodes (FAIL-KEYS, FAIL-DATA, FAIL-VALUE)",
+  "tool": {
+   "new_file": "scripts/gen3/analysis/g5_decide.py (name planned, does not exist yet)",
+   "reuses": "g4_decide.gate_g2r(data, prereg, conds, feasible, proposed='H38') cell rules and the Data class; g4_decide.py is not edited",
+   "extensions": [
+    "baseline set S and N passed in instead of the fixed LITERATURE tuple (gate_g2r also runs Holm over the four LITERATURE names)",
+    "superiority over two target conditions and F1 labels (gate_g2r reads a single condition rate1e4)",
+    "exchange completion read only for MB, MO, DC, SH (gate_g2r reads exchange for every feasible baseline, which is undefined for KF, KT, IK)",
+    "no-regression cells against H37 (FAIL-REG), G5F strata and the C2 byte cells",
+    "first line lists the comparison set and the excluded arms",
+    "futility rules i and ii",
+    "K_f10 checkpoint and relative-only F1 censoring cells",
+    "p_c2 with its Holm family",
+    "futility rule ii CUR identity check: the S4 and S5 CUR D95 of the 84 tuning episodes are compared per (map, seed, condition) key; any difference is FAIL-DATA and the evaluation does not start",
+    "per-baseline C3 sentence eligibility table (F1 censoring of the baseline at most 0.25 in both target F1 conditions, per policy)",
+    "freeze check: masked hash of this JSON against the same hash in the rules commit (FAIL-FREEZE on difference)"
+   ],
+   "other_new_files": [
+    "scripts/gen3/benchmark_s5_queue.py (refuses sealed splits and used seeds, reading only (split, seed) keys of rows; implements the automatic downscale and the T estimate)",
+    "scripts/gen3/regress_gen39.py"
+   ],
+   "tests": [
+    "test_g5_matches_gate_g2r_on_shared_cells",
+    "test_g5_comparison_sets_parametrized",
+    "test_g5_f1_labels_and_kf10_checkpoint",
+    "test_g5_c2_p_and_holm",
+    "test_g5_c4_two_cell_holm",
+    "test_g5_fail_reg_h37",
+    "test_g5_exchange_skipped_for_new_baselines",
+    "test_g5_first_line_lists_comparison_set",
+    "test_s5_queue_refuses_sealed_and_used_seeds",
+    "test_g5_futility_rules",
+    "test_g5f_relative_censoring_and_nongating_bcens",
+    "test_s5_queue_auto_downscale_and_estimate_T",
+    "test_g5_futility_cur_rows_match_s4",
+    "test_g5_rules_commit_masked_hash"
+   ],
+   "tests_spec": "fidelity spec 6.4 (14 tests, about 450 lines, outside the S4 hash scope)"
+  },
+  "first_line_examples": [
+   "G5: PASS (비교 집합 MB MO KF KT IK, DC SH 제외: 조정 실행 불가) [개발 세트(val_v2) 새 시드 비교]",
+   "G5: FAIL (비교 집합 MB MO DC SH KF KT IK; FAIL-PERF FAIL-CENS) [개발 세트(val_v2) 새 시드 비교]"
+  ],
+  "general_statement_rule": "if DC or SH is excluded, the statement 'faster than existing map-sharing methods' is not written; sentences name the included methods"
+ },
+ "g5f": {
+  "name": "G5F",
+  "claim": "C3",
+  "independent_of": "G5",
+  "strata": [
+   "rate1e4+f1",
+   "sub_ghz_lowrate+f1",
+   "loss30+f1"
+  ],
+  "superiority": {
+   "conditions": [
+    "rate1e4+f1",
+    "sub_ghz_lowrate+f1"
+   ],
+   "cells": "|S| x 2 (base case 10)",
+   "rule": "p_sup <= 0.025 in every cell; separate Holm family of these cells at 0.025",
+   "fail_code": "FAIL-PERF"
+  },
+  "no_harm_vs_S": {
+   "cells": "|S| x 3 x 3 (base case 45)",
+   "fail_code": "FAIL-NEG"
+  },
+  "no_regression_vs_H37": {
+   "cells": 9,
+   "fail_code": "FAIL-REG"
+  },
+  "censoring": {
+   "cells": "|N| x 3 x 2 (base case 36)",
+   "rule": "c_P5 <= c_comparison + 0.02 (relative only; no absolute 0.05 cap)",
+   "fail_code": "FAIL-CENS",
+   "reason": "wrecked robots become occupied cells in the planning map only (env.py:10-12, 1478-1486; coverage itself is untouched) and can block corridors equally for every arm, so an absolute cap could fail every cell for a reason unrelated to the arms; the F1 censoring level is not known before the evaluation (pilot d shows CUR descriptively)"
+  },
+  "knowledge": {
+   "cells": "|N| x 3 x 3 (base case 54)",
+   "fail_code": "FAIL-KNOW",
+   "checkpoint": "s_f + 10 (per-condition s_f_c + 10 if the per-condition table is used); K_f10",
+   "statistic": "minimum robot knowledge over non-shutdown robots at that decision (actuator-failed robots are counted)",
+   "rule": "p_kni(0.95) <= 0.025, same as G5",
+   "reason": "K25 is recorded at decision 25; s_f is likely about 13 to 23 (estimate: 0.25 times the CUR mean D95 of the tuning maps, 51.8 to 90.7 over the 7 conditions and 63.0 to 90.7 over the three target conditions, tune_a document line 52; about 16 to 23 over the target conditions), so K25 is only a few decisions after the fault and equals F0 if s_f >= 25 (F0 equals F1 up to decision s_f - 1, fidelity spec 4.5 test_f1_no_stream_shift); s_f + 25 (about 38 to 48) would often fall after episodes already ended (the H37 tuning D95 is about 0.75 to 0.96 of CUR, tune_a line 44); s_f + 10 is always after the fault and usually before episodes end",
+   "estimates": "every number in reason is an estimate from tuning-map summaries, not a measurement of episodes",
+   "row_requirement": "F1 rows record checkpoints {25} union {s_f_c + 10 for the three F1 conditions}; episodes that end earlier carry the last value (carried); F0 row keys unchanged; fidelity spec 4.4 as amended in v0.4.2",
+   "carried_report": "carried rate per arm and cell at K_f10 is reported (reporting.descriptive_after_evaluation)",
+   "k25_at_f1": "descriptive only",
+   "added": "chair review of v0.1 as K_f25 (s_f + 25); changed to K_f10 in v0.2 (audit m1)"
+  },
+  "baseline_censoring": {
+   "cells": "|S| x 3 x 2 (base case 30 values)",
+   "rule": "c_B <= 0.25 is reported; it is not a verdict cell and is used only as the eligibility condition of the per-baseline C3 sentence (g5f.c3_sentence)",
+   "gating": false,
+   "fail_code": null
+  },
+  "exchange": "not evaluated at F1",
+  "rules": "same thresholds and formats as G5, except the knowledge checkpoint (K_f10), the relative-only censoring cells and the non-gating baseline censoring",
+  "statement": "the C3 sentence is written only when G5F is PASS and is reported next to the G5 result",
+  "c3_sentence": {
+   "per_baseline_condition": "a C3 sentence about baseline X ('P5 is faster than X under F1') is written only if the F1 censoring rate of X is at most 0.25 in both target F1 conditions",
+   "conditions": [
+    "rate1e4+f1",
+    "sub_ghz_lowrate+f1"
+   ],
+   "threshold": 0.25,
+   "unit": "per policy, R1 and R1+AB each (R1+AB alone if the downscale ran only that policy), the same unit as the G5 baseline censoring cell",
+   "state_in_every_c3_sentence": "the F1 censoring rates of P5 and CUR in the same two conditions, per policy",
+   "effect": "eligibility of the sentence only; no G5F cell and no PASS or FAIL result changes; a baseline that fails the condition is reported in the tables without an individual sentence",
+   "reason": "a baseline that handles the faults poorly is mostly censored (D95r is 1200), which makes the superiority cell against it easy, and F1 has no FAIL-BCENS; and when every arm is censored heavily the relative censoring cell can pass while P5's absolute completion stays low (audit N2)",
+   "reported_in": "reporting.descriptive_after_evaluation"
+  },
+  "report_split": "kt_alt_phases_out_comp is reported separately for F0 and F1",
+  "first_line": "same format as g5.first_line_format with G5F as the first token",
+  "fail_codes": "same as G5 except FAIL-BCENS and FAIL-XCHG, which are not judged at F1"
+ },
+ "futility": {
+  "stage": "tuning data, before any evaluation row exists",
+  "reads": "tuning rows only (S5 tuning rows and S4 tuning rows); S4 tuning rows are not S4 evaluation results",
+  "rule_i_b_premise": {
+   "condition": "sub_ghz_lowrate",
+   "sample": "12 episodes: 6 train_v2 maps x seeds {0, 1}, R1, F0",
+   "statistic": "d_m = mean over the map's episodes of z(P5) - z(H37), z = D95 divided by CUR D95 (S3 5.5 score); then the mean of d_m over the 6 maps",
+   "rule": "mean >= 0 -> FAIL-FUTILE: the evaluation queue is not started and the research lead is informed",
+   "p5_setting": "the selected beta of P5",
+   "why_not_rate1e4": "G5 does not require P5 to beat H37 and C4 is secondary; the H37 comparison is FAIL-REG and C4, and the baseline gap at rate1e4 is screened by rule ii; the tune_a values at rate1e4 (H37 0.830, H38_01 0.905, MB(T1) 0.871) are descriptive and H38_01 has L and B on together"
+  },
+  "rule_ii_baseline_gap": {
+   "cells": "each included baseline X in S times target condition c in {rate1e4, sub_ghz_lowrate}",
+   "statistic": "Delta(X, c) = mean over the 6 tuning maps of the per-map mean of z(P5) - z(X) over that map's episodes of condition c, from the selected settings' tuning rows; z = D95 divided by the same-episode CUR D95 (S3 5.5 score)",
+   "rows": {
+    "P5, KF, KT, IK": "S5 tuning rows of the selected settings with the pilot c CUR rows",
+    "MB, MO, DC, SH": "S4 tuning rows of the S4-selected settings with S4's CUR rows"
+   },
+   "cur_identity_check": {
+    "compares": "the S4 CUR D95 and the S5 CUR D95 (pilot c rows) of the 84 tuning episodes, per (map, seed, condition) key",
+    "rule": "any difference, or a differing key set, is FAIL-DATA and the evaluation does not start",
+    "reads": "tuning rows only (both sides are tuning rows); no evaluation result is read",
+    "test": "test_g5_futility_cur_rows_match_s4",
+    "replaces": "the v0.2 sentence that the regression check guarantees identical CUR rows (audit N3)"
+   },
+   "threshold": 0.05,
+   "rule": "any Delta >= +0.05 -> FAIL-FUTILE: the evaluation does not start and it is reported",
+   "reason": "G5 needs significant superiority over every baseline in both conditions; the baselines are best-of-18 selections on the tuning data, and the 0.05 margin absorbs that selection advantage",
+   "record": "all Delta values (included baselines x 2 conditions) are written to the freeze record (phase2_freeze.futility_deltas)"
+  },
+  "no_rejudge": "thresholds and cells are not changed and the same data is not judged again"
+ },
+ "infeasibility": {
+  "mandatory": [
+   "P5",
+   "KF",
+   "KT",
+   "IK"
+  ],
+  "rule_mandatory": "if no setting is feasible (P5: every beta fails F-C or feasibility) -> FAIL-INFEAS, no evaluation, statistics are not made and the remaining cells would be descriptive",
+  "rule_conditional": "MB and MO are feasible by the S4 tune_a first-setting result; DC and SH follow the S4 tuning status: not SELECTED -> excluded, named in the first line of the verdict, tuning descriptive values reported, not FAIL-INFEAS",
+  "timing": "decided before any evaluation row is read",
+  "implementation_fix": "a fix found while investigating a FAIL-INFEAS stop follows governance.s4_results_rule.rules_change_definition",
+  "dc_sh_exclusion_vs_s4": [
+   "S4's claim was about exactly the four S2 literature methods, so S4 needed all four and an infeasible one was FAIL-INFEAS",
+   "in S5 an infeasible DC or SH has already been established by S4's full tuning under the audited S2 fidelity spec, so S5 does not re-test it",
+   "KF, KT and IK are new implementations, so their infeasibility signals an implementation problem: FAIL-INFEAS, stop and investigate",
+   "excluding DC or SH shrinks the intersection cells and the Holm family; this is disclosed in the first line of the verdict"
+  ]
+ },
+ "fairness": {
+  "same": [
+   "tuning maps, seeds and 7 conditions",
+   "selection rule and feasibility rule",
+   "transport preselection T1 and TCP08 for KF, KT, IK",
+   "evaluation maps, seeds, policies and F1 schedules for all arms"
+  ],
+  "tuning_effort": {
+   "KF": "18 settings, 19 runs",
+   "KT": "18 settings, 19 runs",
+   "IK": "18 settings, 19 runs",
+   "P5": "3 settings, 3 runs (P5 gets less tuning effort than each new baseline, which is conservative for P5)"
+  },
+  "asymmetries_reported": {
+   "favour_P5": [
+    "H37 has the S3 tuning history of 12 settings",
+    "the choice of B without L comes from S4 tune_a tuning-data observations",
+    "the exchange-completion guard is undefined for KF, KT and IK; the remaining guards against a weak implementation are baseline censoring 0.25 (F0 cells) and pilots a and b"
+   ],
+   "favour_baselines": [
+    "transport choice between T1 and TCP08",
+    "the F-C byte limit 1.15 applies to P5 only",
+    "baselines inherit P5 window, gates, stall timer and rewind",
+    "pre-freeze pilot b checks that IK runs in time (pilot a only describes R entries and changes nothing)"
+   ],
+   "IK_grid_edges": "15 of 18 IK settings can send one bundle in all three target conditions (17 of 18 for the fallback grid), upper estimate, 16 B unit basis"
+  },
+  "deviation_table": "fidelity spec 2.4 is reproduced in the result document"
+ },
+ "reporting": {
+  "tables": [
+   "all cells of all arms",
+   "Holm table of the superiority cells",
+   "C2 and C4 tables",
+   "module B and new-baseline records (KF and KT failure events and R entries, kt_alt_phases_out_comp split into F0 and F1, IK ik_cap_fill_ratio and ik_zero_capacity_solves, deferred and trimmed sends)"
+  ],
+  "descriptive_after_evaluation": [
+   "carried rate per arm and cell at K_f10 (F1 cells)",
+   "per map family (factory, logistics, office): fraction of episodes that ended before s_f, and the ratio s_f / CUR D95",
+   "if DC or SH is excluded: their S4 tuning descriptive values (exchange completion, CUR-normalised score)",
+   "pilot a R-entry table and pilot d censored and carried counts",
+   "F1 censoring rates (per policy) of P5, CUR and every included baseline in rate1e4+f1 and sub_ghz_lowrate+f1, and per baseline whether the C3 sentence condition (at most 0.25) holds"
+  ],
+  "rule": "reported whether or not the verdict passes; censoring sensitivity as in S3 7.7"
+ },
+ "scale": {
+  "per_episode_serial_s": 64,
+  "parallel_factor": 10,
+  "basis": "S4 tune_b plan: 5,460 episodes, 97.63 h serial; new baselines not measured",
+  "episode_times": {
+   "default_s": 64,
+   "DC_rate1e4_s": 233,
+   "DC_rate1e4_range_s": [
+    54,
+    878
+   ],
+   "DC_rate1e4_episodes": "600 (F0 300 plus F1 300)",
+   "DC_rate1e4_basis": "20261207_gen38_prereg.json lines 1406-1418: mean of the six regression episodes on three maps after v1.2",
+   "DC_other_conditions_and_SH_s": "64 (no S4 measurement)",
+   "IK_and_IK-B_s": "pilot b measurement (c 1.0 with the tuned period_s); 64 before it",
+   "KF_and_KT_s": "64 (not measured)"
+  },
+  "estimate": {
+   "T": "max(sum of per-episode serial times / 10, heavy bound)",
+   "heavy_bound_h": "DC rate1e4 episodes x 233 s / max_heavy / 3600; applies only if DC is included (0 without DC)",
+   "max_heavy": 4,
+   "max_heavy_basis": "S4 prereg JSON execution.max_heavy_default (lines 1462-1470), runner option --max-heavy",
+   "heavy_bound_with_DC_h": 9.7,
+   "heavy_bound_without_DC_h": 0,
+   "heavy_shards": "the DC rate1e4 F0 shard and the DC rate1e4+f1 shard (600 episodes); with DC every composition has sum / 10 above the bound, so T equals sum / 10",
+   "implemented_in": "scripts/gen3/benchmark_s5_queue.py",
+   "test": "test_s5_queue_auto_downscale_and_estimate_T"
+  },
+  "evaluation": {
+   "8_arms": {
+    "arms": "P5, H37, CUR, MB, MO, KF, KT, IK",
+    "episodes": 24000,
+    "serial_h": 426.7,
+    "parallel_h": 42.7
+   },
+   "9_arms_with_IK-B": {
+    "episodes": 27000,
+    "serial_h": 480.0,
+    "parallel_h": 48.0
+   },
+   "9_arms_with_DC": {
+    "episodes": 27000,
+    "serial_h": 508.2,
+    "parallel_h": 50.8
+   },
+   "9_arms_with_SH": {
+    "episodes": 27000,
+    "serial_h": 480.0,
+    "parallel_h": 48.0
+   },
+   "10_arms_with_DC_SH": {
+    "episodes": 30000,
+    "serial_h": 561.5,
+    "parallel_h": 56.2,
+    "note": "56.15 rounded half up"
+   },
+   "10_arms_with_DC_IK-B": {
+    "episodes": 30000,
+    "serial_h": 561.5,
+    "parallel_h": 56.2,
+    "note": "56.15 rounded half up"
+   },
+   "10_arms_with_SH_IK-B": {
+    "episodes": 30000,
+    "serial_h": 533.3,
+    "parallel_h": 53.3
+   },
+   "11_arms_with_IK-B_DC_SH": {
+    "episodes": 33000,
+    "serial_h": 614.8,
+    "parallel_h": 61.5
+   },
+   "if_IK_time_is_128_s": {
+    "10_arms_with_DC_SH_parallel_h": 61.5,
+    "11_arms_with_IK-B_DC_SH_parallel_h": 72.2,
+    "note": "72.15 rounded half up"
+   }
+  },
+  "tuning_main": {
+   "runs": 63,
+   "episodes": 5292,
+   "serial_h": 94.1,
+   "parallel_h": 9.4
+  },
+  "pilot": {
+   "episodes_without_cur": 1474,
+   "episodes_with_cur": 1558,
+   "parts": {
+    "a_r_entry": 1368,
+    "b_ik_time": 70,
+    "d_cur_f1": 36
+   },
+   "serial_h": 26.2,
+   "parallel_h": 2.6
+  },
+  "tuning_plus_pilot_unique": {
+   "episodes": 6766,
+   "serial_h": 120.3,
+   "parallel_h": 12.0
+  },
+  "implementation": {
+   "code_lines_in_hash_scope": 910,
+   "code_lines_tuning_tool": 340,
+   "code_lines_judge_queue_regression": 450,
+   "code_lines_with_tools": 1700,
+   "tests": 94,
+   "regression_episodes": "558 or 600"
+  }
+ },
+ "downscale": {
+  "decided_before_data": true,
+  "automatic": true,
+  "estimate": "T = max(sum of per-episode serial times / 10, heavy bound) with 64 s by default, DC rate1e4 233 s, IK and IK-B from pilot b, and the heavy bound DC rate1e4 episodes x 233 / 4 (scale.estimate)",
+  "rule_1": "if the estimate for the configuration without IK-B (the required arms plus the included DC and SH) exceeds 60 h, whatever the combination of included DC and SH, evaluate R1+AB only (150 episodes per arm and cell, evaluation size halves)",
+  "rule_2": "IK-B is included only if the estimate with IK-B after rule 1 is at most 60 h; IK-B never triggers the policy reduction",
+  "rule_3": "nothing else: no further reduction, no report-to-lead branch and no discretion; if the estimate still exceeds 60 h after rule 1 the evaluation runs as it is and the estimate is recorded",
+  "result": "fill_before_freeze",
+  "implemented_in": "scripts/gen3/benchmark_s5_queue.py",
+  "test": "test_s5_queue_auto_downscale_and_estimate_T"
+ },
+ "governance": {
+  "revision": "Gen.3.9",
+  "code_commit_gate": "code for KF, KT, IK, IK-B and the F1 path (sim2d_gen3/, sim2d_gen3/share_baselines/, scripts/gen3/eval_suite.py, env.py) may be committed only after the S4 evaluation has launched, because these files are inside the S4 freeze hash scope SOURCE_GLOBS",
+  "s4_worktree": "the WSL worktree ~/work/maslam_s4 stays pinned to the S4 evaluation commit",
+  "order": [
+   "documents only: fidelity spec audit and this prereg audit; the audited prereg, spec and spec JSON (phase 0) are committed as the rules; no S4 evaluation result is opened before that commit; the rules commit hash and time are recorded at once in phase2_freeze.rules_commit (a commit that only records them is not a rule change)",
+   "S4 evaluation launched, then code commit (the judge, queue and regression tools are outside the hash scope)",
+   "implementation, 94 tests, regression (FAIL-REGRESS stops)",
+   "pre-freeze pilots a, b, c (F0) and d (F1, after c has fixed s_f); not judging; allowed columns and raw-row SHA-256 only",
+   "fill fill_before_freeze fields, independent audit of this prereg, freeze phase 1 and the tuning plan JSON",
+   "tuning, feasibility, futility checks i and ii (FAIL-FUTILE or FAIL-INFEAS stops)",
+   "freeze selected values, all futility Delta values and the evaluation plan hash, record the sealed-set decision, phase 2, then evaluation (no result viewing before the queue ends); the judge tool compares the masked hash of this JSON with the rules commit (freeze_mask), a difference is FAIL-FREEZE",
+   "judge G5 and G5F, report; the confirmation evaluation only if the research lead decision was recorded before phase 2"
+  ],
+  "s4_results_rule": {
+   "rule": "the S5 rules (this prereg, the fidelity spec, the spec JSON at phase 0) are audited and committed before any S4 evaluation result (result rows, G2r and G4 verdicts, summaries) is opened; S4 results are opened for the S4 judgement once the S4 queue ends",
+   "allowed_before": "S4 tuning (tune_a, tune_b) selection records and tuning rows",
+   "after": "section 12 values are filled only as outputs of rules already written in this document; no rule and no discretionary choice changes",
+   "record": "the time S4 evaluation results were first opened is written to phase2_freeze.s4_results_first_opened (the only value field) and added to the change log as one row",
+   "late_rules_commit": "if the S5 rules commit is later than the S4 queue end, the S4 judgement (which opens the S4 evaluation results) is postponed until after the S5 rules commit",
+   "cross_check_times": "phase2_freeze records the rules commit time, the S4 queue end time and the first-opened time; the independent freeze audit checks their order and states a mismatch in the change log",
+   "masked_hash_check": "freeze_mask: at evaluation freeze the judge tool compares the masked hash of this JSON with the same hash in the rules commit; a difference is FAIL-FREEZE",
+   "rule_change": "if a rule must change after S4 results were opened, S5 stops with FAIL-FREEZE and is re-registered as a new study",
+   "rules_change_definition": "an implementation bug fix that changes neither the spec text nor any judgement threshold or rule is allowed and is logged in the change log (commit hash and a one-line description); anything else is a rule change; the same standard applies to fixes after a FAIL-INFEAS investigation and to findings of the independent freeze audit"
+  },
+  "discretion_removed": [
+   "pilot a is descriptive only: the KF and KT grids are never changed",
+   "downscale is fully automatic (downscale.rule_1 to rule_3)",
+   "the sealed-set confirmation decision is the research lead's and is recorded before phase 2; if still pending then, no confirmation evaluation is run and the sealed set stays closed; if it is recorded after S4 results were opened, that fact is disclosed in section 10 and the change log"
+  ]
+ },
+ "freeze_mask": {
+  "purpose": "lets the judge tool show at evaluation freeze that no rule field of this JSON changed after the rules commit (audit N1)",
+  "when": "evaluation freeze (phase 2), before the evaluation queue starts",
+  "tool": "scripts/gen3/analysis/g5_decide.py (test_g5_rules_commit_masked_hash)",
+  "hash": "SHA-256 of the canonical serialisation (keys sorted, separators ',' and ':', ensure_ascii false, UTF-8) of this JSON with every masked path set to null",
+  "reference": "the same hash of this JSON as stored in the rules commit named by phase2_freeze.rules_commit.commit (read with git show)",
+  "rule": "the two hashes must be equal; a difference is FAIL-FREEZE",
+  "path_syntax": "dotted keys; [item=<name>] selects the entry of decisions.items whose item field equals <name>",
+  "masked_paths": [
+   "phase",
+   "status",
+   "version",
+   "base_commit",
+   "audit",
+   "source_sha256_at_writing",
+   "arms.MB.setting",
+   "arms.MO.setting",
+   "arms.DC.include",
+   "arms.DC.setting",
+   "arms.SH.include",
+   "arms.SH.setting",
+   "f1.s_f_rule.s_f",
+   "f1.s_f_rule.s_f_per_condition",
+   "f1.schedule_table.numpy_version",
+   "f1.schedule_table.entries",
+   "downscale.result",
+   "decisions.items[item=sealed test set confirmation evaluation].status",
+   "decisions.items[item=sealed test set confirmation evaluation].decided_value",
+   "decisions.items[item=sealed test set confirmation evaluation].decided_date",
+   "unverified",
+   "change_log",
+   "phase2_freeze"
+  ],
+  "values_written_at_freeze": "pilot a, b and d results, the measured IK and IK-B episode time and the cross-check times are written under phase2_freeze; a value written to any path that is not masked is a rule change",
+  "self_coverage": "freeze_mask itself is not masked, so changing this list after the rules commit is detected"
+ },
+ "decisions": {
+  "date": "2026-12-15",
+  "by": "research lead (user) approved the chair's recommendation to proceed with the S5 parallel design; items 1 to 4 and 6 adopted as recommended",
+  "items": [
+   {
+    "item": "proposal arm",
+    "decision": "P5 = H37 plus module B, module L off; L is not a judged factor in S5",
+    "status": "decided"
+   },
+   {
+    "item": "newest baselines",
+    "decision": "KF, KT, IK; DW excluded; IK-B as optional ablation",
+    "status": "decided"
+   },
+   {
+    "item": "fault axis",
+    "decision": "F1 (2 actuator failures and 1 shutdown, scheduled) on rate1e4, sub_ghz_lowrate, loss30",
+    "status": "decided"
+   },
+   {
+    "item": "sample",
+    "decision": "val_v2 seeds 10-14, two policies, 300 per arm and cell; reduce to R1+AB only under the downscale rule",
+    "status": "decided"
+   },
+   {
+    "item": "sealed test set confirmation evaluation",
+    "status": "pending",
+    "recommendation": "after a G5 PASS run one prespecified confirmation evaluation on the sealed test set with the same arms, cells, seed rule and policies, judged with the same G5 and G5F rules, and report it whatever the result",
+    "constraint": "research lead decision, recorded before phase 2; if still pending at phase 2 no confirmation evaluation is run and the sealed set stays closed; if recorded after S4 results were opened that fact is disclosed in section 10 and the change log; the sealed set is not opened before the decision; any sealed split in a plan or row is FAIL-FREEZE",
+    "decided_value": null,
+    "decided_date": null
+   },
+   {
+    "item": "revision",
+    "decision": "S5 is managed as Gen.3.9",
+    "status": "decided"
+   }
+  ],
+  "audit_v0.1_response": {
+   "date": "2026-12-15",
+   "by": "chair decisions on the independent audit of prereg v0.1",
+   "items": [
+    {
+     "id": "M1",
+     "decision": "S5 rules audited and committed before S4 evaluation results are opened; afterwards section 12 values only as rule outputs; rule change means FAIL-FREEZE and a new study; pilot a descriptive, downscale automatic, sealed decision before phase 2"
+    },
+    {
+     "id": "M2",
+     "decision": "audit option B: keep the DC and SH exclusion; first line lists the comparison set; no general sentence; S4 tuning values reported; difference from S4 explained"
+    },
+    {
+     "id": "M3",
+     "decision": "pilot d (CUR under F1, 36 episodes); G5F censoring relative only; baseline censoring reported not gating at F1; pilot 1,474, with CUR 1,558, unique total 6,766"
+    },
+    {
+     "id": "m1",
+     "decision": "G5F knowledge checkpoint s_f + 10 (K_f10) with the rewritten reason; carried rates and per-family values reported; S4 tuning maps kept for pilot c"
+    },
+    {
+     "id": "m2",
+     "decision": "keep the B premise check at sub_ghz_lowrate with the reason; add futility rule ii (Delta >= +0.05 baseline gap)"
+    },
+    {
+     "id": "m3",
+     "decision": "formal power not computed; futility rule ii is a coarse screen; the 10-cell intersection is deliberately strict"
+    },
+    {
+     "id": "m4",
+     "decision": "seed check scans outputs/gen3 and the WSL roots via MA_SLAM_SEED_ROOTS; roots and file counts recorded"
+    },
+    {
+     "id": "m5",
+     "decision": "judge, queue and regression tools about 450 lines with 10 tests; test total 90"
+    },
+    {
+     "id": "m6",
+     "decision": "post-fault checkpoint read-only test also compares positions, wireless bytes attempted and RNG states"
+    },
+    {
+     "id": "m7",
+     "decision": "automatic downscale with S4 measured DC time and the heavy-shard limit; no report branch"
+    },
+    {
+     "id": "m8",
+     "decision": "Rayas exclusion reason corrected"
+    },
+    {
+     "id": "m9",
+     "decision": "source hashes recomputed; C2 p_c2 and its Holm family defined"
+    },
+    {
+     "id": "n4",
+     "decision": "covered by the sealed-set decision timing in M1"
+    },
+    {
+     "id": "n7",
+     "decision": "asymmetry list names the missing exchange-completion guard for KF, KT and IK"
+    }
+   ]
+  },
+  "audit_v0.2_response": {
+   "date": "2026-12-15",
+   "by": "chair decisions on the independent re-audit of prereg v0.2 (PASS, MINOR 4, NOTE 6)",
+   "items": [
+    {
+     "id": "N1",
+     "decision": "rules_commit (hash and time) recorded in section 12 and phase2_freeze; at evaluation freeze the judge tool compares the masked hash of this JSON against the rules commit, a difference is FAIL-FREEZE; S4 queue end time recorded as a cross-check; if the S5 rules commit is later than the S4 queue end the S4 judgement is postponed until after it; implementation bug fixes that change neither the spec text nor any threshold or rule are allowed and logged; the seed check reads only (split, seed) keys; s4_results_first_opened kept in phase2_freeze only"
+    },
+    {
+     "id": "N2",
+     "decision": "a C3 sentence about baseline X is written only if the F1 censoring rate of X is at most 0.25 in both target F1 conditions; every C3 sentence states the F1 censoring rates of P5 and CUR (md 8.5 and 8.9, g5f.c3_sentence)"
+    },
+    {
+     "id": "N3",
+     "decision": "the claim that the regression check guarantees identical CUR rows is replaced by a tool comparison of S4 and S5 CUR D95 per (map, seed, condition) on the 84 tuning rows; any difference is FAIL-DATA (both sets are tuning rows)"
+    },
+    {
+     "id": "N4",
+     "decision": "automatic downscale implemented in scripts/gen3/benchmark_s5_queue.py; four tests added (test_g5f_relative_censoring_and_nongating_bcens, test_s5_queue_auto_downscale_and_estimate_T, test_g5_futility_cur_rows_match_s4, test_g5_rules_commit_masked_hash); test total 94"
+    },
+    {
+     "id": "NOTE A",
+     "decision": "the heavy-shard floor applies only when DC is included (9.7 h with DC, 0 without)"
+    }
+   ]
+  }
+ },
+ "fill_marker": "[확인 필요]: every fill_before_freeze value and every unverified item is marked as needing confirmation; none is estimated",
+ "fill_before_freeze": [
+  "DC and SH inclusion (S4 tune_b select result) and, if excluded, the S4 tuning descriptive values",
+  "MB and MO selected settings and transports (S4 tune_b select result)",
+  "s_f or per-condition s_f table (pilot c)",
+  "150 F1 schedules and the NumPy version",
+  "pilot a result table (R entries, descriptive; the KF and KT grids are not changed)",
+  "pilot d result (per-condition censored count and carried count, descriptive)",
+  "IK period grid and unit cap (pilot b rule)",
+  "IK and IK-B per-episode time (pilot b)",
+  "downscale result (policies, IK-B inclusion, estimate T; automatic rule)",
+  "evaluation seed 10-14 unused check: scanned roots and file counts (outputs/gen3 plus the WSL roots via MA_SLAM_SEED_ROOTS)",
+  "base commit (S4 evaluation start commit) and Gen.3.9 declaration",
+  "S5 rules commit hash and time (phase2_freeze.rules_commit, recorded right after the rules commit)",
+  "S4 evaluation queue end time (phase2_freeze.s4_queue_end_time, cross-check)",
+  "time S4 evaluation results were first opened (phase2_freeze.s4_results_first_opened and one change log row)",
+  "sealed test confirmation decision and the time it was recorded (before phase 2)"
+ ],
+ "unverified": [
+  "S4 tune_b result, S4 evaluation start commit, whether that commit supports shadow",
+  "evaluation seeds 10-14 unused: not found in the outputs/gen3 evaluation plan JSON on the Windows side; the WSL outputs and audit runs are not checked",
+  "module B effect alone (tune_a changes are from H38 with L and B); whether beta 1.15 of P5 exceeds the 1.15 byte limit (H38 beta 1.15 candidates reached 1.1547 at wifi5_office in tuning data); the tune_a rate1e4 values H37 0.830, H38_01 0.905 (L and B on) and MB 0.871 are descriptive",
+  "per-episode time of KF, KT, IK, SH and of DC outside rate1e4; the 64 s figure is borrowed; the DC rate1e4 233 s is the mean of six regression episodes on three maps",
+  "R entry frequency of KF and KT in target conditions; the value of s_f; the F1 censoring level (pilot d)",
+  "formal statistical power is not computed; futility rule ii is a coarse screen and the 10-cell intersection is a deliberately strict claim",
+  "the Q1 check of the s_f rule may be loose (inference, numbers not checked); the tuning maps are 6 factory maps, so the position of the fault in logistics and office maps is known only after the evaluation",
+  "g5_decide.py does not exist; signatures of benchmark_s3_tune check_tune_row, feasibility, selection_rule were read only up to their definition lines",
+  "fidelity spec v0.4.1 and v0.4.2 are not re-audited; this prereg v0.2.1 is not re-audited (v0.2 passed the re-audit with 4 MINOR findings)",
+  "dependence of the F1 schedules on the NumPy version",
+  "sensitivity of KF and KT to the failure definition on TCP08 and to the 2 x retry_s pair-counter expiry",
+  "original-paper figures (Kang figure 4, DORA figure 1, Chari figure 6) were not seen as images"
+ ],
+ "change_log": [
+  {
+   "version": "v0.1",
+   "date": "2026-12-15",
+   "change": "stage 0 draft: design draft v0.2 items turned into numbers and rules (arms, conditions, samples, G5 and G5F, futility, infeasibility, fairness, fault step rule, downscale rule, order); sealed test confirmation pending; not audited; fill_before_freeze fields empty"
+  },
+  {
+   "version": "v0.1 chair review",
+   "date": "2026-12-15",
+   "change": "added C4 module B contribution (P5 versus H37 superiority, two-cell Holm, non-gating); G5F knowledge cell moved from K25 to K_f25 (decision s_f + 25) because K25 precedes the faults (changed again to K_f10 in v0.2); checked against g4_decide.py gate_g2r lines 402-424 that the intersection rule and Holm statements match S4; coverage is the union of the beliefs of non-shutdown robots (sim2d/component_maps.py:25-28, fidelity spec 4.5), so cells known only to a shutdown robot drop out and coverage can fall; the wreck overlay (occupied cells) affects planning only (sentence corrected in v0.2, audit n2)"
+  },
+  {
+   "version": "v0.2",
+   "date": "2026-12-15",
+   "change": "chair decisions on the independent audit of v0.1 (FAIL: MAJOR 3, MINOR 9, NOTE 7). M1: S5 rules audited and committed before S4 evaluation results are opened, afterwards section 12 values only as rule outputs, rule change means FAIL-FREEZE and a new study, pilot a descriptive, downscale automatic, sealed-set decision before phase 2 (none: no confirmation evaluation). M2: DC and SH exclusion kept (option B): first line lists the comparison set, general sentence forbidden, S4 tuning values reported, difference from S4 explained. M3: pilot d (CUR under F1, 36 episodes); G5F censoring relative only and baseline censoring reported only; pilot 1,438 to 1,474, with CUR 1,522 to 1,558, unique total 6,730 to 6,766. m1: K_f25 to K_f10 with the corrected reason, carried rates and per-family values reported. m2: futility rule ii (Delta +0.05) added and the rate1e4 omission from rule i explained. m3: power not computed, stated. m4: seed scan includes the WSL roots. m5: judge, queue and regression tools and 10 tests (90 tests). m6: stronger checkpoint read-only test. m7: evaluation time with the S4 DC measurement and the heavy-shard limit, automatic downscale. m8: Rayas exclusion reason corrected. m9: source hashes recomputed, C2 p_c2 and Holm family defined. n2: coverage sentence of the chair review row corrected. n4: sealed decision recording rule. n7: missing exchange-completion guard added to the asymmetry list. S4 evaluation results were not opened up to this version; the time they are first opened is added as a later row"
+  },
+  {
+   "version": "v0.2.1",
+   "date": "2026-12-15",
+   "change": "chair decisions on the independent re-audit of v0.2 (PASS: MAJOR 0, MINOR 4, NOTE 6). N1 (M1 verifiability): rules_commit (hash and time) recorded in section 12 and phase2_freeze; at evaluation freeze the judge tool compares the masked hash of this JSON (freeze_mask) against the rules commit and a difference is FAIL-FREEZE; S4 queue end time recorded as a cross-check and, if the S5 rules commit is later, the S4 judgement is postponed until after it; implementation bug fixes that change neither the spec text nor any threshold or rule are allowed and logged, anything else is a rule change; the seed check reads only (split, seed) keys; s4_results_first_opened kept in phase2_freeze only (the duplicate in governance removed). N2 (C3 loophole): a C3 sentence about baseline X needs an F1 censoring rate of X at most 0.25 in both target F1 conditions and every C3 sentence states the F1 censoring rates of P5 and CUR (g5f.c3_sentence). N3 (CUR identity for futility ii): the regression guarantee is replaced by a tool comparison of S4 and S5 CUR D95 per (map, seed, condition) on the 84 tuning rows, any difference FAIL-DATA. N4 (tests): automatic downscale implemented in scripts/gen3/benchmark_s5_queue.py; four tests added, tool tests 10 to 14, total 90 to 94. NOTE A wording: the heavy-shard floor applies only when DC is included. Line counts (about 1,700) and the unique total 6,766 are unchanged. S4 evaluation results were not opened up to this version"
+  }
+ ],
+ "phase2_freeze": {
+  "status": "not started",
+  "rules_commit": {
+   "commit": null,
+   "time": null,
+   "record_when": "right after the rules commit (audited prereg md, fidelity spec and this JSON at phase 0); a commit that only records this field is not a rule change",
+   "checked_by": "freeze_mask (top level)"
+  },
+  "selected": null,
+  "evaluation_plan_sha256": null,
+  "tuning_plan_sha256": null,
+  "source_hashes": null,
+  "futility_deltas": null,
+  "s4_results_first_opened": null,
+  "sealed_decision_recorded": null,
+  "s4_queue_end_time": null,
+  "pilot_reports": null
+ }
+}

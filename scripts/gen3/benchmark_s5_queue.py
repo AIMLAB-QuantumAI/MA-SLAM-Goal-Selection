@@ -646,6 +646,30 @@ def check_regress(prereg: Mapping[str, Any]) -> None:
         bad.append(f"ref_commit is {reg.get('ref_commit')!r}, not {REGRESS_REF_COMMIT}")
     if bad:
         raise QueueError("FAIL-REGRESS or missing: phase2_freeze.regress " + "; ".join(bad) + "; tuning does not start")
+    changed = regress_source_changes(reg)
+    if changed:
+        raise QueueError("FAIL-FREEZE: the code differs from the code the regression ran (re-audit F-m1): " + "; ".join(changed[:5]))
+
+
+def _norm_sha(path: Path) -> str:
+    """줄바꿈 정규화(CRLF -> LF) SHA-256. 회귀 도구의 불러온 소스 해시(``regress_gen37._norm_sha``)와 같은 식이다."""
+    return hashlib.sha256(Path(path).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def regress_source_changes(reg: Mapping[str, Any], root: Path = ROOT) -> List[str]:
+    """회귀 새 코드 쪽이 불러온 파일(``new_sources``: 저장소 기준 상대 경로 -> 줄바꿈 정규화 SHA-256)이 지금 작업 트리와 같은지. 다르거나
+    없는 파일, 또는 기록에 파일 목록이 없으면 사유 목록(재감사 F-m1: 회귀 통과 기록을 동결할 코드에 묶는다)."""
+    src = reg.get("new_sources")
+    if not isinstance(src, Mapping) or not src:
+        return ["phase2_freeze.regress has no new_sources (per-file hashes of the regressed code)"]
+    out: List[str] = []
+    for rel, sha in sorted(src.items()):
+        p = Path(root) / str(rel)
+        if not p.is_file():
+            out.append(f"{rel} is missing")
+        elif _norm_sha(p) != sha:
+            out.append(f"{rel} changed since the regression")
+    return out
 
 
 def regress_record(compare: Mapping[str, Any], compare_sha256: str) -> Dict[str, Any]:
@@ -658,6 +682,25 @@ def regress_record(compare: Mapping[str, Any], compare_sha256: str) -> Dict[str,
     eps = compare.get("episodes")
     if not isinstance(eps, Mapping) or not all(_is_count(eps.get(k)) for k in ("reference_code", "new_code")):
         raise QueueError("the regression summary has no episodes.reference_code and episodes.new_code counts")
+    # 재감사 F-m2: FAIL-REGRESS는 표본의 차이다(사전등록 8.6절). 300 + 300을 모두 대조한 완전한 비교에서 차이가 있을 때만 적고,
+    # 조각 결측, 빈 비교, 설정 오류만 있는 요약은 쓰지 않는다(고쳐서 다시 대조한다).
+    complete = (int(eps["reference_code"]) == REGRESS_EPISODES["base"] and int(eps["new_code"]) == REGRESS_EPISODES["new"]
+                and eps.get("compared") == REGRESS_EPISODES["new"] and not compare.get("incomplete"))
+    if state == "FAIL-REGRESS" and not (complete and compare.get("mismatches")):
+        raise QueueError("the FAIL-REGRESS summary is not a complete 300 + 300 comparison with differing episodes (missing "
+                         "shards, an empty comparison or a setup problem); fix it and compare again; nothing is written")
+    # 재감사 F-m1: PASS는 커밋된 새 코드에서 만든 기록만 받고, 새 코드 쪽이 불러온 파일 해시를 함께 적어 조정 동결 때 대조한다.
+    new_sources = (compare.get("sources") or {}).get("new") if isinstance(compare.get("sources"), Mapping) else None
+    if state == "PASS":
+        commit = str(compare.get("new_commit") or "")
+        if compare.get("has_uncommitted_changes") is not False or compare.get("new_uncommitted"):
+            raise QueueError("the PASS summary was made from uncommitted new code; commit, record and compare again")
+        if len(commit) != 40 or any(c not in "0123456789abcdef" for c in commit.lower()):
+            raise QueueError(f"the PASS summary new_commit {commit!r} is not a full 40-character hash")
+        if not complete:
+            raise QueueError("the PASS summary is not a complete 300 + 300 comparison")
+        if not isinstance(new_sources, Mapping) or not new_sources:
+            raise QueueError("the PASS summary has no sources.new (per-file hashes of the new code)")
     text = lambda v: str(v) if v else "none"                                  # noqa: E731
     rec: Dict[str, Any] = {"state": state, "ref_commit": text(compare.get("reference_commit")),
                            "new_commit": text(compare.get("new_commit")), "shadow_base": compare.get("shadow_base") is True,
@@ -666,6 +709,8 @@ def regress_record(compare: Mapping[str, Any], compare_sha256: str) -> Dict[str,
                            "source_sha256": {str(k): str(v) for k, v in dict(compare.get("source_sha256") or {}).items()}}
     if compare.get("record_sha256"):
         rec["record_sha256"] = copy.deepcopy(compare["record_sha256"])
+    if isinstance(new_sources, Mapping) and new_sources:
+        rec["new_sources"] = {str(k): str(v) for k, v in sorted(new_sources.items())}
     if state == "FAIL-REGRESS":
         rec["problems"] = [str(x) for x in list(compare.get("problems") or []) + list(compare.get("incomplete") or [])][:20]
     return rec

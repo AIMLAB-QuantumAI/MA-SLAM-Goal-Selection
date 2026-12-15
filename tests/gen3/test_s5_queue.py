@@ -1059,12 +1059,21 @@ def test_s5_queue_eval_freeze_writes_include_setting_and_downscale(q, prereg, mo
 REF_COMMIT = "9367e9dd6b4f4837cde2b293ead8f086d6ae0a30"
 
 
+#: 회귀 새 코드 쪽이 불러온 파일의 합성 목록: 저장소의 실제 파일 하나와 그 줄바꿈 정규화 해시(조정 동결이 지금 파일과 대조한다).
+SRC_REL = "sim2d_gen3/share_baselines/kang.py"
+
+
+def _new_sources():
+    return {SRC_REL: hashlib.sha256((ROOT / SRC_REL).read_bytes().replace(b"\r\n", b"\n")).hexdigest()}
+
+
 def _compare_json(tmp_path, name="regress_summary.json", **over):
     """``regress_gen39.py --compare``가 쓰는 요약 JSON의 합성 사본(PASS 모양). 필드 이름은 ``compare_records``의 반환값과 같다."""
     doc = {"state": "PASS", "reference_commit": REF_COMMIT, "new_commit": "b" * 40, "shadow_base": True, "new_uncommitted": False,
            "has_uncommitted_changes": False, "episodes": {"reference_code": 300, "new_code": 300, "compared": 300, "total": 600},
            "bundles": {}, "mismatches": [], "problems": [], "incomplete": [], "differing_sources": ["x.py"],
-           "source_sha256": {"base": "1" * 64, "new": "2" * 64}, "sources": {"base": {}, "new": {}}, "environment": {"python": "3.11"}}
+           "source_sha256": {"base": "1" * 64, "new": "2" * 64}, "sources": {"base": {}, "new": _new_sources()},
+           "environment": {"python": "3.11"}}
     doc.update(over)
     path = tmp_path / name
     path.write_text(json.dumps(doc, sort_keys=True, indent=1) + "\n", encoding="utf-8")
@@ -1104,7 +1113,7 @@ def test_s5_queue_regress_command_records_the_comparison_once(q, prereg, tmp_pat
     rec = q.regress_record(json.loads(src.read_text(encoding="utf-8")), hashlib.sha256(src.read_bytes()).hexdigest())
     assert rec == {"state": "PASS", "ref_commit": REF_COMMIT, "new_commit": "b" * 40, "shadow_base": True,
                    "episodes": {"base": 300, "new": 300}, "compare_sha256": hashlib.sha256(src.read_bytes()).hexdigest(),
-                   "source_sha256": {"base": "1" * 64, "new": "2" * 64}}
+                   "source_sha256": {"base": "1" * 64, "new": "2" * 64}, "new_sources": _new_sources()}
     assert q.Q3.refuse_nulls({"regress": rec}) is None
     assert q.cmd_regress(_args(prereg=str(path), compare=str(src), write=False)) == 0                      # 쓰지 않으면 파일이 그대로다
     assert json.loads(path.read_text(encoding="utf-8"))["phase2_freeze"].get("regress") is None
@@ -1118,13 +1127,31 @@ def test_s5_queue_regress_command_records_the_comparison_once(q, prereg, tmp_pat
     at1 = _canonical(tmp_path, dict(prereg, phase=1), "phase1.json")
     with pytest.raises(q.QueueError, match="only at phase 0 and only once"):
         q.cmd_regress(_args(prereg=str(at1), compare=str(src), write=True))
-    # 실패 요약: 기록이 없어 커밋이 None이어도 null 없이 적는다. 코드 1을 돌려준다
-    fail = _compare_json(tmp_path, "fail.json", state="FAIL-REGRESS", reference_commit=None, new_commit=None, shadow_base=False,
-                         episodes={"reference_code": 0, "new_code": 0, "compared": 0, "total": 0},
-                         problems=["no base record", "no new record"], incomplete=[], source_sha256={})
+    # 재감사 F-m2: 기록이 없거나 빈 대조, 조각 결측만 있는 실패 요약은 FAIL-REGRESS로 쓰지 않는다(표본의 차이가 아니다)
+    empty = _compare_json(tmp_path, "fail.json", state="FAIL-REGRESS", reference_commit=None, new_commit=None, shadow_base=False,
+                          episodes={"reference_code": 0, "new_code": 0, "compared": 0, "total": 0},
+                          problems=["no base record", "no new record", "empty comparison"], incomplete=[], source_sha256={})
+    for bad in (empty, _compare_json(tmp_path, "part.json", state="FAIL-REGRESS", mismatches=["k"], problems=["k: d95 differs"],
+                                     episodes={"reference_code": 300, "new_code": 275, "compared": 275, "total": 575},
+                                     incomplete=["new: 25 of 300 episodes missing (first k2)"]),
+                _compare_json(tmp_path, "setup.json", state="FAIL-REGRESS", problems=["environments differ"])):
+        with pytest.raises(q.QueueError, match="not a complete 300 \\+ 300 comparison with differing episodes"):
+            q.regress_record(json.loads(bad.read_text(encoding="utf-8")), "0" * 64)
+    # 완전한 대조에서 차이가 있으면 FAIL-REGRESS로 적는다(커밋 칸이 없어도 null 없이 "none")
+    fail = _compare_json(tmp_path, "fail_full.json", state="FAIL-REGRESS", reference_commit=None, new_commit=None,
+                         mismatches=["P5|rate1e4|f|1"], problems=["P5|rate1e4|f|1: trace differs"])
     frec = q.regress_record(json.loads(fail.read_text(encoding="utf-8")), "0" * 64)
-    assert frec["state"] == "FAIL-REGRESS" and frec["ref_commit"] == frec["new_commit"] == "none" and frec["shadow_base"] is False
-    assert frec["problems"] == ["no base record", "no new record"] and q.Q3.refuse_nulls({"regress": frec}) is None
+    assert frec["state"] == "FAIL-REGRESS" and frec["ref_commit"] == frec["new_commit"] == "none" and frec["shadow_base"] is True
+    assert frec["problems"] == ["P5|rate1e4|f|1: trace differs"] and q.Q3.refuse_nulls({"regress": frec}) is None
+    # 재감사 F-m1: PASS는 커밋된 새 코드의 완전한 대조이고 새 코드 쪽 파일 해시가 있어야 한다
+    for bad, text in (({"has_uncommitted_changes": True, "new_uncommitted": True}, "uncommitted new code"),
+                      ({"has_uncommitted_changes": None}, "uncommitted new code"),
+                      ({"new_commit": "b" * 7}, "not a full 40-character hash"),
+                      ({"episodes": {"reference_code": 300, "new_code": 300, "compared": 299, "total": 600}}, "not a complete"),
+                      ({"incomplete": ["horizon 600 is not 1200"]}, "not a complete"),
+                      ({"sources": {"base": {}, "new": {}}}, "has no sources.new")):
+        with pytest.raises(q.QueueError, match=text):
+            q.regress_record(dict(json.loads(src.read_text(encoding="utf-8")), **bad), "0" * 64)
     # 기록 파일 해시가 요약에 있으면 함께 적는다
     assert q.regress_record(dict(json.loads(src.read_text(encoding="utf-8")), record_sha256={"base": ["a"]}), "0" * 64)["record_sha256"] == {"base": ["a"]}
     for bad in ({"state": "PARTIAL"}, {"state": None}, {"episodes": None}, {"episodes": {"reference_code": "x", "new_code": 3}}):
@@ -1138,7 +1165,7 @@ def test_s5_queue_tuning_freeze_refuses_without_a_passing_regression(q, prereg):
     """재감사 R-m1: 조정 동결은 회귀 기록이 없거나 PASS가 아니거나 ``shadow_base``가 거짓이거나 에피소드가 300 + 300이 아니거나 기준 커밋이
     S4 평가 동결 커밋(전체 40자)과 다르면 거부한다(FAIL-REGRESS)."""
     good = {"state": "PASS", "ref_commit": REF_COMMIT, "new_commit": "b" * 40, "shadow_base": True, "episodes": {"base": 300, "new": 300},
-            "compare_sha256": "0" * 64, "source_sha256": {}}
+            "compare_sha256": "0" * 64, "source_sha256": {}, "new_sources": _new_sources()}
     pre = copy.deepcopy(prereg)
     with pytest.raises(q.QueueError, match="phase2_freeze.regress is not recorded"):
         q.check_regress(pre)
@@ -1154,6 +1181,15 @@ def test_s5_queue_tuning_freeze_refuses_without_a_passing_regression(q, prereg):
         bad["phase2_freeze"]["regress"].update(change)
         with pytest.raises(q.QueueError, match="FAIL-REGRESS or missing: .*" + text.split("'")[0].replace("(", r"\(")):
             q.check_regress(bad)
+    # 재감사 F-m1: 회귀가 불러온 파일이 지금 작업 트리와 다르거나 없거나 목록이 없으면 동결하지 않는다
+    for change, text in (({"new_sources": {SRC_REL: "0" * 64}}, "changed since the regression"),
+                         ({"new_sources": {"sim2d_gen3/no_such_file.py": "0" * 64}}, "is missing"),
+                         ({"new_sources": {}}, "has no new_sources")):
+        bad = copy.deepcopy(pre)
+        bad["phase2_freeze"]["regress"].update(change)
+        with pytest.raises(q.QueueError, match="FAIL-FREEZE: the code differs from the code the regression ran.*" + text):
+            q.check_regress(bad)
+    assert q.regress_source_changes({"new_sources": _new_sources()}) == []
     # freeze_values('tune')는 파일럿 네 보고 다음에 회귀 기록을 요구한다(둘 다 없으면 파일럿 쪽이 먼저)
     with_pilots = copy.deepcopy(prereg)
     with_pilots["phase2_freeze"]["pilot_reports"] = _good_pilots(q)
@@ -1259,7 +1295,7 @@ def test_s5_queue_two_freeze_writes_pass_the_judge_checks(q, prereg, tmp_path, m
     assert path.read_bytes() == before
     p_fail = tmp_path / "regress_failed.json"
     p_fail.write_bytes(before)
-    fail_cmp = _compare_json(tmp_path, "fail_summary.json", state="FAIL-REGRESS", problems=["x differs"])
+    fail_cmp = _compare_json(tmp_path, "fail_summary.json", state="FAIL-REGRESS", mismatches=["x"], problems=["x differs"])
     assert q.cmd_regress(_args(prereg=str(p_fail), compare=str(fail_cmp), write=True)) == 1
     with pytest.raises(q.QueueError, match="state is 'FAIL-REGRESS'"):
         q.cmd_freeze_values(_args(prereg=str(p_fail), stage="tune", write=True, out=None, seed_root=None))
@@ -1391,7 +1427,8 @@ def test_s5_queue_stop_records_written_by_the_tools_give_the_prereg_first_lines(
     base = _canonical(tmp_path, prereg)
     q.write_phase2(base, {"pilot_reports": _good_pilots(q)})
     reg0 = copy_to(base, "regress_fail.json")
-    summary = _compare_json(tmp_path, "regress_fail_summary.json", state="FAIL-REGRESS", problems=["P5|rate1e4|f|1: trace differs"])
+    summary = _compare_json(tmp_path, "regress_fail_summary.json", state="FAIL-REGRESS", mismatches=["P5|rate1e4|f|1"],
+                            problems=["P5|rate1e4|f|1: trace differs"])
     assert q.cmd_regress(_args(prereg=str(reg0), compare=str(summary), write=True)) == 1
     on_disk = load(reg0)
     assert on_disk["phase"] == 0 and on_disk["phase2_freeze"]["selected"] is None and on_disk["phase2_freeze"]["regress"]["state"] == "FAIL-REGRESS"

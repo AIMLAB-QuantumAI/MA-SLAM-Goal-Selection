@@ -7,8 +7,9 @@ S4/Gen.3.8 사전등록 2절의 신규성 1 경계에서 개관(Raffelsberger, E
 | 파일 | 제1저자 et al. | 연도 | venue | 확인 수준 | 원문 형태 | 한 줄 관련성 |
 |---|---|---|---|---|---|---|
 | `lakkakorpi_2010_adaptive_routing_opportunistic.md` | Lakkakorpi et al. | 2010 | Proc. ACM MSWiM '10, 101-109, DOI 10.1145/1868521.1868539 | 원문 확인 | 게재본 | 출발지가 메시지마다 probe로 홉 수를 얻고 이웃 수와 링크 수명으로 AODV와 DTN을 고름. 가장 가까운 선행, 자기 실패 기록과 부하 비와 히스테리시스는 없음 |
-| `jain_2011_star_storage_aware_routing.md` | Jain et al. | 2011 (받은 판본 2021) | 정식본 IEEE WoWMoM 2011, 1-4, DOI 10.1109/WoWMoM.2011.5986209. 받은 판본 arXiv:2105.07292v1 | arXiv 확장판 원문 확인, 정식본 본문 미확인 | arXiv 확장판 | 라우터가 단기 대 장기 전송 시간과 하류 저장 여유로 저장과 전달을 고름. 부하 비와 자기 이력은 없음 |
+| `jain_2011_star_storage_aware_routing.md` | Jain et al. | 2011 (받은 판본 2021) | 정식본 IEEE WoWMoM 2011, 1-4, DOI 10.1109/WoWMoM.2011.5986209. 받은 판본 arXiv:2105.07292v1 | arXiv 확장판과 정식본(2026-12-15) 원문 확인, 대조표 `jain_2011_star_formal_check.md` | arXiv 확장판(카드 쪽 번호 기준) | 라우터가 단기 대 장기 전송 시간과 하류 저장 여유로 저장과 전달을 고름. 부하 비와 자기 이력은 없음 |
 | `tie_2011_r3_robust_replication_routing.md` | Tie et al. | 2011 | Proc. ACM MobiCom '11, 181-192, DOI 10.1145/2030613.2030634 | 원문 확인 | 게재본 | 지연 분포로 2차 경로 복제를 정하고 확인 응답으로 잰 실제 지연이 추정의 2배면 복제를 끔. 가장 가까운 자기 관측 신호 |
+| `jain_2011_star_formal_check.md` | Jain et al. | 2011 | 위 STAR 카드의 정식본 대조표 | 정식본 원문 확인 | WoWMoM 2011 게재본 4쪽 | 확장판 카드의 항목이 정식본에 있는지 표로 정리 |
 | `whitbeck_2010_hymad_hybrid_dtn_manet.md` | Whitbeck and Conan | 2010 | Computer Communications 33(13), 1483-1492, DOI 10.1016/j.comcom.2010.03.005 | 원문 확인 | 게재본 | 지름 상한 집단 안은 거리 벡터, 집단 사이는 Spray and Wait. 두 기능이 늘 함께 돌고 전환 규칙이 없음 |
 
 ## 신규성 1에 대한 결론
@@ -32,9 +33,12 @@ S4/Gen.3.8 사전등록 2절의 신규성 1 경계에서 개관(Raffelsberger, E
 - 서지(학회 전체 이름, 권, 호, 쪽, 월, DOI)는 Crossref 기록과 대조했다(2026-12-12).
 - 본 연구의 R 모드와 D 모드 서술은 `sim2d_gen3/share.py` 모듈 설명과 대조해 두 곳을 고쳤다(Lakkakorpi 차이 4, R3 다른 점 1).
 
+## STAR 정식본 확인 (2026-12-15)
+
+STAR 정식 학회본(WoWMoM 2011, 4쪽)을 받아 확장판 카드와 항목별로 대조했다(`jain_2011_star_formal_check.md`, 인용 10개 기계 대조). 판정 규칙의 뼈대(단기와 장기 EPTT, ±β x ste 후보, 하류 저장 여유 γ), Table I의 창 10과 β 0.9, Hello 필드, DTN 전달률 89.66%와 79.17%는 정식본에도 있다. "두 지표만" 문장, 1홉 긴 경로 제한, 연속 3개 미수신 규칙, 정적 메쉬와 Manhattan 시나리오, 처리량 수치는 확장판에만 있다. 신규성 1의 결론은 바뀌지 않는다.
+
 ## 미확인 항목
 
-- STAR 정식 학회본(WoWMoM 2011, 4쪽) 본문. 카드의 쪽 번호와 수치는 arXiv 확장판 기준이며, 정식본에 같은 세부(Table I 값, 테스트베드 실험)가 있는지는 확인하지 못했다.
 - 네 편 모두 그림의 곡선 값은 읽지 않았다. 본문에 적힌 수치만 옮겼다.
 - HYMAD 정식판 그림 라벨(밀도별 패널 값, 사본 수)은 PDF 그림을 열지 않아 확인하지 못했다.
 

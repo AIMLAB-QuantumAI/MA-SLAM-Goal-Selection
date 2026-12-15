@@ -2,10 +2,10 @@
 ## 서지
 - 저자: Shweta Jain, Snehapreethi Gopinath, Dipankar Raychaudhuri (모두 WINLAB, Rutgers University, p.1)
 - 제목: Storage Aware Routing for Generalized Delay Tolerant Networks (p.1). 파일명은 "STAR - Storage aware routing protocol for generalized delay tolerant networks"이다.
-- venue(학술지·학회 전체 이름): 내려받은 파일은 arXiv 선공개본이며 학회 표기가 없다 (p.1). 같은 저자들의 정식 학회본은 "STAR: Storage aware routing protocol for generalized Delay Tolerant Networks", 2011 IEEE International Symposium on a World of Wireless, Mobile and Multimedia Networks (WoWMoM), 2011년 6월, 1-4쪽, DOI 10.1109/WoWMoM.2011.5986209이다 (Crossref 기록, 2026-12-12 조회). 정식 학회본의 본문은 열람하지 못했다.
+- venue(학술지·학회 전체 이름): 내려받은 파일은 arXiv 선공개본이며 학회 표기가 없다 (p.1). 같은 저자들의 정식 학회본은 "STAR: Storage aware routing protocol for generalized Delay Tolerant Networks", 2011 IEEE International Symposium on a World of Wireless, Mobile and Multimedia Networks (WoWMoM), 2011년 6월, 1-4쪽, DOI 10.1109/WoWMoM.2011.5986209이다 (Crossref 기록, 2026-12-12 조회). 정식 학회본 본문은 2026-12-15에 받아 대조했다(`jain_2011_star_formal_check.md`).
 - 연도 / 권(호) / 쪽 / 월: 내려받은 판본 2021 / 원문에 표기 없음 / 원문에 표기 없음 / 5월 (p.1 "15 May 2021")
 - DOI 또는 arXiv ID: arXiv:2105.07292v1 [cs.NI] (p.1). 정식 학회본 DOI는 위와 같다.
-- 확인 수준: arXiv 확장판은 원문 확인. WoWMoM 2011 정식 학회본(4쪽)은 서지만 확인했고 본문은 미확인이다. 이 카드의 모든 쪽 번호와 수치는 arXiv 확장판 기준이다. 인용할 때는 정식 학회본을 서지로 쓰되, 정식본에 없을 수 있는 세부(Table I 값, 테스트베드 실험)는 미확인으로 다룬다.
+- 확인 수준: arXiv 확장판과 WoWMoM 2011 정식 학회본(4쪽, `thesis/raw/STAR - ... (WoWMoM 2011).md`) 모두 원문 확인. 이 카드의 쪽 번호와 수치는 arXiv 확장판 기준이다. 정식본과의 항목별 대조는 `jain_2011_star_formal_check.md`에 있다. 정식본에도 있는 것: 단기와 장기 EPTT의 2차원 지표, ±β x ste 후보 규칙, 하류 저장 여유 γ, Table I(창 10, β 0.9), Hello 필드, ns-2와 ORBIT, DTN 전달률 89.66%와 79.17%. 정식본에 없는 것(확장판에만 있음): "두 지표만" 문장, 최단보다 1홉 긴 경로 제한, 연속 3개 미수신 규칙, 정적 메쉬와 Manhattan 시나리오와 그 수치, DTN 처리량, 10회 반복, TC의 2홉 정보. 정식본 초록의 향상 수치는 20%다(확장판 40-50%). 정식본을 서지로 인용할 때는 정식본에 있는 세부만 쓴다.
 - 확인한 파일 또는 URL: C:\AIMLAB\thesis\raw\STAR - Storage aware routing protocol for generalized delay tolerant networks.md (1~15쪽 전문). PDF 원본(C:\AIMLAB\archive\papers\STAR - Storage aware routing protocol for generalized delay tolerant networks.pdf)은 열지 않고 추출본으로 대조했다. 쪽 번호는 페이지 마커 기준이고, 줄 번호는 추출본 기준이다.
 - 원문 형태: arXiv 선공개본(15쪽 확장판). 근거는 1쪽 첫 줄 "arXiv:2105.07292v1 [cs.NI] 15 May 2021"이다. 학회나 학술지 명칭과 DOI는 본문 어디에도 없다. 정식 학회본은 4쪽이므로 이 파일이 그보다 길게 쓴 확장판이라는 점은 쪽 수로 확인된다. 본문 참고문헌 [13] GSTAR(MobiArch 워크숍, 2011)는 후속 확장이다 (14쪽).
 
@@ -104,3 +104,4 @@ STAR는 링크 상태 그래프에서 홉 수로 후보 경로를 찾는다. 가
 | 2026-12-12 | 판정 지표 두 가지 명시, 이동평균 창 10, 연속 3개 미수신 규칙, Hello와 TC 필드 | 원문 p.5-7 직접 대조 | 일치 |
 | 2026-12-12 | 정식 학회본 서지 | Crossref 기록 조회(DOI 10.1109/WoWMoM.2011.5986209, 1-4쪽) | 서지 확인, 본문은 미확인 |
 | 2026-12-12 | 판단 단위(라) | sim2d_gen3/share.py 구현 대조 | 추정 표시를 근거 표기로 바꿈 |
+| 2026-12-15 | 정식 학회본 본문(4쪽) | 하위 작업자가 항목별 대조표 작성(인용 10개 기계 대조), 총괄이 89.66, 79.17, β 0.9의 존재와 17.8, 1.70, Manhattan의 부재를 정식본 추출본에서 다시 검색 | 대조표와 일치. 신규성 1 경계(자기 전송 기록 걸쇠와 부하 비 없음)는 정식본에서도 그대로 |

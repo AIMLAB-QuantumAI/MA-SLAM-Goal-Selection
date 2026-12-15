@@ -465,6 +465,9 @@ def _verdict(gate: str, codes: Iterable[str], cells: Mapping[str, Any], note: st
 
 #: v1.3 경로의 첫 줄 표지(9.6절의 첫 세 줄 형식은 그대로 두고 대괄호 안에 덧붙인다).
 ROUTE_NOTES = {"G4": "평가 안 함, 9.7절", "G3r": "평가 안 함, 9.7절", "G2r": "제안 팔 H37, 9.7절 경로(v1.3)"}
+#: v1.3 경로의 범위 문장(사양 JSON ``g2r.futile_route.statement_scope``, 감사 v1.3 MINOR-3). 첫 세 줄 다음에 둔다.
+ROUTE_SCOPE = (f"{LABEL}; 경로 g2r_h37(9.7절, v1.3): 제안 팔 H37(S3 RAH, 모듈 L과 B 꺼짐) 대 기존 방법, "
+               "Gen.3.8 모듈에 대한 주장 없음")
 
 
 def arm_table(data: Data, arms: Mapping[str, Sequence[int]], conds: Sequence[str]) -> Dict[str, Any]:
@@ -611,7 +614,7 @@ def decide(table: Sequence[Mapping[str, Any]], maps: Sequence[Tuple[str, str]], 
 
     return {"gates": gates, "factorial": factorial, "arms": arms, "mode_lock": mode_lock, "modules": {},
             "cell_counts": {g: count(g) for g in GATES}, "resample_sha256": resample_sha, "errors": errors, "b": b,
-            "statement_scope": LABEL, "route": route}
+            "statement_scope": ROUTE_SCOPE if futile_route else LABEL, "route": route}
 
 
 # ------------------------------------------------------------------------------------------------ 원 행: 동결, 값, 모듈 기록
@@ -674,9 +677,16 @@ def judge_records(records: Sequence[Mapping[str, Any]], prereg: Mapping[str, Any
         freeze.append(f"sealed split name in the output path {out_root}")
     freeze += list(source_problems) + g3().designation_problems(prereg)
     route = route_of(prereg)
+    plans = (p2.get("plans") or {}).get("eval") or {}
     if status in STOP_STATES and route != s4tune().ROUTE_G2R_H37:
+        spec_bad = [f"prereg spec: {m}" for m in s4tune().futile_route_problems(prereg)]
+        if status == "FAIL-FUTILE":                     # 감사 v1.3 MINOR-1: 경로 사양과 도구 상수의 어긋남은 동결 불일치
+            freeze += spec_bad
+            spec_bad = []
+        if plans:                                       # 평가 계획이 동결된 뒤 경로가 꺼지거나 상태가 바뀜
+            freeze.append(f"a frozen evaluation plan exists but tuning status {status} gives no evaluation route")
         errors = freeze + [f"tuning status {status}: {selected.get('reason', '')}; the evaluation is not judged"]
-        errors += [f"prereg spec: {m}" for m in s4tune().futile_route_problems(prereg)]
+        errors += spec_bad
         codes = [status] + (["FAIL-FREEZE"] if freeze and prereg.get("phase") == 2 else [])
         gates = {g: _verdict(g, codes, {}) for g in GATES}
         gates["G2r"].update(individual_statements=[], secondary={"cells": {}, "rejected": [], "gating": False})
@@ -684,7 +694,6 @@ def judge_records(records: Sequence[Mapping[str, Any]], prereg: Mapping[str, Any
                 "cell_counts": {g: 0 for g in GATES}, "resample_sha256": None, "errors": errors, "b": b,
                 "statement_scope": LABEL, "route": None}
     expect = (p2.get("expect") or {}).get("eval") or {}
-    plans = (p2.get("plans") or {}).get("eval") or {}
     arm_of = plans.get("condition_arm") or {}
     source = p2.get("arm_source_sha256")
     maps = sorted((plans.get("map_families") or {}).items())
@@ -696,6 +705,13 @@ def judge_records(records: Sequence[Mapping[str, Any]], prereg: Mapping[str, Any
         freeze.append(f"phase2_freeze.selected.status {status!r} has no evaluation route")
         route = "full"
     required = required_arms(selected, route)
+    plan_arms = {v[0] for v in arm_of.values() if isinstance(v, (list, tuple)) and v}
+    if route == s4tune().ROUTE_G2R_H37:                 # 감사 v1.3 MINOR-1: 동결 계획의 팔 집합이 경로와 같아야 한다
+        if plan_arms != set(required["G2r"]):
+            freeze.append(f"frozen evaluation plan arms {sorted(plan_arms)} differ from the route arms "
+                          f"{sorted(required['G2r'])}")
+    elif not set().union(*required.values()) <= plan_arms or not plan_arms <= set(PRIMARY + AUXILIARY):
+        freeze.append(f"frozen evaluation plan arms {sorted(plan_arms)} do not hold the required arms of the full route")
     pre: Dict[str, List[str]] = {g: [] for g in GATES}
     errors: List[str] = []
     aux_bad: Dict[str, str] = {}
@@ -868,14 +884,16 @@ def _md_table(rows: Mapping[str, Mapping[str, Any]]) -> List[str]:
 
 
 def report_markdown(rep: Mapping[str, Any]) -> str:
-    lines = list(rep["first_lines"]) + ["", f"# S4 판정 보고 ({LABEL})", ""]
+    route = rep.get("route") == s4tune().ROUTE_G2R_H37
+    lines = list(rep["first_lines"]) + ([ROUTE_SCOPE] if route else []) + ["", f"# S4 판정 보고 ({LABEL})", ""]
     lines += [f"## 모듈 기여 요약 ({LABEL})", "", "| 모듈 | D95r | 바이트 | 오작동 |", "|---|---|---|---|"]
     lines += [f"| {m} | {_fmt(v['d95r'])} | {_fmt(v['bytes'])} | {_fmt(v['misfire'])} |"
               for m, v in rep["module_summary"].items()]
     for g in GATES:
         gate = rep["gates"][g]
+        who = f" {gate.get('proposed_arm') or s4tune().FUTILE_ROUTE_ARM} 대 기존 방법" if route and g == "G2r" else ""
         for part, cells in gate["cells"].items():
-            lines += ["", f"## {g} {part} {len(cells)}칸 ({LABEL})", ""] + _md_table(cells)
+            lines += ["", f"## {g}{who} {part} {len(cells)}칸 ({LABEL})", ""] + _md_table(cells)
         if g == "G2r":
             lines += ["", f"## G2r 개별 우위 문장 대상: {', '.join(gate['individual_statements']) or '없음'} ({LABEL})"]
             sec = gate["secondary"]

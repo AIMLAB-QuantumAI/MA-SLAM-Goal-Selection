@@ -286,7 +286,13 @@ def test_s4_prereg_readers_follow_the_spec_json(tmp_path, monkeypatch):
     if prereg is None:
         pytest.skip("S4 사전등록 사양 JSON이 없다")
     status = {r["항목"]: r["값"] for r in st.s4_status_rows(prereg)}
-    assert status["단계(phase)"] == prereg["phase"] and status["2단계 동결"] == "동결 전"
+    assert status["단계(phase)"] == prereg["phase"]
+    # 2단계 동결(2026-12-12 기록): 값이 있는 키를 JSON 순서대로 적는다. 비우면 "동결 전"이다
+    filled = [k for k, v in (prereg.get("phase2_freeze") or {}).items() if v not in (None, {}, [])]
+    assert "plans" in filled and status["2단계 동결"] == "기록됨: " + ", ".join(filled)
+    unfrozen = copy.deepcopy(prereg)
+    unfrozen["phase2_freeze"] = {k: None for k in unfrozen.get("phase2_freeze") or {}}
+    assert {r["항목"]: r["값"] for r in st.s4_status_rows(unfrozen)}["2단계 동결"] == "동결 전"
     assert [r["모듈"][0] for r in st.s4_module_rows(prereg)] == ["L", "B"]          # v1.1: G는 평가 설계에서 뺐다
     assert st.S4_EVAL_MODULE_ORDER == ("L", "B") and st.S4_MODULE_ORDER == ("L", "G", "B")   # 후자는 목업 기록 읽기용
     fac = st.s4_factorial_rows(prereg)
@@ -310,9 +316,11 @@ def test_s4_prereg_readers_follow_the_spec_json(tmp_path, monkeypatch):
     nb = prereg["novelty_boundary"]
     unverified = [str(x).split(" (")[0] for k in ("novelty_1", "novelty_2")
                   for x in (nb.get(k) or {}).get("unverified_no_local_text") or []]
-    assert unverified == ["Lakkakorpi et al.", "STAR", "R3"]
-    assert status["선행 연구 경계"] == (f"로컬 원문 확인({nb['checked_on']}), 사전등록 2절. 원문 없어 미확인: "
-                                     + ", ".join(unverified))
+    assert unverified == []        # 2026-12-15: STAR 정식 학회본 확인으로 원문 없는 문헌이 남지 않았다(v1.3 감사 후속)
+    assert status["선행 연구 경계"] == f"로컬 원문 확인({nb['checked_on']}), 사전등록 2절. 미확인 항목 없음"
+    one_left = copy.deepcopy(prereg)
+    one_left["novelty_boundary"].setdefault("novelty_1", {})["unverified_no_local_text"] = ["STAR (가상의 미확인 예)"]
+    assert {r["항목"]: r["값"] for r in st.s4_status_rows(one_left)}["선행 연구 경계"].endswith("원문 없어 미확인: STAR")
     no_nb = {k: v for k, v in prereg.items() if k != "novelty_boundary"}
     assert {r["항목"]: r["값"] for r in st.s4_status_rows(no_nb)}["선행 연구 경계"].startswith("미확인(")
     all_checked = copy.deepcopy(prereg)
@@ -323,8 +331,9 @@ def test_s4_prereg_readers_follow_the_spec_json(tmp_path, monkeypatch):
     md = (ROOT / st.S4_PREREG_MD_REL).read_text(encoding="utf-8")
     assert _md_section_table(md, "## 11.", "## 12.") == [tuple(x) for x in st.S4_PRE_EXPECTATIONS]
     pi_items = [ln for ln in md.split("## 15.", 1)[1].split("## 16.", 1)[0].splitlines() if ln[:2].rstrip(".").isdigit()]
-    assert len(pi_items) == len(st.S4_PI_DECISIONS) == len(st.s4_pi_decision_rows()) == len(prereg["decisions"]["items"]) == 7
-    assert "G" in st.S4_PI_DECISIONS[-1][0] and "제외" in st.S4_PI_DECISIONS[-1][0]
+    assert len(pi_items) == len(st.S4_PI_DECISIONS) == len(st.s4_pi_decision_rows()) == len(prereg["decisions"]["items"]) == 8
+    assert "G" in st.S4_PI_DECISIONS[6][0] and "제외" in st.S4_PI_DECISIONS[6][0]      # 결정 7(2026-12-12)
+    assert "9.7" in st.S4_PI_DECISIONS[7][0] and "H37" in st.S4_PI_DECISIONS[7][1]     # 결정 8(2026-12-15, v1.3)
     assert [r["모듈"][0] for r in st.s4_module_contribution_rows(prereg)] == ["L", "B"]
 
     out_root = tmp_path / "gen3_out"

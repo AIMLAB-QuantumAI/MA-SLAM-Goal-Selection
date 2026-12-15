@@ -130,6 +130,9 @@ def eval_values(prereg: Mapping[str, Any], allow_spec: bool = False) -> Dict[str
     if route == T.ROUTE_G2R_H37:
         if not sel.get("literature"):
             raise QueueError("phase2_freeze.selected.literature is missing; the G2r route has no baselines (prereg 9.7)")
+        if not lit:                                      # 감사 v1.3 NOTE-1: G2r이 통계 없이 FAIL-INFEAS뿐인 계획은 만들지 않는다
+            raise QueueError("no literature baseline is feasible after tuning; the G2r route would only report "
+                             "FAIL-INFEAS (prereg 9.5, S2 12.3); ask the research lead before any evaluation")
         return {"route": route, "H": None, "literature": lit}
     return {"route": route, "H": dict(sel["H38"]["values"], loss_unlatch=sel["loss_unlatch"]), "literature": lit}
 

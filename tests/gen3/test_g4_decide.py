@@ -578,9 +578,14 @@ def test_pre_evaluation_stop(synth, status):
     p = copy.deepcopy(pre)
     p["phase2_freeze"]["selected"]["status"] = status
     p["g2r"]["futile_route"]["enabled"] = False          # v1.3 경로를 끈 사양(경로가 켜진 FAIL-FUTILE은 아래 시험)
+    frozen_plan = p["phase2_freeze"]["plans"].pop("eval")  # 중단 상태에서는 평가 계획을 동결하지 않는다
     res = _judge(p, [])
     assert res["gates"]["G4"]["codes"] == [status] and res["gates"]["G3r"]["state"] == "FAIL"
     assert all(res["gates"][g]["codes"] == [status] for g in ("G3r", "G2r")) and res["route"] is None
+    p["phase2_freeze"]["plans"]["eval"] = frozen_plan      # 감사 v1.3 MINOR-1: 동결된 평가 계획이 있는데 경로가 없음
+    res = _judge(p, [])
+    assert all(res["gates"][g]["codes"] == ["FAIL-FREEZE", status] for g in ("G4", "G3r", "G2r"))
+    assert any("gives no evaluation route" in e for e in res["errors"])
 
 
 # ------------------------------------------------------------------------------------------------ v1.3: 9.7절 경로
@@ -619,31 +624,119 @@ def test_futile_route_completeness_and_infeasible_baselines():
         == ["FAIL-NEG"]
 
 
-def test_futile_route_from_raw_rows(synth, tmp_path, monkeypatch):
-    pre, records = synth
+def _route_phase2(pre, arms=ROUTE_ARMS):
+    """경로 평가 동결의 합성 사양: 상태 FAIL-FUTILE, 동결 계획은 경로 팔(H37과 실행 가능한 기존 방법)만."""
     p = copy.deepcopy(pre)
     p["phase2_freeze"]["selected"]["status"] = "FAIL-FUTILE"
     plan = p["phase2_freeze"]["plans"]["eval"]
-    mine = [r for r in records if plan["condition_arm"][r["unit"]["condition"]][0] in ROUTE_ARMS]
+    keep = {c for c, (a, _cond) in plan["condition_arm"].items() if a in arms}
+    plan["condition_arm"] = {c: v for c, v in plan["condition_arm"].items() if c in keep}
+    plan["custom_conditions"] = {c: v for c, v in plan["custom_conditions"].items() if c in keep}
+    plan["shards"] = [sh for sh in plan["shards"] if sh["shard"] in keep]
+    by = p["phase2_freeze"]["expect"]["eval"]["by_condition"]
+    p["phase2_freeze"]["expect"]["eval"]["by_condition"] = {c: v for c, v in by.items() if c in keep}
+    return p
+
+
+def test_futile_route_from_raw_rows(synth, tmp_path, monkeypatch):
+    pre, records = synth
+    p = _route_phase2(pre)
+    plan = p["phase2_freeze"]["plans"]["eval"]
+    mine = [r for r in records if r["unit"]["condition"] in plan["condition_arm"]]
     res = _judge(p, mine)
     assert _codes(res) == {"G4": ["FAIL-FUTILE"], "G3r": ["FAIL-FUTILE"], "G2r": []}, res["errors"][:5]
     assert res["route"] == "g2r_h37" and res["gates"]["G2r"]["proposed_arm"] == "H37"
-    assert _codes(_judge(p, mine, source_problems=["source differs"])) == {
-        "G4": ["FAIL-FREEZE", "FAIL-FUTILE"], "G3r": ["FAIL-FREEZE", "FAIL-FUTILE"], "G2r": ["FAIL-FREEZE"]}
-    bad = copy.deepcopy(p)
-    bad["g2r"]["futile_route"]["proposed_arm"] = "H38"              # 경로 사양이 도구와 어긋나면 평가하지 않는다
-    res = _judge(bad, mine)
-    assert all(c == ["FAIL-FUTILE"] for c in _codes(res).values()) and any("proposed_arm" in e for e in res["errors"])
+    both = {"G4": ["FAIL-FREEZE", "FAIL-FUTILE"], "G3r": ["FAIL-FREEZE", "FAIL-FUTILE"], "G2r": ["FAIL-FREEZE"]}
+    assert _codes(_judge(p, mine, source_problems=["source differs"])) == both
     out = tmp_path / "s4_eval_route"
     out.mkdir()
     path = tmp_path / "prereg.json"
     path.write_text(json.dumps(p, ensure_ascii=False), encoding="utf-8")
-    monkeypatch.setattr(G4.g3(), "read_records", lambda o, q: (mine, []))
+
+    def forbidden(*_a, **_k):
+        raise AssertionError("rows were read")
+    monkeypatch.setattr(G4.g3(), "read_records", forbidden)        # 감사 v1.3 MINOR-5: 종료 전에는 읽기 함수를 부르지 않는다
     monkeypatch.setattr(G4.g3().s3queue(), "source_problems", lambda prereg: [])
-    with pytest.raises(RuntimeError, match="has not ended"):        # 이 경로는 대기열 종료 뒤에만 행을 읽는다
+    with pytest.raises(RuntimeError, match="has not ended"):
         G4.judge(out, path, b=100)
+    sealed = tmp_path / "s4_eval_test_id"                           # 봉인 이름의 출력 경로: 행을 읽지 않고 FAIL-FREEZE
+    sealed.mkdir()
+    sealed_codes = _codes(G4.judge(sealed, path, b=100))               # 행이 없으므로 G2r에는 FAIL-DATA도 붙는다
+    assert sealed_codes["G4"] == both["G4"] and sealed_codes["G2r"][0] == "FAIL-FREEZE"
+    monkeypatch.setattr(G4.g3(), "read_records", lambda o, q: (mine, []))
     (out / "queue_state.json").write_text(json.dumps({"ended": True}), encoding="utf-8")
     assert _codes(G4.judge(out, path, b=100))["G2r"] == []
+
+
+@pytest.mark.parametrize("field, value", [("proposed_arm", "H38"), ("when", "FAIL-INFEAS"), ("route", "full")])
+def test_futile_route_spec_mismatch_after_freeze_is_a_freeze_failure(synth, field, value):
+    """감사 v1.3 MINOR-1: 평가 동결 뒤 경로 사양이 도구 상수와 어긋나거나 경로가 꺼지면 FAIL-FREEZE를 더한다."""
+    pre, records = synth
+    p = _route_phase2(pre)
+    mine = [r for r in records if r["unit"]["condition"] in p["phase2_freeze"]["plans"]["eval"]["condition_arm"]]
+    p["g2r"]["futile_route"][field] = value
+    res = _judge(p, mine)
+    assert all(c == ["FAIL-FREEZE", "FAIL-FUTILE"] for c in _codes(res).values()) and res["route"] is None
+    assert any(field in e for e in res["errors"])
+    p["g2r"]["futile_route"][field] = pre["g2r"]["futile_route"][field]
+    p["g2r"]["futile_route"]["enabled"] = False
+    res = _judge(p, mine)
+    assert all(c == ["FAIL-FREEZE", "FAIL-FUTILE"] for c in _codes(res).values())
+    assert any("gives no evaluation route" in e for e in res["errors"])
+
+
+def test_futile_route_plan_arms_must_match_the_route(synth):
+    """감사 v1.3 MINOR-1: 전체 계획(14팔)이나 팔이 빠진 계획으로 경로를 판정하면 FAIL-FREEZE다."""
+    pre, records = synth
+    p = copy.deepcopy(pre)
+    p["phase2_freeze"]["selected"]["status"] = "FAIL-FUTILE"           # 동결 계획은 전체 경로의 팔 그대로
+    mine = [r for r in records if p["phase2_freeze"]["plans"]["eval"]["condition_arm"][r["unit"]["condition"]][0]
+            in ROUTE_ARMS]
+    res = _judge(p, mine)
+    assert "FAIL-FREEZE" in res["gates"]["G2r"]["codes"] and any("route arms" in e for e in res["errors"])
+    q = _route_phase2(pre, arms=("H37", "MB", "MO", "DC"))            # SH가 실행 가능인데 계획에 없음
+    res = _judge(q, [r for r in mine if r["unit"]["condition"] in q["phase2_freeze"]["plans"]["eval"]["condition_arm"]])
+    assert "FAIL-FREEZE" in res["gates"]["G2r"]["codes"]
+
+
+@pytest.mark.parametrize("sel", [{}, {"status": "INVALID", "literature": {a: {"status": "SELECTED"} for a in LIT}}])
+def test_status_without_an_evaluation_route_is_a_freeze_failure(synth, sel):
+    """감사 v1.3 NOTE-2와 MINOR-5: 선택 상태가 없거나 INVALID면 평가 경로가 없어 세 관문 모두 FAIL-FREEZE다."""
+    pre, records = synth
+    p = copy.deepcopy(pre)
+    p["phase2_freeze"]["selected"] = sel
+    res = _judge(p, records)
+    assert all(c == ["FAIL-FREEZE"] for c in _codes(res).values())
+    assert any("has no evaluation route" in e for e in res["errors"])
+
+
+def test_futile_route_report_names_the_proposed_arm_and_scope():
+    """감사 v1.3 MINOR-3: 경로 보고는 첫 세 줄 다음에 범위 문장을 두고 G2r 절 제목에 H37을 적는다."""
+    res = _decide(_table(arms=ROUTE_ARMS), selected=FUTILE_SEL, route="g2r_h37", b=100)
+    rep = G4.build_report(res)
+    assert rep["statement_scope"] == G4.ROUTE_SCOPE and "Gen.3.8 모듈에 대한 주장 없음" in rep["statement_scope"]
+    md = G4.report_markdown(rep).splitlines()
+    assert md[:3] == rep["first_lines"] and md[3] == G4.ROUTE_SCOPE
+    heads = [ln for ln in md if ln.startswith("## G2r")]
+    assert heads and all(ln.startswith("## G2r H37 대 기존 방법 ") for ln in heads if "칸 (" in ln and "Holm" not in ln
+                         and "문장" not in ln)
+    full = G4.build_report(_decide(_table(), b=100))
+    assert full["statement_scope"] == G4.LABEL and G4.ROUTE_SCOPE not in G4.report_markdown(full)
+
+
+def test_futile_route_g2r_cells_equal_the_h38_judgment_with_h37_in_its_place():
+    """감사 v1.3 MINOR-5: 경로의 G2r 칸 전체가 같은 값을 H38 자리에 둔 전체 경로 G2r과 같다."""
+    def swap(a, c, p, mi, s):                                       # 전체 경로에서 H38이 경로의 H37 값을 갖게 한다
+        return _d95("H37" if a == "H38" else a, c, p, mi, s)
+
+    def swap_b(a, c, p, mi, s):
+        return _bapp("H37" if a == "H38" else a, c, p, mi, s)
+    route = _decide(_table(arms=ROUTE_ARMS), selected=FUTILE_SEL, route="g2r_h37", b=200)["gates"]["G2r"]
+    full = _decide(_table(d95=swap, bapp=swap_b), b=200)["gates"]["G2r"]
+    rename = lambda cells: json.loads(json.dumps(cells).replace("c_H38", "c_H37"))
+    assert rename(full["cells"]) == route["cells"]
+    assert full["codes"] == route["codes"] and full["individual_statements"] == route["individual_statements"]
+    assert full["secondary"] == route["secondary"]
 
 
 def test_judge_refuses_until_the_queue_ended(synth, tmp_path, monkeypatch):

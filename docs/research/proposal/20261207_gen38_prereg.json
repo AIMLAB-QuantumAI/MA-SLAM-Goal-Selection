@@ -33,8 +33,8 @@
    "decision": "the PI (user) approved on 2026-12-15 the chair's advice (futility doc section 7): run the 9.7 branch, G2r only with H37 as the proposed arm, after tune_b (decisions item '9.7 route after G4 FAIL-FUTILE')",
    "change": "g2r.futile_route (enabled): when phase2_freeze.selected.status is FAIL-FUTILE the evaluation plan holds H37 and the literature baselines whose tuning status is SELECTED; G2r uses the 9.5 cells, thresholds and fail codes with H37 in place of H38; G4 is reported FAIL (FAIL-FUTILE) without statistics and G3r is not run (reported FAIL (FAIL-FUTILE)); tools: benchmark_s4_tune.eval_route and futile_route_problems, benchmark_s4_queue.eval_values and eval_layout, g4_decide (required_arms route, gate_g2r proposed arm, decide route, judge reads rows on this route after the queue end record)",
    "unchanged": "tune_b, the selection rule and select --write; evaluation maps, seeds 5-9, policies, 300 episodes per arm and condition; G2r cells, thresholds, fail codes and the secondary hypothesis; the run code and its frozen hashes (harness, source bundle, arm source): the three tool files are outside SOURCE_GLOBS and ARM_SOURCE_FILES; phase2_freeze values",
-   "timing": "written while tune_b runs (started 2026-12-15 10:51 KST) and before any tune_b or evaluation row is read; the tune_a futility result was known when the PI chose the branch (9.7 is the prespecified branch for it)",
-   "audit_status": "pending: independent audit before the evaluation freeze (prereg 12 step 5)"
+   "timing": "written while tune_b runs (started 2026-12-15 10:51 KST) and before any tune_b or evaluation row is read; the tune_a futility result was known when the PI chose the branch (9.7 is the prespecified branch for it); the chair's advice also cited the tune_a descriptive scores (overall CUR-normalised D95 mean, H37 0.917 against the four literature baselines 1.088 to 1.346, train_v2 six maps, seeds 0 and 1, not a judgement), which do not overlap the evaluation data (val_v2 30 maps, seeds 5-9); the G2r result is reported by the 9.7 table G2r row whether it passes or fails (audit v1.3 MINOR-4)",
+   "audit_status": "PASS (no BLOCKER or MAJOR; MINOR 5, NOTE 6; docs/research/audit/20261215_gen38_v13_audit/audit_report.md, audited commit 643e427). MINOR 1-5 and NOTE 1 and 4 were addressed before the evaluation freeze: g4_decide adds FAIL-FREEZE when the route spec drifts from the tool constants, when a frozen evaluation plan exists but the status gives no route, and when the frozen plan arms differ from the route arms; route reports carry the route scope line and name H37 in the G2r headings; the queue refuses a route plan with no feasible baseline; tests cover these cases"
   }
  },
  "audit": {
@@ -1456,7 +1456,7 @@
    ],
    "cells_source": "episode times in the regression record logs, baselines_r4|DC@rate1e4|<rules>|<map>|seed0: after_v1_1_s from ~/maslam_out/gen38_regress_dcfix_20261212/logs (87992d3), after_v1_2_s from ~/maslam_out/gen38_regress_speed_20261212/logs (9c13edf), WSL, at most 8 processes; for scheduling only"
   },
-  "futile_route": "v1.3 route: H37 2,100 episodes (about 2.25 h) plus 2,100 per feasible literature baseline (RS column assumption about 3.76 h each); 4,200 to 8,400 episodes, about 10-20 h wall clock; the full-design 29,400 required evaluation episodes are not run"
+  "futile_route": "v1.3 route: H37 2,100 episodes (about 2.25 h) plus 2,100 per feasible literature baseline (RS column assumption about 3.76 h each); in total 6,300 episodes with two feasible baselines and 10,500 with four (the baseline share is 4,200 to 8,400), about 10-20 h wall clock; a route with no feasible baseline is refused (audit v1.3 NOTE-1); the full-design 29,400 required evaluation episodes are not run"
  },
  "execution": {
   "heavy_units": [
@@ -1542,7 +1542,7 @@
   ]
  },
  "novelty_boundary": {
-  "checked_on": "2026-12-08; hybrid MANET-DTN and replication/flow-control families 2026-12-12; Lakkakorpi et al., STAR, R3 and the HYMAD journal version 2026-12-12 (afternoon)",
+  "checked_on": "2026-12-08; hybrid MANET-DTN and replication/flow-control families 2026-12-12; Lakkakorpi et al., STAR, R3 and the HYMAD journal version 2026-12-12 (afternoon); STAR formal WoWMoM 2011 paper 2026-12-15",
   "source": "local full texts (thesis/raw)",
   "novelty_1": {
    "closest_local": [
@@ -1553,7 +1553,7 @@
     "CoMANDR (ADHOC-NOW 2014; end-to-end route if a valid routing-table entry exists, otherwise buffer or hand to a higher-utility neighbour)",
     "Raffelsberger hybrid scheme (Pervasive Networks for Emergency Management workshop 2013; store only when no routing-table entry or link not refreshed; existing routing control messages only)",
     "Lakkakorpi et al. (MSWiM 2010, pp. 101-109, DOI 10.1145/1868521.1868539; per message the source sends an AODV probe and picks DTN if size/R > Tl with R = bw/k * n/nref from hop count, averaged neighbour count and link lifetime, or if no probe reply; may pick DTN while a route exists; no own-failure record, no load/capacity ratio, no hysteresis)",
-    "STAR (arXiv 2105.07292 extended version read; each router stores or forwards from short- vs long-term EPTT of the best path, reported by neighbours via Hello/TC with SINR-based rates, and downstream free storage; the paper states these are the only two indicators; the 'store on link saturation' second-hand description does not match)",
+    "STAR (arXiv 2105.07292 extended version read; each router stores or forwards from short- vs long-term EPTT of the best path, reported by neighbours via Hello/TC with SINR-based rates, and downstream free storage; the paper states these are the only two indicators; the 'store on link saturation' second-hand description does not match; the formal WoWMoM 2011 paper, read 2026-12-15, keeps the decision skeleton (short- vs long-term EPTT, downstream free storage), window 10 and beta 0.9, while the 'only two indicators' sentence is in the extended version only; docs/reference/cards/H_hybrid_routing_20261212/jain_2011_star_formal_check.md)",
     "R3 (MobiCom 2011, pp. 181-192, DOI 10.1145/2030613.2030634; 1 s probes and 10 s LSAs give link delay distributions; source replicates on a second path from the expected two-path delay and falls back to one path when the acknowledged actual delay reaches 2x the estimate; no load/capacity ratio or queue signal, no one-hop relay mode)"
    ],
    "switch_signals_in_prior_work": "route existence, connected-component membership, link refresh time, probe reply with hop count, averaged neighbour count and link lifetime, SINR-based transfer time and downstream free storage, path delay distributions; the closest self-observed signal is R3's acknowledged actual-to-estimated delay ratio",
@@ -1563,9 +1563,7 @@
     "absence of extra messages (implementation property only)",
     "use of the direct-reach ratio as a signal"
    ],
-   "unverified_no_local_text": [
-    "STAR formal WoWMoM 2011 paper (4 pages, DOI 10.1109/WoWMoM.2011.5986209; bibliographic record checked on Crossref, body text not read; the arXiv extended version is checked)"
-   ]
+   "unverified_no_local_text": []
   },
   "novelty_2": {
    "closest_local": [

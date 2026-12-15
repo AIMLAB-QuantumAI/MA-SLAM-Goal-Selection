@@ -119,11 +119,22 @@ def test_futile_route_spec_is_enabled_and_matches_the_tools():
     assert T.eval_route(_pre(selected=_futile_sel())) == T.ROUTE_G2R_H37
     assert T.eval_route(_pre(selected=dict(_futile_sel(), status="SELECTED"))) == T.ROUTE_FULL
     assert T.eval_route(PRE) is None
-    bad = _pre(selected=_futile_sel())
-    bad["g2r"]["futile_route"]["proposed_arm"] = "H38"
-    assert T.eval_route(bad) is None and T.futile_route_problems(bad)
-    with pytest.raises(Q.QueueError, match="proposed_arm"):
-        Q.stage_layout(bad, "eval")
+    # 감사 v1.3 MINOR-5: 세 필드 어긋남과 불리언이 아닌 enabled는 모두 경로 없음(평가 계획 거부)
+    for field, value in (("proposed_arm", "H38"), ("when", "FAIL-INFEAS"), ("route", "full")):
+        bad = _pre(selected=_futile_sel())
+        bad["g2r"]["futile_route"][field] = value
+        assert T.eval_route(bad) is None and any(field in m for m in T.futile_route_problems(bad))
+        with pytest.raises(Q.QueueError, match=field):
+            Q.stage_layout(bad, "eval")
+    for value in ("true", 1, None):
+        bad = _pre(selected=_futile_sel())
+        bad["g2r"]["futile_route"]["enabled"] = value
+        assert T.eval_route(bad) is None and T.futile_route_problems(bad) == []
+        with pytest.raises(Q.QueueError):
+            Q.stage_layout(bad, "eval")
+    gone = _pre(selected=_futile_sel())
+    del gone["g2r"]["futile_route"]
+    assert T.eval_route(gone) is None
 
 
 def test_futile_route_plan_holds_h37_and_the_feasible_baselines_only():
@@ -143,6 +154,11 @@ def test_futile_route_plan_holds_h37_and_the_feasible_baselines_only():
     assert [s["seeds"] for s in layout["shards"]] == [[s] for _ in range(3 * 7) for s in PRE["evaluation"]["seeds"]]
     with pytest.raises(Q.QueueError, match="literature"):
         Q.stage_layout(_pre(selected=dict(_futile_sel(), literature={})), "eval")
+    with pytest.raises(Q.QueueError, match="no literature baseline is feasible"):     # 감사 v1.3 NOTE-1
+        Q.stage_layout(_pre(selected=_futile_sel(drop=tuple(T.LITERATURE))), "eval")
+    one = Q.stage_layout(_pre(selected=_futile_sel(drop=("MO", "DC", "SH"))), "eval")
+    assert {s["arm"] for s in one["shards"]} == {"H37", "MB"}
+    assert Q.counts(one)["by_priority"]["P1(required)"]["episodes"] == 2 * 2100
 
 
 # ------------------------------------------------------------------------------------------------ 팔 옵션(3.1절)

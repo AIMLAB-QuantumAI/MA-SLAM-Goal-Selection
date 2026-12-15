@@ -213,3 +213,142 @@ Suggested fix (small, judge and queue only):
 - The S3 and S4 helpers `read_stage_rows`, `settings_problem`, `identity_problem`, `expected_queue` and the S4 `check_seeds` were not re-read in full. Their behaviour is taken from earlier audits and the passing tests.
 - Whether the frozen effective-settings expectation records `ik_lookahead` (n4).
 - The DC and SH status in the real S4 tuning record is taken from the passing test `test_s5_judge.py:571-573`, not from opening the file.
+
+## Follow-up check (ad43954)
+
+Verdict: PASS. No MAJOR is open. Re-audit findings at ad43954: 12 CLOSED, 0 PARTIAL, 1 OPEN (N8, NOTE, by design). New findings in the fixes: MAJOR 0, MINOR 2, NOTE 3.
+
+### How the check was done
+
+- Date: 2026-12-16. Commits after `cd1813d`:
+  - `822312c`: code (`g5_decide.py`, `benchmark_s5_queue.py`, `benchmark_s5_tune.py` and the three S5 tool test files).
+  - `5d02d02`: this report, prereg change_log v0.2.3 and the md section 14 row.
+  - `ad43954`: Gen.3.9 notes.
+- The code diffs `cd1813d..ad43954` were read in full, plus the current code around every changed call site. Commit messages and the Gen.3.9 notes were not taken as evidence of behaviour.
+- Same rules as before: read-only, PowerShell, CPU only, no WSL, nothing under `~/maslam_out`, no S4 evaluation result, no sealed split, no simulation, benchmark or regression run, nothing committed.
+- Tests (CPU only, same environment variables as above): `test_s5_judge.py`, `test_s5_queue.py`, `test_s5_tune.py`, `test_s5_regress.py`, `test_s5_kang.py`, `test_s5_iknap.py`, `test_s5_f1.py` and `test_s5_common_hooks.py` gave 149 passed (142 s).
+- `g5_decide.py freeze-check` at HEAD returned `ok: true`, no problems, `reference_source: git`. The masked hash `35a28d3bbbb8…` equals the hash at the rules commit `dc7559a`.
+- **change_log v0.2.3 changes no rule field.**
+  - The JSON diff `cd1813d..ad43954` only adds the v0.2.3 entry (JSON :1339-1343) under `change_log`, which is a masked path (:1149).
+  - The md diff only adds the section 14 row (md :314).
+  - The freeze-check result above confirms this.
+- **Probe on the real HEAD prereg.** A scratch script, outside the repository, worked on byte copies of the HEAD prereg JSON in the session scratch folder. It used the queue's own writers in order:
+  1. `write_phase2` with four pilot reports at phase 0.
+  2. `cmd_regress --write` with a real `regress_gen39.compare_records` summary. On empty record sets that summary is FAIL-REGRESS; the probe also used a synthetic PASS summary.
+  3. `cmd_freeze_values --stage tune --write`.
+  4. `selected_record` written exactly as `cmd_select --write` writes it (:1332). The input was a FAIL-INFEAS result, then a SELECTED result.
+  5. The futility fields exactly as `cmd_futility --write` builds them (:1410-1413).
+
+  Then it ran `judge_records`, `judge()` and the `judge` CLI without an output root.
+  - Light stand-ins replaced only `plans_for`, `expectations`, `Q3.frozen_stage` and `freeze_rule_values`. The stop branch reads only presence and non-null of `plans.tune` and `expect.tune`, and the F1 rule values are masked.
+  - The S4 record given to the judge was synthetic, with MB, MO, DC and SH SELECTED.
+  - The tool's `settings_layout` loads the S4 prereg JSON in-process, as the tests do. Its contents were not printed or inspected.
+
+### Re-audit findings at ad43954
+
+| ID | Status | Evidence |
+|---|---|---|
+| R-M1 (MAJOR) | CLOSED | <ul><li>`stop_codes` reads `phase2_freeze.regress.state`, `selected.status` and `futility_status` (`g5_decide.py:699-715`, `FUTILITY_STOPS` :820).</li><li>At a stop, `judge_records` skips `phase2_problems` and the plan hash (:847-848) but keeps the masked-hash check (:858-859). `stop_problems` checks only the records that exist at that point (:718-755). The comparison set comes from the S4 status (:865; `comparison_set` :192, :199). The result is always FAIL (:875-877; `_verdict` :497-499).</li><li>`judge()` and the CLI take the stop path without a queue or an output root (:1006-1007, :1252).</li><li>Writers:<ul><li>`select --write` writes `{status, arm_source_sha256, reason}` at phase 1, once (`benchmark_s5_queue.py:1274-1280, 1327-1333`).</li><li>`futility --write` writes FAIL-FUTILE or FAIL-DATA at phase 1, once (:1405-1415).</li><li>`regress --write` writes at phase 0, once (:1430-1433).</li></ul></li><li>Probe, with the records these writers leave, gives the md 8.6 format (:169-173, :190) with the 8.7 codes:<ul><li>`G5: FAIL (비교 집합 MB MO DC SH KF KT IK; FAIL-REGRESS) [개발 세트(val_v2) 새 시드 비교]`, at phase 0</li><li>the same line with `FAIL-INFEAS`, `FAIL-FUTILE` and futility `FAIL-DATA`, at phase 1</li><li>the same lines for G5F and from the CLI</li><li>with S4 not selecting DC: `G5: FAIL (비교 집합 MB MO SH KF KT IK, DC 제외: 조정 실행 불가; FAIL-INFEAS) …`</li></ul></li><li>No spurious FAIL-FREEZE appears.</li><li>Tests: `test_s5_queue.py:1361` (tool-written stop records; the real S4 status is asserted at :1369), `test_s5_judge.py:1484, 1550`.</li></ul> |
+| R-m1 (MINOR) | CLOSED | <ul><li>`check_regress` (:630-648) runs in the tuning freeze (:881). It requires state PASS, `shadow_base` true, episodes 300 + 300 and `ref_commit` `9367e9dd…`, which equals `git rev-parse 9367e9d`.</li><li>`regress_record` (:651-671) reads the keys that `compare_records` writes (`regress_gen39.py:418-427`).</li><li>Probe:<ul><li>refused: FAIL, no shadow, 258 + 300, another reference commit</li><li>refused: PARTIAL</li><li>accepted: PASS</li></ul></li><li>The record keeps the summary file hash (`compare_sha256`) and the two source digests. The summary carries no per-record-file hashes.</li><li>Test: `test_s5_queue.py:1137`.</li><li>See F-m1 and F-m2 for gaps in the new gate.</li></ul> |
+| R-m2 (MINOR) | CLOSED | <ul><li>Both suggested fixes are in:<ul><li>`report --write` works only at phase 0 (:1517-1519).</li><li>The tuning freeze writes `pilot_reports_sha256` (:886): canonical JSON with sorted keys (:614-617, :335-337).</li><li>The evaluation freeze compares it (:620-627, :895) before `eval_run_spec` reads pilot (b) for the downscale (:897).</li></ul></li><li>Pilot (d) is a pre-freeze pilot (md :65), and `check_pilots` requires all four reports at the tuning freeze (:596-605). The phase-0 restriction therefore blocks no scheduled pilot.</li><li>Probe:<ul><li>`report --write` at phase 1 is refused.</li><li>An edited `pilot_reports.b.ik_s_by_period` is refused.</li><li>The unchanged reports pass.</li></ul></li><li>Test: `test_s5_queue.py:1164`.</li></ul> |
+| R-m3 (MINOR) | CLOSED | <ul><li>A mismatch with the frozen table returns `DataProblem` (`g5_decide.py:302-304, 357`). `judge_records` maps it to FAIL-DATA (:982). Test: `test_s5_judge.py:1397`.</li><li>Remaining detail: a row whose `fault_spec.s_f` differs from the frozen `s_f` is still FAIL-VALUE (:343-344). The frozen plan carries `--fault-s-f`, and a plan mismatch is FAIL-FREEZE, so this needs a harness that ignores its plan. The gate state is FAIL either way.</li></ul> |
+| N1 | CLOSED (recorded) | change_log v0.2.3 (7) (JSON :1343; md :314): the S5 report cites v0.2.2 (1) next to the futility result. |
+| N2 | CLOSED (recorded) | v0.2.3 (6) and Gen.3.9.md:63: the plan rewrite and the `PLAN_SHA256` change are declared. |
+| N3 | CLOSED (recorded) | v0.2.3 (5) and Gen.3.9.md:61: the pooled value in `f1.s_f_rule.s_f` is a record, and `s_f_per_condition` is evaluated. |
+| N4 | CLOSED | <ul><li>`evaluation_plan_hash` (`g5_decide.py:665-672`) uses the same serialisation as the queue's `eval_plan_hash`: sorted keys, `,`/`:` separators, `ensure_ascii` false, `default=str` and UTF-8 SHA-256 (`benchmark_s5_queue.py:335-337, 588-592`).</li><li>`plan_hash_problems` (:675-693) runs in the judge (:848) and in the evaluation-freeze write check (`benchmark_s5_queue.py:966`).</li><li>Probe:<ul><li>The two hashes are equal on non-ASCII ids with mixed value types.</li><li>An edited `plan_sha256` is reported.</li><li>A missing `eval_run` is reported.</li></ul></li></ul> |
+| N5 | CLOSED | <ul><li>The evaluation freeze requires `s4_queue_end_time`, `s4_results_first_opened` and `sealed_decision_recorded` (:100, :682-687, :896).</li><li>It records the seed check in `phase2_freeze.seed_check` (:919-930).</li><li>The judge now requires `eval_run` through `plan_hash_problems` (`g5_decide.py:683-684`).</li><li>Test: `test_s5_queue.py:1202`.</li></ul> |
+| N6 | CLOSED | <ul><li>`check_rules_commit` (:674-679) runs for both freezes (:923) and refuses on any problem, including git failure.</li><li>The unreachable `except` branch is gone (diff of `cmd_freeze_values`).</li></ul> |
+| N7 | CLOSED | `s_f_rule` asserts exactly 12 values per target condition (`benchmark_s5_tune.py:578, 604-606`). |
+| N8 | OPEN (NOTE, by design) | <ul><li>`eval_suite.py` is unchanged in `cd1813d..ad43954`.</li><li>The three-condition restriction is still enforced by the queue and the judge.</li></ul> |
+| N9 | CLOSED | <ul><li>`r_entry_table` requires `raw_sha256` and validates it (`benchmark_s5_tune.py:454, 460, 625`).</li><li>Test: `test_s5_tune.py:344`.</li></ul> |
+
+### New findings in the fixes
+
+| ID | Severity | Finding (one line) |
+|---|---|---|
+| F-m1 | MINOR | The regression gate does not bind the PASS record to the code that the tuning freeze hashes |
+| F-m2 | MINOR | `regress --write` records an incomplete or empty comparison as a permanent FAIL-REGRESS stop |
+| F-N1 | NOTE | The stop path does not compare the current code with the frozen source hashes |
+| F-N2 | NOTE | A hand-edited stop record on a phase-2 prereg replaces the evaluation verdict without FAIL-FREEZE |
+| F-N3 | NOTE | `futility --write` records FAIL-DATA for input-completeness problems as well as for the CUR identity check |
+
+**F-m1 (MINOR): the regression gate is not tied to the frozen code.**
+
+- `check_regress` checks only `state`, `shadow_base`, the episode counts and `ref_commit` (`benchmark_s5_queue.py:630-648`).
+- `regress_record` keeps `new_commit`. It drops `new_uncommitted` and `has_uncommitted_changes`, and it drops the per-file `sources` that the summary carries (`regress_gen39.py:418-419, 426-427`; `benchmark_s5_queue.py:661-671`).
+- The tuning freeze records `Q3.code_hashes()` (:879-889) but never compares them with the regression's new side.
+- `compare_records` does not fail on a dirty new tree.
+- Probe: a PASS summary with `new_commit` `000…0` and `has_uncommitted_changes` true was accepted by `check_regress`.
+- Consequence: a regression of other code, or of an uncommitted tree, satisfies the md 8.6:182 gate. Prereg md 8.6:182 means the regression of the code that will be tuned and evaluated. Under the planned order (regression on the audited commit, then pilots, then the tuning freeze, with no policy change in between) no verdict changes.
+- Fix:
+  - Refuse a record whose new side was dirty.
+  - At the tuning freeze, compare the regression's per-file `sources.new` hashes with the current files in the source-hash scope. A commit-equality check would not work, because the `regress --write` and pilot commits come later.
+
+**F-m2 (MINOR): an incomplete comparison becomes a permanent FAIL-REGRESS.**
+
+- Without `--allow-partial`, `compare_records` returns FAIL-REGRESS for missing episodes, an empty comparison or setup errors such as a wrong commit or environment (`regress_gen39.py:355-380, 399-402`).
+- `regress_record` accepts any FAIL-REGRESS (`benchmark_s5_queue.py:655-657`).
+- `regress --write` writes once at phase 0 (:1430-1433).
+- From then on:
+  - every G5 and G5F first line is FAIL-REGRESS (`g5_decide.py:708-709`);
+  - the tuning freeze refuses (:881);
+  - a second write is refused.
+- Probe: `compare_records([], [])` (0 + 0 episodes) was written, the judge printed the FAIL-REGRESS lines, and the second write was refused.
+- Prereg md 8.6:182 defines FAIL-REGRESS as a difference in the regression sample. A comparison run before all shards are recorded is an operator error, but the tool turns it into the study verdict. Under normal operation (compare after all records exist) no verdict changes.
+- Fix: write FAIL-REGRESS only for a complete comparison with a difference, and refuse otherwise. A complete comparison means:
+  - `incomplete` is empty;
+  - both sides have 300 episodes;
+  - `episodes.compared` is 300;
+  - the reference commit and `shadow_base` are correct;
+  - `mismatches` or episode-level problems are present.
+
+**F-N1 (NOTE): the stop path does not check the source hashes.**
+
+- `judge()` passes no `source_problems` on the stop path (`g5_decide.py:1006-1007`). This is unchanged from `cd1813d` (:892).
+- Probe: a FAIL-INFEAS prereg whose frozen harness hash differs from the code prints `…; FAIL-INFEAS` without FAIL-FREEZE.
+- This is acceptable, because the stop records are validated when they are written:
+  - `select` checks the source hashes (`benchmark_s5_queue.py:1299-1301`);
+  - tuning rows are read against `plans.tune` and the frozen harness hash (:1142-1148, :1167), and the tuning queue checks `check_stage` (:1046-1048);
+  - no evaluation code runs after a stop.
+- The freeze audit should know that a stop verdict is not a code check.
+
+**F-N2 (NOTE): a stop record on a phase-2 prereg is accepted.**
+
+- `stop_problems` allows phase 1 or 2 (`g5_decide.py:737`). When a stop code is present, the judge skips `phase2_problems`, the plan hash and the rows (:847-848, :863-880).
+- No tool path reaches this state:
+  - `select` and `futility` write only at phase 1, once (`benchmark_s5_queue.py:1330, 1406-1409`);
+  - `futility` requires SELECTED (:1380-1381);
+  - the evaluation freeze requires futility PASS (:893-894);
+  - `regress` writes only at phase 0 and the tuning freeze requires PASS (:881, :1431-1432).
+- Because `phase2_freeze` is masked (JSON :1150), a hand edit is not caught by freeze-check.
+- Probe: a phase-2 prereg with `futility_status` set to FAIL-DATA prints only `…; FAIL-DATA`.
+- The result is always FAIL and never a false PASS.
+- Related: the non-stop path does not itself require `futility_status == "PASS"` (`PHASE2_FIELDS` :94-95). Only the evaluation freeze does.
+- Fix: in `stop_problems`, treat a stop record together with any evaluation-freeze field (phase 2, `plans.eval`, `evaluation_plan_sha256`) as FAIL-FREEZE. Add `futility_status == "PASS"` to the phase-2 checks.
+
+**F-N3 (NOTE): the scope of futility FAIL-DATA.**
+
+- `futility --write` records FAIL-DATA (`benchmark_s5_queue.py:1410-1411`) for every `futility_problems` reason (`g5_decide.py:1100-1133, 1143-1147`). Change_log v0.2.3 (1) names only the CUR identity check.
+- Prereg md 8.6:185 also makes missing rows FAIL-DATA, so the code is consistent with the code table.
+- The write is final (:1408-1409). A wrong S4 or S5 folder is refused with an exception before this point (:1344-1350, :1393-1394).
+- No change is needed. `futility_problems` is recorded with the status, so the S5 report can say which check failed.
+
+### Answers to the follow-up questions
+
+- **Stop verdicts against md 8.6 and 8.7.** All four stops give the prereg first line, with only the stop code and with DC and SH placed by the S4 selection (R-M1 row). A real rule-field change under a stop is still reported: the probe set `statistics.alpha` to 0.1 and got `…; FAIL-FREEZE FAIL-INFEAS`. A non-regression stop without a tuning freeze (phase 0) also gives FAIL-FREEZE. An `include` that contradicts the S4 record is still a problem (`g5_decide.py:196-198`).
+- **The regress record and its gate.** These work as specified (R-m1 row). The remaining gaps are F-m1 and F-m2.
+- **The pilot-report hash.** The hash is deterministic over the loaded JSON on both sides. It is written at the tuning freeze and compared before the downscale input is read (R-m2 row). Like every `phase2_freeze` record it is masked, so a coordinated hand edit of both the reports and the hash is not detected. That is the same exposure as the other freeze records.
+- **The judge's independent evaluation-plan hash.** It matches the queue's serialisation, and the probe values are equal. A recomputation failure is FAIL-FREEZE (N4 row).
+- **Narrowed stop-branch checks.**
+  - The stop branch cannot produce a PASS and never reads rows.
+  - An evaluation verdict cannot pass without the evaluation freeze:
+    - The non-stop branch keeps `phase2_problems` and now also `plan_hash_problems` (`g5_decide.py:848`).
+    - `judge()` still requires the queue end record (:1008-1011).
+    - The probe's phase-1 prereg after a futility PASS was refused by `judge()` and by the CLI without an output root.
+  - The stop branch can leave a code mismatch unreported only as described in F-N1, which is by design. It can replace an evaluation verdict only through a hand edit (F-N2).
+
+### Not verified in this check
+
+- The tuning-freeze path was run with stand-ins for `plans_for`, `expectations`, `Q3.frozen_stage` and `freeze_rule_values`. The real shard plans, effective-settings expectations and F1 rule values were not built here. The tests cover them with their own stand-ins.
+- No regression, pilot or tuning run was made. The regression summaries were the FAIL summary that `compare_records` returns for empty record sets and a synthetic PASS summary.
+- The real S4 record's DC and SH status is still taken from the passing test (`test_s5_queue.py:1369`), not from reading the file.

@@ -1336,8 +1336,8 @@
  "phase2_freeze": {
   "status": "not started",
   "rules_commit": {
-   "commit": null,
-   "time": null,
+   "commit": "dc7559a75dcef7e2e8c8439be66ac5f0262f7835",
+   "time": "2026-12-15 16:59:09 +0900",
    "record_when": "right after the rules commit (audited prereg md, fidelity spec and this JSON at phase 0); a commit that only records this field is not a rule change",
    "checked_by": "freeze_mask (top level)"
   },

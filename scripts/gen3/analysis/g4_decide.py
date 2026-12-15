@@ -376,10 +376,12 @@ def gate_g3r(rows: Mapping[tuple, Mapping[str, Any]], maps: Sequence[Tuple[str, 
 
 
 # ------------------------------------------------------------------------------------------------ G2r(9.5절)
-def gate_g2r(data: Data, prereg: Mapping[str, Any], conds: Sequence[str], feasible: Sequence[str]
-             ) -> Tuple[List[str], Dict[str, Any], List[str], Dict[str, Any]]:
+def gate_g2r(data: Data, prereg: Mapping[str, Any], conds: Sequence[str], feasible: Sequence[str],
+             proposed: str = "H38") -> Tuple[List[str], Dict[str, Any], List[str], Dict[str, Any]]:
+    """9.5절 칸. ``proposed``는 제안 팔이다(기본 H38, v1.3의 9.7절 경로는 H37). 칸, 문턱, 코드는 같다."""
     spec = prereg["g2r"]
     G = g2()
+    P = proposed
     cells: Dict[str, Dict[str, Any]] = {k: {} for k in ("superiority", "no_harm", "censoring", "knowledge",
                                                         "baseline_censoring", "exchange")}
     xchg_bad = []
@@ -397,21 +399,21 @@ def gate_g2r(data: Data, prereg: Mapping[str, Any], conds: Sequence[str], feasib
                                    "per_policy": per, "pass": bool(ok)}
         if not ok:
             xchg_bad.append(base)
-        c = cell(data, ["H38"], [base], cond1, POLICIES)
-        cells["superiority"][base] = dict(c, per_policy={p: cell(data, ["H38"], [base], cond1, (p,)) for p in POLICIES},
+        c = cell(data, [P], [base], cond1, POLICIES)
+        cells["superiority"][base] = dict(c, per_policy={p: cell(data, [P], [base], cond1, (p,)) for p in POLICIES},
                                           **{"pass": bool(c["p_sup"] <= ALPHA)})
         for cond in conds:
             for label, pols in POLICY_SETS:
-                c = cell(data, ["H38"], [base], cond, pols)
+                c = cell(data, [P], [base], cond, pols)
                 cells["no_harm"][f"{cond}|{base}|{label}"] = dict(
                     c, **{"pass": bool(G.no_worse_cell(c["p_ni"], c["p_worse"], c["point"]))})
-                kp, kd = data.ratio(["H38"], [base], cond, pols, "k25")
+                kp, kd = data.ratio([P], [base], cond, pols, "k25")
                 p_kni = G.p_at_most(kd, KNOW_MARGIN)
                 cells["knowledge"][f"{cond}|{base}|{label}"] = {"point": kp, "ci": interval(kd), "p_kni": p_kni,
                                                                 "pass": bool(p_kni <= ALPHA)}
             for p in POLICIES:
-                ch, cb = data.censor_rate("H38", cond, p), data.censor_rate(base, cond, p)
-                cells["censoring"][f"{cond}|{base}|{p}"] = {"c_H38": ch, "c_B": cb,
+                ch, cb = data.censor_rate(P, cond, p), data.censor_rate(base, cond, p)
+                cells["censoring"][f"{cond}|{base}|{p}"] = {f"c_{P}": ch, "c_B": cb,
                                                             "pass": bool(ch <= min(cb + CENS_SLACK, CENS_CAP) + 1e-12)}
                 cells["baseline_censoring"][f"{cond}|{base}|{p}"] = {"c_B": cb, "pass": bool(cb <= BCENS_LIMIT)}
     codes = [code for part, code in (("baseline_censoring", "FAIL-BCENS"), ("exchange", "FAIL-XCHG"),
@@ -424,7 +426,7 @@ def gate_g2r(data: Data, prereg: Mapping[str, Any], conds: Sequence[str], feasib
     sec: Dict[str, Any] = {}
     for cond in spec["secondary"]["conditions"]:
         for base in LITERATURE:
-            sec[f"{cond}|{base}"] = (cell(data, ["H38"], [base], cond, POLICIES) if base in feasible
+            sec[f"{cond}|{base}"] = (cell(data, [P], [base], cond, POLICIES) if base in feasible
                                      else {"point": None, "p_sup": 1.0, "remark": "실행 불가(조정)"})
     rejected = [k for k in G.holm({k: v["p_sup"] for k, v in sec.items()}, list(sec))
                 if k.split("|")[1] not in xchg_bad]
@@ -439,16 +441,30 @@ def feasible_literature(selected: Optional[Mapping[str, Any]]) -> List[str]:
     return [a for a in LITERATURE if (lit.get(a) or {}).get("status") == "SELECTED"]
 
 
-def required_arms(selected: Optional[Mapping[str, Any]]) -> Dict[str, Tuple[str, ...]]:
-    """관문별 필수 팔(9.3절 표, 사양 JSON ``g4.input_completeness``)."""
-    return {"G4": FACTORIAL + ("CUR",), "G3r": ("H38",) + COMPARATORS, "G2r": ("H38",) + tuple(feasible_literature(selected))}
+def required_arms(selected: Optional[Mapping[str, Any]], route: str = "full") -> Dict[str, Tuple[str, ...]]:
+    """관문별 필수 팔(9.3절 표, 사양 JSON ``g4.input_completeness``). v1.3의 9.7절 경로(``g2r_h37``)에서는 G4와 G3r를
+    돌리지 않으므로 필수 팔이 없고, G2r은 H37과 실행 가능한 기존 방법이다(``g2r.futile_route``)."""
+    lit = tuple(feasible_literature(selected))
+    if route == s4tune().ROUTE_G2R_H37:
+        return {"G4": (), "G3r": (), "G2r": (s4tune().FUTILE_ROUTE_ARM,) + lit}
+    return {"G4": FACTORIAL + ("CUR",), "G3r": ("H38",) + COMPARATORS, "G2r": ("H38",) + lit}
 
 
-def _verdict(gate: str, codes: Iterable[str], cells: Mapping[str, Any], **extra: Any) -> Dict[str, Any]:
+def route_of(prereg: Mapping[str, Any]) -> Optional[str]:
+    """``benchmark_s4_tune.eval_route``: ``full``, ``g2r_h37``(v1.3, 9.7절) 또는 None(평가하지 않는 상태)."""
+    return s4tune().eval_route(prereg)
+
+
+def _verdict(gate: str, codes: Iterable[str], cells: Mapping[str, Any], note: str = "", **extra: Any) -> Dict[str, Any]:
     ordered = [c for c in FAIL_ORDER[gate] if c in set(codes)]
     state = "PASS" if not ordered else "FAIL"
-    return {"state": state, "codes": ordered, "first_line": f"{gate}: {state} ({', '.join(ordered)}) [{LABEL}]",
+    return {"state": state, "codes": ordered,
+            "first_line": f"{gate}: {state} ({', '.join(ordered)}) [{note + '; ' if note else ''}{LABEL}]",
             "cells": dict(cells), **extra}
+
+
+#: v1.3 경로의 첫 줄 표지(9.6절의 첫 세 줄 형식은 그대로 두고 대괄호 안에 덧붙인다).
+ROUTE_NOTES = {"G4": "평가 안 함, 9.7절", "G3r": "평가 안 함, 9.7절", "G2r": "제안 팔 H37, 9.7절 경로(v1.3)"}
 
 
 def arm_table(data: Data, arms: Mapping[str, Sequence[int]], conds: Sequence[str]) -> Dict[str, Any]:
@@ -470,11 +486,15 @@ def arm_table(data: Data, arms: Mapping[str, Sequence[int]], conds: Sequence[str
 def decide(table: Sequence[Mapping[str, Any]], maps: Sequence[Tuple[str, str]], prereg: Mapping[str, Any], *,
            b: int = B_DEFAULT, selected: Optional[Mapping[str, Any]] = None,
            pre_codes: Optional[Mapping[str, Sequence[str]]] = None, errors: Optional[List[str]] = None,
-           present_keys: Iterable[tuple] = (), aux_errors: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
+           present_keys: Iterable[tuple] = (), aux_errors: Optional[Mapping[str, str]] = None,
+           route: str = "full") -> Dict[str, Any]:
     """판정 행(:func:`table_keys`)의 G4, G3r, G2r. 관문마다 필수 팔의 완전성과 유일성을 보고, 그 관문에 코드가 없을 때만
     통계를 계산한다. ``pre_codes``는 앞 단계(동결, 값)에서 관문별로 이미 정해진 코드, ``present_keys``는 행은 있었으나
-    걸러진 키(결측으로 다시 세지 않는다)다. ``b``는 시험 전용이다."""
+    걸러진 키(결측으로 다시 세지 않는다)다. ``b``는 시험 전용이다. ``route``가 ``g2r_h37``(v1.3, 9.7절)이면 G4와 G3r은
+    FAIL-FUTILE(동결 문제가 있으면 FAIL-FREEZE를 더함)로 통계 없이 두고, G2r만 H37을 제안 팔로 9.5절 칸을 계산한다."""
     errors = list(errors or [])
+    futile_route = route == s4tune().ROUTE_G2R_H37
+    proposed = s4tune().FUTILE_ROUTE_ARM if futile_route else "H38"
     codes = {g: list((pre_codes or {}).get(g, ())) for g in GATES}
     drift = spec_problems(prereg)                       # 사양과 판정기 상수의 어긋남은 동결 불일치(통계를 내지 않는다)
     if drift:
@@ -485,7 +505,7 @@ def decide(table: Sequence[Mapping[str, Any]], maps: Sequence[Tuple[str, str]], 
     seeds = [int(s) for s in prereg["evaluation"]["seeds"]]
     maps = sorted((str(m), str(f)) for m, f in maps)
     family = dict(maps)
-    required = required_arms(selected)
+    required = required_arms(selected, route)
     aux_seeds = {a: [int(s) for s in prereg["arms"]["auxiliary"][a].get("seeds", seeds)] for a in AUXILIARY}
     aux_bad = dict(aux_errors or {})
     seen: Dict[tuple, Mapping[str, Any]] = {}
@@ -528,6 +548,9 @@ def decide(table: Sequence[Mapping[str, Any]], maps: Sequence[Tuple[str, str]], 
     if selected is not None and len(feasible) < len(LITERATURE):
         codes["G2r"].append("FAIL-INFEAS")
         errors.append(f"G2r: infeasible in tuning {sorted(set(LITERATURE) - set(feasible))}")
+    if futile_route:                                   # 9.7절: 같은 자료로 G4를 다시 판정하지 않고, G3r은 돌리지 않는다
+        for g in ("G4", "G3r"):
+            codes[g] = ["FAIL-FUTILE"] + (["FAIL-FREEZE"] if "FAIL-FREEZE" in codes[g] else [])
 
     idx = g2().bootstrap_indices([f for _m, f in maps], b=b, seed=SEED)
     resample_sha = hashlib.sha256(idx.tobytes()).hexdigest()
@@ -545,20 +568,23 @@ def decide(table: Sequence[Mapping[str, Any]], maps: Sequence[Tuple[str, str]], 
         more, cells = gate_g4(data, prereg, conds)
         codes["G4"] += more
         factorial = factorial_tables(data, prereg, conds)
-    gates["G4"] = _verdict("G4", codes["G4"], cells)
+    notes = ROUTE_NOTES if futile_route else {}
+    gates["G4"] = _verdict("G4", codes["G4"], cells, notes.get("G4", ""))
     cells = {}
     if computable("G3r"):
         more, cells = gate_g3r(seen, maps, prereg, b, resample_sha)
         codes["G3r"] += more
-    gates["G3r"] = _verdict("G3r", codes["G3r"], cells, role="reporting verdict; does not decide Gen.3.8 adoption")
+    gates["G3r"] = _verdict("G3r", codes["G3r"], cells, notes.get("G3r", ""),
+                            role="reporting verdict; does not decide Gen.3.8 adoption")
     cells, statements, secondary = {}, [], {"cells": {}, "rejected": [], "gating": False}
     if computable("G2r") and feasible:
-        more, cells, statements, secondary = gate_g2r(data, prereg, conds, feasible)
+        more, cells, statements, secondary = gate_g2r(data, prereg, conds, feasible, proposed)
         if "FAIL-INFEAS" not in codes["G2r"]:                # S2 12.3: 실행 불가면 통계 사유를 더하지 않는다
             codes["G2r"] += more
         else:
             statements = []
-    gates["G2r"] = _verdict("G2r", codes["G2r"], cells, individual_statements=statements, secondary=secondary)
+    gates["G2r"] = _verdict("G2r", codes["G2r"], cells, notes.get("G2r", ""), individual_statements=statements,
+                            secondary=secondary, proposed_arm=proposed)
 
     # 모든 팔의 표와 모드 고정 팔(행이 완전한 팔만, 동결 문제가 있으면 내지 않는다)
     arms: Dict[str, Any] = {}
@@ -585,7 +611,7 @@ def decide(table: Sequence[Mapping[str, Any]], maps: Sequence[Tuple[str, str]], 
 
     return {"gates": gates, "factorial": factorial, "arms": arms, "mode_lock": mode_lock, "modules": {},
             "cell_counts": {g: count(g) for g in GATES}, "resample_sha256": resample_sha, "errors": errors, "b": b,
-            "statement_scope": LABEL}
+            "statement_scope": LABEL, "route": route}
 
 
 # ------------------------------------------------------------------------------------------------ 원 행: 동결, 값, 모듈 기록
@@ -647,14 +673,16 @@ def judge_records(records: Sequence[Mapping[str, Any]], prereg: Mapping[str, Any
     if sealed.search(str(out_root).replace("\\", "/")):
         freeze.append(f"sealed split name in the output path {out_root}")
     freeze += list(source_problems) + g3().designation_problems(prereg)
-    if status in STOP_STATES:
+    route = route_of(prereg)
+    if status in STOP_STATES and route != s4tune().ROUTE_G2R_H37:
         errors = freeze + [f"tuning status {status}: {selected.get('reason', '')}; the evaluation is not judged"]
+        errors += [f"prereg spec: {m}" for m in s4tune().futile_route_problems(prereg)]
         codes = [status] + (["FAIL-FREEZE"] if freeze and prereg.get("phase") == 2 else [])
         gates = {g: _verdict(g, codes, {}) for g in GATES}
         gates["G2r"].update(individual_statements=[], secondary={"cells": {}, "rejected": [], "gating": False})
         return {"gates": gates, "factorial": {}, "arms": {}, "mode_lock": {}, "modules": {},
                 "cell_counts": {g: 0 for g in GATES}, "resample_sha256": None, "errors": errors, "b": b,
-                "statement_scope": LABEL}
+                "statement_scope": LABEL, "route": None}
     expect = (p2.get("expect") or {}).get("eval") or {}
     plans = (p2.get("plans") or {}).get("eval") or {}
     arm_of = plans.get("condition_arm") or {}
@@ -662,9 +690,12 @@ def judge_records(records: Sequence[Mapping[str, Any]], prereg: Mapping[str, Any
     maps = sorted((plans.get("map_families") or {}).items())
     if [m for m, _ in maps] != sorted(prereg["evaluation"]["maps"]["ids"]):
         freeze.append("frozen evaluation maps differ from the prereg evaluation maps")
-    if status == "SELECTED" and not selected.get("literature"):
+    if status in ("SELECTED", "FAIL-FUTILE") and not selected.get("literature"):
         freeze.append("phase2_freeze.selected.literature is missing")
-    required = required_arms(selected)
+    if route is None:                                   # 선택 상태가 없거나 알 수 없는 값: 평가 계획이 성립하지 않는다
+        freeze.append(f"phase2_freeze.selected.status {status!r} has no evaluation route")
+        route = "full"
+    required = required_arms(selected, route)
     pre: Dict[str, List[str]] = {g: [] for g in GATES}
     errors: List[str] = []
     aux_bad: Dict[str, str] = {}
@@ -745,7 +776,7 @@ def judge_records(records: Sequence[Mapping[str, Any]], prereg: Mapping[str, Any
         for g in GATES:
             pre[g].append("FAIL-FREEZE")
     res = decide(table, maps, prereg, b=b, selected=selected or None, pre_codes=pre, errors=errors, present_keys=present,
-                 aux_errors=aux_bad)
+                 aux_errors=aux_bad, route=route)
     res["modules"] = modules
     return res
 
@@ -755,7 +786,8 @@ def judge(out_root: Path, prereg_path: Optional[Path] = None, b: int = B_DEFAULT
     경로는 행을 읽지 않고 판정한다."""
     prereg = load_prereg(prereg_path)
     status = ((prereg.get("phase2_freeze") or {}).get("selected") or {}).get("status")
-    if status in STOP_STATES or g3().TEST_PATH.search(str(out_root).replace("\\", "/")):
+    stopped = status in STOP_STATES and route_of(prereg) != s4tune().ROUTE_G2R_H37      # v1.3 경로는 행을 읽는다
+    if stopped or g3().TEST_PATH.search(str(out_root).replace("\\", "/")):
         return judge_records([], prereg, out_root=str(out_root), b=b)
     state_path = Path(out_root) / "queue_state.json"
     state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.is_file() else {}
@@ -813,7 +845,8 @@ def module_summary(res: Mapping[str, Any]) -> Dict[str, Dict[str, str]]:
 def build_report(res: Mapping[str, Any]) -> Dict[str, Any]:
     return {"first_lines": [res["gates"][g]["first_line"] for g in GATES], "module_summary": module_summary(res),
             **{k: res[k] for k in ("gates", "factorial", "arms", "mode_lock", "modules", "cell_counts",
-                                   "resample_sha256", "errors", "b", "statement_scope")}}
+                                   "resample_sha256", "errors", "b", "statement_scope")},
+            "route": res.get("route")}
 
 
 def _fmt(v: Any) -> str:

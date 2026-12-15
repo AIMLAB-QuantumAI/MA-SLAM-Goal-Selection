@@ -90,10 +90,59 @@ def test_infeasible_literature_is_left_out_and_failed_selection_refused():
     assert Q.counts(layout)["by_priority"]["P1(required)"]["episodes"] == 13 * 2100       # 14팔 - DC
     assert not any(s["arm"] == "DC" for s in layout["shards"])
     assert layout["custom"]["s4e_MB_r4"]["protocol"] == "tcp_like"
+    off = _pre(selected=dict(sel, status="FAIL-FUTILE"))
+    off["g2r"]["futile_route"]["enabled"] = False                  # v1.3 경로가 꺼져 있으면 FAIL-FUTILE은 평가하지 않는다
     with pytest.raises(Q.QueueError):
-        Q.stage_layout(_pre(selected=dict(sel, status="FAIL-FUTILE")), "eval")
+        Q.stage_layout(off, "eval")
+    for status in ("FAIL-INFEAS", "FAIL-REGRESS", "INVALID"):
+        with pytest.raises(Q.QueueError):
+            Q.stage_layout(_pre(selected=dict(sel, status=status)), "eval")
     with pytest.raises(Q.QueueError):
         Q.stage_layout(PRE, "eval")
+
+
+# ------------------------------------------------------------------------------------------------ v1.3: 9.7절 경로
+def _futile_sel(drop=()):
+    sel = {"status": "FAIL-FUTILE", "loss_unlatch": True,
+           "H38": {"values": {"loss_phi_hi": 0.15, "budget_beta": 1.05}},
+           "literature": {a: {"status": "SELECTED", "transport": "T1", "share_options": T.literature_grid(PRE, a)[1]}
+                          for a in T.LITERATURE}}
+    for a in drop:
+        sel["literature"][a] = {"status": "INFEASIBLE", "transport": "T1"}
+    return sel
+
+
+def test_futile_route_spec_is_enabled_and_matches_the_tools():
+    route = PRE["g2r"]["futile_route"]
+    assert route["enabled"] is True and route["proposed_arm"] == T.FUTILE_ROUTE_ARM == "H37"
+    assert T.futile_route_problems(PRE) == [] and "v1.3" in PRE["amendment"]
+    assert T.eval_route(_pre(selected=_futile_sel())) == T.ROUTE_G2R_H37
+    assert T.eval_route(_pre(selected=dict(_futile_sel(), status="SELECTED"))) == T.ROUTE_FULL
+    assert T.eval_route(PRE) is None
+    bad = _pre(selected=_futile_sel())
+    bad["g2r"]["futile_route"]["proposed_arm"] = "H38"
+    assert T.eval_route(bad) is None and T.futile_route_problems(bad)
+    with pytest.raises(Q.QueueError, match="proposed_arm"):
+        Q.stage_layout(bad, "eval")
+
+
+def test_futile_route_plan_holds_h37_and_the_feasible_baselines_only():
+    layout = Q.stage_layout(_pre(selected=_futile_sel(drop=("DC", "SH"))), "eval")
+    arms = {s["arm"] for s in layout["shards"]}
+    assert arms == {"H37", "MB", "MO"}
+    c = Q.counts(layout)["by_priority"]
+    assert set(c) == {"P1(required)"} and c["P1(required)"]["episodes"] == 3 * 2100
+    assert c["P1(required)"]["shards"] == 3 * 7 * 5
+    assert {v[0] for v in layout["condition_arm"].values()} == arms
+    full = Q.stage_layout(_pre(selected=dict(_futile_sel(drop=("DC", "SH")), status="SELECTED")), "eval")
+    h37 = {k: v for k, v in layout["custom"].items() if k.startswith("s4e_H37_")}
+    assert len(h37) == 7 and h37 == {k: v for k, v in full["custom"].items() if k.startswith("s4e_H37_")}
+    assert all("mod_loss" not in v["share_options"] and "mod_budget" not in v["share_options"] for v in h37.values())
+    lit = {k: v for k, v in layout["custom"].items() if k.startswith(("s4e_MB_", "s4e_MO_"))}
+    assert lit == {k: v for k, v in full["custom"].items() if k.startswith(("s4e_MB_", "s4e_MO_"))}
+    assert [s["seeds"] for s in layout["shards"]] == [[s] for _ in range(3 * 7) for s in PRE["evaluation"]["seeds"]]
+    with pytest.raises(Q.QueueError, match="literature"):
+        Q.stage_layout(_pre(selected=dict(_futile_sel(), literature={})), "eval")
 
 
 # ------------------------------------------------------------------------------------------------ 팔 옵션(3.1절)
@@ -475,9 +524,17 @@ def test_select_write_records_futility_as_fail_futile(tmp_path, monkeypatch):
     assert set(sel["futility"]) == {"loss30"} and sel["futility"]["loss30"]["futile"] is True    # v1.1은 30% 손실 한 조건
     assert Q.Q3.s3tune().null_paths(sel) == []
     g4 = _load("t_s4_g4_futile", "scripts/gen3/analysis/g4_decide.py")
+    written = json.loads(path.read_text(encoding="utf-8"))
+    # v1.3(9.7절 경로가 켜진 사양): 평가 계획은 H37과 실행 가능한 기존 방법이고, 판정기는 대기열 종료 전에 행을 읽지 않는다
+    assert {s["arm"] for s in Q.stage_layout(written, "eval")["shards"]} == {"H37"} | set(sel["literature"]) - {
+        a for a, e in sel["literature"].items() if e["status"] != "SELECTED"}
+    with pytest.raises(RuntimeError, match="has not ended"):
+        g4.judge(tmp_path / "s4_eval_none", path)
+    written["g2r"]["futile_route"]["enabled"] = False                    # 경로를 끄면 v1.2까지의 중단 그대로
+    path.write_text(json.dumps(written, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     assert g4.judge(tmp_path / "s4_eval_none", path)["gates"]["G4"]["codes"] == ["FAIL-FUTILE"]
     with pytest.raises(Q.QueueError):                                    # 평가 계획은 만들지 않는다
-        Q.stage_layout(json.loads(path.read_text(encoding="utf-8")), "eval")
+        Q.stage_layout(written, "eval")
 
 
 def _synthetic_freeze(tmp_path, monkeypatch):

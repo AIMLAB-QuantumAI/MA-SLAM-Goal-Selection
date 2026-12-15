@@ -47,6 +47,9 @@ FC_LIMIT = 1.15
 EXCHANGE_LIMIT = 0.50
 EXCHANGE_CONDITION = "rate1e4"
 FUTILITY_CONDITIONS = ("loss30",)
+#: v1.3(사전등록 9.7절 경로): G4 FAIL-FUTILE 뒤 연구 책임자가 고른 G2r 단독 평가의 제안 팔.
+FUTILE_ROUTE_ARM = "H37"
+ROUTE_FULL, ROUTE_G2R_H37 = "full", "g2r_h37"
 
 _MODS: Dict[str, Any] = {}
 
@@ -74,6 +77,36 @@ def queue_mod():
 
 def load_prereg(path: Optional[Path] = None) -> Dict[str, Any]:
     return json.loads(Path(path or PREREG_PATH).read_text(encoding="utf-8"))
+
+
+def futile_route_problems(prereg: Mapping[str, Any]) -> List[str]:
+    """사양 JSON ``g2r.futile_route``(v1.3)가 켜져 있을 때 이 도구의 상수와 어긋난 곳. 꺼져 있거나 없으면 빈 목록."""
+    route = (prereg.get("g2r") or {}).get("futile_route")
+    if not isinstance(route, Mapping) or route.get("enabled") is not True:
+        return []
+    out = []
+    if route.get("proposed_arm") != FUTILE_ROUTE_ARM:
+        out.append(f"g2r.futile_route.proposed_arm {route.get('proposed_arm')!r} is not {FUTILE_ROUTE_ARM!r}")
+    if route.get("when") != "FAIL-FUTILE":
+        out.append(f"g2r.futile_route.when {route.get('when')!r} is not 'FAIL-FUTILE'")
+    if route.get("route") != ROUTE_G2R_H37:
+        out.append(f"g2r.futile_route.route {route.get('route')!r} is not {ROUTE_G2R_H37!r}")
+    return out
+
+
+def eval_route(prereg: Mapping[str, Any]) -> Optional[str]:
+    """평가 경로. ``full``: ``phase2_freeze.selected`` 상태 SELECTED(9.3~9.5절 세 관문). ``g2r_h37``: 상태 FAIL-FUTILE이고
+    사양 JSON ``g2r.futile_route``(v1.3, 9.7절 연구 책임자 결정)가 켜져 있으며 도구 상수와 맞는다(H37을 제안 팔로 하는 G2r만).
+    그 밖(선택 없음, 다른 중단 상태, 경로 꺼짐, 경로 사양 어긋남)은 None이다(평가 계획 없음)."""
+    sel = (prereg.get("phase2_freeze") or {}).get("selected") or {}
+    status = sel.get("status")
+    if status == "SELECTED":
+        return ROUTE_FULL
+    route = (prereg.get("g2r") or {}).get("futile_route")
+    if (status == "FAIL-FUTILE" and isinstance(route, Mapping) and route.get("enabled") is True
+            and not futile_route_problems(prereg)):
+        return ROUTE_G2R_H37
+    return None
 
 
 # ------------------------------------------------------------------------------------------------ 후보와 팔

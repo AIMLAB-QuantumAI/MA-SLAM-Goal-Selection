@@ -577,8 +577,73 @@ def test_pre_evaluation_stop(synth, status):
     pre, _records = synth
     p = copy.deepcopy(pre)
     p["phase2_freeze"]["selected"]["status"] = status
+    p["g2r"]["futile_route"]["enabled"] = False          # v1.3 경로를 끈 사양(경로가 켜진 FAIL-FUTILE은 아래 시험)
     res = _judge(p, [])
     assert res["gates"]["G4"]["codes"] == [status] and res["gates"]["G3r"]["state"] == "FAIL"
+    assert all(res["gates"][g]["codes"] == [status] for g in ("G3r", "G2r")) and res["route"] is None
+
+
+# ------------------------------------------------------------------------------------------------ v1.3: 9.7절 경로
+ROUTE_ARMS = ("H37",) + LIT
+FUTILE_SEL = {"status": "FAIL-FUTILE", "literature": {a: {"status": "SELECTED"} for a in LIT}}
+
+
+def test_futile_route_judges_g2r_with_h37_only():
+    res = _decide(_table(arms=ROUTE_ARMS), selected=FUTILE_SEL, route="g2r_h37", b=1000)
+    assert _codes(res) == {"G4": ["FAIL-FUTILE"], "G3r": ["FAIL-FUTILE"], "G2r": []}, res["errors"][:5]
+    g2r = res["gates"]["G2r"]
+    assert g2r["proposed_arm"] == "H37" and res["route"] == "g2r_h37"
+    assert res["cell_counts"] == {"G4": 0, "G3r": 0, "G2r": _decide(_table())["cell_counts"]["G2r"]}
+    assert all("c_H37" in v and "c_H38" not in v for v in g2r["cells"]["censoring"].values())
+    # 비는 H37 대 기준선(합성 D95: H37 200 + m%3, 기준선 260 + m%3, 지도 6장의 합의 비)
+    assert g2r["cells"]["superiority"]["MB"]["point"] == pytest.approx(1206 / 1566)
+    assert len(g2r["secondary"]["cells"]) == 8 and len(g2r["individual_statements"]) == 4
+    lines = G4.build_report(res)["first_lines"]
+    assert lines[0].startswith("G4: FAIL (FAIL-FUTILE) [평가 안 함, 9.7절;") and lines[1].startswith("G3r: FAIL (FAIL-FUTILE)")
+    assert lines[2].startswith("G2r: PASS () [제안 팔 H37, 9.7절 경로(v1.3);") and all(G4.LABEL in ln for ln in lines)
+    assert not res["factorial"] and set(res["arms"]) == set(ROUTE_ARMS)
+
+
+def test_futile_route_completeness_and_infeasible_baselines():
+    table = _table(arms=ROUTE_ARMS)
+    drop = next(k for k, r in enumerate(table) if r["arm"] == "H37")
+    res = _decide(table[:drop] + table[drop + 1:], selected=FUTILE_SEL, route="g2r_h37", b=100)
+    assert _codes(res) == {"G4": ["FAIL-FUTILE"], "G3r": ["FAIL-FUTILE"], "G2r": ["FAIL-DATA"]}
+    sel = copy.deepcopy(FUTILE_SEL)
+    sel["literature"]["DC"] = {"status": "INFEASIBLE", "g2r": "FAIL-INFEAS"}
+    res = _decide(_table(arms=("H37", "MB", "MO", "SH")), selected=sel, route="g2r_h37", b=100)
+    assert _codes(res) == {"G4": ["FAIL-FUTILE"], "G3r": ["FAIL-FUTILE"], "G2r": ["FAIL-INFEAS"]}
+    assert len(res["gates"]["G2r"]["cells"]["no_harm"]) == 63 and res["gates"]["G2r"]["individual_statements"] == []
+    slow = lambda a, c, p, mi, s: 270 if (a == "H37" and c == "rate1e5") else _d95(a, c, p, mi, s)
+    assert _codes(_decide(_table(d95=slow, arms=ROUTE_ARMS), selected=FUTILE_SEL, route="g2r_h37", b=100))["G2r"] \
+        == ["FAIL-NEG"]
+
+
+def test_futile_route_from_raw_rows(synth, tmp_path, monkeypatch):
+    pre, records = synth
+    p = copy.deepcopy(pre)
+    p["phase2_freeze"]["selected"]["status"] = "FAIL-FUTILE"
+    plan = p["phase2_freeze"]["plans"]["eval"]
+    mine = [r for r in records if plan["condition_arm"][r["unit"]["condition"]][0] in ROUTE_ARMS]
+    res = _judge(p, mine)
+    assert _codes(res) == {"G4": ["FAIL-FUTILE"], "G3r": ["FAIL-FUTILE"], "G2r": []}, res["errors"][:5]
+    assert res["route"] == "g2r_h37" and res["gates"]["G2r"]["proposed_arm"] == "H37"
+    assert _codes(_judge(p, mine, source_problems=["source differs"])) == {
+        "G4": ["FAIL-FREEZE", "FAIL-FUTILE"], "G3r": ["FAIL-FREEZE", "FAIL-FUTILE"], "G2r": ["FAIL-FREEZE"]}
+    bad = copy.deepcopy(p)
+    bad["g2r"]["futile_route"]["proposed_arm"] = "H38"              # 경로 사양이 도구와 어긋나면 평가하지 않는다
+    res = _judge(bad, mine)
+    assert all(c == ["FAIL-FUTILE"] for c in _codes(res).values()) and any("proposed_arm" in e for e in res["errors"])
+    out = tmp_path / "s4_eval_route"
+    out.mkdir()
+    path = tmp_path / "prereg.json"
+    path.write_text(json.dumps(p, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(G4.g3(), "read_records", lambda o, q: (mine, []))
+    monkeypatch.setattr(G4.g3().s3queue(), "source_problems", lambda prereg: [])
+    with pytest.raises(RuntimeError, match="has not ended"):        # 이 경로는 대기열 종료 뒤에만 행을 읽는다
+        G4.judge(out, path, b=100)
+    (out / "queue_state.json").write_text(json.dumps({"ended": True}), encoding="utf-8")
+    assert _codes(G4.judge(out, path, b=100))["G2r"] == []
 
 
 def test_judge_refuses_until_the_queue_ended(synth, tmp_path, monkeypatch):

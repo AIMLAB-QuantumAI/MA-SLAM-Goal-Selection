@@ -2,7 +2,7 @@
  "schema": "s4_gen38_prereg_v0",
  "phase": 1,
  "created": "2026-12-07",
- "version": "v1.2 (phase 1 freeze, 2026-12-12 amendments before any result: v1.1 excludes module G after the stage-0 signal-separation failure; v1.2 adds a result-invariant array encoding path for the DC map messages; cells, thresholds, arms and samples that do not involve G unchanged from v1.0)",
+ "version": "v1.3 (2026-12-15: after the tune_a futility stop, G4 FAIL-FUTILE, the PI chose the prereg 9.7 branch: G2r only with H37 as the proposed arm; cells, thresholds, samples, tuning grids and run code unchanged). Earlier: v1.2 (phase 1 freeze, 2026-12-12 amendments before any result: v1.1 excludes module G after the stage-0 signal-separation failure; v1.2 adds a result-invariant array encoding path for the DC map messages; cells, thresholds, arms and samples that do not involve G unchanged from v1.0)",
  "amendment": {
   "v1.1": {
    "date": "2026-12-12",
@@ -26,6 +26,15 @@
    "unchanged": "cells, thresholds, arms, samples, tuning grids, the module code (rah_modules.py, share.py) and the other arms' encoding path",
    "evidence": "tests/gen3/test_compact_array_path.py; stage-0 regression re-recorded with 9c13edf and compared (stage-0 doc 1.2 step ra: 263 cells against the unpatched reference records, the remaining cell against the fix-pair reference record, 0 mismatches)",
    "audit_status": "independent audit PASS (audit.v1.2); MINOR findings applied before tuning without changing the run code (stage-0 doc 1.3)"
+  },
+  "v1.3": {
+   "date": "2026-12-15",
+   "reason": "tune_a futility check (prereg 7.3) FAIL-FUTILE: mean over the six tuning maps of z(H38_01) - z(H37) at loss30 was +0.0172 (docs/research/proposal/20261215_gen38_tune_a_futility.md section 3, commit 371a71f); prereg 9.7 leaves to the PI whether to run only G2r with H37 as the proposed arm",
+   "decision": "the PI (user) approved on 2026-12-15 the chair's advice (futility doc section 7): run the 9.7 branch, G2r only with H37 as the proposed arm, after tune_b (decisions item '9.7 route after G4 FAIL-FUTILE')",
+   "change": "g2r.futile_route (enabled): when phase2_freeze.selected.status is FAIL-FUTILE the evaluation plan holds H37 and the literature baselines whose tuning status is SELECTED; G2r uses the 9.5 cells, thresholds and fail codes with H37 in place of H38; G4 is reported FAIL (FAIL-FUTILE) without statistics and G3r is not run (reported FAIL (FAIL-FUTILE)); tools: benchmark_s4_tune.eval_route and futile_route_problems, benchmark_s4_queue.eval_values and eval_layout, g4_decide (required_arms route, gate_g2r proposed arm, decide route, judge reads rows on this route after the queue end record)",
+   "unchanged": "tune_b, the selection rule and select --write; evaluation maps, seeds 5-9, policies, 300 episodes per arm and condition; G2r cells, thresholds, fail codes and the secondary hypothesis; the run code and its frozen hashes (harness, source bundle, arm source): the three tool files are outside SOURCE_GLOBS and ARM_SOURCE_FILES; phase2_freeze values",
+   "timing": "written while tune_b runs (started 2026-12-15 10:51 KST) and before any tune_b or evaluation row is read; the tune_a futility result was known when the PI chose the branch (9.7 is the prespecified branch for it)",
+   "audit_status": "pending: independent audit before the evaluation freeze (prereg 12 step 5)"
   }
  },
  "audit": {
@@ -86,7 +95,8 @@
   "stage0_pilot": "docs/research/proposal/20261208_gen38_stage0_pilot.md",
   "s3_prereg": "docs/research/proposal/20261202_s3_prereg.md",
   "s2_spec": "docs/research/proposal/20261201_s2_baseline_fidelity_spec.md",
-  "bytes_decomposition": "scripts/gen3/analysis/s3_bytes_decomp.py"
+  "bytes_decomposition": "scripts/gen3/analysis/s3_bytes_decomp.py",
+  "tune_a_futility": "docs/research/proposal/20261215_gen38_tune_a_futility.md"
  },
  "base_commit": "d9c37f2",
  "revision_from": "Gen.3.7",
@@ -1100,7 +1110,8 @@
     "RS"
    ],
    "G2r": "H38 and the literature baselines feasible in tuning (7.2)",
-   "infeasible_literature": "counted only as FAIL-INFEAS in G2r, not as missing data in G4 or G3r"
+   "infeasible_literature": "counted only as FAIL-INFEAS in G2r, not as missing data in G4 or G3r",
+   "G2r_futile_route": "H37 and the literature baselines feasible in tuning (v1.3, 9.7)"
   },
   "pass": "no fail code"
  },
@@ -1180,6 +1191,38 @@
    ],
    "cells": 8,
    "rule": "Holm family 8 at 2.5%, not gating"
+  },
+  "futile_route": {
+   "version": "v1.3",
+   "enabled": true,
+   "route": "g2r_h37",
+   "when": "FAIL-FUTILE",
+   "proposed_arm": "H37",
+   "decided": "2026-12-15, PI (user), prereg 9.7 and section 15 item 8",
+   "evaluation_arms": "H37 plus every literature baseline with phase2_freeze.selected.literature.<arm>.status SELECTED (7.2); priority 1, required; H37 has modules L and B off and takes no tuned value",
+   "not_run": [
+    "H38",
+    "H-L",
+    "H-B",
+    "CUR",
+    "TCP",
+    "DDS",
+    "E2E",
+    "RP",
+    "RS",
+    "NM",
+    "HR",
+    "HD"
+   ],
+   "verdicts": {
+    "G4": "FAIL (FAIL-FUTILE) from tuning, without statistics; not re-judged with the same data (9.7); FAIL-FREEZE is added on a freeze mismatch",
+    "G3r": "not run; reported FAIL (FAIL-FUTILE); FAIL-FREEZE is added on a freeze mismatch",
+    "G2r": "9.5 cells (superiority 4, no_harm 84, censoring 56, knowledge 84; baseline censoring 56 and exchange per baseline), thresholds and fail codes with H37 in place of H38; a baseline infeasible in tuning is FAIL-INFEAS as in 9.5 and S2 spec 12.3, and the remaining baselines' cells are descriptive"
+   },
+   "secondary": "9.5 prespecified secondary hypothesis with H37: H37 faster than the four baselines at sub_ghz_lowrate and loss30, 8 cells Holm at 2.5%, not gating",
+   "input_completeness": "H37 and the feasible literature baselines, 7 conditions x 300 (FAIL-KEYS, FAIL-DATA, FAIL-VALUE)",
+   "first_lines": "the 9.6 three first lines stay; bracket notes name the route (G4 and G3r: not evaluated, 9.7; G2r: proposed arm H37, 9.7 route (v1.3))",
+   "statement_scope": "development-set (val_v2) new-seed comparison of H37 (S3 RAH, modules L and B off) against the literature baselines; no claim about the Gen.3.8 modules"
   }
  },
  "stage0": {
@@ -1412,7 +1455,8 @@
     }
    ],
    "cells_source": "episode times in the regression record logs, baselines_r4|DC@rate1e4|<rules>|<map>|seed0: after_v1_1_s from ~/maslam_out/gen38_regress_dcfix_20261212/logs (87992d3), after_v1_2_s from ~/maslam_out/gen38_regress_speed_20261212/logs (9c13edf), WSL, at most 8 processes; for scheduling only"
-  }
+  },
+  "futile_route": "v1.3 route: H37 2,100 episodes (about 2.25 h) plus 2,100 per feasible literature baseline (RS column assumption about 3.76 h each); 4,200 to 8,400 episodes, about 10-20 h wall clock; the full-design 29,400 required evaluation episodes are not run"
  },
  "execution": {
   "heavy_units": [
@@ -1486,6 +1530,14 @@
     "decision": "option (a) adopted: G is excluded from the evaluation design; L x B 2^2 factorial (H38 = L+B, H37, H-L, H-B); G stays implemented and off in every arm",
     "reason": "stage-0 signal separation failure of G (rate1e4 firing 0.44 or more at every threshold, no passing value)",
     "note": "module code unchanged, so the 6.1 regression and the implementation audit stay valid; G4 (a) sub-GHz cell, (b-G) and the (e) ME_G cells are removed; G signal redesign gets its own preregistration in the next study (docs/research/proposal/20261208_gen38_stage0_pilot.md section 4); decisions 1 and 3 keep their 2026-12-08 wording, and their module set (L, G, B) and 2^3 factorial become L, B and 2^2, and ~64 h becomes ~54 h (section 13)"
+   },
+   {
+    "item": "9.7 route after G4 FAIL-FUTILE",
+    "date": "2026-12-15",
+    "by": "PI (user), approving the chair's advice in docs/research/proposal/20261215_gen38_tune_a_futility.md section 7",
+    "decision": "run G2r only with H37 as the proposed arm (g2r.futile_route, amendment v1.3); in parallel the next study (S5) is designed around module B with recent literature baselines and the Gen1 fault model",
+    "reason": "tune_a futility check FAIL-FUTILE (loss30 mean map difference +0.0172); prereg 9.7 prespecifies this branch",
+    "note": "G4 cells and thresholds are not changed and not re-judged; the route makes no claim about modules L and B"
    }
   ]
  },

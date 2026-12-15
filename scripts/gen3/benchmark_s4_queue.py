@@ -5,7 +5,8 @@
 단계
 * ``tune_a``: CUR, H37, H38 후보, 기존 방법 네 종의 첫 설정 x 두 전송(T1, TCP08).
 * ``tune_b``: ``tune_a`` 결과에서 도구가 고른 전송(7.2절, ``benchmark_s4_tune.preselect``) 위의 나머지 격자.
-* ``eval``: ``phase2_freeze.selected``로 만든 평가 계획(val_v2 새 시드).
+* ``eval``: ``phase2_freeze.selected``로 만든 평가 계획(val_v2 새 시드). 선택 상태가 FAIL-FUTILE이고 사양 JSON
+  ``g2r.futile_route``(v1.3, 9.7절)가 켜져 있으면 H37과 실행 가능한 기존 방법만 담는다(G2r 단독 경로).
 
 동결: 조정 계획(``plans.tune``)은 ``tune_b``의 **두 전송 모두**를 담아 조정 전에 한 번 동결한다. 실행은 고른 전송만 돈다.
 
@@ -110,19 +111,27 @@ def tune_layout(prereg: Mapping[str, Any], allow_spec: bool = False) -> Dict[str
 
 
 def eval_values(prereg: Mapping[str, Any], allow_spec: bool = False) -> Dict[str, Any]:
-    """평가 팔의 선택값: ``H``(H38 값)와 ``literature``(방법 -> {options, transport}, 실행 불가 방법은 없음)."""
+    """평가 팔의 선택값: ``route``(``full`` 또는 v1.3의 ``g2r_h37``), ``H``(H38 값, ``g2r_h37``이면 None),
+    ``literature``(방법 -> {options, transport}, 실행 불가 방법은 없음)."""
     T = tune()
     sel = (prereg.get("phase2_freeze") or {}).get("selected")
     if sel is None and allow_spec:                       # 건조 실행: 첫 후보와 T1(수를 세는 자리표시)
         cands, unlatch = T.h38_candidates(prereg, True)
-        return {"H": dict(cands[0], loss_unlatch=unlatch),
+        return {"route": T.ROUTE_FULL, "H": dict(cands[0], loss_unlatch=unlatch),
                 "literature": {a: {"options": T.literature_grid(prereg, a)[0], "transport": "T1"} for a in T.LITERATURE}}
-    if not sel or sel.get("status") != "SELECTED":
-        raise QueueError(f"phase2_freeze.selected is missing or not SELECTED ({(sel or {}).get('status')}); "
-                         "no evaluation plan (prereg 7.3, 9.3)")
+    route = T.eval_route(prereg)
+    if route is None:
+        bad = T.futile_route_problems(prereg)
+        raise QueueError(f"phase2_freeze.selected is missing or not SELECTED ({(sel or {}).get('status')}) and the "
+                         f"v1.3 G2r route does not apply{' (' + '; '.join(bad) + ')' if bad else ''}; "
+                         "no evaluation plan (prereg 7.3, 9.3, 9.7)")
     lit = {a: {"options": e["share_options"], "transport": e["transport"]}
-           for a, e in sel["literature"].items() if e["status"] == "SELECTED"}
-    return {"H": dict(sel["H38"]["values"], loss_unlatch=sel["loss_unlatch"]), "literature": lit}
+           for a, e in (sel.get("literature") or {}).items() if e["status"] == "SELECTED"}
+    if route == T.ROUTE_G2R_H37:
+        if not sel.get("literature"):
+            raise QueueError("phase2_freeze.selected.literature is missing; the G2r route has no baselines (prereg 9.7)")
+        return {"route": route, "H": None, "literature": lit}
+    return {"route": route, "H": dict(sel["H38"]["values"], loss_unlatch=sel["loss_unlatch"]), "literature": lit}
 
 
 def eval_layout(prereg: Mapping[str, Any], allow_spec: bool = False) -> Dict[str, Any]:
@@ -130,11 +139,17 @@ def eval_layout(prereg: Mapping[str, Any], allow_spec: bool = False) -> Dict[str
     ev = prereg["evaluation"]
     refuse_sealed(ev["split"])
     values = eval_values(prereg, allow_spec)
-    arms = [(a, 1, True, list(ev["seeds"]), values["H"]) for a in T.FACTORIAL]
-    arms += [(a, 1, True, list(ev["seeds"]), None) for a in T.COMPARATORS]
-    arms += [(a, 1, True, list(ev["seeds"]), values["literature"][a]) for a in T.LITERATURE if a in values["literature"]]
-    arms.append(("NM", 2, False, list(ev["seeds"]), None))
-    arms += [(a, 3, False, [int(s) for s in prereg["arms"]["auxiliary"][a]["seeds"]], None) for a in ("HR", "HD")]
+    literature = [(a, 1, True, list(ev["seeds"]), values["literature"][a]) for a in T.LITERATURE
+                  if a in values["literature"]]
+    if values["route"] == T.ROUTE_G2R_H37:
+        # v1.3(9.7절 경로): H37(모듈 L, B 모두 꺼짐, 선택값을 쓰지 않는다)과 조정에서 실행 가능한 기존 방법만 돈다.
+        arms = [(T.FUTILE_ROUTE_ARM, 1, True, list(ev["seeds"]), None)] + literature
+    else:
+        arms = [(a, 1, True, list(ev["seeds"]), values["H"]) for a in T.FACTORIAL]
+        arms += [(a, 1, True, list(ev["seeds"]), None) for a in T.COMPARATORS]
+        arms += literature
+        arms.append(("NM", 2, False, list(ev["seeds"]), None))
+        arms += [(a, 3, False, [int(s) for s in prereg["arms"]["auxiliary"][a]["seeds"]], None) for a in ("HR", "HD")]
     custom: Dict[str, Dict[str, Any]] = {}
     arm_of: Dict[str, List[str]] = {}
     shards: List[Dict[str, Any]] = []

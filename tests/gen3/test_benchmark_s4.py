@@ -23,6 +23,9 @@ def _load(name, rel):
 T = _load("t_s4_tune", "scripts/gen3/benchmark_s4_tune.py")
 Q = _load("t_s4_queue", "scripts/gen3/benchmark_s4_queue.py")
 PRE = T.load_prereg()
+# 평가 동결 커밋(9367e9d)이 실제 사전등록의 phase2_freeze.selected를 채웠다. 아래 시험은 선택 전 상태에서 도구의
+# 분기를 보므로 메모리 사본에서만 비운다(파일은 그대로).
+PRE["phase2_freeze"]["selected"] = None
 CONDS = list(PRE["tuning"]["conditions"])
 MAPS = list(PRE["tuning"]["maps"]["ids"])
 KEYS = [(c, m, s) for c in CONDS for m in MAPS for s in (0, 1)]

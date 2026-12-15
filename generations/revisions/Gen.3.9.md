@@ -40,7 +40,7 @@ files:
   - `sim2d_gen3/share_baselines/arm.py`: `ARM_SOURCE_FILES`에 새 모듈 둘. 팔 소스 해시가 명시 목록만 해시하므로 이 항목이 없으면 새 정책 코드가 팔 식별에서 빠진다.
   - `sim2d_gen3/rah_modules.py`: `ByteBudget.remaining(i)`(IK-B가 로봇별 남은 예산을 읽는 읽기 전용 함수).
   - `sim2d_gen3/env.py`: `EPISODE_OVERRIDE_KEYS`에 `fault_schedule`, 별도 저장 칸, `fault_schedule` 없는 `reset`의 복원.
-  - `env.py`(루트): `set_fault_config`.
+  - `env.py`(루트, 봉인 공유): `set_fault_config`. 3세대 환경이 에피소드마다 고장 설정과 주입기를 바꿔 끼우려면 생성자와 같은 규칙으로 주입기를 다시 만드는 함수가 필요하다. 덧붙이기만 한 메서드이고 기존 코드 어디서도 부르지 않으므로 1세대와 2세대의 동작은 바뀌지 않는다. 규정(`docs/governance/COMMIT_POLICY.md` 3절)에 따라 별도 커밋 `78b1ab5`(범위 `shared`)로 넣었다.
   - `scripts/gen3/eval_suite.py`: `--faults`, `reset_options`, 고장 사건 수집, 조건 해시와 manifest 이름, 고장 뒤 점검 시점 `s_f + 10`(명세 4.3절, 4.4절).
   - S5 도구(동결 해시 밖): 조정 선택(`benchmark_s5_tune.py`)과 동결 계획 JSON(`docs/research/proposal/20261215_s5_plan_tuning.json`), 평가 대기열(`benchmark_s5_queue.py`, 봉인 분할과 사용한 시드 거부, 60시간 자동 축소), G5와 G5F 판정(`analysis/g5_decide.py`), 회귀(`regress_gen39.py`), 시험.
 - 바꾸지 않는 것: `scripts/gen3/tune_select.py`와 S2 동결 계획 `docs/research/proposal/20261201_s2_plan_tuning.json`(명세 8.1절 6항), `transport.py`, `run_benchmark.py`, 기존 지도 공유 방법의 정책 코드, 다른 세대, 봉인 공유 라이브러리 `sim2d`, 학습기 코어, 역할 노트북 01~05.

@@ -60,6 +60,12 @@ files:
 - 배열을 넘기는 호출자는 DC뿐이다. 정의는 사전등록 12절 11항, 시험은 `tests/gen3/test_compact_array_path.py`, 회귀는 새 코드 264칸 재대조(결정 문서 1.2절 라, 불일치 0)다. 같은 여섯 DC 칸이 54~878초로 줄었다.
 - v1.2 독립 감사 PASS(BLOCKER와 MAJOR 없음, MINOR 6, 보고 `docs/research/audit/20261212_gen38_v12_audit/audit_report.md`, 대상 커밋 `9517d7a`). 실행 코드는 `9c13edf` 그대로 두고, 보장 범위(정수 (k, 3) 배열과 유효한 머리)를 문서에 좁혀 적고 시험을 보강했다(결정 문서 1.3절).
 
+## 추가 변경 (2026-12-15, 사전등록 v1.3)
+
+- tune_a 무익 검사가 G4 FAIL-FUTILE이 되어(기록 문서 `docs/research/proposal/20261215_gen38_tune_a_futility.md`), 연구 책임자가 사전등록 9.7절의 갈래를 골랐다. H37을 제안 팔로 하는 G2r만 평가한다(커밋 `643e427`).
+- 바뀐 도구는 `scripts/gen3/benchmark_s4_tune.py`(경로 함수), `scripts/gen3/benchmark_s4_queue.py`(경로 평가 계획, 실행 가능한 기존 방법이 없으면 거부), `scripts/gen3/analysis/g4_decide.py`(제안 팔 인자, 경로 판정, 경로 사양과 계획 팔 대조의 FAIL-FREEZE, 범위 문장), `sim2d_gen3/nbtools/studies.py`(15절 결정 8 요약)와 시험이다. 모두 동결 해시 밖이며 실행 코드, 판정 칸, 문턱, 표본, 조정 격자는 그대로다.
+- v1.3 독립 감사 PASS(BLOCKER와 MAJOR 없음, MINOR 5, NOTE 6, 보고 `docs/research/audit/20261215_gen38_v13_audit/audit_report.md`, 대상 커밋 `643e427`). 반영 커밋은 `8ee2cb4`이며 tune_b와 평가 행을 읽기 전에 했다. 평가 동결 커밋과 판정 보고에 이 도구 커밋을 적는다.
+
 ## 레지스트리
 
 레지스트리의 gen3 `revision`은 이번에는 올리지 않는다(Gen.3.7 유지). 올리면 역할 노트북 00~05의 Generation 3 절 머리글을 다시 조립해야 하고, 사용자가 실행 중인 01 노트북의 출력이 지워진다. S4 판정 보고를 노트북에 반영할 때 재조립과 함께 올린다(Gen.3.7 선언의 "레지스트리" 절과 같은 사정).

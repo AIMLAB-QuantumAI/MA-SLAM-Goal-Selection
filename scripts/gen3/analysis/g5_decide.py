@@ -167,10 +167,15 @@ def s4_inclusion(s4_record: Optional[Mapping[str, Any]]) -> Dict[str, Optional[b
     return out
 
 
-def comparison_set(prereg: Mapping[str, Any], s4_record: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+def comparison_set(prereg: Mapping[str, Any], s4_record: Optional[Mapping[str, Any]] = None, *,
+                   stop: bool = False) -> Dict[str, Any]:
     """비교 집합 S와 제외 팔. S = 필수 다섯(MB, MO, KF, KT, IK) + ``arms.DC.include``, ``arms.SH.include``가 참인 팔(표준 순서).
     ``excluded`` = {DC, SH} - S. S4 조정 기록(``s4_record``, 없으면 파일에서 읽는다)의 포함 여부와 다르거나 ``include``가 채워지지
-    않았으면 ``problems``에 적는다(FAIL-FREEZE). 돌려주는 값은 ``{"S", "excluded", "problems", "s4_included"}``."""
+    않았으면 ``problems``에 적는다(FAIL-FREEZE). 돌려주는 값은 ``{"S", "excluded", "problems", "s4_included"}``.
+
+    ``stop=True``는 튜닝 중단 판정용이다(사전등록 8.7절: DC와 SH의 제외는 S4 조정 선택 상태만으로 정한다). ``include``는 평가 동결 때
+    채워지므로 S와 제외 팔은 S4 기록(``selected.literature.<팔>.status == 'SELECTED'``)에서 읽고, ``include``가 이미 채워져 있을 때만
+    S4 기록과 대조한다(다르면 문제). ``fill_before_freeze`` 안내 문구 그대로인 칸은 문제가 아니다."""
     problems: List[str] = []
     if s4_record is None:
         try:
@@ -184,14 +189,14 @@ def comparison_set(prereg: Mapping[str, Any], s4_record: Optional[Mapping[str, A
     for arm in OPTIONAL_LITERATURE:
         raw = (arms.get(arm) or {}).get("include") if isinstance(arms.get(arm), Mapping) else None
         flag = include_flag(raw)
-        if flag is None:
+        if flag is None and not stop:
             problems.append(f"arms.{arm}.include {raw!r} is not filled with true or false")
         if theirs[arm] is None:
             problems.append(f"the S4 record has no phase2_freeze.selected.literature.{arm}")
         if flag is not None and theirs[arm] is not None and flag != theirs[arm]:
             problems.append(f"arms.{arm}.include is {flag} but the S4 tuning record says "
                             f"{'SELECTED' if theirs[arm] else 'not SELECTED'} for {arm}")
-        if flag:
+        if (theirs[arm] is True) if stop else flag:
             included.append(arm)
     S = [a for a in S_ORDER if a in S_REQUIRED or a in included]
     return {"S": S, "excluded": [a for a in OPTIONAL_LITERATURE if a not in included], "problems": problems,
@@ -294,6 +299,11 @@ def f1_frozen(prereg: Mapping[str, Any], cond: str) -> Dict[str, Any]:
             "n": int(n) if G3.is_int(n) and int(n) >= 3 else TEAM_SIZE, "problem": problem}
 
 
+class DataProblem(str):
+    """:func:`flatten_row`가 돌려주는 문제 사유 가운데 FAIL-DATA로 읽을 것(동결 일정표와 다른 일정, 사전등록 4절). 문자열이므로 코드를
+    모르는 호출자는 그대로 쓰고, :func:`judge_records`만 이 형으로 FAIL-DATA와 FAIL-VALUE를 가른다."""
+
+
 def flatten_row(row: Mapping[str, Any], arm: str, cond: str, policy: str, family: str, *, f1: bool = False,
                 prereg: Optional[Mapping[str, Any]] = None) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
     """원 행 하나의 값 규칙(g4 ``flatten_row`` + F1 규칙). ``cond``는 칸 라벨이다(F1이면 ``<조건>+f1``). F0 행에는 고장 키가 없어야
@@ -302,7 +312,8 @@ def flatten_row(row: Mapping[str, Any], arm: str, cond: str, policy: str, family
     가져야 한다. ``kf10``은 그 시점의 최소 로봇 지식이고 일찍 끝난 에피소드의 이월 값(``carried``)도 같은 방식으로 읽는다.
     ``prereg``를 주면 F1 행을 동결 값과도 대조한다: ``fault_spec.s_f``가 동결 ``s_f``(단일 값 또는 조건별 표)와 같아야 하고
     (``s_f_table``이 있으면 표도), ``f1.schedule_table.entries``가 채워져 있으면 일정의 (로봇, 종류) 열이 그 표의 ``<지도>|<시드>``
-    항목과 같아야 한다. 판정 행의 ``carried``는 그 시점 기록의 이월 표지다(F0 행은 None)."""
+    항목과 같아야 한다(다르면 :class:`DataProblem`: 사전등록 4절, 동결 일정표와 다른 일정은 FAIL-DATA). 판정 행의 ``carried``는 그 시점
+    기록의 이월 표지다(F0 행은 None)."""
     flat, bad = g4().flatten_row(row, arm, cond, policy, family)
     if bad:
         return None, bad
@@ -343,7 +354,7 @@ def flatten_row(row: Mapping[str, Any], arm: str, cond: str, policy: str, family
                     and all(isinstance(e, (list, tuple)) and len(e) == 3 and G3.is_int(e[1]) for e in want)):
                 return None, f"no frozen fault schedule for {row.get('map_id')}|{row.get('seed')} in f1.schedule_table.entries"
             if [(int(e[1]), str(e[2])) for e in want] != [(int(e[1]), str(e[2])) for e in sched]:
-                return None, "fault_schedule robots or kinds differ from f1.schedule_table.entries"
+                return None, DataProblem("fault_schedule robots or kinds differ from f1.schedule_table.entries")
     if not isinstance(events, (list, tuple)) or not G3.is_int(steps) or int(steps) < 1:
         return None, "fault_events is not a list or steps is not a positive integer"
     cp = G3.dig(row, "gen2", "checkpoints", str(s_f + F1_POST_FAULT_GAP))
@@ -651,6 +662,99 @@ def phase2_problems(prereg: Mapping[str, Any]) -> List[str]:
     return out
 
 
+def evaluation_plan_hash(frozen: Mapping[str, Any], run: Mapping[str, Any]) -> str:
+    """평가 계획 해시를 판정기 안에서 따로 다시 계산한다(대기열 ``eval_plan_hash``와 같은 식이지만 그 코드를 가져오지 않는다): 조각마다
+    ``[shard, plan_id, plan_sha256]``(이 목록 순서로 정렬), ``eval_run.fault_s_f``, ``arms``, ``policies``의 정규 JSON(키 정렬, 구분자
+    ``,``와 ``:``, ``ensure_ascii`` 거짓)의 SHA-256."""
+    shards = sorted([s["shard"], s["plan_id"], s["plan_sha256"]] for s in frozen["shards"])
+    payload = {"shards": shards, "fault_s_f": run["fault_s_f"], "arms": list(run["arms"]), "policies": list(run["policies"])}
+    text = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def plan_hash_problems(prereg: Mapping[str, Any]) -> List[str]:
+    """FAIL-FREEZE (4): ``phase2_freeze.evaluation_plan_sha256``이 ``plans.eval``과 ``eval_run``에서 다시 계산한 값과 같아야 한다
+    (사전등록 8.6절: 평가 계획 해시는 동결 불일치 항목이다). ``eval_run``이 없거나 계산에 필요한 칸이 없으면 문제다. ``eval_run``의 다른
+    칸(예: null일 수 있는 ``ik_s``)은 보지 않는다."""
+    p2 = prereg.get("phase2_freeze")
+    if not isinstance(p2, Mapping):
+        return []
+    frozen, run = (p2.get("plans") or {}).get("eval"), p2.get("eval_run")
+    if not isinstance(run, Mapping):
+        return ["phase2_freeze.eval_run is missing, so evaluation_plan_sha256 cannot be recomputed"]
+    try:
+        got = evaluation_plan_hash(frozen, run)
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        return [f"evaluation_plan_sha256 cannot be recomputed from plans.eval and eval_run ({type(exc).__name__}: {exc})"]
+    want = p2.get("evaluation_plan_sha256")
+    if want != got:
+        return [f"phase2_freeze.evaluation_plan_sha256 {str(want)[:12]} differs from the value recomputed from plans.eval and "
+                f"eval_run ({got[:12]})"]
+    return []
+
+
+TUNE_STOP_FIELDS = ("status", "rules_commit", "selected", "tuning_plan_sha256", "source_hashes")
+
+
+def stop_codes(prereg: Mapping[str, Any]) -> List[str]:
+    """튜닝이나 평가 시작을 막는 기록의 코드를 :data:`FAIL_ORDER` 순서로(사전등록 8.6, 8.7절). ``phase2_freeze.regress.state``가
+    FAIL-REGRESS, ``phase2_freeze.selected.status``가 FAIL-INFEAS, FAIL-REGRESS, FAIL-FUTILE 가운데 하나, ``phase2_freeze.futility_status``가
+    FAIL-FUTILE 또는 FAIL-DATA(CUR 식별 불일치)이면 그 코드를 낸다. 하나라도 있으면 판정은 행을 읽지 않는다."""
+    p2 = prereg.get("phase2_freeze")
+    if not isinstance(p2, Mapping):
+        return []
+    found = set()
+    reg = p2.get("regress")
+    if isinstance(reg, Mapping) and reg.get("state") == "FAIL-REGRESS":
+        found.add("FAIL-REGRESS")
+    sel = p2.get("selected")
+    if isinstance(sel, Mapping) and sel.get("status") in STOP_STATES:
+        found.add(str(sel["status"]))
+    if p2.get("futility_status") in FUTILITY_STOPS:
+        found.add(str(p2["futility_status"]))
+    return [c for c in FAIL_ORDER if c in found]
+
+
+def stop_problems(prereg: Mapping[str, Any], stops: Sequence[str]) -> List[str]:
+    """FAIL-FREEZE (중단 상태): 중단 시점에 있어야 하는 기록만 본다. 평가 동결 때 채우는 칸(``evaluation_plan_sha256``, ``plans.eval``,
+    ``expect.eval``, 평가 규칙 칸)은 보지 않는다.
+
+    * FAIL-REGRESS: ``phase2_freeze.regress`` 기록이 있고 null이 없다(위상은 0이어도 된다, 회귀는 조정 동결 앞이다).
+    * 그 밖의 중단(FAIL-INFEAS, FAIL-FUTILE, 무익 검사의 FAIL-DATA): 위상 1 또는 2, 그리고 조정 동결이 쓴 필드(:data:`TUNE_STOP_FIELDS`,
+      ``plans.tune``, ``expect.tune``)가 있고 null이 아니다. FAIL-FUTILE이면 ``futility_deltas``(그 검사가 같이 쓴 표)도 있어야 한다."""
+    p2 = prereg.get("phase2_freeze")
+    if not isinstance(p2, Mapping):
+        return ["phase2_freeze is missing or not an object"]
+    nulls = g3().s3tune().null_paths
+    out: List[str] = []
+    if "FAIL-REGRESS" in stops:
+        reg = p2.get("regress")
+        if not isinstance(reg, Mapping) or not reg:
+            out.append("phase2_freeze.regress is missing or not a record")
+        else:
+            out += [f"phase2_freeze.regress.{p} is null" for p in nulls(dict(reg))]
+    if any(c != "FAIL-REGRESS" for c in stops):
+        if prereg.get("phase") not in (1, 2):
+            out.append(f"prereg phase is {prereg.get('phase')!r}, not 1 or 2 (the tuning freeze is not written)")
+        out += [f"phase2_freeze.{k} is missing" for k in TUNE_STOP_FIELDS if k not in p2]
+        out += [f"phase2_freeze.{k} is missing" for k in ("plans", "expect") if not isinstance(p2.get(k), Mapping)]
+        for k in ("plans", "expect"):
+            if isinstance(p2.get(k), Mapping) and "tune" not in p2[k]:
+                out.append(f"phase2_freeze.{k}.tune is missing")
+        have = {k: p2[k] for k in TUNE_STOP_FIELDS if k in p2}
+        for k in ("plans", "expect"):
+            if isinstance(p2.get(k), Mapping) and "tune" in p2[k]:
+                have[k] = {"tune": p2[k]["tune"]}
+        out += [f"phase2_freeze.{p} is null" for p in nulls(have)]
+        if "FAIL-FUTILE" in stops:
+            deltas = p2.get("futility_deltas")
+            if not isinstance(deltas, Mapping) or not deltas:
+                out.append("phase2_freeze.futility_deltas is not a non-empty table")
+            else:
+                out += [f"phase2_freeze.futility_deltas.{p} is null" for p in nulls(dict(deltas))]
+    return out
+
+
 def f1_robots(map_id: str, seed: int, n: int) -> List[Tuple[int, str]]:
     """F1 일정의 (로봇, 종류) 열을 사전등록 ``f1.schedule_rule``대로 판정기 안에서 따로 만든다(하네스 코드를 가져오지 않는다).
     ``sha256("s5-f1|v1|{map_id}|{seed}|{N}")`` 앞 8바이트(빅 엔디언) -> ``numpy.random.default_rng`` -> ``choice(N, 3, replace=False)``."""
@@ -712,7 +816,8 @@ def eval_maps(s4_record: Optional[Mapping[str, Any]]) -> Tuple[List[str], Dict[s
     return [str(m) for m in maps.get("ids") or []], {str(k): str(v) for k, v in (maps.get("sha256") or {}).items()}
 
 
-STOP_STATES = ("FAIL-REGRESS", "FAIL-INFEAS", "FAIL-FUTILE")
+STOP_STATES = ("FAIL-REGRESS", "FAIL-INFEAS", "FAIL-FUTILE")           # phase2_freeze.selected.status가 가질 수 있는 중단 값
+FUTILITY_STOPS = ("FAIL-FUTILE", "FAIL-DATA")                           # phase2_freeze.futility_status가 가질 수 있는 중단 값
 
 
 def default_row_check(row: Mapping[str, Any], unit: Mapping[str, Any], expect: Mapping[str, Any], view: Mapping[str, Any],
@@ -733,11 +838,14 @@ def judge_records(records: Sequence[Mapping[str, Any]], prereg: Mapping[str, Any
     ``plan_ok``). 동결 불일치(``phase2_freeze`` 필드, 규칙 커밋 가린 해시, 소스 해시, 봉인 분할, 비교 집합, 평가 지도, 평가 계획의 팔과
     칸, F1 ``s_f``)는 두 관문 모두 FAIL-FREEZE, 키와 값 문제는 그 행의 관문에만, IK-B(판정하지 않는 절제 팔)의 문제는 그 표만 생략한다.
     F1 칸은 ``rate1e4``, ``loss30``, ``sub_ghz_lowrate``의 ``<조건>+f1``뿐이고 행은 체크포인트 25와 ``s_f + 10``을 가져야 한다
-    (:func:`flatten_row`). 튜닝이 중단된 상태(``phase2_freeze.selected.status``가 FAIL-REGRESS, FAIL-INFEAS, FAIL-FUTILE)는 행을 읽지
-    않고 그 코드만 낸다. ``row_check``와 ``freeze_loader``(기본은 :func:`git_reference`)는 시험에서 바꾼다."""
+    (:func:`flatten_row`). 튜닝이 중단된 상태(:func:`stop_codes`가 비어 있지 않다: 회귀 기록 FAIL-REGRESS, 선택 기록 FAIL-INFEAS와
+    FAIL-FUTILE, 무익 검사 FAIL-FUTILE과 FAIL-DATA)는 행을 읽지 않고 그 코드만 낸다. 이 경우 :func:`stop_problems`가 중단 시점에 있는
+    기록만 보고(위상 0은 FAIL-REGRESS만 허용), 비교 집합은 S4 기록의 선택 상태에서 읽는다(``include`` 칸은 채워졌을 때만 대조).
+    규칙 커밋 가린 해시 대조는 두 경우 모두 한다. ``row_check``와 ``freeze_loader``(기본은 :func:`git_reference`)는 시험에서 바꾼다."""
     G3 = g3()
     sealed = G3.TEST_PATH
-    freeze: List[str] = phase2_problems(prereg)
+    stops = stop_codes(prereg)
+    freeze: List[str] = [] if stops else phase2_problems(prereg) + plan_hash_problems(prereg)
     if s4_record is None:
         try:
             s4_record = load_s4_record()
@@ -749,21 +857,30 @@ def judge_records(records: Sequence[Mapping[str, Any]], prereg: Mapping[str, Any
     freeze += list(source_problems)
     fc = freeze_check(prereg, loader=freeze_loader or git_reference)
     freeze += [f"rules commit: {m}" for m in fc["problems"]]
-    cs = comparison_set(prereg, s4_record)
-    freeze += [f"comparison set: {m}" for m in cs["problems"]]
-    S, excluded = cs["S"], cs["excluded"]
     st = strata(prereg)
     stratum_of = {c: g for g in GATES for c in st[g]["conds"]}
     p2 = prereg.get("phase2_freeze") or {}
-    selected = p2.get("selected") or {}
-    status = selected.get("status") if isinstance(selected, Mapping) else None
-    if status in STOP_STATES:
-        errors = freeze + [f"tuning status {status}: {selected.get('reason', '')}; the evaluation is not judged"]
-        codes = [status] + (["FAIL-FREEZE"] if freeze else [])
+    if stops:
+        freeze += stop_problems(prereg, stops)
+        cs = comparison_set(prereg, s4_record, stop=True)
+        freeze += [f"comparison set: {m}" for m in cs["problems"]]
+        S, excluded = cs["S"], cs["excluded"]
+        selected = p2.get("selected") or {}
+        notes = [f"tuning stop {c}" for c in stops]
+        if isinstance(selected, Mapping) and selected.get("reason"):
+            notes.append(f"selection reason: {selected['reason']}")
+        if p2.get("futility_problems"):
+            notes.append("futility problems: " + "; ".join(str(x) for x in list(p2["futility_problems"])[:3]))
+        errors = freeze + notes + ["the evaluation is not judged"]
+        codes = list(stops) + (["FAIL-FREEZE"] if freeze else [])
         ordered = [c for c in FAIL_ORDER if c in codes]
         gates = {g: _verdict(g, ordered, {}, S, excluded) for g in GATES}
         return {"gates": gates, "arms": {}, "comparison_set": S, "excluded": excluded, "policies": [],
-                "resample_sha256": None, "errors": errors, "b": b, "statement_scope": LABEL, "rules_commit_check": fc}
+                "resample_sha256": None, "errors": errors, "b": b, "statement_scope": LABEL, "rules_commit_check": fc,
+                "stop_codes": list(stops)}
+    cs = comparison_set(prereg, s4_record)
+    freeze += [f"comparison set: {m}" for m in cs["problems"]]
+    S, excluded = cs["S"], cs["excluded"]
     plans = (p2.get("plans") or {}).get("eval") or {}
     expect = (p2.get("expect") or {}).get("eval") or {}
     arm_of = plans.get("condition_arm") or {}
@@ -862,7 +979,7 @@ def judge_records(records: Sequence[Mapping[str, Any]], prereg: Mapping[str, Any
                 continue
             flat, bad = flatten_row(row, arm, cell, unit["model"], fam.get(row["map_id"], ""), f1=f1, prereg=prereg)
             if bad:
-                problem(arm, cell, "FAIL-VALUE", f"{where}: {bad}", [key])
+                problem(arm, cell, "FAIL-DATA" if isinstance(bad, DataProblem) else "FAIL-VALUE", f"{where}: {bad}", [key])
                 continue
             table.append(flat)
     if freeze:
@@ -880,15 +997,13 @@ def judge_records(records: Sequence[Mapping[str, Any]], prereg: Mapping[str, Any
 
 def judge(out_root: Path, prereg_path: Optional[Path] = None, b: int = B_DEFAULT, *, s4_path: Optional[Path] = None,
           freeze_loader=None, source_check=source_hash_problems) -> Dict[str, Any]:
-    """운영 경로(``g4_decide.judge``와 같은 규칙). 조정에서 중단된 상태(:data:`STOP_STATES`)와 봉인 분할 이름이 든 경로는 행을
-    읽지 않고 판정한다(중단 코드, FAIL-FREEZE). 그 밖에는 대기열 종료 기록(``queue_state.json``의 ``ended``가 참) 전에 결과 행을
-    읽지 않고 ``RuntimeError``로 거부한다. 행은 S3 ``read_records``로 읽고 :func:`judge_records`가 동결 계획과 맞춘 뒤
-    :func:`decide`를 부른다."""
+    """운영 경로(``g4_decide.judge``와 같은 규칙). 튜닝이 중단된 상태(:func:`stop_codes`가 비어 있지 않다)와 봉인 분할 이름이 든 경로는
+    평가 대기열 없이, 행을 읽지 않고 판정한다(중단 코드, FAIL-FREEZE). 그 밖에는 대기열 종료 기록(``queue_state.json``의 ``ended``가
+    참) 전에 결과 행을 읽지 않고 ``RuntimeError``로 거부한다. 행은 S3 ``read_records``로 읽고 :func:`judge_records`가 동결 계획과 맞춘
+    뒤 :func:`decide`를 부른다."""
     prereg = load_prereg(prereg_path)
     s4 = load_s4_record(s4_path) if s4_path else None
-    selected = (prereg.get("phase2_freeze") or {}).get("selected")
-    stopped = isinstance(selected, Mapping) and selected.get("status") in STOP_STATES
-    if stopped or g3().TEST_PATH.search(str(out_root).replace("\\", "/")):
+    if stop_codes(prereg) or g3().TEST_PATH.search(str(out_root).replace("\\", "/")):
         return judge_records([], prereg, out_root=str(out_root), b=b, s4_record=s4, freeze_loader=freeze_loader)
     state_path = Path(out_root) / "queue_state.json"
     state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.is_file() else {}
@@ -1134,8 +1249,8 @@ def cmd_freeze_check(a) -> int:
 
 def cmd_judge(a) -> int:
     out_root = Path(a.out_root or os.environ.get("MA_SLAM_GEN3_OUT", "")).expanduser()
-    if not str(a.out_root or os.environ.get("MA_SLAM_GEN3_OUT", "")):
-        print("refused: give --out-root or MA_SLAM_GEN3_OUT", file=sys.stderr)
+    if not str(a.out_root or os.environ.get("MA_SLAM_GEN3_OUT", "")) and not stop_codes(load_prereg(a.prereg)):
+        print("refused: give --out-root or MA_SLAM_GEN3_OUT", file=sys.stderr)       # 튜닝 중단 판정은 평가 출력이 없어도 된다
         return 3
     try:
         res = judge(out_root, a.prereg, s4_path=a.s4_prereg)

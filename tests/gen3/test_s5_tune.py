@@ -224,7 +224,7 @@ def test_s5_pilot_report_allowed_columns_only(t):
     # 보고 함수가 실제로 읽는 키는 허용 열과 식별 열, 그리고 그것을 담은 사전뿐이다
     log = []
     rec = {"setting": "KF00", "transport": "T1", "condition": "rate1e4", "row": Spy(row, log)}
-    t.r_entry_table([rec])
+    t.r_entry_table([rec], "ab" * 32)
     allowed = set(t.ALLOWED_COLUMNS["a"]) | set(t.IDENTITY_COLUMNS) | {"gen2", "share", "checkpoints"}
     assert set(log) <= allowed, sorted(set(log) - allowed)
     # (c) 보고: 목표 세 조건 D95 원값 36개는 보고에 없고 Q1_c, 규칙 판정, s_f만 있다
@@ -333,6 +333,23 @@ def test_f1_s_f_rule_quartile_check(t):
     assert tie["s_f"] == 16 and tie["tie"] is True and t.s_f_rule({c: [64] * 12 for c in t.TARGET_CONDITIONS})["tie"] is False
     with pytest.raises(ValueError, match="target conditions"):
         t.s_f_rule({"rate1e4": base})
+    # 재감사 N7: 조건마다 정확히 12개가 아니면 규칙을 계산하지 않는다(중앙값과 Q1은 12개를 전제로 한다)
+    for n in (0, 11, 13):
+        with pytest.raises(ValueError, match="exactly 12 D95 values"):
+            t.s_f_rule({"rate1e4": base, "sub_ghz_lowrate": base, "loss30": (base * 2)[:n]})
+    assert t.CUR_PILOT_PER_CONDITION == 12 and t.s_f_rule({c: base for c in t.TARGET_CONDITIONS})["n_per_condition"] == {
+        c: 12 for c in t.TARGET_CONDITIONS}
+
+
+def test_s5_r_entry_table_requires_the_raw_row_hash(t):
+    """재감사 N9: 파일럿 (a) 보고표도 원 행 파일 해시가 없거나 모양이 틀리면 만들지 않는다(파일럿 (c), (d)와 같은 규칙)."""
+    rec = r_records("KF00", "T1", "rate1e4", [1, 0])
+    with pytest.raises(TypeError):
+        t.r_entry_table(rec)                                                     # 기본값 None이 없다
+    for bad in (None, "", "ab" * 31, "AB" * 32, 7):
+        with pytest.raises(t.PilotReportError, match="rows_sha256"):
+            t.r_entry_table(rec, bad)
+    assert t.r_entry_table(rec, "0f" * 32)["rows_sha256"] == "0f" * 32
 
 
 def test_s5_s_f_rounding_is_half_up_not_python_round(t):

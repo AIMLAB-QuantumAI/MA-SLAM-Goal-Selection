@@ -451,11 +451,13 @@ def rows_sha256(data: bytes) -> str:
 
 
 # ------------------------------------------------------------------------------------------------ (a) R 진입
-def r_entry_table(records: Iterable[Mapping[str, Any]], raw_sha256: Optional[str] = None) -> Dict[str, Any]:
-    """파일럿 (a) 보고표. ``records``: ``{"setting": "KF00", "transport": "T1", "condition": ..., "row": 결과 행}``.
+def r_entry_table(records: Iterable[Mapping[str, Any]], raw_sha256: str) -> Dict[str, Any]:
+    """파일럿 (a) 보고표. ``raw_sha256``(원 행 파일의 SHA-256)는 필수이고 64자리 소문자 16진수가 아니면 :class:`PilotReportError`다
+    (파일럿 (c), (d)와 같은 규칙, 재감사 N9). ``records``: ``{"setting": "KF00", "transport": "T1", "condition": ..., "row": 결과 행}``.
     칸(설정, 전송, 조건)마다 ``episodes``, ``episodes_with_entry``(R 진입이 1 이상인 에피소드 수), ``entries``(진입 합),
     ``r_time_ratio``(에피소드별 Σrelay_robot_s / Σ(relay_robot_s + direct_robot_s)의 평균, 분모 0이면 0)와 보고용 합계를 낸다.
     허용 열만 읽는다. 모든 칸에 "전송 T1 기준" 주석은 호출 쪽 표에 적는다(첫 설정만 두 전송에서 돈다)."""
+    raw_sha256 = require_rows_sha256(raw_sha256)
     cells: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
     for rec in records:
         setting, transport, cond = rec["setting"], rec["transport"], rec["condition"]
@@ -573,6 +575,7 @@ def ik_period_rule(ratio: Mapping[str, Mapping[str, float]], max_w: int, stage: 
 # ------------------------------------------------------------------------------------------------ (c) CUR 기준 실행과 s_f
 S_F_FACTOR = 0.25
 CENSORED_D95 = 1200
+CUR_PILOT_PER_CONDITION = 12                                                      # 파일럿 (c): 목표 조건마다 CUR 12 에피소드
 
 
 def q1_nearest_rank(values: Sequence[float]) -> float:
@@ -598,6 +601,9 @@ def s_f_rule(d95_by_condition: Mapping[str, Sequence[int]], factor: float = S_F_
     중앙값 + 0.5)의 표를 쓴다. ``tie``는 어느 반올림이 정확히 .5였는지(half-up으로 올린 경우)를 적는다."""
     if sorted(d95_by_condition) != sorted(TARGET_CONDITIONS):
         raise ValueError(f"need exactly the target conditions {TARGET_CONDITIONS}")
+    short = {c: len(d95_by_condition[c]) for c in TARGET_CONDITIONS if len(d95_by_condition[c]) != CUR_PILOT_PER_CONDITION}
+    if short:                                                                     # 재감사 N7: 조건마다 정확히 12개(중앙값과 Q1의 전제)
+        raise ValueError(f"need exactly {CUR_PILOT_PER_CONDITION} D95 values per target condition, got {short}")
     vals = {c: [min(int(v), CENSORED_D95) for v in d95_by_condition[c]] for c in TARGET_CONDITIONS}
     pooled = [v for c in TARGET_CONDITIONS for v in vals[c]]
     pooled_s_f, tie = _round_s_f(factor * statistics.median(pooled))

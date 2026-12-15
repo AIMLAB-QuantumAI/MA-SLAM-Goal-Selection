@@ -1146,18 +1146,36 @@ def build_judge(g5, prereg, S=tuple(S5), *, policies=POLS, s_f=4, entries=True):
         arm = cond_arm[cname][0]
         uid = f"{cname}|{pol}|{seed}"
         unit = {"condition": cname, "model": pol, "seed": seed}
-        shards.setdefault(arm, {"shard": f"shard_{arm}", "plan_id": "plan0", "units": {}})["units"][uid] = unit
+        shards.setdefault(arm, {"shard": f"shard_{arm}", "plan_id": "plan0", "plan_sha256": "d" * 64, "units": {}})["units"][uid] = unit
         records.append({"shard": f"shard_{arm}", "unit_id": uid, "unit": dict(unit, unit_id=uid), "plan_id": "plan0", "plan_ok": True,
                         "meta": {"plan_id": "plan0", "harness_sha256": HARNESS, "maps": ids}, "rows": [raw_from_flat(r, s_f) for r in rows]})
+    frozen_eval = {"maps": ids, "map_families": dict(MAPS), "map_sha256": dict(s4["evaluation"]["maps"]["sha256"]),
+                   "condition_arm": cond_arm, "shards": list(shards.values())}
+    eval_run = {"fault_s_f": str(s_f), "arms": arms_of(S), "policies": list(policies), "ik_s": None}      # ik_s는 null일 수 있다
     p["phase2_freeze"] = {
-        **prereg["phase2_freeze"], "status": "frozen", "selected": {"status": "SELECTED"}, "evaluation_plan_sha256": "a" * 64,
+        **prereg["phase2_freeze"], "status": "frozen", "selected": {"status": "SELECTED"},
+        "evaluation_plan_sha256": g5.evaluation_plan_hash(frozen_eval, eval_run),
         "tuning_plan_sha256": "b" * 64, "source_hashes": {"harness_sha256": HARNESS, "source_sha256": "c" * 64, "arm_source_sha256": {}},
         "futility_deltas": {}, "s4_results_first_opened": "2026-12-16", "sealed_decision_recorded": "none",
-        "s4_queue_end_time": "2026-12-16", "pilot_reports": ["r"],
-        "plans": {"eval": {"maps": ids, "map_families": dict(MAPS), "map_sha256": dict(s4["evaluation"]["maps"]["sha256"]),
-                           "condition_arm": cond_arm, "shards": list(shards.values())}},
+        "s4_queue_end_time": "2026-12-16", "pilot_reports": ["r"], "eval_run": eval_run,
+        "plans": {"eval": frozen_eval},
         "expect": {"eval": {"harness_sha256": HARNESS, "by_condition": {}, "by_model": {}}}}
     return records, p, s4
+
+
+def tuned(prereg, p, **p2):
+    """``p``(평가 동결을 마친 사본)에서 평가 동결 칸을 걷어 조정 동결 직후(위상 1)의 모양으로 만들고 ``phase2_freeze``에 ``p2``를 더한다.
+    ``arms.DC.include``와 ``arms.SH.include``는 평가 동결 때 채우므로 안내 문구로 되돌린다."""
+    q = copy.deepcopy(p)
+    q["phase"] = 1
+    for a in ("DC", "SH"):
+        q["arms"][a]["include"] = prereg["arms"][a]["include"]
+    f = q["phase2_freeze"]
+    f.update(status="tuning frozen", evaluation_plan_sha256=None, futility_deltas=None, plans={"tune": {"shards": []}},
+             expect={"tune": {"harness_sha256": HARNESS, "by_condition": {}, "by_model": {}}})
+    f.pop("eval_run", None)
+    f.update(p2)
+    return q
 
 
 def go(g5, prereg, records, p, s4, *, row_check=lambda *a: None, loader=None, **kw):
@@ -1314,14 +1332,25 @@ def test_g5_judge_records_freeze_mismatches(g5, prereg, judged1):
     # 기본 행 대조(동결 기대값 필요): 동결 기대값이 없으면 예외 없이 FAIL-FREEZE다
     res = g5.judge_records(records[:40], p, out_root="out", s4_record=s4, b=200, freeze_loader=lambda c: copy.deepcopy(prereg))
     assert "FAIL-FREEZE" in res["gates"]["G5"]["codes"] and len(res["errors"]) >= 40
-    # 조정에서 중단된 상태는 행을 보지 않고 그 코드만 낸다(동결 불일치가 있으면 FAIL-FREEZE가 먼저 오는 표시 순서로 더한다)
-    for status in g5.STOP_STATES:
-        q = copy.deepcopy(p)
-        q["phase2_freeze"]["selected"] = {"status": status, "reason": "r"}
-        res = go(g5, prereg, [], q, s4)
-        assert codes_of(res) == {"G5": [status], "G5F": [status]} and res["arms"] == {} and res["gates"]["G5"]["state"] == "FAIL"
-        q["phase"] = 0
-        assert codes_of(go(g5, prereg, [], q, s4))["G5"] == ["FAIL-FREEZE", status]
+    # 평가 계획 해시(재감사 N4): 판정기가 plans.eval과 eval_run에서 다시 계산한다. 값이 다르거나 eval_run이 없으면 FAIL-FREEZE
+    q = copy.deepcopy(p)
+    q["phase2_freeze"]["evaluation_plan_sha256"] = "a" * 64
+    both_freeze(go(g5, prereg, records, q, s4), "differs from the value recomputed from plans.eval and eval_run")
+    q = copy.deepcopy(p)
+    q["phase2_freeze"]["plans"]["eval"]["shards"][0]["plan_sha256"] = "e" * 64                  # plans.eval만 바꾸면 해시가 어긋난다
+    both_freeze(go(g5, prereg, records, q, s4), "differs from the value recomputed")
+    q = copy.deepcopy(p)
+    q["phase2_freeze"]["eval_run"]["arms"] = q["phase2_freeze"]["eval_run"]["arms"][:-1]
+    both_freeze(go(g5, prereg, records, q, s4), "differs from the value recomputed")
+    q = copy.deepcopy(p)
+    del q["phase2_freeze"]["eval_run"]
+    both_freeze(go(g5, prereg, records, q, s4), "eval_run is missing, so evaluation_plan_sha256 cannot be recomputed")
+    q = copy.deepcopy(p)
+    del q["phase2_freeze"]["eval_run"]["policies"]
+    both_freeze(go(g5, prereg, records, q, s4), "cannot be recomputed from plans.eval and eval_run")
+    q = copy.deepcopy(p)                                                                          # ik_s가 null이어도 문제가 아니다
+    q["phase2_freeze"]["eval_run"]["ik_s"] = None
+    assert codes_of(go(g5, prereg, records, q, s4)) == {"G5": [], "G5F": []}
 
 
 def test_g5_judge_records_data_and_value_problems(g5, prereg, judged1):
@@ -1358,13 +1387,26 @@ def test_g5_judge_records_data_and_value_problems(g5, prereg, judged1):
     no_cp = tweak(records, lambda r: r["gen2"]["checkpoints"].pop("14"), cond="KF@loss30+f1", model="R1+AB", seed=11, map_id="logistics_02")
     res = go(g5, prereg, no_cp, p, s4)
     assert codes_of(res) == {"G5": [], "G5F": ["FAIL-VALUE"]} and any("checkpoint 14 missing" in e for e in res["errors"])
-    # 동결 일정 표와 다른 행: 행의 두 구동부 고장 로봇 순서를 바꾸면(여전히 서로 다른 세 로봇) 그 행이 G5F만 FAIL-VALUE
+    # 동결 일정 표와 다른 행(재감사 R-m3, 사전등록 4절): 행의 두 구동부 고장 로봇 순서를 바꾸면(여전히 서로 다른 세 로봇) 그 행이
+    # G5F만 FAIL-DATA다(FAIL-VALUE가 아니다). 같은 (조건, 지도, 시드)에서 팔 사이 일정이 다른 경우도 FAIL-DATA다.
     def swap(r):
         s = r["fault_schedule"]
         s[0][1], s[1][1] = s[1][1], s[0][1]
     swapped = tweak(records, swap, cond="KT@rate1e4+f1", model="R1+AB", seed=10, map_id="factory_01")
     res = go(g5, prereg, swapped, p, s4)
-    assert codes_of(res) == {"G5": [], "G5F": ["FAIL-VALUE"]} and any("differ from f1.schedule_table.entries" in e for e in res["errors"])
+    assert codes_of(res) == {"G5": [], "G5F": ["FAIL-DATA"]} and any("differ from f1.schedule_table.entries" in e for e in res["errors"])
+    assert res["gates"]["G5F"]["first_line"] == "G5F: FAIL (비교 집합 MB MO KF KT IK, DC SH 제외: 조정 실행 불가; FAIL-DATA) [개발 세트(val_v2) 새 시드 비교]"
+    row = next(r for rec in swapped if rec["unit"]["condition"] == "KT@rate1e4+f1" and rec["unit"]["seed"] == 10 and rec["unit"]["model"] == "R1+AB"
+               for r in rec["rows"] if r["map_id"] == "factory_01")
+    flat, bad = g5.flatten_row(row, "KT", "rate1e4+f1", "R1+AB", "factory", f1=True, prereg=p)
+    assert flat is None and isinstance(bad, g5.DataProblem) and issubclass(g5.DataProblem, str)          # 문자열이라 호출자는 그대로 쓴다
+    both = tweak(swapped, swap, cond="IK@rate1e4+f1", model="R1+AB", seed=10, map_id="factory_01")       # 다른 팔의 같은 행도 표와 다르면 FAIL-DATA
+    assert codes_of(go(g5, prereg, both, p, s4)) == {"G5": [], "G5F": ["FAIL-DATA"]}
+    # 표와는 같지만 팔 사이 일정이 다른 경우는 FAIL-DATA다(표가 비어 있는 단계에서도 같은 코드): 동결 일정표를 비우고 한 팔만 바꾼다
+    no_table = copy.deepcopy(p)
+    no_table["f1"]["schedule_table"]["entries"] = None
+    res = go(g5, prereg, swapped, no_table, s4)
+    assert "FAIL-DATA" in codes_of(res)["G5F"] and any("fault schedules differ across arms" in e for e in res["errors"])
     # F0 행이 F1 키를 가지면 G5만 FAIL-VALUE
     f0_fault = tweak(records, lambda r: r.update(faults="f1"), cond="MO@rate1e4", model="R1+AB", seed=13, map_id="office_02")
     assert codes_of(go(g5, prereg, f0_fault, p, s4)) == {"G5": ["FAIL-VALUE"], "G5F": []}
@@ -1410,10 +1452,149 @@ def test_g5_judge_operational_path(g5, prereg, tmp_path, monkeypatch):
     monkeypatch.setattr(G3, "read_records", lambda o, pr: pytest.fail("rows must not be read"))
     sealed = g5.judge(tmp_path / "test_family_probe", **kw)
     assert all("FAIL-FREEZE" in c for c in codes_of(sealed).values()) and any("sealed split name" in e for e in sealed["errors"])
-    # 조정에서 중단된 사양: 종료 기록 없이도 그 코드만 낸다
-    stop = copy.deepcopy(p)
-    stop["phase2_freeze"]["selected"] = {"status": "FAIL-FUTILE", "reason": "r"}
+    # 조정에서 중단된 사양: 평가 대기열 없이(출력 폴더가 없어도) 그 코드만 낸다. 조정 동결 직후 모양의 사양이다
+    stop = tuned(prereg, p, selected={"status": "FAIL-INFEAS", "arm_source_sha256": "a" * 64, "reason": "no feasible P5 setting"})
     stop_file = tmp_path / "stop.json"
     stop_file.write_text(json.dumps(stop), encoding="utf-8")
     res = g5.judge(tmp_path / "never_run", **dict(kw, prereg_path=stop_file))
-    assert codes_of(res) == {"G5": ["FAIL-FUTILE"], "G5F": ["FAIL-FUTILE"]}
+    assert codes_of(res) == {"G5": ["FAIL-INFEAS"], "G5F": ["FAIL-INFEAS"]} and res["gates"]["G5"]["first_line"] == (
+        "G5: FAIL (비교 집합 MB MO KF KT IK, DC SH 제외: 조정 실행 불가; FAIL-INFEAS) [개발 세트(val_v2) 새 시드 비교]")
+    # 무익 검사 FAIL-FUTILE은 선택 기록이 SELECTED인 채로 futility_status에만 있다
+    fut = tuned(prereg, p, futility_status="FAIL-FUTILE", futility_deltas={"MB|rate1e4": 0.01})
+    stop_file.write_text(json.dumps(fut), encoding="utf-8")
+    assert codes_of(g5.judge(tmp_path / "never_run", **dict(kw, prereg_path=stop_file))) == {"G5": ["FAIL-FUTILE"], "G5F": ["FAIL-FUTILE"]}
+    assert g5.stop_codes(fut) == ["FAIL-FUTILE"] and g5.stop_codes(p) == []
+    # 출력 폴더 없이 CLI도 중단 판정을 낸다(평가 출력이 없는 상태)
+    monkeypatch.delenv("MA_SLAM_GEN3_OUT", raising=False)
+    assert g5.main(["judge", "--prereg", str(stop_file), "--s4-prereg", str(s4_file)]) == 0
+    assert g5.main(["judge", "--prereg", str(p_file), "--s4-prereg", str(s4_file)]) == 3        # 중단 상태가 아니면 --out-root가 필요하다
+
+
+FULL = ("MB", "MO", "DC", "SH", "KF", "KT", "IK")
+REF = "9367e9dd6b4f4837cde2b293ead8f086d6ae0a30"
+REGRESS_FAIL = {"state": "FAIL-REGRESS", "ref_commit": REF, "new_commit": "b" * 40, "shadow_base": True,
+                "episodes": {"base": 300, "new": 300}, "compare_sha256": "e" * 64, "source_sha256": {"base": "f" * 64, "new": "0" * 64},
+                "problems": ["env: x"]}
+
+
+def first_lines(res):
+    return {g: res["gates"][g]["first_line"] for g in ("G5", "G5F")}
+
+
+def test_g5_judge_stop_verdicts_read_only_what_exists_at_the_stop(g5, prereg, judged1):
+    """재감사 R-M1: 튜닝 중단 판정은 중단 시점에 있는 기록만 본다. 평가 동결 칸(phase 2, 평가 계획 해시, include 칸)이 비어 있어도
+    FAIL-FREEZE가 붙지 않고, DC와 SH는 S4 조정 선택 상태로만 포함하거나 뺀다(사전등록 8.7절)."""
+    _records, p, _s4, _ = judged1
+    s4_full = s4_record_for(FULL)                                                  # S4가 DC와 SH를 모두 SELECTED
+    infeas = {"status": "FAIL-INFEAS", "arm_source_sha256": "a" * 64, "reason": "P5 has no feasible setting"}
+    # FAIL-INFEAS: 위상 1, include 칸은 안내 문구, 평가 계획 해시와 futility_deltas는 null. 첫 줄은 사전등록 8.7절의 모양이다
+    base = tuned(prereg, p, selected=infeas)
+    assert base["phase"] == 1 and "fill_before_freeze" in str(base["arms"]["DC"]["include"])
+    res = go(g5, prereg, [], base, s4_full)
+    assert first_lines(res) == {
+        "G5": "G5: FAIL (비교 집합 MB MO DC SH KF KT IK; FAIL-INFEAS) [개발 세트(val_v2) 새 시드 비교]",
+        "G5F": "G5F: FAIL (비교 집합 MB MO DC SH KF KT IK; FAIL-INFEAS) [개발 세트(val_v2) 새 시드 비교]"}
+    assert codes_of(res) == {"G5": ["FAIL-INFEAS"], "G5F": ["FAIL-INFEAS"]} and res["comparison_set"] == list(FULL)
+    assert res["excluded"] == [] and res["arms"] == {} and res["rules_commit_check"]["ok"] and res["stop_codes"] == ["FAIL-INFEAS"]
+    assert not any("FAIL-FREEZE" in e or "is null" in e or "not 2" in e for e in res["errors"]), res["errors"]
+    # DC가 S4 조정에서 SELECTED가 아니면 제외: 사유가 첫 줄에 붙고 S는 MB MO SH KF KT IK
+    s4_no_dc = s4_record_for(tuple(a for a in FULL if a != "DC"))
+    res = go(g5, prereg, [], base, s4_no_dc)
+    assert first_lines(res)["G5"] == "G5: FAIL (비교 집합 MB MO SH KF KT IK, DC 제외: 조정 실행 불가; FAIL-INFEAS) [개발 세트(val_v2) 새 시드 비교]"
+    # include 칸이 이미 채워져 있으면 S4 기록과 대조한다: 같으면 문제없고 다르면 FAIL-FREEZE가 먼저 붙는다
+    filled = copy.deepcopy(base)
+    filled["arms"]["DC"]["include"], filled["arms"]["SH"]["include"] = True, True
+    assert codes_of(go(g5, prereg, [], filled, s4_full)) == {"G5": ["FAIL-INFEAS"], "G5F": ["FAIL-INFEAS"]}
+    res = go(g5, prereg, [], filled, s4_no_dc)
+    assert codes_of(res)["G5"] == ["FAIL-FREEZE", "FAIL-INFEAS"] and any("arms.DC.include is True but" in e for e in res["errors"])
+    assert res["excluded"] == ["DC"]                                                # S는 여전히 S4 기록에서 읽는다
+    # S4 기록에 DC나 SH 항목이 없으면 비교 집합을 만들 수 없다
+    broken = copy.deepcopy(s4_full)
+    del broken["phase2_freeze"]["selected"]["literature"]["SH"]
+    res = go(g5, prereg, [], base, broken)
+    assert codes_of(res)["G5"] == ["FAIL-FREEZE", "FAIL-INFEAS"] and any("literature.SH" in e for e in res["errors"])
+    # 위상: 조정 동결 뒤여야 한다(0은 FAIL-REGRESS만 허용). 위상 2도 받는다
+    zero = copy.deepcopy(base)
+    zero["phase"] = 0
+    res = go(g5, prereg, [], zero, s4_full)
+    assert codes_of(res)["G5"] == ["FAIL-FREEZE", "FAIL-INFEAS"] and any("not 1 or 2" in e for e in res["errors"])
+    two = copy.deepcopy(base)
+    two["phase"] = 2
+    assert codes_of(go(g5, prereg, [], two, s4_full))["G5"] == ["FAIL-INFEAS"]
+    # 조정 동결이 쓴 필드가 없거나 null이면 FAIL-FREEZE(평가 동결 칸은 요구하지 않는다)
+    for name, edit, text in (("tuning_plan_sha256", lambda f: f.pop("tuning_plan_sha256"), "phase2_freeze.tuning_plan_sha256 is missing"),
+                             ("source_hashes", lambda f: f.update(source_hashes=None), "source_hashes is null"),
+                             ("status", lambda f: f.update(status=None), "status is null"),
+                             ("rules_commit", lambda f: f.pop("rules_commit"), "rules_commit is missing"),
+                             ("plans", lambda f: f.update(plans={}), "plans.tune is missing"),
+                             ("expect", lambda f: f.pop("expect"), "phase2_freeze.expect is missing"),
+                             ("plans.tune null", lambda f: f["plans"].update(tune={"shards": [{"transport": None}]}), "plans.tune.shards[0].transport is null")):
+        bad = copy.deepcopy(base)
+        edit(bad["phase2_freeze"])
+        res = go(g5, prereg, [], bad, s4_full)
+        assert codes_of(res)["G5"] == ["FAIL-FREEZE", "FAIL-INFEAS"] and any(text in e for e in res["errors"]), (name, res["errors"])
+    # 선택 기록의 reason은 null이어도 된다(허용 키). 규칙 커밋 가린 해시는 중단 상태에서도 대조한다
+    nullable = tuned(prereg, p, selected=dict(infeas, reason=None))
+    assert codes_of(go(g5, prereg, [], nullable, s4_full))["G5"] == ["FAIL-INFEAS"]
+    other = copy.deepcopy(prereg)
+    other["statistics"]["alpha"] = 0.05
+    res = go(g5, prereg, [], base, s4_full, loader=lambda c: other)
+    assert codes_of(res)["G5"] == ["FAIL-FREEZE", "FAIL-INFEAS"] and res["rules_commit_check"]["ok"] is False
+    wrong = copy.deepcopy(base)
+    wrong["phase2_freeze"]["rules_commit"]["commit"] = "0" * 40
+    assert codes_of(go(g5, prereg, [], wrong, s4_full))["G5"] == ["FAIL-FREEZE", "FAIL-INFEAS"]
+    sealed = g5.judge_records([], base, out_root="D:/results/test_external/x", s4_record=s4_full, b=200, freeze_loader=lambda c: copy.deepcopy(prereg))
+    assert codes_of(sealed)["G5"] == ["FAIL-FREEZE", "FAIL-INFEAS"] and any("sealed split name" in e for e in sealed["errors"])
+
+
+def test_g5_judge_stop_verdicts_for_futility_and_regress(g5, prereg, judged1):
+    """무익 검사의 FAIL-FUTILE과 FAIL-DATA는 ``futility_status``에서, FAIL-REGRESS는 ``regress.state``에서 읽는다. FAIL-REGRESS는 위상 0이어도
+    회귀 기록만 있으면 된다. 선택 기록이 SELECTED인 채로 무익 중단이 나오고, 코드가 둘 이상이면 FAIL_ORDER 순서로 적는다."""
+    _records, p, _s4, _ = judged1
+    s4_full = s4_record_for(FULL)
+    line = lambda codes: f"G5: FAIL (비교 집합 MB MO DC SH KF KT IK; {codes}) [개발 세트(val_v2) 새 시드 비교]"   # noqa: E731
+    sel = {"status": "SELECTED", "arm_source_sha256": "a" * 64}
+    deltas = {"MB|rate1e4": 0.02, "KF|sub_ghz_lowrate": 0.03}
+    # FAIL-FUTILE: futility_deltas가 같이 쓰인다. 없거나 null이 있으면 FAIL-FREEZE
+    fut = tuned(prereg, p, selected=sel, futility_status="FAIL-FUTILE", futility_deltas=deltas)
+    res = go(g5, prereg, [], fut, s4_full)
+    assert first_lines(res)["G5"] == line("FAIL-FUTILE") and codes_of(res) == {"G5": ["FAIL-FUTILE"], "G5F": ["FAIL-FUTILE"]}
+    assert not any("FAIL-FREEZE" in e or "is null" in e for e in res["errors"])
+    for bad, text in ((None, "futility_deltas is not a non-empty table"), ({}, "futility_deltas is not a non-empty table"),
+                      ({"MB|rate1e4": None}, "futility_deltas.MB|rate1e4 is null")):
+        res = go(g5, prereg, [], tuned(prereg, p, selected=sel, futility_status="FAIL-FUTILE", futility_deltas=bad), s4_full)
+        assert codes_of(res)["G5"] == ["FAIL-FREEZE", "FAIL-FUTILE"] and any(text in e for e in res["errors"])
+    # futility FAIL-DATA(CUR 식별 불일치 등): futility_deltas가 null이어도 되고 문제 목록이 오류 칸에 남는다
+    dat = tuned(prereg, p, selected=sel, futility_status="FAIL-DATA", futility_problems=["CUR identity differs"])
+    res = go(g5, prereg, [], dat, s4_full)
+    assert first_lines(res)["G5"] == line("FAIL-DATA") and codes_of(res)["G5F"] == ["FAIL-DATA"]
+    assert dat["phase2_freeze"]["futility_deltas"] is None and any("CUR identity differs" in e for e in res["errors"])
+    assert "FAIL-FREEZE" not in codes_of(res)["G5"]
+    # 정상(PASS)이면 중단이 아니다: 중단 코드가 없고 평가 동결 칸이 없으므로 일반 경로가 FAIL-FREEZE를 낸다
+    assert g5.stop_codes(tuned(prereg, p, selected=sel, futility_status="PASS", futility_deltas=deltas)) == []
+    # 코드가 둘 이상이면 FAIL_ORDER 순서(INFEAS가 FUTILE보다 앞)
+    both = tuned(prereg, p, selected={"status": "FAIL-INFEAS", "reason": "r", "arm_source_sha256": "a" * 64},
+                 futility_status="FAIL-FUTILE", futility_deltas=deltas)
+    assert g5.stop_codes(both) == ["FAIL-INFEAS", "FAIL-FUTILE"] and first_lines(go(g5, prereg, [], both, s4_full))["G5"] == line("FAIL-INFEAS FAIL-FUTILE")
+    # FAIL-REGRESS: 위상 0, 조정 동결 필드 없음(회귀는 조정 동결 앞이다)
+    zero = copy.deepcopy(prereg)
+    for a in ("DC", "SH"):
+        zero["arms"][a]["include"] = prereg["arms"][a]["include"]
+    zero["phase2_freeze"]["regress"] = copy.deepcopy(REGRESS_FAIL)
+    assert zero["phase"] == 0 and zero["phase2_freeze"]["selected"] is None and g5.stop_codes(zero) == ["FAIL-REGRESS"]
+    res = go(g5, prereg, [], zero, s4_full)
+    assert first_lines(res)["G5"] == line("FAIL-REGRESS") and codes_of(res) == {"G5": ["FAIL-REGRESS"], "G5F": ["FAIL-REGRESS"]}
+    assert res["rules_commit_check"]["ok"] and not any("FAIL-FREEZE" in e or "not 1 or 2" in e for e in res["errors"]), res["errors"]
+    # 회귀 기록이 없거나 null이 있으면 FAIL-FREEZE(``selected.status``만 FAIL-REGRESS인 손 편집도 같다)
+    hand = copy.deepcopy(zero)
+    hand["phase2_freeze"]["regress"] = None
+    hand["phase2_freeze"]["selected"] = {"status": "FAIL-REGRESS", "reason": "r"}
+    res = go(g5, prereg, [], hand, s4_full)
+    assert codes_of(res)["G5"] == ["FAIL-FREEZE", "FAIL-REGRESS"] and any("regress is missing" in e for e in res["errors"])
+    nulled = copy.deepcopy(zero)
+    nulled["phase2_freeze"]["regress"]["new_commit"] = None
+    res = go(g5, prereg, [], nulled, s4_full)
+    assert codes_of(res)["G5"] == ["FAIL-FREEZE", "FAIL-REGRESS"] and any("regress.new_commit is null" in e for e in res["errors"])
+    # PASS 기록은 중단이 아니다. 모양이 틀린 사양은 중단이 아니다(일반 경로가 FAIL-FREEZE를 낸다)
+    assert g5.stop_codes(dict(zero, phase2_freeze=dict(zero["phase2_freeze"], regress=dict(REGRESS_FAIL, state="PASS")))) == []
+    assert g5.stop_codes({"phase2_freeze": None}) == [] and g5.stop_codes({}) == []

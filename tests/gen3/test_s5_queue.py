@@ -530,6 +530,13 @@ def test_s5_queue_eval_values_run_spec_layout_and_plan_hash(q, prereg, monkeypat
     assert q.eval_plan_hash(tampered, run) != h
     assert len({q.eval_plan_hash(frozen, dict(run, fault_s_f="23")), q.eval_plan_hash(frozen, dict(run, arms=run["arms"][:-1])),
                 q.eval_plan_hash(frozen, dict(run, policies=["R1"])), h}) == 4
+    # 판정기(g5_decide)가 따로 구현한 계산이 이 도구의 계산과 같은 값을 낸다(재감사 N4). 조각 순서, 변형 모두 같다
+    g = q.g5_mod()
+    assert g.evaluation_plan_hash(frozen, run) == h and g.evaluation_plan_hash({"shards": frozen["shards"][::-1]}, run) == h
+    for variant in (dict(run, fault_s_f="23"), dict(run, arms=run["arms"][:-1]), dict(run, policies=["R1"]), dict(run, ik_s=None)):
+        assert g.evaluation_plan_hash(frozen, variant) == q.eval_plan_hash(frozen, variant)
+    assert g.evaluation_plan_hash(tampered, run) == q.eval_plan_hash(tampered, run) != h
+    assert g.plan_hash_problems({"phase2_freeze": {"plans": {"eval": frozen}, "eval_run": run, "evaluation_plan_sha256": h}}) == []
     # 동결 대조: 해시가 같으면 통과, 다르면 FAIL-FREEZE
     monkeypatch.setattr(q.Q3, "source_problems", lambda p: [])
     p2 = {"harness_sha256": "h", "source_sha256": "s", "arm_source_sha256": "a", "eval_run": run, "evaluation_plan_sha256": h,
@@ -1049,12 +1056,23 @@ def test_s5_queue_eval_freeze_writes_include_setting_and_downscale(q, prereg, mo
         q.eval_rule_values(pre, dict(run2, include=[]))
 
 
-def test_s5_queue_two_freeze_writes_pass_the_judge_checks(q, prereg, tmp_path, monkeypatch):
-    """조정 동결과 평가 동결을 이 도구로 차례로 쓴 JSON이 판정기의 ``freeze_check``(규칙 커밋 가린 해시), ``schedule_table_problems``,
-    ``comparison_set``, ``phase2_problems``를 통과한다. 무거운 계산(조각 계획, 실효 설정 기대값)만 가벼운 대역으로 바꾼다."""
-    rules_json = _rules_json()
-    g = q.g5_mod()
-    assert g.RULES_COMMIT == RULES_COMMIT
+REF_COMMIT = "9367e9dd6b4f4837cde2b293ead8f086d6ae0a30"
+
+
+def _compare_json(tmp_path, name="regress_summary.json", **over):
+    """``regress_gen39.py --compare``가 쓰는 요약 JSON의 합성 사본(PASS 모양). 필드 이름은 ``compare_records``의 반환값과 같다."""
+    doc = {"state": "PASS", "reference_commit": REF_COMMIT, "new_commit": "b" * 40, "shadow_base": True, "new_uncommitted": False,
+           "has_uncommitted_changes": False, "episodes": {"reference_code": 300, "new_code": 300, "compared": 300, "total": 600},
+           "bundles": {}, "mismatches": [], "problems": [], "incomplete": [], "differing_sources": ["x.py"],
+           "source_sha256": {"base": "1" * 64, "new": "2" * 64}, "sources": {"base": {}, "new": {}}, "environment": {"python": "3.11"}}
+    doc.update(over)
+    path = tmp_path / name
+    path.write_text(json.dumps(doc, sort_keys=True, indent=1) + "\n", encoding="utf-8")
+    return path
+
+
+def _light_tools(q, monkeypatch):
+    """무거운 계산(조각 계획, 실효 설정 기대값)만 가벼운 대역으로 바꾼다. 동결 쓰기 경로(해시, 마스크, 위상, 필드)는 그대로 돈다."""
     monkeypatch.setattr(q, "plans_for", lambda p, layout: [(sh, {"plan_id": f"{i:012x}"}) for i, sh in enumerate(layout["shards"])])
     monkeypatch.setattr(q, "expectations", lambda p, layout, plans, source: {
         "by_condition": {c: {"episodes": 1} for c in layout["custom"]}, "by_model": {"R1": {"episodes": 1}}})
@@ -1069,13 +1087,160 @@ def test_s5_queue_two_freeze_writes_pass_the_judge_checks(q, prereg, tmp_path, m
                 "condition_arm": layout["condition_arm"], "shards": shards}
     monkeypatch.setattr(q.Q3, "frozen_stage", frozen_stage)
     monkeypatch.setattr(q.Q3, "source_problems", lambda p: [])
+
+
+def _good_pilots(q):
+    plan = _plan(q)
+    good_b = {"effective": {"ik_periods": list(plan["ik_periods"]), "ik_dp_max_units": plan["ik_dp_max_units"]},
+              "ik_s_by_period": {"5": 71.0, "1": 83.0}}
+    return {"a": {"x": 1}, "b": good_b, "c": GOOD_C, "d": {"z": 1}}
+
+
+def test_s5_queue_regress_command_records_the_comparison_once(q, prereg, tmp_path):
+    """``regress``: ``regress_gen39.py --compare`` 요약에서 ``phase2_freeze.regress``를 만든다(null 없음). 위상 0에서 한 번만 쓰고, PARTIAL은
+    쓰지 않으며, 커밋이 없는 실패 요약도 FAIL-REGRESS로 기록한다."""
+    path = _canonical(tmp_path, prereg)
+    src = _compare_json(tmp_path)
+    rec = q.regress_record(json.loads(src.read_text(encoding="utf-8")), hashlib.sha256(src.read_bytes()).hexdigest())
+    assert rec == {"state": "PASS", "ref_commit": REF_COMMIT, "new_commit": "b" * 40, "shadow_base": True,
+                   "episodes": {"base": 300, "new": 300}, "compare_sha256": hashlib.sha256(src.read_bytes()).hexdigest(),
+                   "source_sha256": {"base": "1" * 64, "new": "2" * 64}}
+    assert q.Q3.refuse_nulls({"regress": rec}) is None
+    assert q.cmd_regress(_args(prereg=str(path), compare=str(src), write=False)) == 0                      # 쓰지 않으면 파일이 그대로다
+    assert json.loads(path.read_text(encoding="utf-8"))["phase2_freeze"].get("regress") is None
+    assert q.cmd_regress(_args(prereg=str(path), compare=str(tmp_path), write=True)) == 0                  # 폴더를 주면 그 안의 요약을 읽는다
+    after = json.loads(path.read_text(encoding="utf-8"))
+    assert after["phase2_freeze"]["regress"] == rec and after["phase"] == 0
+    assert {k: v for k, v in after.items() if k != "phase2_freeze"} == {k: v for k, v in prereg.items() if k != "phase2_freeze"}
+    assert {k: v for k, v in after["phase2_freeze"].items() if k != "regress"} == prereg["phase2_freeze"]
+    with pytest.raises(q.QueueError, match="only at phase 0 and only once"):
+        q.cmd_regress(_args(prereg=str(path), compare=str(src), write=True))
+    at1 = _canonical(tmp_path, dict(prereg, phase=1), "phase1.json")
+    with pytest.raises(q.QueueError, match="only at phase 0 and only once"):
+        q.cmd_regress(_args(prereg=str(at1), compare=str(src), write=True))
+    # 실패 요약: 기록이 없어 커밋이 None이어도 null 없이 적는다. 코드 1을 돌려준다
+    fail = _compare_json(tmp_path, "fail.json", state="FAIL-REGRESS", reference_commit=None, new_commit=None, shadow_base=False,
+                         episodes={"reference_code": 0, "new_code": 0, "compared": 0, "total": 0},
+                         problems=["no base record", "no new record"], incomplete=[], source_sha256={})
+    frec = q.regress_record(json.loads(fail.read_text(encoding="utf-8")), "0" * 64)
+    assert frec["state"] == "FAIL-REGRESS" and frec["ref_commit"] == frec["new_commit"] == "none" and frec["shadow_base"] is False
+    assert frec["problems"] == ["no base record", "no new record"] and q.Q3.refuse_nulls({"regress": frec}) is None
+    # 기록 파일 해시가 요약에 있으면 함께 적는다
+    assert q.regress_record(dict(json.loads(src.read_text(encoding="utf-8")), record_sha256={"base": ["a"]}), "0" * 64)["record_sha256"] == {"base": ["a"]}
+    for bad in ({"state": "PARTIAL"}, {"state": None}, {"episodes": None}, {"episodes": {"reference_code": "x", "new_code": 3}}):
+        with pytest.raises(q.QueueError):
+            q.regress_record(dict(json.loads(src.read_text(encoding="utf-8")), **bad), "0" * 64)
+    # CLI 연결: 하위 명령 ``regress``가 있다
+    assert q.build_parser().parse_args(["regress", "--write", str(src)]).compare == str(src)
+
+
+def test_s5_queue_tuning_freeze_refuses_without_a_passing_regression(q, prereg):
+    """재감사 R-m1: 조정 동결은 회귀 기록이 없거나 PASS가 아니거나 ``shadow_base``가 거짓이거나 에피소드가 300 + 300이 아니거나 기준 커밋이
+    S4 평가 동결 커밋(전체 40자)과 다르면 거부한다(FAIL-REGRESS)."""
+    good = {"state": "PASS", "ref_commit": REF_COMMIT, "new_commit": "b" * 40, "shadow_base": True, "episodes": {"base": 300, "new": 300},
+            "compare_sha256": "0" * 64, "source_sha256": {}}
+    pre = copy.deepcopy(prereg)
+    with pytest.raises(q.QueueError, match="phase2_freeze.regress is not recorded"):
+        q.check_regress(pre)
+    pre["phase2_freeze"]["regress"] = good
+    q.check_regress(pre)
+    assert q.REGRESS_REF_COMMIT == REF_COMMIT and q.REGRESS_EPISODES == {"base": 300, "new": 300}
+    for change, text in (({"state": "FAIL-REGRESS"}, "state is 'FAIL-REGRESS'"), ({"state": "PARTIAL"}, "state is 'PARTIAL'"),
+                         ({"shadow_base": False}, "shadow_base is False"), ({"episodes": {"base": 258, "new": 300}}, "episodes are"),
+                         ({"episodes": {"base": 300, "new": 299}}, "episodes are"), ({"episodes": None}, "episodes are"),
+                         ({"ref_commit": REF_COMMIT[:7]}, "ref_commit is"), ({"ref_commit": "0" * 40}, "ref_commit is"),
+                         ({"ref_commit": "none"}, "ref_commit is")):
+        bad = copy.deepcopy(pre)
+        bad["phase2_freeze"]["regress"].update(change)
+        with pytest.raises(q.QueueError, match="FAIL-REGRESS or missing: .*" + text.split("'")[0].replace("(", r"\(")):
+            q.check_regress(bad)
+    # freeze_values('tune')는 파일럿 네 보고 다음에 회귀 기록을 요구한다(둘 다 없으면 파일럿 쪽이 먼저)
+    with_pilots = copy.deepcopy(prereg)
+    with_pilots["phase2_freeze"]["pilot_reports"] = _good_pilots(q)
+    with pytest.raises(q.QueueError, match="phase2_freeze.regress is not recorded"):
+        q.freeze_values(with_pilots, "tune")
+
+
+def test_s5_queue_pilot_reports_are_written_only_at_phase_zero_and_hashed(q, prereg, tmp_path, monkeypatch):
+    """재감사 R-m2: ``report --write``(``--replace`` 포함)는 위상 0에서만 쓴다. 조정 동결이 ``pilot_reports_sha256``을 적고 평가 동결이 다시
+    계산해 대조하므로 조정 동결 뒤에 바꾼 보고는 평가 동결에서 거부된다."""
+    monkeypatch.setattr(q, "pilot_report", lambda pre, pilot, out, merge=(): {"pilot": pilot, "x": 1})
+    monkeypatch.setattr(q, "_out", lambda: tmp_path)
+    p0 = _canonical(tmp_path, prereg, "p0.json")
+    assert q.cmd_report(_args(prereg=str(p0), pilot="a", merge=None, write=True, replace=False)) == 0
+    assert json.loads(p0.read_text(encoding="utf-8"))["phase2_freeze"]["pilot_reports"] == {"a": {"pilot": "a", "x": 1}}
+    assert q.cmd_report(_args(prereg=str(p0), pilot="a", merge=None, write=True, replace=True)) == 0          # 위상 0에서는 교체할 수 있다
+    for phase in (1, 2):
+        pn = _canonical(tmp_path, dict(copy.deepcopy(prereg), phase=phase), f"p{phase}.json")
+        before = pn.read_bytes()
+        for replace in (False, True):
+            with pytest.raises(q.QueueError, match="written only at phase 0"):
+                q.cmd_report(_args(prereg=str(pn), pilot="b", merge=None, write=True, replace=replace))
+        assert pn.read_bytes() == before
+        assert q.cmd_report(_args(prereg=str(pn), pilot="b", merge=None, write=False, replace=False)) == 0       # 읽기만 하면 위상과 무관
+    # 해시: 조정 동결이 적는 값은 정규 JSON의 SHA-256이고 평가 동결이 같은 식으로 다시 계산한다
+    pre = copy.deepcopy(prereg)
+    pre["phase2_freeze"]["pilot_reports"] = _good_pilots(q)
+    h = q.pilot_reports_hash(pre)
+    assert h == hashlib.sha256(json.dumps(pre["phase2_freeze"]["pilot_reports"], sort_keys=True, separators=(",", ":"),
+                                          ensure_ascii=False).encode("utf-8")).hexdigest()
+    with pytest.raises(q.QueueError, match="pilot_reports_sha256 is missing"):
+        q.check_pilot_hash(pre)
+    pre["phase2_freeze"]["pilot_reports_sha256"] = h
+    q.check_pilot_hash(pre)
+    pre["phase2_freeze"]["pilot_reports"]["b"]["ik_s_by_period"]["5"] = 72.0                                  # (b)의 IK 시간을 바꾸면 축소 결정이 달라진다
+    with pytest.raises(q.QueueError, match="pilot_reports changed after the tuning freeze"):
+        q.check_pilot_hash(pre)
+    # 키 순서만 다른 같은 내용은 같은 해시다
+    reordered = copy.deepcopy(prereg)
+    reordered["phase2_freeze"]["pilot_reports"] = dict(reversed(list(_good_pilots(q).items())))
+    plain = copy.deepcopy(prereg)
+    plain["phase2_freeze"]["pilot_reports"] = _good_pilots(q)
+    assert q.pilot_reports_hash(reordered) == q.pilot_reports_hash(plain)
+
+
+def test_s5_queue_eval_freeze_needs_the_recorded_s4_fields_and_checks_the_rules_commit(q, prereg, monkeypatch):
+    """재감사 N5, N6: 평가 동결은 ``s4_queue_end_time``, ``s4_results_first_opened``, ``sealed_decision_recorded``가 비어 있으면 거부한다.
+    두 동결 모두 규칙 커밋 대조를 하고 git을 읽을 수 없는 경우도 거부한다(죽은 except 가지 제거)."""
+    pre = copy.deepcopy(prereg)
+    with pytest.raises(q.QueueError, match=r"\['s4_queue_end_time', 's4_results_first_opened', 'sealed_decision_recorded'\] must be recorded"):
+        q.check_eval_records(pre)
+    for k in q.EVAL_RECORD_FIELDS:
+        pre["phase2_freeze"][k] = "2026-12-16 10:00"
+    q.check_eval_records(pre)
+    for k in q.EVAL_RECORD_FIELDS:
+        half = copy.deepcopy(pre)
+        half["phase2_freeze"][k] = None
+        with pytest.raises(q.QueueError, match=k):
+            q.check_eval_records(half)
+        half["phase2_freeze"][k] = ""
+        with pytest.raises(q.QueueError, match=k):
+            q.check_eval_records(half)
+    # 규칙 커밋 대조: 규칙 칸이 바뀌면 거부한다(git을 읽을 수 있을 때), 읽을 수 없으면 문제로 올라와 거부한다
+    _rules_json()
+    q.check_rules_commit(prereg)
+    changed = copy.deepcopy(prereg)
+    changed["g5"]["superiority"]["rule"] = "weaker"
+    with pytest.raises(q.QueueError, match="rules commit check: .*masked hash"):
+        q.check_rules_commit(changed)
+    monkeypatch.setattr(q, "g5_mod", lambda: SimpleNamespace(freeze_check=lambda p: {"problems": ["the JSON at the rules commit dc7559a75dcef cannot be read (git failed)"]}))
+    with pytest.raises(q.QueueError, match="cannot be read"):
+        q.check_rules_commit(prereg)
+
+
+def test_s5_queue_two_freeze_writes_pass_the_judge_checks(q, prereg, tmp_path, monkeypatch):
+    """조정 동결과 평가 동결을 이 도구로 차례로 쓴 JSON이 판정기의 ``freeze_check``(규칙 커밋 가린 해시), ``schedule_table_problems``,
+    ``comparison_set``, ``phase2_problems``, ``plan_hash_problems``를 통과한다. 무거운 계산(조각 계획, 실효 설정 기대값)만 가벼운 대역으로
+    바꾼다."""
+    rules_json = _rules_json()
+    g = q.g5_mod()
+    assert g.RULES_COMMIT == RULES_COMMIT
+    _light_tools(q, monkeypatch)
     plan = _plan(q)
     eps, failed, _names, _chosen = synth_all(q, plan)
     rec = q.selected_record(plan, q.select_tuning(plan, eps, failed), "a" * 64)
     path = _canonical(tmp_path, prereg)
-    good_b = {"effective": {"ik_periods": list(plan["ik_periods"]), "ik_dp_max_units": plan["ik_dp_max_units"]},
-              "ik_s_by_period": {"5": 71.0, "1": 83.0}}
-    q.write_phase2(path, {"pilot_reports": {"a": {"x": 1}, "b": good_b, "c": GOOD_C, "d": {"z": 1}}})
+    q.write_phase2(path, {"pilot_reports": _good_pilots(q)})
     load = lambda: json.loads(path.read_text(encoding="utf-8"))                  # noqa: E731
     # 조정 동결(위상 0 -> 1): ``freeze-values --stage tune --write``가 해시 셋, 계획, 기대값, status와 F1 네 칸을 쓴다
     def cmd(stage, out=None):
@@ -1087,8 +1252,29 @@ def test_s5_queue_two_freeze_writes_pass_the_judge_checks(q, prereg, tmp_path, m
     with pytest.raises(q.QueueError, match="already filled"):
         q.cmd_freeze_values(_args(prereg=str(p_filled), stage="tune", write=True, out=None, seed_root=None))
     assert p_filled.read_bytes() == before
+    # 회귀 기록(재감사 R-m1): 없거나 실패면 조정 동결을 쓰지 않는다. PASS 요약을 ``regress --write``로 쓴 뒤에야 쓴다
+    before = path.read_bytes()
+    with pytest.raises(q.QueueError, match="phase2_freeze.regress is not recorded"):
+        cmd("tune")
+    assert path.read_bytes() == before
+    p_fail = tmp_path / "regress_failed.json"
+    p_fail.write_bytes(before)
+    fail_cmp = _compare_json(tmp_path, "fail_summary.json", state="FAIL-REGRESS", problems=["x differs"])
+    assert q.cmd_regress(_args(prereg=str(p_fail), compare=str(fail_cmp), write=True)) == 1
+    with pytest.raises(q.QueueError, match="state is 'FAIL-REGRESS'"):
+        q.cmd_freeze_values(_args(prereg=str(p_fail), stage="tune", write=True, out=None, seed_root=None))
+    assert json.loads(p_fail.read_text(encoding="utf-8"))["phase"] == 0
+    # 규칙 칸이 바뀐 사양은 조정 동결 앞에서 거부한다(재감사 N6: 조정 동결도 규칙 커밋 가린 해시를 대조한다)
+    changed = load()
+    changed["g5"]["superiority"]["rule"] = "weaker"
+    p_rule = _canonical(tmp_path, changed, "rule_changed.json")
+    with pytest.raises(q.QueueError, match="rules commit check"):
+        q.cmd_freeze_values(_args(prereg=str(p_rule), stage="tune", write=False, out=None, seed_root=None))
+    ok_cmp = _compare_json(tmp_path)
+    assert q.cmd_regress(_args(prereg=str(path), compare=str(ok_cmp), write=True)) == 0
     assert cmd("tune") == 0
     mid = load()
+    assert mid["phase2_freeze"]["pilot_reports_sha256"] == q.pilot_reports_hash(mid) and mid["phase2_freeze"]["regress"]["state"] == "PASS"
     assert mid["phase"] == 1 and mid["phase2_freeze"]["status"] == "tuning frozen"
     assert mid["f1"]["s_f_rule"]["s_f"] == 22 and mid["f1"]["s_f_rule"]["s_f_per_condition"] is None
     assert len(mid["f1"]["schedule_table"]["entries"]) == 150 and mid["f1"]["schedule_table"]["numpy_version"]
@@ -1102,6 +1288,21 @@ def test_s5_queue_two_freeze_writes_pass_the_judge_checks(q, prereg, tmp_path, m
     # 평가 동결(위상 1 -> 2): F1 값을 다시 만들어 대조하고 팔 포함 여부, 설정, 축소 결과, status를 쓴다
     monkeypatch.setattr(q, "check_seeds", lambda prereg_, roots=None, exclude=(): {"checked": 0})
     monkeypatch.setattr(q, "seed_roots", lambda extra=None: [])
+    # S4 기록 칸(재감사 N5): 비어 있으면 평가 동결을 쓰지 않는다. 채운 뒤에는 시드 검사 결과가 ``seed_check``로 함께 기록된다
+    before = path.read_bytes()
+    with pytest.raises(q.QueueError, match="must be recorded before the evaluation freeze"):
+        cmd("eval")
+    assert path.read_bytes() == before
+    q.write_phase2(path, {"s4_queue_end_time": "2026-12-16 09:00", "s4_results_first_opened": "2026-12-16 09:30",
+                          "sealed_decision_recorded": "none"})
+    # 조정 동결 뒤에 파일럿 보고가 바뀌었으면(재감사 R-m2) 거부한다
+    changed_report = load()
+    changed_report["phase2_freeze"]["pilot_reports"]["b"]["ik_s_by_period"]["5"] = 1.0
+    p_pil = _canonical(tmp_path, changed_report, "pilot_changed.json")
+    before = p_pil.read_bytes()
+    with pytest.raises(q.QueueError, match="pilot_reports changed after the tuning freeze"):
+        q.cmd_freeze_values(_args(prereg=str(p_pil), stage="eval", write=True, out=None, seed_root=None))
+    assert p_pil.read_bytes() == before
     tampered = load()
     first = sorted(tampered["f1"]["schedule_table"]["entries"])[0]
     tampered["f1"]["schedule_table"]["entries"][first][0][1] = (tampered["f1"]["schedule_table"]["entries"][first][0][1] + 1) % 16
@@ -1129,6 +1330,17 @@ def test_s5_queue_two_freeze_writes_pass_the_judge_checks(q, prereg, tmp_path, m
     assert comp["problems"] == [] and comp["S"] == ["MB", "MO", "DC", "SH", "KF", "KT", "IK"] and comp["excluded"] == []
     assert g.phase2_problems(final) == [] and set(g.PHASE2_FIELDS) <= set(final["phase2_freeze"])
     assert final["phase2_freeze"]["evaluation_plan_sha256"] == json.loads(out_json.read_text(encoding="utf-8"))["evaluation_plan_sha256"]
+    # 판정기가 평가 계획 해시를 따로 다시 계산한 값이 이 도구가 쓴 값과 같다(재감사 N4). 시드 검사 결과와 파일럿 보고 해시도 기록된다
+    p2f = final["phase2_freeze"]
+    assert g.evaluation_plan_hash(p2f["plans"]["eval"], p2f["eval_run"]) == q.eval_plan_hash(p2f["plans"]["eval"], p2f["eval_run"]) == p2f["evaluation_plan_sha256"]
+    assert g.plan_hash_problems(final) == [] and p2f["seed_check"] == {"checked": 0}
+    assert p2f["pilot_reports_sha256"] == q.pilot_reports_hash(final) == mid["phase2_freeze"]["pilot_reports_sha256"]
+    assert json.loads(out_json.read_text(encoding="utf-8"))["seed_check"] == {"checked": 0}
+    assert all(final["phase2_freeze"][k] not in (None, "") for k in q.EVAL_RECORD_FIELDS)
+    broken = copy.deepcopy(final)
+    broken["phase2_freeze"]["plans"]["eval"]["shards"][0]["plan_sha256"] = "e" * 64
+    assert any("differs from the value recomputed" in m for m in g.plan_hash_problems(broken))
+    assert any("differs from the value recomputed" in m for m in q.judge_freeze_problems(broken))
     # 규칙 칸을 바꾸면 해시가 달라지고, 일정표가 바뀌면 판정기가 거부한다(일정표 칸은 가려져 해시에는 나타나지 않는다)
     rule_change = copy.deepcopy(final)
     rule_change["arms"]["P5"]["required"] = False
@@ -1144,3 +1356,123 @@ def test_s5_queue_two_freeze_writes_pass_the_judge_checks(q, prereg, tmp_path, m
     # 판정기에 맞는 필드 이름과 null 없음: 필수 필드 아홉 개가 모두 있고 그 안에 null이 없다(기록용 칸은 규칙상 null 가능)
     assert q.Q3.s3tune().null_paths({k: final["phase2_freeze"][k] for k in g.PHASE2_FIELDS}) == []
     assert final["phase2_freeze"]["eval_run"]["ik_s"] in (71.0, 83.0)
+
+
+def test_s5_queue_stop_records_written_by_the_tools_give_the_prereg_first_lines(q, prereg, tmp_path, monkeypatch):
+    """재감사 R-M1: 이 도구가 쓴 그대로의 중단 사양(``regress --write``의 FAIL-REGRESS(위상 0), ``select --write``의 FAIL-INFEAS와
+    ``futility --write``의 FAIL-FUTILE, FAIL-DATA(위상 1, 실제 조정 동결 뒤))를 판정기에 넣으면 사전등록 8.6, 8.7절의 첫 줄이 나온다:
+    FAIL-FREEZE 없이 중단 코드만 붙고, DC와 SH는 S4 조정 선택(SELECTED)으로 비교 집합에 든다."""
+    rules_json = _rules_json()
+    g = q.g5_mod()
+    _light_tools(q, monkeypatch)
+    s4p = q.s4_prereg()
+    assert g.s4_inclusion(s4p) == {"DC": True, "SH": True}
+    plan = _plan(q)
+    eps, failed, names, _chosen = synth_all(q, plan)
+    load = lambda p: json.loads(p.read_text(encoding="utf-8"))                   # noqa: E731
+    line = lambda gate, codes, S="MB MO DC SH KF KT IK": f"{gate}: FAIL (비교 집합 {S}; {codes}) [개발 세트(val_v2) 새 시드 비교]"  # noqa: E731
+
+    def copy_to(src, name):
+        dst = tmp_path / name
+        dst.write_bytes(src.read_bytes())
+        return dst
+
+    def judged(path, s4=s4p):
+        return g.judge_records([], load(path), out_root=str(tmp_path / "no_eval_output"), s4_record=s4, b=200,
+                               freeze_loader=lambda c: copy.deepcopy(rules_json))
+
+    def expect(res, codes, S="MB MO DC SH KF KT IK"):
+        assert res["gates"]["G5"]["first_line"] == line("G5", codes, S) and res["gates"]["G5F"]["first_line"] == line("G5F", codes, S)
+        assert res["gates"]["G5"]["codes"] == res["gates"]["G5F"]["codes"] == codes.split() and "FAIL-FREEZE" not in codes
+        assert res["rules_commit_check"]["ok"] is True and res["arms"] == {}
+        assert res["errors"][0].startswith("tuning stop "), res["errors"]            # 동결 불일치 문제는 중단 안내보다 앞에 나오므로 하나도 없다
+
+    # --- FAIL-REGRESS(위상 0): regress --write가 쓴 기록
+    base = _canonical(tmp_path, prereg)
+    q.write_phase2(base, {"pilot_reports": _good_pilots(q)})
+    reg0 = copy_to(base, "regress_fail.json")
+    summary = _compare_json(tmp_path, "regress_fail_summary.json", state="FAIL-REGRESS", problems=["P5|rate1e4|f|1: trace differs"])
+    assert q.cmd_regress(_args(prereg=str(reg0), compare=str(summary), write=True)) == 1
+    on_disk = load(reg0)
+    assert on_disk["phase"] == 0 and on_disk["phase2_freeze"]["selected"] is None and on_disk["phase2_freeze"]["regress"]["state"] == "FAIL-REGRESS"
+    assert g.stop_codes(on_disk) == ["FAIL-REGRESS"]
+    expect(judged(reg0), "FAIL-REGRESS")
+    with pytest.raises(q.QueueError, match="state is 'FAIL-REGRESS'"):                  # 조정 동결은 시작하지 않는다
+        q.cmd_freeze_values(_args(prereg=str(reg0), stage="tune", write=True, out=None, seed_root=None))
+    assert load(reg0)["phase"] == 0
+    # 평가 출력 폴더 없이 운영 경로(judge)도 같은 줄을 낸다
+    res = g.judge(tmp_path / "never_run", prereg_path=reg0, freeze_loader=lambda c: copy.deepcopy(rules_json))
+    assert res["gates"]["G5"]["first_line"] == line("G5", "FAIL-REGRESS")
+
+    # --- 조정 동결(위상 0 -> 1): PASS 회귀 기록 뒤에 쓴다
+    tuned = copy_to(base, "tuned.json")
+    assert q.cmd_regress(_args(prereg=str(tuned), compare=str(_compare_json(tmp_path)), write=True)) == 0
+    assert q.cmd_freeze_values(_args(prereg=str(tuned), stage="tune", write=True, out=None, seed_root=None)) == 0
+    assert load(tuned)["phase"] == 1 and g.stop_codes(load(tuned)) == []
+    state = {"eps": eps, "failed": set(failed)}
+    monkeypatch.setattr(q, "tuning_episodes", lambda p, pl, o, stage, transports=None: (
+        (state["eps"], state["failed"], []) if stage == "tune_a" else ({}, set(), [])))
+
+    # --- FAIL-INFEAS(위상 1): select --write가 쓴 기록(평가 동결 칸은 비어 있고 DC, SH include는 안내 문구다)
+    infeas = copy_to(tuned, "infeas.json")
+    sel_ok = copy_to(tuned, "selected.json")
+    state["failed"] = set(failed) | set(names["P5"])
+    assert q.cmd_select(_args(prereg=str(infeas), tune_a="A", tune_b="B", tune_c=None, out_dir=str(tmp_path / "sel1"), write=True)) == 1
+    on_disk = load(infeas)
+    assert on_disk["phase"] == 1 and on_disk["phase2_freeze"]["selected"]["status"] == "FAIL-INFEAS" and "P5" in on_disk["phase2_freeze"]["selected"]["reason"]
+    assert on_disk["phase2_freeze"]["evaluation_plan_sha256"] is None and "fill_before_freeze" in str(on_disk["arms"]["DC"]["include"])
+    res = judged(infeas)
+    expect(res, "FAIL-INFEAS")
+    assert res["comparison_set"] == ["MB", "MO", "DC", "SH", "KF", "KT", "IK"] and res["excluded"] == []
+    res = g.judge(tmp_path / "never_run", prereg_path=infeas, freeze_loader=lambda c: copy.deepcopy(rules_json))      # 평가 대기열 없이 판정
+    assert res["gates"]["G5F"]["first_line"] == line("G5F", "FAIL-INFEAS")
+    no_dc = copy.deepcopy(s4p)                                                  # S4가 DC를 SELECTED하지 않았다면 제외 사유가 붙는다
+    no_dc["phase2_freeze"]["selected"]["literature"]["DC"]["status"] = "FAIL-INFEAS"
+    res = judged(infeas, no_dc)
+    assert res["gates"]["G5"]["first_line"] == "G5: FAIL (비교 집합 MB MO SH KF KT IK, DC 제외: 조정 실행 불가; FAIL-INFEAS) [개발 세트(val_v2) 새 시드 비교]"
+    with pytest.raises(q.QueueError, match="already written"):                  # 선택 기록은 한 번만
+        q.cmd_select(_args(prereg=str(infeas), tune_a="A", tune_b="B", tune_c=None, out_dir=str(tmp_path / "sel1"), write=True))
+
+    # --- 선택 성공(SELECTED) 뒤 무익 검사: FAIL-FUTILE과 FAIL-DATA(CUR 식별 불일치)와 PASS
+    state["failed"] = set(failed)
+    assert q.cmd_select(_args(prereg=str(sel_ok), tune_a="A", tune_b="B", tune_c=None, out_dir=str(tmp_path / "sel2"), write=True)) == 0
+    assert load(sel_ok)["phase2_freeze"]["selected"]["status"] == "SELECTED" and g.stop_codes(load(sel_ok)) == []
+    s4_eps = {a: synth_ep(q, plan, f) for a, f in (("MB", 1.05), ("MO", 1.0), ("DC", 1.1), ("SH", 1.1))}
+
+    def futility(path, *, p5=None, s4_cur=None, write=True):
+        e = dict(eps)
+        if p5 is not None:
+            e[names["P5"][2]] = synth_ep(q, plan, p5)
+        monkeypatch.setattr(q, "tuning_episodes", lambda p, pl, o, stage, transports=None: (
+            (e, set(), []) if stage == "tune_a" else ({}, set(), [])))
+        monkeypatch.setattr(q, "s4_side", lambda s4p_, ta, tb: (s4_cur if s4_cur is not None else eps["CUR"], s4_eps))
+        return q.cmd_futility(_args(prereg=str(path), tune_a="A", tune_b="B", s4_tune_b="C", s4_tune_a="D",
+                                    out_dir=str(tmp_path / "fut"), write=write))
+    fut, dat, ok = copy_to(sel_ok, "futile.json"), copy_to(sel_ok, "futility_data.json"), copy_to(sel_ok, "futility_pass.json")
+    assert futility(fut, p5=1.3) == 1
+    on_disk = load(fut)["phase2_freeze"]
+    assert on_disk["selected"]["status"] == "SELECTED" and on_disk["futility_status"] == "FAIL-FUTILE" and on_disk["futility_deltas"]
+    assert g.stop_codes(load(fut)) == ["FAIL-FUTILE"]
+    expect(judged(fut), "FAIL-FUTILE")
+    res = judged(fut, no_dc)
+    assert res["gates"]["G5"]["first_line"] == "G5: FAIL (비교 집합 MB MO SH KF KT IK, DC 제외: 조정 실행 불가; FAIL-FUTILE) [개발 세트(val_v2) 새 시드 비교]"
+    assert futility(dat, s4_cur=synth_ep(q, plan, 1.2)) == 1                      # S4 CUR와 S5 CUR의 D95가 다르다
+    on_disk = load(dat)["phase2_freeze"]
+    assert on_disk["futility_status"] == "FAIL-DATA" and on_disk["futility_deltas"] is None
+    assert on_disk["futility_problems"] and all(isinstance(m, str) for m in on_disk["futility_problems"])
+    assert q.Q3.refuse_nulls({"futility_problems": on_disk["futility_problems"]}) is None
+    assert g.stop_codes(load(dat)) == ["FAIL-DATA"]
+    res = judged(dat)
+    expect(res, "FAIL-DATA")
+    assert any(m in " ".join(res["errors"]) for m in on_disk["futility_problems"][:1])
+    assert futility(ok) == 0 and load(ok)["phase2_freeze"]["futility_status"] == "PASS" and g.stop_codes(load(ok)) == []
+    # 한 번만 쓰고(상태 또는 표가 이미 있으면 거부), 위상 1에서만 쓴다. 평가 동결은 중단 상태에서 시작하지 않는다
+    for path in (fut, dat, ok):
+        with pytest.raises(q.QueueError, match="already written"):
+            futility(path)
+    with pytest.raises(q.QueueError, match="only at phase 1"):
+        futility(_canonical(tmp_path, dict(load(sel_ok), phase=2), "futility_phase2.json"))
+    for path in (fut, dat):
+        with pytest.raises(q.QueueError, match="FAIL-FUTILE or missing"):
+            q.freeze_values(load(path), "eval")
+    assert futility(copy_to(sel_ok, "dry.json"), write=False) == 0 and "futility_status" not in load(tmp_path / "dry.json")["phase2_freeze"]

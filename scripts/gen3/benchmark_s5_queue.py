@@ -25,12 +25,19 @@
     python scripts/gen3/benchmark_s5_queue.py freeze-values --stage tune|eval [--out F.json] [--write]
     python scripts/gen3/benchmark_s5_queue.py select --tune-a A --tune-b B [--tune-c C] [--write]
     python scripts/gen3/benchmark_s5_queue.py futility --s4-tune-b DIR [--s4-tune-a DIR] [--write]
+    python scripts/gen3/benchmark_s5_queue.py regress --write <regress_gen39.py --compare 요약 JSON>
 
 동결 쓰기(``freeze-values --write``)는 ``phase``와 ``phase2_freeze`` 말고 사전등록 ``freeze_mask.masked_paths``의 11칸(``FREEZE_PATHS``)만
 바꾸고 그 밖의 차이는 거부한다. 조정 동결(위상 0 -> 1)은 ``f1.s_f_rule.s_f``, ``s_f_per_condition``, ``f1.schedule_table.numpy_version``,
 ``entries``(S4 평가 지도 x 평가 시드 150개)를, 평가 동결(위상 1 -> 2)은 F1 값을 다시 만들어 대조한 뒤(다르면 FAIL-FREEZE)
-``arms.<MB|MO|DC|SH>.setting``, ``arms.<DC|SH>.include``, ``downscale.result``를 쓴다. 두 동결 모두 ``phase2_freeze.status``를 적고,
-평가 동결은 쓰기 전에 판정기(``g5_decide``)가 그 JSON을 받아들이는지 확인한다.
+``arms.<MB|MO|DC|SH>.setting``, ``arms.<DC|SH>.include``, ``downscale.result``를 쓴다. 두 동결 모두 규칙 커밋 가린 해시를 대조하고
+(``check_rules_commit``) ``phase2_freeze.status``를 적으며, 평가 동결은 쓰기 전에 판정기(``g5_decide``)가 그 JSON을 받아들이는지 확인한다.
+
+동결 앞 조건(재감사 R-M1, R-m1, R-m2, N5): ``regress --write``가 위상 0에서 ``phase2_freeze.regress``를 한 번 쓰고(회귀 요약은
+``regress_gen39.py --compare``), 조정 동결은 그 기록이 PASS(``shadow_base`` 참, 300 + 300 에피소드, 기준 커밋 ``9367e9dd...``)일 때만
+쓰며 ``pilot_reports_sha256``을 적는다. ``report --write``는 위상 0에서만 쓴다. 평가 동결은 파일럿 보고 해시와 S4 기록 칸(``s4_queue_end_time``,
+``s4_results_first_opened``, ``sealed_decision_recorded``)을 확인하고 시드 검사 결과를 ``phase2_freeze.seed_check``에 적는다. ``select
+--write``의 FAIL-INFEAS와 ``futility --write``의 FAIL-FUTILE, FAIL-DATA, ``regress --write``의 FAIL-REGRESS는 판정기가 중단 상태로 읽는다.
 
 출력 위치는 환경변수 ``MA_SLAM_GEN3_OUT``이고 단계마다 다른 폴더를 쓴다. 이 도구는 시험에서 실제 조정, 파일럿, 평가를 돌리지 않는다.
 """
@@ -85,6 +92,12 @@ FREEZE_PATHS = F1_PATHS + ARM_PATHS + (DOWNSCALE_PATH,)
 NO_TRANSPORT = "none"
 #: 동결 때 ``phase2_freeze.status``에 적는 값(판정기의 필수 필드이므로 null이 아니어야 한다).
 FREEZE_STATUS = {"tune": "tuning frozen", "eval": "frozen"}
+#: 조정 동결이 요구하는 회귀 기록(사전등록 8.6절 FAIL-REGRESS: 회귀가 통과하기 전에는 조정과 평가를 시작하지 않는다). 기준 커밋은 S4 평가
+#: 동결 커밋(전체 40자), 표본은 ``--shadow-base``의 600 에피소드(기준 300 + 새 코드 300)다.
+REGRESS_REF_COMMIT = "9367e9dd6b4f4837cde2b293ead8f086d6ae0a30"
+REGRESS_EPISODES = {"base": 300, "new": 300}
+#: 평가 동결이 비어 있지 않아야 하는 기록 칸(사전등록 12절: S4 결과를 처음 연 시각, 봉인 결정 기록, S4 대기열 종료 시각).
+EVAL_RECORD_FIELDS = ("s4_queue_end_time", "s4_results_first_opened", "sealed_decision_recorded")
 
 _MODS: Dict[str, Any] = {}
 
@@ -598,6 +611,82 @@ def check_pilots(prereg: Mapping[str, Any], plan: Mapping[str, Any]) -> None:
                          f"the pilot (b) decision {eff}; rewrite the plan with benchmark_s5_tune.py plan --write")
 
 
+def pilot_reports_hash(prereg: Mapping[str, Any]) -> str:
+    """``phase2_freeze.pilot_reports``의 정규 JSON SHA-256. 조정 동결이 적고(``pilot_reports_sha256``) 평가 동결이 다시 계산해 대조한다
+    (조정 동결 뒤에 파일럿 보고를 바꾸면 평가 동결이 거부한다)."""
+    return _sha_json((prereg.get("phase2_freeze") or {}).get("pilot_reports"))
+
+
+def check_pilot_hash(prereg: Mapping[str, Any]) -> None:
+    """평가 동결 전 대조(FAIL-FREEZE): 지금의 ``pilot_reports``가 조정 동결 때 적은 ``pilot_reports_sha256``과 같아야 한다."""
+    want = (prereg.get("phase2_freeze") or {}).get("pilot_reports_sha256")
+    if not want:
+        raise QueueError("FAIL-FREEZE: phase2_freeze.pilot_reports_sha256 is missing (written by the tuning freeze)")
+    got = pilot_reports_hash(prereg)
+    if got != want:
+        raise QueueError(f"FAIL-FREEZE: phase2_freeze.pilot_reports changed after the tuning freeze (hash {got[:12]}, frozen {str(want)[:12]})")
+
+
+def check_regress(prereg: Mapping[str, Any]) -> None:
+    """조정 동결 전 조건(사전등록 8.6절 FAIL-REGRESS): ``phase2_freeze.regress``가 기록되어 있고 ``state``가 PASS, ``shadow_base``가 참,
+    에피소드가 기준 300 + 새 코드 300, 기준 커밋이 :data:`REGRESS_REF_COMMIT`이다. 아니면 조정을 시작하지 않는다."""
+    reg = (prereg.get("phase2_freeze") or {}).get("regress")
+    if not isinstance(reg, Mapping):
+        raise QueueError("FAIL-REGRESS or missing: phase2_freeze.regress is not recorded (run regress_gen39.py --compare, then "
+                         "benchmark_s5_queue.py regress --write); tuning does not start")
+    eps = reg.get("episodes") if isinstance(reg.get("episodes"), Mapping) else {}
+    bad = []
+    if reg.get("state") != "PASS":
+        bad.append(f"state is {reg.get('state')!r}, not PASS")
+    if reg.get("shadow_base") is not True:
+        bad.append(f"shadow_base is {reg.get('shadow_base')!r}, not true")
+    if {k: eps.get(k) for k in REGRESS_EPISODES} != REGRESS_EPISODES:
+        bad.append(f"episodes are {dict(eps)!r}, not {REGRESS_EPISODES}")
+    if reg.get("ref_commit") != REGRESS_REF_COMMIT:
+        bad.append(f"ref_commit is {reg.get('ref_commit')!r}, not {REGRESS_REF_COMMIT}")
+    if bad:
+        raise QueueError("FAIL-REGRESS or missing: phase2_freeze.regress " + "; ".join(bad) + "; tuning does not start")
+
+
+def regress_record(compare: Mapping[str, Any], compare_sha256: str) -> Dict[str, Any]:
+    """``regress_gen39.py --compare``의 요약(``regress_summary.json``)에서 ``phase2_freeze.regress``에 적을 기록(null 없음). PASS와
+    FAIL-REGRESS만 받는다(PARTIAL은 시험용 상태라 쓰지 않는다). 커밋이 요약에 없으면(기록이 없는 실패) ``"none"``을 적는다. 요약에 기록 파일
+    해시(``record_sha256``)가 있으면 함께 적고, 요약 자체의 SHA-256(``compare_sha256``)과 소스 해시(``source_sha256``)는 항상 적는다."""
+    state = compare.get("state")
+    if state not in ("PASS", "FAIL-REGRESS"):
+        raise QueueError(f"regression state {state!r} is neither PASS nor FAIL-REGRESS (PARTIAL is a smoke-test state); nothing is written")
+    eps = compare.get("episodes")
+    if not isinstance(eps, Mapping) or not all(_is_count(eps.get(k)) for k in ("reference_code", "new_code")):
+        raise QueueError("the regression summary has no episodes.reference_code and episodes.new_code counts")
+    text = lambda v: str(v) if v else "none"                                  # noqa: E731
+    rec: Dict[str, Any] = {"state": state, "ref_commit": text(compare.get("reference_commit")),
+                           "new_commit": text(compare.get("new_commit")), "shadow_base": compare.get("shadow_base") is True,
+                           "episodes": {"base": int(eps["reference_code"]), "new": int(eps["new_code"])},
+                           "compare_sha256": str(compare_sha256),
+                           "source_sha256": {str(k): str(v) for k, v in dict(compare.get("source_sha256") or {}).items()}}
+    if compare.get("record_sha256"):
+        rec["record_sha256"] = copy.deepcopy(compare["record_sha256"])
+    if state == "FAIL-REGRESS":
+        rec["problems"] = [str(x) for x in list(compare.get("problems") or []) + list(compare.get("incomplete") or [])][:20]
+    return rec
+
+
+def check_rules_commit(prereg: Mapping[str, Any]) -> None:
+    """동결 전 대조(FAIL-FREEZE): 사양의 가린 해시가 규칙 커밋의 같은 JSON과 같아야 한다(판정기 ``freeze_check``). git을 못 읽는 경우도
+    ``freeze_check``가 문제로 돌려주므로 여기서 거부한다."""
+    fc = g5_mod().freeze_check(prereg)
+    if fc.get("problems"):
+        raise QueueError("FAIL-FREEZE: rules commit check: " + "; ".join(fc["problems"][:5]))
+
+
+def check_eval_records(prereg: Mapping[str, Any]) -> None:
+    """평가 동결 전 대조(FAIL-FREEZE): 사전등록 12절이 적게 한 칸(:data:`EVAL_RECORD_FIELDS`)이 비어 있지 않아야 한다."""
+    p2 = prereg.get("phase2_freeze") or {}
+    empty = [k for k in EVAL_RECORD_FIELDS if p2.get(k) in (None, "")]
+    if empty:
+        raise QueueError(f"FAIL-FREEZE: phase2_freeze.{empty} must be recorded before the evaluation freeze (prereg 12)")
+
+
 def get_path(obj: Any, path: str) -> Any:
     """점으로 이은 경로의 값(``f1.s_f_rule.s_f``). 없으면 ``QueueError``. ``[item=...]`` 문법은 이 도구가 쓰지 않는 칸이라 받지 않는다."""
     node = obj
@@ -779,18 +868,22 @@ def freeze_rule_values(prereg: Mapping[str, Any], stage: str, run: Optional[Mapp
 def freeze_values(prereg: Mapping[str, Any], stage: str) -> Dict[str, Any]:
     """``phase2_freeze``에 적을 값. ``tune``: 해시 셋, ``source_hashes``, ``tuning_plan_sha256``, ``plans.tune``(tune_a와 tune_b,
     두 전송 모두 63이 아니라 11 + 102 조각 정의), ``expect.tune``, ``status``. ``eval``: ``plans.eval``, ``expect.eval``, ``eval_run``,
-    ``evaluation_plan_sha256``, ``status``(하네스, 소스, 팔 소스 해시는 조정 동결과 같아야 한다). 사양의 규칙 칸(``f1.*``,
-    ``arms.*``, ``downscale.result``)은 :func:`freeze_rule_values`가 따로 만든다."""
+    ``evaluation_plan_sha256``, ``status``(하네스, 소스, 팔 소스 해시는 조정 동결과 같아야 한다). 조정 동결은 회귀 기록이 PASS가 아니면
+    거부하고(:func:`check_regress`) ``pilot_reports_sha256``도 적는다. 평가 동결은 파일럿 보고 해시와 12절 기록 칸을 대조한다
+    (:func:`check_pilot_hash`, :func:`check_eval_records`). 사양의 규칙 칸(``f1.*``, ``arms.*``, ``downscale.result``)은
+    :func:`freeze_rule_values`가 따로 만든다."""
     T = tune_mod()
     p2 = prereg.get("phase2_freeze") or {}
     now = Q3.code_hashes()
     plan = plan_for()
     if stage == "tune":
         check_pilots(prereg, plan)
+        check_regress(prereg)
         layout = settings_layout(prereg, plan, tune_settings(plan))
         plans = plans_for(prereg, layout)
         expect = dict(expectations(prereg, layout, plans, now["arm_source_sha256"]), harness_sha256=now["harness_sha256"])
         fields = dict(now, source_hashes=dict(now), tuning_plan_sha256=T.PLAN_SHA256, status=FREEZE_STATUS["tune"],
+                      pilot_reports_sha256=pilot_reports_hash(prereg),
                       plans={"tune": Q3.frozen_stage(layout, plans)}, expect={"tune": expect})
         Q3.refuse_nulls({"plans": fields["plans"], "expect": fields["expect"]})
         return fields
@@ -799,6 +892,8 @@ def freeze_values(prereg: Mapping[str, Any], stage: str) -> Dict[str, Any]:
         raise QueueError("FAIL-FREEZE: " + "; ".join(bad) + " (the code changed after the tuning freeze)")
     if p2.get("futility_status") != "PASS":
         raise QueueError(f"FAIL-FUTILE or missing: phase2_freeze.futility_status is {p2.get('futility_status')!r}; the evaluation does not start")
+    check_pilot_hash(prereg)                                             # 조정 동결 뒤에 파일럿 보고가 바뀌었으면 거부
+    check_eval_records(prereg)
     run = eval_run_spec(prereg)
     check_f1_frozen(prereg, run)                                         # 동결된 F1 값과 다시 만든 값이 다르면 무거운 계산 전에 거부
     layout = eval_stage_layout(prereg, run)
@@ -821,20 +916,18 @@ def cmd_freeze_values(a) -> int:
         raise QueueError("writing the tuning freeze needs phase 0 and no frozen plans")
     if a.write and a.stage == "eval" and (prereg.get("phase") != 1 or (p2.get("plans") or {}).get("eval")):
         raise QueueError("writing the evaluation freeze needs phase 1 and no frozen evaluation plan")
+    seed_check = None
     if a.stage == "eval":
-        print("seed check:", json.dumps(check_seeds(prereg, seed_roots(a.seed_root), _exclude_current())))
-        try:
-            fc = g5_mod().freeze_check(prereg)
-        except (OSError, subprocess.SubprocessError) as exc:             # git이 없으면 판정기가 다시 대조한다
-            print(f"note: rules-commit check not run ({exc})", file=sys.stderr)
-        else:
-            if fc.get("problems"):
-                raise QueueError("FAIL-FREEZE: rules commit check: " + "; ".join(fc["problems"][:5]))
+        seed_check = json.loads(json.dumps(check_seeds(prereg, seed_roots(a.seed_root), _exclude_current()), default=str))
+        print("seed check:", json.dumps(seed_check))
+    check_rules_commit(prereg)                                           # 두 동결 모두 규칙 커밋의 가린 해시와 대조한다(git을 못 읽어도 거부)
     if a.write and a.stage == "tune":
         filled = [p for p in F1_PATHS if not _unfilled(get_path(prereg, p))]
         if filled:
             raise QueueError(f"writing the tuning freeze needs unfilled f1 fields; already filled: {filled}")
     fields = freeze_values(prereg, a.stage)
+    if seed_check is not None:
+        fields["seed_check"] = seed_check                                # 평가 동결이 시드 검사 결과를 기록한다(사전등록 12절)
     rules = freeze_rule_values(prereg, a.stage, fields.get("eval_run"))
     if a.out:
         Path(a.out).write_text(json.dumps(dict(fields, rule_values=rules), ensure_ascii=False, indent=1, default=str),
@@ -864,12 +957,14 @@ def _unfilled(value: Any) -> bool:
 
 def judge_freeze_problems(after: Mapping[str, Any], s4p: Optional[Mapping[str, Any]] = None) -> List[str]:
     """동결 뒤 사양을 판정기(``g5_decide``)가 받아들이는지 미리 확인한다(판정기를 고치지 않고 부르기만 한다): 위상 2와 필수 필드에 null이
-    없는지(``phase2_problems``), 일정표가 평가 지도 x 시드를 규칙대로 덮는지(``schedule_table_problems``), 비교 집합의 포함 여부가 S4
-    기록과 같은지(``comparison_set``), 무익 검사 Delta 값이 모두 유한한 수인지."""
+    없는지(``phase2_problems``), 평가 계획 해시를 판정기가 다시 계산한 값과 같은지(``plan_hash_problems``), 일정표가 평가 지도 x 시드를
+    규칙대로 덮는지(``schedule_table_problems``), 비교 집합의 포함 여부가 S4 기록과 같은지(``comparison_set``), 무익 검사 Delta 값이
+    모두 유한한 수인지."""
     g = g5_mod()
     s4p = s4p if s4p is not None else s4_prereg()
     maps, _sha = g.eval_maps(s4p)
-    out = list(g.phase2_problems(after)) + list(g.schedule_table_problems(after, maps)) + list(g.comparison_set(after, s4p)["problems"])
+    out = (list(g.phase2_problems(after)) + list(g.plan_hash_problems(after)) + list(g.schedule_table_problems(after, maps))
+           + list(g.comparison_set(after, s4p)["problems"]))
     deltas = (after.get("phase2_freeze") or {}).get("futility_deltas")
     if not isinstance(deltas, Mapping) or not deltas:
         out.append("phase2_freeze.futility_deltas is not a non-empty table")
@@ -1308,13 +1403,36 @@ def cmd_futility(a) -> int:
     (out / "analysis" / "s5_futility.json").write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     print(f"futility {res['status']}: {res.get('problems', [])[:3]}")
     if a.write:
-        if res["status"] == "FAIL-DATA":
-            raise QueueError("futility FAIL-DATA; nothing is written")
-        if p2.get("futility_deltas") is not None:
-            raise QueueError("phase2_freeze.futility_deltas is already written")
-        write_phase2(path, {"futility_deltas": res["futility_deltas"], "futility_status": res["status"]})
-        print(f"written futility_deltas and futility_status to {path}; commit it")
+        if prereg.get("phase") != 1:
+            raise QueueError("the futility result is written only at phase 1 (after the tuning freeze, before the evaluation freeze)")
+        if p2.get("futility_status") is not None or p2.get("futility_deltas") is not None:
+            raise QueueError("phase2_freeze.futility_status or futility_deltas is already written")
+        if res["status"] == "FAIL-DATA":                              # CUR 식별 불일치나 입력 결손: 판정기가 읽는 중단 상태로 기록한다
+            fields = {"futility_status": "FAIL-DATA", "futility_problems": [str(x) for x in res.get("problems", [])][:20]}
+        else:
+            fields = {"futility_deltas": res["futility_deltas"], "futility_status": res["status"]}
+        write_phase2(path, fields)
+        print(f"written {', '.join(fields)} to {path}; commit it")
     return 0 if res["status"] == "PASS" else 1
+
+
+def cmd_regress(a) -> int:
+    """``regress_gen39.py --compare``의 요약 JSON(``regress_summary.json``, 폴더를 주면 그 안의 파일)에서 ``phase2_freeze.regress``를 만들어
+    출력한다. ``--write``는 위상 0에서 한 번만 쓴다(조정 동결 전 회귀가 PASS여야 한다는 사전등록 8.6절). 판정기는 ``state``가 FAIL-REGRESS인
+    기록을 중단 상태로 읽는다."""
+    path = Path(a.prereg or PREREG_PATH)
+    prereg = load_prereg(path)
+    src = Path(a.compare)
+    src = src / "regress_summary.json" if src.is_dir() else src
+    raw = src.read_bytes()
+    rec = regress_record(json.loads(raw.decode("utf-8")), hashlib.sha256(raw).hexdigest())
+    print(json.dumps(rec, ensure_ascii=False, indent=1))
+    if a.write:
+        if prereg.get("phase") != 0 or (prereg.get("phase2_freeze") or {}).get("regress") is not None:
+            raise QueueError("phase2_freeze.regress is written only at phase 0 and only once")
+        write_phase2(path, {"regress": rec})
+        print(f"written phase2_freeze.regress ({rec['state']}) to {path}; commit it")
+    return 0 if rec["state"] == "PASS" else 1
 
 
 # ------------------------------------------------------------------------------------------------ 파일럿 보고, CUR 재사용
@@ -1392,8 +1510,13 @@ def pilot_report(prereg: Mapping[str, Any], pilot: str, out: Path, merge: Sequen
 
 
 def cmd_report(a) -> int:
+    """파일럿 보고를 계산해 출력하고, ``--write``면 ``phase2_freeze.pilot_reports.<파일럿>``에 쓴다. 쓰기는 위상 0(조정 동결 전)에서만
+    하고 ``--replace``도 마찬가지다(파일럿은 동결 전 단계이고, 조정 동결이 보고 해시를 적는다)."""
     path = Path(a.prereg or PREREG_PATH)
     prereg = load_prereg(path)
+    if a.write and prereg.get("phase") != 0:
+        raise QueueError(f"FAIL-FREEZE: pilot reports are written only at phase 0 (before the tuning freeze), not at phase "
+                         f"{prereg.get('phase')!r}; nothing is written")
     rep = pilot_report(prereg, a.pilot, _out(), [Path(m) for m in (a.merge or [])])
     print(json.dumps(rep, ensure_ascii=False, indent=1, default=str))
     if a.write:
@@ -1719,7 +1842,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--s4-tune-a", default=None, help="S4 tune_a output folder (default: from analysis/s4_preselect.json)")
     p.add_argument("--out-dir", default=None)
     p.add_argument("--prereg", default=None)
-    p.add_argument("--write", action="store_true", help="write phase2_freeze.futility_deltas and futility_status")
+    p.add_argument("--write", action="store_true", help="write phase2_freeze.futility_deltas and futility_status (FAIL-DATA: status and problems)")
+    p = sub.add_parser("regress", help="record the stage-0 regression result (regress_gen39.py --compare summary) in phase2_freeze.regress")
+    p.add_argument("compare", help="regress_summary.json written by regress_gen39.py --compare (or its folder)")
+    p.add_argument("--prereg", default=None)
+    p.add_argument("--write", action="store_true", help="write phase2_freeze.regress (phase 0, once)")
     p = sub.add_parser("child", help="internal: run one shard plan (used by the queue)")
     p.add_argument("--plan", required=True)
     p.add_argument("--measure", default=None)
@@ -1735,7 +1862,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if a.cmd == "child":
         return child_main(a.plan, a.measure)
     handlers = {"plan": cmd_plan, "run": cmd_run, "status": Q3.cmd_status, "freeze-values": cmd_freeze_values,
-                "report": cmd_report, "import-cur": cmd_import_cur, "select": cmd_select, "futility": cmd_futility}
+                "report": cmd_report, "import-cur": cmd_import_cur, "select": cmd_select, "futility": cmd_futility,
+                "regress": cmd_regress}
     try:
         return handlers[a.cmd](a)
     except (QueueError, ValueError) as exc:

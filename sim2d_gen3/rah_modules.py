@@ -9,6 +9,7 @@
 """
 from __future__ import annotations
 
+import math
 from collections import deque
 from typing import Any, Deque, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
@@ -269,6 +270,10 @@ class ByteBudget:
     def allows(self, i: int, nbytes: int, beta: Optional[float] = None) -> bool:
         beta = self.beta if beta is None else beta
         return self.used[i] + int(nbytes) <= beta * self.allowance[i] + self.burst_bytes
+
+    def remaining(self, i: int) -> int:
+        """[S5] IK-B의 용량 B_i = max(0, floor(β A_i + B0 - S_i)). :meth:`allows`와 같은 허용량 식이다(명세 IKB1)."""
+        return max(0, int(math.floor(self.beta * self.allowance[i] + self.burst_bytes - self.used[i])))
 
     # ------------------------------------------------------------------ 기록
     def summary(self) -> Dict[str, Any]:

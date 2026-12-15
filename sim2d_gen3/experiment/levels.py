@@ -207,13 +207,15 @@ def check_share_protocol(share: str, protocol: str, encoding: str) -> None:
     * 기준선 정책(``BASELINE_SHARE_POLICIES``)은 지도 메타데이터(``COM3``)를 싣기 때문에 compact 인코딩이 필요하다.
     * [S3] 하이브리드(``hybrid_rah``)는 종단 확인이 있는 규약(``ACKED_PROTOCOLS``)만 받는다(확인이 없으면 장부가 무의미하다).
       국소 부하 비의 메시지 크기와 직접 모드의 1프레임 맞춤이 ``encode_compact``를 전제하므로 compact 인코딩만 받는다
-      (S3 명세 4절)."""
-    from sim2d_gen3.share import ACKED_PROTOCOLS, BASELINE_SHARE_POLICIES, HYBRID_SHARE
+      (S3 명세 4절).
+    * [S5] 하이브리드의 하위 클래스인 새 기준선(``kang_fallback``, ``kang_timer``, ``iknap_dist``)도 같은 조건을 미리 검사한다
+      (실행 중 ``enqueue``의 거부보다 앞서 계획 단계에서 막는다)."""
+    from sim2d_gen3.share import ACKED_PROTOCOLS, BASELINE_SHARE_POLICIES, PROPOSAL_SHARE_POLICIES
     if share != DEFAULT_SHARE and protocol == "dds_reliable_like":
         raise ValueError(f"공유 정책 {share!r}은 규약 {protocol!r}과 함께 쓸 수 없다(검증 범위: e2e_message_arq, fragment_selective_repeat, tcp_like).")
     if share in BASELINE_SHARE_POLICIES and encoding != "compact":
         raise ValueError(f"기준선 공유 정책 {share!r}은 compact 인코딩이 필요하다(지도 메타데이터 COM3, 명세 C5): {encoding!r}")
-    if share == HYBRID_SHARE:
+    if share in PROPOSAL_SHARE_POLICIES:
         if protocol not in ACKED_PROTOCOLS:
             raise ValueError(f"공유 정책 {share!r}은 종단 확인 규약({', '.join(ACKED_PROTOCOLS)})만 쓸 수 있다: {protocol!r}")
         if encoding != "compact":

@@ -1,0 +1,715 @@
+{
+ "format": "s5_tuning_plan_v1",
+ "spec": "docs/research/proposal/20261215_s5_baseline_fidelity_spec.md v0.4.2 sections 5.1-5.5",
+ "split": "train_v2",
+ "maps": {
+  "ids": [
+   "synthetic_factory__n016_b110000",
+   "synthetic_factory__n016_b110001",
+   "synthetic_factory__n016_b110002",
+   "synthetic_factory__n016_b110003",
+   "synthetic_factory__n016_b110004",
+   "synthetic_factory__n016_b110005"
+  ],
+  "sha256": {
+   "synthetic_factory__n016_b110000": "f02e9be91952bc633fa43a46dd82ccc6017288ffa9e1bad7a84fc25932aba3f6",
+   "synthetic_factory__n016_b110001": "94a2c5a471ff489aabcfe3a39c7b606ff614842c0e1592a3b203bc8d2e953cf1",
+   "synthetic_factory__n016_b110002": "d50e14711cb131113d5c761aff48e2bd4d682274e940b01881bc4bb1f7bc3fd5",
+   "synthetic_factory__n016_b110003": "6f2f91c780f283157b4a6279c8db9e59241498eba0f9c84aa0ce4b3a2d1fd3f9",
+   "synthetic_factory__n016_b110004": "1154042b422a47c6ea16f3a7d491bf02801334c14c2f45307a806ba63fd97a07",
+   "synthetic_factory__n016_b110005": "d0c9e86fe6a543ff84e8f0f52d461b96c93f7fc6a75f0efba2406e45f249ac94"
+  }
+ },
+ "seeds": [
+  0,
+  1
+ ],
+ "horizon": 1200,
+ "agents": 16,
+ "checkpoint_decision": 25,
+ "conditions": [
+  "rate1e4",
+  "rate1e5",
+  "loss30",
+  "sub_ghz_lowrate",
+  "cluttered_degraded",
+  "wifi24_office",
+  "wifi5_office"
+ ],
+ "faults": "F0",
+ "episodes_per_setting": 84,
+ "reference_arm": "CUR",
+ "transports": {
+  "T1": {
+   "protocol": "e2e_message_arq",
+   "protocol_params": {}
+  },
+  "TCP08": {
+   "protocol": "tcp_like",
+   "protocol_params": {
+    "tcp_initial_rto_s": 1.0,
+    "tcp_min_rto_s": 0.2,
+    "tcp_max_rto_s": 10.0,
+    "tcp_give_up_s": 100.0
+   }
+  }
+ },
+ "ik_periods": [
+  5,
+  1
+ ],
+ "methods": {
+  "KF": {
+   "share": "kang_fallback",
+   "axes": [
+    [
+     "retry_s,phase_s",
+     [
+      [
+       20,
+       60
+      ],
+      [
+       10,
+       30
+      ],
+      [
+       40,
+       120
+      ]
+     ]
+    ],
+    [
+     "fail_limit",
+     [
+      3,
+      2,
+      5
+     ]
+    ],
+    [
+     "scope",
+     [
+      "pair",
+      "robot"
+     ]
+    ]
+   ],
+   "fixed_options": {},
+   "transport": "preselect: first setting on T1 and TCP08, the rest on the chosen one",
+   "candidates": [
+    {
+     "name": "KF00",
+     "options": {
+      "retry_s": 20,
+      "phase_s": 60,
+      "fail_limit": 3,
+      "scope": "pair"
+     }
+    },
+    {
+     "name": "KF01",
+     "options": {
+      "retry_s": 20,
+      "phase_s": 60,
+      "fail_limit": 3,
+      "scope": "robot"
+     }
+    },
+    {
+     "name": "KF02",
+     "options": {
+      "retry_s": 20,
+      "phase_s": 60,
+      "fail_limit": 2,
+      "scope": "pair"
+     }
+    },
+    {
+     "name": "KF03",
+     "options": {
+      "retry_s": 20,
+      "phase_s": 60,
+      "fail_limit": 2,
+      "scope": "robot"
+     }
+    },
+    {
+     "name": "KF04",
+     "options": {
+      "retry_s": 20,
+      "phase_s": 60,
+      "fail_limit": 5,
+      "scope": "pair"
+     }
+    },
+    {
+     "name": "KF05",
+     "options": {
+      "retry_s": 20,
+      "phase_s": 60,
+      "fail_limit": 5,
+      "scope": "robot"
+     }
+    },
+    {
+     "name": "KF06",
+     "options": {
+      "retry_s": 10,
+      "phase_s": 30,
+      "fail_limit": 3,
+      "scope": "pair"
+     }
+    },
+    {
+     "name": "KF07",
+     "options": {
+      "retry_s": 10,
+      "phase_s": 30,
+      "fail_limit": 3,
+      "scope": "robot"
+     }
+    },
+    {
+     "name": "KF08",
+     "options": {
+      "retry_s": 10,
+      "phase_s": 30,
+      "fail_limit": 2,
+      "scope": "pair"
+     }
+    },
+    {
+     "name": "KF09",
+     "options": {
+      "retry_s": 10,
+      "phase_s": 30,
+      "fail_limit": 2,
+      "scope": "robot"
+     }
+    },
+    {
+     "name": "KF10",
+     "options": {
+      "retry_s": 10,
+      "phase_s": 30,
+      "fail_limit": 5,
+      "scope": "pair"
+     }
+    },
+    {
+     "name": "KF11",
+     "options": {
+      "retry_s": 10,
+      "phase_s": 30,
+      "fail_limit": 5,
+      "scope": "robot"
+     }
+    },
+    {
+     "name": "KF12",
+     "options": {
+      "retry_s": 40,
+      "phase_s": 120,
+      "fail_limit": 3,
+      "scope": "pair"
+     }
+    },
+    {
+     "name": "KF13",
+     "options": {
+      "retry_s": 40,
+      "phase_s": 120,
+      "fail_limit": 3,
+      "scope": "robot"
+     }
+    },
+    {
+     "name": "KF14",
+     "options": {
+      "retry_s": 40,
+      "phase_s": 120,
+      "fail_limit": 2,
+      "scope": "pair"
+     }
+    },
+    {
+     "name": "KF15",
+     "options": {
+      "retry_s": 40,
+      "phase_s": 120,
+      "fail_limit": 2,
+      "scope": "robot"
+     }
+    },
+    {
+     "name": "KF16",
+     "options": {
+      "retry_s": 40,
+      "phase_s": 120,
+      "fail_limit": 5,
+      "scope": "pair"
+     }
+    },
+    {
+     "name": "KF17",
+     "options": {
+      "retry_s": 40,
+      "phase_s": 120,
+      "fail_limit": 5,
+      "scope": "robot"
+     }
+    }
+   ]
+  },
+  "KT": {
+   "share": "kang_timer",
+   "axes": [
+    [
+     "phase_s",
+     [
+      60,
+      30,
+      120
+     ]
+    ],
+    [
+     "fail_limit",
+     [
+      3,
+      2,
+      5
+     ]
+    ],
+    [
+     "scope",
+     [
+      "pair",
+      "robot"
+     ]
+    ]
+   ],
+   "fixed_options": {
+    "retry_s": 20
+   },
+   "transport": "preselect: first setting on T1 and TCP08, the rest on the chosen one",
+   "candidates": [
+    {
+     "name": "KT00",
+     "options": {
+      "phase_s": 60,
+      "fail_limit": 3,
+      "scope": "pair"
+     }
+    },
+    {
+     "name": "KT01",
+     "options": {
+      "phase_s": 60,
+      "fail_limit": 3,
+      "scope": "robot"
+     }
+    },
+    {
+     "name": "KT02",
+     "options": {
+      "phase_s": 60,
+      "fail_limit": 2,
+      "scope": "pair"
+     }
+    },
+    {
+     "name": "KT03",
+     "options": {
+      "phase_s": 60,
+      "fail_limit": 2,
+      "scope": "robot"
+     }
+    },
+    {
+     "name": "KT04",
+     "options": {
+      "phase_s": 60,
+      "fail_limit": 5,
+      "scope": "pair"
+     }
+    },
+    {
+     "name": "KT05",
+     "options": {
+      "phase_s": 60,
+      "fail_limit": 5,
+      "scope": "robot"
+     }
+    },
+    {
+     "name": "KT06",
+     "options": {
+      "phase_s": 30,
+      "fail_limit": 3,
+      "scope": "pair"
+     }
+    },
+    {
+     "name": "KT07",
+     "options": {
+      "phase_s": 30,
+      "fail_limit": 3,
+      "scope": "robot"
+     }
+    },
+    {
+     "name": "KT08",
+     "options": {
+      "phase_s": 30,
+      "fail_limit": 2,
+      "scope": "pair"
+     }
+    },
+    {
+     "name": "KT09",
+     "options": {
+      "phase_s": 30,
+      "fail_limit": 2,
+      "scope": "robot"
+     }
+    },
+    {
+     "name": "KT10",
+     "options": {
+      "phase_s": 30,
+      "fail_limit": 5,
+      "scope": "pair"
+     }
+    },
+    {
+     "name": "KT11",
+     "options": {
+      "phase_s": 30,
+      "fail_limit": 5,
+      "scope": "robot"
+     }
+    },
+    {
+     "name": "KT12",
+     "options": {
+      "phase_s": 120,
+      "fail_limit": 3,
+      "scope": "pair"
+     }
+    },
+    {
+     "name": "KT13",
+     "options": {
+      "phase_s": 120,
+      "fail_limit": 3,
+      "scope": "robot"
+     }
+    },
+    {
+     "name": "KT14",
+     "options": {
+      "phase_s": 120,
+      "fail_limit": 2,
+      "scope": "pair"
+     }
+    },
+    {
+     "name": "KT15",
+     "options": {
+      "phase_s": 120,
+      "fail_limit": 2,
+      "scope": "robot"
+     }
+    },
+    {
+     "name": "KT16",
+     "options": {
+      "phase_s": 120,
+      "fail_limit": 5,
+      "scope": "pair"
+     }
+    },
+    {
+     "name": "KT17",
+     "options": {
+      "phase_s": 120,
+      "fail_limit": 5,
+      "scope": "robot"
+     }
+    }
+   ]
+  },
+  "IK": {
+   "share": "iknap_dist",
+   "axes": [
+    [
+     "c",
+     [
+      0.5,
+      0.25,
+      1.0
+     ]
+    ],
+    [
+     "period_s",
+     [
+      5,
+      1
+     ]
+    ],
+    [
+     "ik_bundle",
+     [
+      50,
+      25,
+      100
+     ]
+    ]
+   ],
+   "fixed_options": {},
+   "transport": "preselect: first setting on T1 and TCP08, the rest on the chosen one",
+   "candidates": [
+    {
+     "name": "IK00",
+     "options": {
+      "c": 0.5,
+      "period_s": 5,
+      "ik_bundle": 50
+     }
+    },
+    {
+     "name": "IK01",
+     "options": {
+      "c": 0.5,
+      "period_s": 5,
+      "ik_bundle": 25
+     }
+    },
+    {
+     "name": "IK02",
+     "options": {
+      "c": 0.5,
+      "period_s": 5,
+      "ik_bundle": 100
+     }
+    },
+    {
+     "name": "IK03",
+     "options": {
+      "c": 0.5,
+      "period_s": 1,
+      "ik_bundle": 50
+     }
+    },
+    {
+     "name": "IK04",
+     "options": {
+      "c": 0.5,
+      "period_s": 1,
+      "ik_bundle": 25
+     }
+    },
+    {
+     "name": "IK05",
+     "options": {
+      "c": 0.5,
+      "period_s": 1,
+      "ik_bundle": 100
+     }
+    },
+    {
+     "name": "IK06",
+     "options": {
+      "c": 0.25,
+      "period_s": 5,
+      "ik_bundle": 50
+     }
+    },
+    {
+     "name": "IK07",
+     "options": {
+      "c": 0.25,
+      "period_s": 5,
+      "ik_bundle": 25
+     }
+    },
+    {
+     "name": "IK08",
+     "options": {
+      "c": 0.25,
+      "period_s": 5,
+      "ik_bundle": 100
+     }
+    },
+    {
+     "name": "IK09",
+     "options": {
+      "c": 0.25,
+      "period_s": 1,
+      "ik_bundle": 50
+     }
+    },
+    {
+     "name": "IK10",
+     "options": {
+      "c": 0.25,
+      "period_s": 1,
+      "ik_bundle": 25
+     }
+    },
+    {
+     "name": "IK11",
+     "options": {
+      "c": 0.25,
+      "period_s": 1,
+      "ik_bundle": 100
+     }
+    },
+    {
+     "name": "IK12",
+     "options": {
+      "c": 1.0,
+      "period_s": 5,
+      "ik_bundle": 50
+     }
+    },
+    {
+     "name": "IK13",
+     "options": {
+      "c": 1.0,
+      "period_s": 5,
+      "ik_bundle": 25
+     }
+    },
+    {
+     "name": "IK14",
+     "options": {
+      "c": 1.0,
+      "period_s": 5,
+      "ik_bundle": 100
+     }
+    },
+    {
+     "name": "IK15",
+     "options": {
+      "c": 1.0,
+      "period_s": 1,
+      "ik_bundle": 50
+     }
+    },
+    {
+     "name": "IK16",
+     "options": {
+      "c": 1.0,
+      "period_s": 1,
+      "ik_bundle": 25
+     }
+    },
+    {
+     "name": "IK17",
+     "options": {
+      "c": 1.0,
+      "period_s": 1,
+      "ik_bundle": 100
+     }
+    }
+   ]
+  },
+  "P5": {
+   "share": "hybrid_rah",
+   "axes": [
+    [
+     "budget_beta",
+     [
+      1.15,
+      1.05,
+      1.0
+     ]
+    ]
+   ],
+   "fixed_options": {
+    "mod_budget": "on",
+    "budget_burst_bytes": 1000
+   },
+   "transport": "tcp_like fixed",
+   "candidates": [
+    {
+     "name": "P500",
+     "options": {
+      "mod_budget": "on",
+      "budget_burst_bytes": 1000,
+      "budget_beta": 1.15
+     }
+    },
+    {
+     "name": "P501",
+     "options": {
+      "mod_budget": "on",
+      "budget_burst_bytes": 1000,
+      "budget_beta": 1.05
+     }
+    },
+    {
+     "name": "P502",
+     "options": {
+      "mod_budget": "on",
+      "budget_burst_bytes": 1000,
+      "budget_beta": 1.0
+     }
+    }
+   ]
+  },
+  "IKB": {
+   "share": "iknap_dist",
+   "derived": "ik_cap=budget, budget_beta = P5 choice, period_s and ik_bundle = IK choice",
+   "transport": "the IK choice",
+   "candidates": [
+    {
+     "name": "IKB00",
+     "options": null
+    }
+   ]
+  },
+  "CUR": {
+   "share": "all_pairs",
+   "candidates": [
+    {
+     "name": "CUR",
+     "options": {}
+    }
+   ]
+  },
+  "H37": {
+   "share": "hybrid_rah",
+   "candidates": [
+    {
+     "name": "H37",
+     "options": {}
+    }
+   ]
+  }
+ },
+ "runs": {
+  "KF": 19,
+  "KT": 19,
+  "IK": 19,
+  "P5": 3,
+  "CUR": 1,
+  "H37": 1,
+  "IKB": 1,
+  "total": 63
+ },
+ "episodes": {
+  "KF": 1596,
+  "KT": 1596,
+  "IK": 1596,
+  "P5": 252,
+  "CUR": 84,
+  "H37": 84,
+  "IKB": 84,
+  "total": 5292
+ },
+ "fc_limit": 1.15,
+ "selection": "S3 5.5 (CUR-normalised score, map-cluster SE, Bapp25 tie-break, frozen order); exchange filter not defined for new policies and counted as passed; F-C applies to P5 only"
+}

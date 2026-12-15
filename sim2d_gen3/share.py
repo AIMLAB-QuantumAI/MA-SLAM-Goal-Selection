@@ -55,7 +55,11 @@ BASELINE_SHARE_POLICIES = ("delta_crdt", "no_map", "marble_diff", "mocha_pull", 
 #: [Gen.3.7] S3 제안 정책(용량 적응 하이브리드, 명세 `docs/research/proposal/20261202_s3_hybrid_spec.md`). 기준선 등록부가
 #: 아니라 이 모듈의 ``HybridRahPolicy``다.
 HYBRID_SHARE = "hybrid_rah"
-PROPOSAL_SHARE_POLICIES = (HYBRID_SHARE,)
+#: [S5] ``HybridRahPolicy``의 하위 클래스인 새 기준선 세 종(KF, KT, IK, 명세 ``20261215_s5_baseline_fidelity_spec.md`` C6).
+#: 기준선 등록부(``share_baselines.REGISTRY``)가 아니라 이 모듈에 직접 등록하고, 클래스는 지연 임포트한다.
+S5_SHARE_POLICIES = ("kang_fallback", "kang_timer", "iknap_dist")
+#: 하이브리드 계열(계약 C1, C4를 지키는 ``strict_callbacks`` 정책): S3 제안 정책과 S5의 하위 클래스 기준선.
+PROPOSAL_SHARE_POLICIES = (HYBRID_SHARE,) + S5_SHARE_POLICIES
 SHARE_POLICIES = ("all_pairs", "neighbor_relay", "neighbor_relay_cap", "neighbor_relay_dedup", "neighbor_relay_prio",
                   "neighbor_relay_sync", "neighbor_relay_syncb") + BASELINE_SHARE_POLICIES + PROPOSAL_SHARE_POLICIES
 DEFAULT_SHARE = "all_pairs"
@@ -809,6 +813,23 @@ def _hybrid_cross_check(given: Dict[str, Any]) -> None:
                          f"{v['loss_window']}")
 
 
+def s5_base_option_schema() -> Dict[str, Any]:
+    """[S5] 새 기준선 세 종의 공통 옵션 스키마(명세 C2): 하이브리드 스키마에서 모듈(``mod_*``, ``loss_*``, ``reach_*``,
+    ``budget_*``), 문턱(``theta_*``), ``dwell_s``, ``mode_lock``을 뺀 사본. 하위 클래스가 새 키를 더한다."""
+    drop = ("mod_", "loss_", "reach_", "budget_", "theta_")
+    return {k: v for k, v in HybridRahPolicy.OPTION_SCHEMA.items()
+            if not k.startswith(drop) and k not in ("dwell_s", "mode_lock")}
+
+
+def s5_common_cross_check(policy: str, given: Dict[str, Any]) -> None:
+    """[S5] 공통 교차 검사: ``stall_floor_s <= stall_cap_s``(하이브리드와 같은 규칙, 한쪽만 주면 기본값과 비교)."""
+    base = HybridRahPolicy.OPTION_SCHEMA
+    floor = given.get("stall_floor_s", base["stall_floor_s"].default)
+    cap = given.get("stall_cap_s", base["stall_cap_s"].default)
+    if not floor <= cap:
+        raise ValueError(f"options of {policy!r} need stall_floor_s <= stall_cap_s, got {floor} and {cap}")
+
+
 class HybridRahPolicy(SyncBlockPolicy):
     """``hybrid_rah``: 용량 적응 하이브리드(설계 B)와 이웃별 창(설계 A). 명세 `docs/research/proposal/20261202_s3_hybrid_spec.md`.
 
@@ -838,6 +859,11 @@ class HybridRahPolicy(SyncBlockPolicy):
     #: 직접 모드 1프레임 맞춤의 축소 순서(명세 8.1절)와 직렬화 타이머의 프레임 크기(명세 10.3절).
     FRAME_LADDER = (300, 200, 100)
     S_MAX_BYTES = 1500
+    #: [S5] 참이면 ``_update_modes``가 모드를 ``_rule_mode`` 훅에 맡긴다(KF, KT). 기본 거짓이면 갈래에 들어가지 않는다.
+    RULE_MODE = False
+    #: [S5] 참이면 ``_over_budget``이 보호 송신 예외를 두지 않고 직접 모드의 예산 초과가 첫 송신 칸 축소 대신 이월(``_defer_map``
+    #: 뒤 ``break``)이 된다(IK-B). 기본 거짓이면 기존 동작이다.
+    BUDGET_STRICT = False
 
     def __init__(self, num_agents: int, **options: Any) -> None:
         given = validate_options(HYBRID_SHARE, options)
@@ -1032,6 +1058,12 @@ class HybridRahPolicy(SyncBlockPolicy):
                 self.mode[i] = "R"
             elif self.mode_lock == "direct":
                 self.mode[i] = "D"
+            elif self.RULE_MODE:                                 # [S5] KF, KT: 모드를 실패 규칙 훅이 정한다
+                new = self._rule_mode(env, comm_state, i, rho, t, first)
+                if new != self.mode[i]:
+                    if not first:
+                        self.mode_switches += 1
+                    self.mode[i], self.since[i] = new, t
             elif first:
                 self.mode[i] = rah_mode_start(rho, self.opt["theta_hi"])
             else:
@@ -1041,6 +1073,41 @@ class HybridRahPolicy(SyncBlockPolicy):
                     self.mode_switches += 1
                 self.mode[i], self.since[i] = new, since
         self._acting = None
+
+    # ------------------------------------------------------------------ [S5] 기본 무동작 훅(명세 2.2절 C8)
+    def _rule_mode(self, env: Any, comm_state: Any, i: int, rho: Optional[float], t: float, first: bool) -> str:
+        """``RULE_MODE``가 참일 때만 ``_update_modes``가 부른다. 로봇 ``i``의 새 모드('R' 또는 'D')를 돌려준다. 기본은 그대로."""
+        return self.mode[i]
+
+    def _on_direct_outcome(self, env: Any, pair: Tuple[int, int], kind: str, positions: List[int], t: float) -> None:
+        """``_settle_all``이 D 모드 지도 메시지의 결과 하나를 정산한 직후(``kind``: 'done', 'stall', 'exhausted'). 기본은 무동작."""
+
+    def _direct_plan(self, env: Any, transport: Any, i: int, t: float, comp: np.ndarray) -> None:
+        """``_send_direct``가 성분 확인 뒤 구성원 반복 앞에서 부른다. 기본은 무동작."""
+
+    def _direct_candidates(self, pair: Tuple[int, int], own: Any, pend: List[int], busy: set,
+                           has: Any) -> Tuple[List[int], List[int]]:
+        """D 송신의 후보 선택: 대기 목록 ``pend``에서 미결(``busy``) 칸을 건너뛰고 수신자가 가진(``has``) 칸은 ``drop``으로
+        모은다. 후보는 ``cap_direct``칸에서 멈춘다. 돌려주는 값은 (후보 위치, 지울 위치). 기본이 이전 동작이다."""
+        cand: List[int] = []
+        drop: List[int] = []
+        for p in pend:
+            if p in busy:
+                continue
+            if ((own[p][0] << 16) | own[p][1]) in has:
+                drop.append(p)                              # j has it: removed from the pending list for good
+                continue
+            cand.append(p)
+            if len(cand) >= self.cap_direct:
+                break
+        return cand, drop
+
+    def _direct_admit(self, i: int, j: int, t: float, payload: list) -> bool:
+        """예산 블록 뒤 연결 관문 앞의 제출 허용 검사. 거짓이면 그 송신을 이월한다(기본 D 루프가 ``break``). 기본은 참."""
+        return True
+
+    def _direct_submitted(self, pair: Tuple[int, int], cand: List[int], nbytes: int, t: float) -> None:
+        """D 모드 지도 메시지를 제출하고 미결 장부에 올린 직후. ``nbytes``는 전송 계층이 잰 부호화 바이트. 기본은 무동작."""
 
     def _module_mode(self, env: Any, transport: Any, comp: Any, endpoint: Any, i: int, rho: Optional[float],
                      t: float, dt: float, first: bool) -> None:
@@ -1122,8 +1189,8 @@ class HybridRahPolicy(SyncBlockPolicy):
         return ("resend_only" if any(k in first for k in keys) else "protected"), keys
 
     def _over_budget(self, i: int, j: int, t: float, kind: str, payload: list) -> bool:
-        """[Gen.3.8] 보호 송신(첫 송신 칸만)은 검사하지 않는다."""
-        if not self.budget.acts or kind == "protected":
+        """[Gen.3.8] 보호 송신(첫 송신 칸만)은 검사하지 않는다. [S5] ``BUDGET_STRICT``이면 보호 송신도 검사한다."""
+        if not self.budget.acts or (kind == "protected" and not self.BUDGET_STRICT):
             return False
         from sim2d import comm as _comm
         from .transport import encode_compact
@@ -1218,6 +1285,7 @@ class HybridRahPolicy(SyncBlockPolicy):
                             observe.observe_outcome(*pair, key[3], False)
                         if direct:
                             self._ack_direct(env, pair, positions)
+                            self._on_direct_outcome(env, pair, "done", positions, t)       # [S5] 기본 무동작
                         else:
                             self._acknowledge(pair, positions)
                         continue
@@ -1231,12 +1299,16 @@ class HybridRahPolicy(SyncBlockPolicy):
                                 self.stats.rewinds += 1          # 위치는 대기에 남아 다시 나간다(되감기)
                                 if observe is not None:
                                     observe.observe_outcome(*pair, key[3], True)
+                                if direct:
+                                    self._on_direct_outcome(env, pair, "stall", positions, t)
                                 continue
                         keep.append((key, positions, t0))
                         continue
                     self.stats.rewinds += 1                  # exhausted: 되감기
                     if observe is not None:
                         observe.observe_outcome(*pair, key[3], True)
+                    if direct:
+                        self._on_direct_outcome(env, pair, "exhausted", positions, t)
                 if keep:
                     table[pair] = keep
                 else:
@@ -1408,6 +1480,7 @@ class HybridRahPolicy(SyncBlockPolicy):
         from .transport import encode_compact
         if comp[i] < 0:
             return
+        self._direct_plan(env, transport, i, t, comp)          # [S5] 기본 무동작
         own = env._own_log[i]
         mtu = int(env.protocol.mtu)
         for j in np.flatnonzero(comp == comp[i]):
@@ -1425,16 +1498,7 @@ class HybridRahPolicy(SyncBlockPolicy):
                     break
                 busy = {p for _k, ps, _t in outs for p in ps}
                 has = self.has.get(pair, ())
-                cand, drop = [], []
-                for p in pend:
-                    if p in busy:
-                        continue
-                    if ((own[p][0] << 16) | own[p][1]) in has:
-                        drop.append(p)                          # j has it: removed from the pending list for good
-                        continue
-                    cand.append(p)
-                    if len(cand) >= self.cap_direct:
-                        break
+                cand, drop = self._direct_candidates(pair, own, pend, busy, has)
                 if drop:
                     self._dropped_direct(pair, own, drop)
                     gone = set(drop)
@@ -1465,6 +1529,9 @@ class HybridRahPolicy(SyncBlockPolicy):
                 if self.budget is not None:                      # [Gen.3.8] 큐 관문 → 예산 → 연결 관문
                     kind, keys = self._compose(i, j, [(own[p][0], own[p][1], i) for p in cand])
                     if self._over_budget(i, j, t, kind, payload):
+                        if self.BUDGET_STRICT:                   # [S5] IK-B: 축소 없이 이월(보호 송신 예외도 없다)
+                            self._defer_map()
+                            break
                         first = self.budget.first_keys(i, j)
                         mine = []                                # 대기 목록 전체에서 첫 송신 칸만
                         for p in self.pending_D.get(pair, []):
@@ -1480,6 +1547,8 @@ class HybridRahPolicy(SyncBlockPolicy):
                         cand, payload = fit(mine)
                         kind, keys = self._compose(i, j, [(own[p][0], own[p][1], i) for p in cand])
                         trimmed = True
+                if not self._direct_admit(i, j, t, payload):     # [S5] 기본 참
+                    break
                 if self.design_a and not self._connection_gate(
                         transport, i, j, _comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, 0, t, payload)):
                     self.gate_deferrals["connection"] += 1
@@ -1491,6 +1560,7 @@ class HybridRahPolicy(SyncBlockPolicy):
                 self.direct_messages += 1
                 outs = outs + [(transport._key(message), cand, t)]
                 self.out_D[pair] = outs
+                self._direct_submitted(pair, cand, int(transport._sizes.get(transport._key(message), 0)), t)
                 if trimmed:
                     self.budget.trimmed_sends += 1
                     break
@@ -1573,13 +1643,30 @@ def _variant(**kw):
     return lambda n, **opts: RelayVariantPolicy(n, **{**kw, **opts})
 
 
+#: [S5] 새 이름 -> (모듈, 클래스). ``share_baselines.kang``과 ``iknap``이 이 모듈을 임포트하므로 클래스는 처음 쓸 때 읽는다.
+_S5_CLASSES = {"kang_fallback": ("kang", "KangFallbackPolicy"), "kang_timer": ("kang", "KangTimerPolicy"),
+               "iknap_dist": ("iknap", "IKnapPolicy")}
+
+
+def s5_policy_class(name: str):
+    """[S5] ``kang_fallback``, ``kang_timer``, ``iknap_dist``의 정책 클래스(지연 임포트)."""
+    import importlib
+    module, cls = _S5_CLASSES[name]
+    return getattr(importlib.import_module(f".share_baselines.{module}", __package__), cls)
+
+
+def _s5_factory(name: str):
+    return lambda n, **opts: s5_policy_class(name)(n, **opts)
+
+
 _POLICIES = {"all_pairs": AllPairsPolicy, "neighbor_relay": NeighborRelayPolicy,
              "neighbor_relay_cap": _variant(),
              "neighbor_relay_dedup": _variant(dedup=True),
              "neighbor_relay_prio": _variant(dedup=True, prio=True),
              "neighbor_relay_sync": lambda n, **opts: SyncRelayPolicy(n, **opts),
              "neighbor_relay_syncb": lambda n, **opts: SyncBlockPolicy(n, **opts),
-             HYBRID_SHARE: HybridRahPolicy}
+             HYBRID_SHARE: HybridRahPolicy,
+             **{name: _s5_factory(name) for name in S5_SHARE_POLICIES}}
 
 
 def make_policy(name: str, num_agents: int, **options: Any) -> SharePolicy:
@@ -1618,6 +1705,8 @@ def option_schema(name: str) -> Dict[str, Any]:
         return dict(policy_class(name).OPTION_SCHEMA)
     if name == HYBRID_SHARE:                       # [Gen.3.7] S3: OptionSpec 스키마(명세 11절)
         return dict(HybridRahPolicy.OPTION_SCHEMA)
+    if name in S5_SHARE_POLICIES:                  # [S5] 하이브리드 스키마에서 모듈, 문턱, 고정 키를 뺀 사본과 새 키
+        return dict(s5_policy_class(name).S5_SCHEMA)
     return dict(_LEGACY_OPTION_TYPES.get(name, {}))
 
 
@@ -1645,6 +1734,11 @@ def validate_options(name: str, options: Dict[str, Any]) -> Dict[str, Any]:
         from .share_baselines.common import normalize_option_values
         out = normalize_option_values(name, schema, dict(options))
         _hybrid_cross_check(out)
+        return out
+    if name in S5_SHARE_POLICIES:                  # [S5] 형·열거·범위 정규화 뒤 클래스의 교차 검사
+        from .share_baselines.common import normalize_option_values
+        out = normalize_option_values(name, schema, dict(options))
+        s5_policy_class(name).cross_check(out)
         return out
     unknown = sorted(set(options) - set(schema))
     if unknown:

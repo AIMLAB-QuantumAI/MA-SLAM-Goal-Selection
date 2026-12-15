@@ -47,6 +47,12 @@ D95는 탐색률 궤적에서 :func:`sim2d_gen3.metrics.d95_with_censoring`으�
 팀 크기(``team.n_robots``)와 ``--agents``가 다르면 경고하고 행 ``policy_meta.trained_n_robots``에 남긴다.
 규약: legacy 프로필(``levels.LEGACY_PROFILES``)이면 ``levels.protocol_overrides``(ACK 10초)를 붙인다(F1 요청 1).
 
+[S5 추가] ``--faults {none,f1}``(기본 none)과 ``--fault-s-f``: F1은 에피소드마다 지도 id, 시드, 팀 크기, ``s_f``로 정해지는 일정
+(구동부 고장 2대 + 셧다운 1대, :func:`f1_schedule`)을 ``reset(options={"gen2": {"fault_schedule": ...}})``로 그 에피소드에만 켠다.
+F1 행만 ``faults``, ``fault_spec``, ``fault_spec_sha256``, ``fault_schedule``, ``fault_events``를 더하고, ``conditions``의
+``fault_config_sha256``은 ``_digest({"f1": fault_spec})``(조건 안에서 상수), 평가 manifest 이름에는 ``|faults=f1|spec=<12자>``가 붙고,
+시점 기록 결정에 ``s_f`` + 10(K_f10)이 더해진다. F0(``--faults none``)은 계획, 행 키, 조건 해시, manifest 이름이 예전과 같다.
+
 경로는 모두 인자로 받는다. 기본 스위트 위치만 ``sim2d_gen3.map_suite.default_suite_root``(환경변수
 ``MA_SLAM_SUITE_V2_ROOT`` 또는 프로젝트의 ``assets/map``)를 따른다.
 """
@@ -111,6 +117,18 @@ PROTOCOLS = ("e2e_message_arq", "fragment_selective_repeat", "hop_arq_only", "un
              "dds_reliable_like")
 # official producer configuration (runs/active_exploration/iotj_training/*/training_config.json, 2026-11-17 run)
 DEFAULT_METRES = dict(comm_range_m=20.0, sensor_range_m=6.0, travel_distance_m=2.0)
+#: [S5 F1] 고장 조건(``--faults``). ``none``(F0)이 기본이며 이때 계획, 행, 해시, manifest 이름은 예전과 같다.
+FAULT_MODES = ("none", "f1")
+#: [S5 F1] 일정 생성 규칙의 버전 문자열(해시 입력 ``s5-f1|v1|{map_id}|{seed}|{N}``), 대수와 종류(명세 4.1, 4.2절).
+F1_VERSION = "s5-f1|v1"
+F1_KINDS = ("actuator_failed", "actuator_failed", "shutdown")
+F1_RULE = ("sha256('s5-f1|v1|{map_id}|{seed}|{N}') -> numpy.random.default_rng(int.from_bytes(digest[:8], 'big')) -> "
+           "rng.choice(N, size=3, replace=False) = r; schedule = [(s_f, r[0], 'actuator_failed'), "
+           "(s_f, r[1], 'actuator_failed'), (s_f, r[2], 'shutdown')]")
+#: [S5 F1] 고장 뒤 시점 기록(K_f10): 시점 기록 결정에 ``s_f`` + 이 간격을 더한다(명세 4.4절).
+F1_POST_FAULT_GAP = 10
+#: [S5 F1] F1 행만 더하는 키(F0 행의 키 집합은 그대로).
+FAULT_ROW_KEYS = ("faults", "fault_spec", "fault_spec_sha256", "fault_schedule", "fault_events")
 ROW_KEYS = ("schema", "condition", "policy", "rules", "link_profile", "protocol", "information_structure", "split",
             "role", "map_id", "map_family", "map_sha256", "seed", "training_seed", "num_agents", "horizon",
             "steps", "d95", "censored", "t50", "t90", "coverage", "coverage_trace", "reward", "invalid_goals",
@@ -337,10 +355,26 @@ def _jsonable(value):
     return value
 
 
-def run_episode(env, policy, *, seed: int, horizon: int) -> Dict[str, Any]:
+def run_episode(env, policy, *, seed: int, horizon: int, reset_options: Optional[Dict[str, Any]] = None,
+                fault_spec: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """한 에피소드를 돌려 결과 사전을 돌려준다.
+
+    [S5 F1] ``reset_options``(기본 None)는 ``env.reset(seed=..., options=...)``로 넘어간다. ``fault_spec``(F1일 때만 주고,
+    ``reset_options["gen2"]["fault_schedule"]``를 담아야 한다)이면 결정마다 ``info["fault_events"]``를 모아 결과에
+    ``faults``, ``fault_spec``, ``fault_spec_sha256``, ``fault_schedule``, ``fault_events``를 더하고, ``conditions``의
+    ``fault_config_sha256``을 상수 ``_digest({"f1": fault_spec})``로 쓴다. 둘 다 None이면 예전과 같다(키, 값, 해시)."""
     from sim2d_gen3.metrics import d95_with_censoring, time_to_fraction
+    fault_schedule = None
+    if fault_spec is not None:
+        fault_schedule = ((reset_options or {}).get("gen2") or {}).get("fault_schedule")
+        if fault_schedule is None:
+            raise ValueError("fault_spec needs reset_options['gen2']['fault_schedule']")
+    fault_events: List[Dict[str, Any]] = []
     t_start = time.time()
-    obs, info = env.reset(seed=int(seed))
+    if reset_options is None:
+        obs, info = env.reset(seed=int(seed))
+    else:
+        obs, info = env.reset(seed=int(seed), options=reset_options)
     rewards = np.zeros(env.num_agents, dtype=float)
     invalid = collisions = 0
     trace: List[float] = []
@@ -363,20 +397,27 @@ def run_episode(env, policy, *, seed: int, horizon: int) -> Dict[str, Any]:
         invalid += int(info.get("invalid_goals", 0))
         collisions += int(info.get("collisions", 0))
         trace.append(round(float(info["coverage"]), 6))
+        if fault_spec is not None:                                   # [S5 F1] 읽기만 한다(궤적에 영향 없음)
+            fault_events.extend(dict(e) for e in (info.get("fault_events") or ()))
         if terminated or truncated:
             break
     steps = step + 1
     summary = info.get("gen2_episode") or env.gen3_summary()
     d95, censored = d95_with_censoring(trace, horizon, threshold=0.95)
-    return {"steps": steps, "d95": d95, "censored": censored, "t50": time_to_fraction(trace, 0.5),
-            "t90": time_to_fraction(trace, 0.9), "coverage": trace[-1] if trace else float(info["coverage"]),
-            "coverage_trace": trace, "reward": float(rewards.mean()), "invalid_goals": invalid,
-            "collisions": collisions, "collisions_per_decision": collisions / steps,
-            "terminated": bool(terminated), "truncated": bool(truncated or not terminated),
-            "coord_stats": dict(info.get("coord_stats", {})),
-            "information": {k: info[k] for k in ("coverage_largest", "coverage_best", "num_components") if k in info},
-            "gen2": summary, "link_record": link_record_for(env), "conditions": episode_conditions(env, horizon),
-            "wall_seconds": time.time() - t_start, "policy_ms_per_decision": 1000.0 * policy_seconds / steps}
+    out = {"steps": steps, "d95": d95, "censored": censored, "t50": time_to_fraction(trace, 0.5),
+           "t90": time_to_fraction(trace, 0.9), "coverage": trace[-1] if trace else float(info["coverage"]),
+           "coverage_trace": trace, "reward": float(rewards.mean()), "invalid_goals": invalid,
+           "collisions": collisions, "collisions_per_decision": collisions / steps,
+           "terminated": bool(terminated), "truncated": bool(truncated or not terminated),
+           "coord_stats": dict(info.get("coord_stats", {})),
+           "information": {k: info[k] for k in ("coverage_largest", "coverage_best", "num_components") if k in info},
+           "gen2": summary, "link_record": link_record_for(env),
+           "conditions": episode_conditions(env, horizon, fault_spec=fault_spec),
+           "wall_seconds": time.time() - t_start, "policy_ms_per_decision": 1000.0 * policy_seconds / steps}
+    if fault_spec is not None:                                       # [S5 F1] F1 행만 키를 더한다(명세 4.4절)
+        out.update({"faults": "f1", "fault_spec": dict(fault_spec), "fault_spec_sha256": _digest(fault_spec),
+                    "fault_schedule": [list(e) for e in fault_schedule], "fault_events": fault_events})
+    return out
 
 
 def _digest(obj: Any) -> str:
@@ -410,7 +451,7 @@ def map_content_sha256(env) -> Optional[str]:
     return digest
 
 
-def episode_conditions(env, horizon: int) -> Dict[str, Any]:
+def episode_conditions(env, horizon: int, *, fault_spec: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """[F3 X4B-01] 이 에피소드의 **실현된** 평가 조건. 결과 행 ``conditions``에 들어가며 짝 비교의 조건 일치 검사가 쓴다.
 
     키: ``schema``, 지도(``map_sha256``: 원본 메타데이터 해시, ``map_content_sha256``: 실제 격자 내용 해시), 관측·센서
@@ -418,7 +459,10 @@ def episode_conditions(env, horizon: int) -> Dict[str, Any]:
     ``micro_step_s``), 에피소드(``horizon``, ``target_coverage``, ``num_agents``, ``spawn_mode``), 보상(``reward_config_sha256``),
     이웃(``neighbor_obs``, ``knn_k``, ``knn_radius``, ``aux_obs``), 규칙(``rules_config``: 규칙 A·B 설정 전체), 규약
     (``protocol_config_sha256``), 링크(``link_profile_hash``), 정보 구조, 고장 설정 해시. 학습 정책 행(``learn/evaluate.py``)도
-    같은 ``run_episode``를 쓰므로 같은 키를 담는다."""
+    같은 ``run_episode``를 쓰므로 같은 키를 담는다.
+
+    [S5 F1] ``fault_spec``을 주면(F1) ``fault_config_sha256``은 ``_digest({"f1": fault_spec})``로, 에피소드의 실현 일정이
+    아니라 조건 안에서 상수다. 주지 않으면(F0) ``_digest(None)``이던 예전 값 그대로다."""
     meta = getattr(env, "gen3_map_metadata", None) or {}
     ext = getattr(env, "external_map", None)
     if not meta and ext is not None:
@@ -445,7 +489,8 @@ def episode_conditions(env, horizon: int) -> Dict[str, Any]:
             "rules_config": _jsonable(_config_dict(coord)) if coord is not None else None,
             "protocol_config_sha256": _digest(_config_dict(getattr(env, "protocol", None))),
             "link_profile_hash": link_hash, "information_structure": str(getattr(env, "information_structure", "")),
-            "fault_config_sha256": _digest(_config_dict(getattr(env, "fault_config", None)))}
+            "fault_config_sha256": (_digest(_config_dict(getattr(env, "fault_config", None))) if fault_spec is None
+                                    else _digest({"f1": fault_spec}))}
     if getattr(env, "share_policy", "all_pairs") != "all_pairs":     # [Gen.3.6] 기본 공유 정책이면 키를 넣지 않는다
         out["share_policy"] = str(env.share_policy)
     return out
@@ -460,6 +505,102 @@ def link_record_for(env) -> Dict[str, Any]:
     ``sim2d_gen3.metrics.link_record`` 참고. 프로필 샘플러를 쓰면 에피소드별 실제 프로필을 기록한다."""
     from sim2d_gen3.metrics import link_record
     return link_record(env.link_profile, env.protocol, env.information_structure)
+
+
+# ---------------------------------------------------------------------------------------------- [S5] F1 fault schedule
+def f1_schedule(map_id: str, seed: int, n_agents: int, s_f: int) -> List[Tuple[int, int, str]]:
+    """F1 일정(명세 4.2절): 서로 다른 로봇 셋 중 앞의 둘은 구동부 고장, 마지막은 셧다운, 모두 결정 번호 ``s_f``(0부터)에서.
+    ``sha256("s5-f1|v1|{map_id}|{seed}|{N}")``의 앞 8바이트(빅 엔디언)로 ``numpy.random.default_rng``을 만들어
+    ``rng.choice(N, size=3, replace=False)``를 뽑는다. 지도 id, 에피소드 시드, 팀 크기, ``s_f``로만 정해지고 팔, 정책,
+    전송에는 의존하지 않는다."""
+    n, s = int(n_agents), int(s_f)
+    if n < 3:
+        raise ValueError("F1 needs at least 3 robots (2 actuator failures + 1 shutdown)")
+    if s < 0:
+        raise ValueError("s_f must be a non-negative decision number")
+    digest = hashlib.sha256(f"{F1_VERSION}|{map_id}|{int(seed)}|{n}".encode("utf-8")).digest()
+    rng = np.random.default_rng(int.from_bytes(digest[:8], "big"))
+    r = rng.choice(n, size=3, replace=False)
+    return [(s, int(r[i]), F1_KINDS[i]) for i in range(3)]
+
+
+def parse_fault_s_f(text: Any) -> Tuple[Optional[int], Dict[str, int]]:
+    """``--fault-s-f``: 단일 정수(``"20"``) 또는 조건(링크 프로필 이름)별 표(``"rate1e4=20,sub_ghz_lowrate=18,loss30=22"``).
+    돌려주는 값은 ``(단일 값 또는 None, 표)``이고 둘 다 비면 값이 없는 것이다. 값은 0 이상의 정수여야 한다."""
+    if text is None or str(text).strip() == "":
+        return None, {}
+    raw = str(text).strip()
+    try:
+        if "=" not in raw:
+            single = int(raw)
+            if single < 0:
+                raise ValueError
+            return single, {}
+        table: Dict[str, int] = {}
+        for part in raw.split(","):
+            part = part.strip()
+            if not part:
+                continue
+            name, _, value = part.partition("=")
+            name = name.strip()
+            if not name or name in table or int(value) < 0:
+                raise ValueError
+            table[name] = int(value)
+        if not table:
+            raise ValueError
+        return None, table
+    except ValueError:
+        raise ValueError(f"--fault-s-f takes a non-negative integer or name=int,name=int pairs without repeats: {text!r}") from None
+
+
+def f1_s_f_for(profile: str, single: Optional[int], table: Dict[str, int]) -> int:
+    """조건(링크 프로필)의 ``s_f``: 표가 있으면 표에서(없는 조건은 오류), 아니면 단일 값."""
+    if table:
+        if profile not in table:
+            raise ValueError(f"--fault-s-f has no s_f for condition {profile!r} (has {sorted(table)})")
+        return int(table[profile])
+    if single is None:
+        raise ValueError("--faults f1 needs --fault-s-f")
+    return int(single)
+
+
+def f1_spec(s_f: int, table: Optional[Dict[str, int]] = None) -> Dict[str, Any]:
+    """행의 ``fault_spec``(명세 4.4절): 대수와 종류, ``s_f``(조건별 표를 쓰면 표도), 생성 규칙 문자열. 조건 안에서 상수다."""
+    return {"version": F1_VERSION, "n_actuator_failed": 2, "n_shutdown": 1, "kinds": list(F1_KINDS), "s_f": int(s_f),
+            "s_f_scope": "per_condition" if table else "single",
+            "s_f_table": {str(k): int(v) for k, v in sorted(table.items())} if table else None, "rule": F1_RULE}
+
+
+def fault_spec_for(args, profile: str) -> Optional[Dict[str, Any]]:
+    """이 실행 설정에서 링크 프로필 ``profile``의 F1 ``fault_spec``(F0이면 None). ``args``에 ``faults``가 없어도 F0이다."""
+    mode = getattr(args, "faults", None) or "none"
+    if mode == "none":
+        return None
+    single, table = parse_fault_s_f(getattr(args, "fault_s_f", None))
+    return f1_spec(f1_s_f_for(profile, single, table), table)
+
+
+def plan_faults(args, profiles: Sequence[str]) -> Optional[Dict[str, Any]]:
+    """[S5 F1] ``--faults``와 ``--fault-s-f``를 실행 전(``--dry-run`` 포함)에 검증한다. F0이면 None(계획은 예전과 같다).
+    F1이면 조건별 ``fault_spec``과, 시점 기록에 더할 결정 번호(``s_f`` + :data:`F1_POST_FAULT_GAP`, 표를 쓰면 표의 모든
+    값에서, 단일이면 값 하나)를 돌려준다."""
+    mode = getattr(args, "faults", None) or "none"
+    if mode not in FAULT_MODES:
+        raise ValueError(f"--faults must be one of {FAULT_MODES}")
+    text = getattr(args, "fault_s_f", None)
+    if mode == "none":
+        if text not in (None, ""):
+            raise ValueError("--fault-s-f is only used with --faults f1")
+        return None
+    if int(args.agents) < 3:
+        raise ValueError("--faults f1 needs --agents >= 3")
+    single, table = parse_fault_s_f(text)
+    if single is None and not table:
+        raise ValueError("--faults f1 needs --fault-s-f (a single s_f or name=int pairs per condition)")
+    specs = {p: f1_spec(f1_s_f_for(p, single, table), table) for p in profiles}
+    values = sorted(set(table.values()) if table else {single})
+    return {"mode": "f1", "single": single, "table": dict(table), "specs": specs,
+            "post_fault_checkpoints": tuple(v + F1_POST_FAULT_GAP for v in values)}
 
 
 # ---------------------------------------------------------------------------------------------- plan and run
@@ -511,6 +652,9 @@ def build_plan(args) -> Dict[str, Any]:
     checkpoints = parse_checkpoints(getattr(args, "checkpoints", None))  # [Gen.3.7] C11: --dry-run 전에 검증(감사 A-I2 N3)
     if not 1 <= args.agents <= 64:
         raise ValueError("agents must be in 1..64")
+    faults = plan_faults(args, profiles)         # [S5 F1] 옵션 검증(--dry-run 포함). F0이면 None이고 아래 계획은 예전과 같다
+    if faults is not None:                       # F1: 고장 뒤 시점(s_f + 10)을 시점 기록 결정에 더한다(명세 4.4절, v0.4.2)
+        checkpoints = tuple(sorted(set(checkpoints) | set(faults["post_fault_checkpoints"])))
     if args.horizon < 1:
         raise ValueError("horizon must be >= 1")
     seeds = parse_seeds(args.seeds)
@@ -529,7 +673,11 @@ def build_plan(args) -> Dict[str, Any]:
             **({"checkpoints": list(checkpoints)} if checkpoints else {}),      # [Gen.3.7] 지정할 때만 키를 넣는다
             # [Gen.3.7] 기본 공유 정책이 아니면 정규화한 실제 적용 설정과 (프로필|규약)별 팔을 계획에 싣는다(기본은 키 없음)
             **({"share": share, "share_options": dict(share_options), "arms": arms,
-                "raw_obs": raw_obs_needed(share, share_options)} if share != "all_pairs" else {})}
+                "raw_obs": raw_obs_needed(share, share_options)} if share != "all_pairs" else {}),
+            # [S5 F1] 고장 조건(F1일 때만 키를 넣는다: F0 계획은 예전과 같다). 조건(링크 프로필)별 fault_spec 포함
+            **({"faults": "f1", "fault_s_f": {"single": faults["single"], "table": dict(faults["table"])},
+                "fault_specs": dict(faults["specs"]),
+                "post_fault_checkpoints": list(faults["post_fault_checkpoints"])} if faults is not None else {})}
 
 
 def _gen3_spec(policy: str) -> Dict[str, Any]:
@@ -597,6 +745,7 @@ def run(args) -> List[Dict[str, Any]]:
     raw_obs = raw_obs_needed(share_policy, share_options)          # [Gen.3.7] S-OBS 설정이면 원시 관측 기록을 켠다(4.2절)
     arm_source = next(iter((plan.get("arms") or {}).values()), {}).get("identity", {}).get("source")   # 계획 시점 소스 해시
     checkpoints = plan["_checkpoints"]                              # [Gen.3.7] build_plan에서 검증한 값
+    fault_specs = plan.get("fault_specs")                           # [S5 F1] F1이면 조건(프로필)별 fault_spec, F0이면 None
     setups = {p: policy_setup(p, allow_manifest_mismatch=allow_mm) for p in {c[0] for c in plan["conditions"]}}
     manifests: Dict[Tuple[str, str], Optional[str]] = {}
     eval_maps = {i: suite.records[i] for i in suite.ids}      # [F4] 이 실행이 쓰는 지도(평가 조건 해시의 지도 집합)
@@ -615,7 +764,7 @@ def run(args) -> List[Dict[str, Any]]:
         for map_id in suite.ids:
             loaded = suite.load(map_id)
             kw = env_kwargs(args, setup, loaded.metadata)
-            if checkpoints:                                   # [Gen.3.7] C11 시점 기록(지정할 때만)
+            if checkpoints:                                   # [Gen.3.7] C11 시점 기록(지정할 때만). F1이면 s_f + 10이 더해져 있다
                 kw = dict(kw, checkpoint_decisions=checkpoints)
             if raw_obs:
                 kw = dict(kw, raw_obs=True)
@@ -634,7 +783,13 @@ def run(args) -> List[Dict[str, Any]]:
                                        f"{planned['arm_id']} (spec C9); differing fields: {diff}")
             try:
                 for seed in plan["seeds"]:
-                    result = run_episode(env, policy, seed=seed, horizon=args.horizon)
+                    if fault_specs is None:
+                        result = run_episode(env, policy, seed=seed, horizon=args.horizon)
+                    else:                                            # [S5 F1] 시드마다 4.2절 일정을 만들어 이 에피소드에만 켠다
+                        fspec = fault_specs[profile_name]
+                        sched = f1_schedule(map_id, seed, int(env.num_agents), fspec["s_f"])
+                        result = run_episode(env, policy, seed=seed, horizon=args.horizon,
+                                             reset_options={"gen2": {"fault_schedule": sched}}, fault_spec=fspec)
                     if arm is not None:                              # [Gen.3.7] 선언(direct)과 실제 송신 대조
                         from sim2d_gen3.share_baselines.arm import check_arm_runtime
                         check_arm_runtime(env, arm["identity"])
@@ -691,6 +846,9 @@ def eval_manifest_sha256(args, suite: "Suite", profile: str, protocol: str) -> O
         arm = (getattr(args, "_gen37_arms", None) or {}).get(arm_key(profile, protocol))
         if arm is not None:                             # [Gen.3.7] 기본 공유 정책이 아니면 팔(옵션, 방법 소스 해시)을 이름에 넣는다
             name += f"|share={arm['identity']['share']}|arm={arm['arm_id']}|source={arm['identity']['source']}"
+        fspec = fault_spec_for(args, profile)           # [S5 F1] F1일 때만 이름에 붙인다(F0 이름은 예전과 같다, 명세 4.4절)
+        if fspec is not None:
+            name += f"|faults=f1|spec={_digest(fspec)[:12]}"
         spec = {"course": {"suite_dir": str(suite.root), "eval_sets": [args.split]},
                 "team": {"suite_team_profile": int(args.map_profile)},
                 "link": {"custom_conditions": {name: {"profile": profile, "protocol": protocol, "encoding": args.encoding,
@@ -850,6 +1008,12 @@ def make_parser() -> argparse.ArgumentParser:
     ap.add_argument("--checkpoints", default=None,
                     help="[Gen.3.7] comma list of decision numbers to record knowledge and bytes at (e.g. 25); "
                          "the default records nothing and leaves rows unchanged")
+    ap.add_argument("--faults", default="none", choices=FAULT_MODES,
+                    help="[S5] fault condition: none (F0, the default; plan, rows, hashes unchanged) or f1 (2 actuator "
+                         "failures + 1 shutdown at decision s_f, schedule from map id, seed and team size)")
+    ap.add_argument("--fault-s-f", default=None,
+                    help="[S5] with --faults f1: the fault decision s_f, one integer or per-condition pairs "
+                         "rate1e4=20,sub_ghz_lowrate=18,loss30=22 (condition = link profile name)")
     ap.add_argument("--seeds", required=True, help="comma list and/or a-b ranges of episode seeds")
     ap.add_argument("--max-maps", type=int, default=None)
     ap.add_argument("--agents", type=int, default=16, help="robots per episode")

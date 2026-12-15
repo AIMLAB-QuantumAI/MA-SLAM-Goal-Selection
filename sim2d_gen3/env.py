@@ -75,7 +75,7 @@ import numpy as np
 from sim2d import comm as _comm
 from sim2d.component_maps import _CAP_ENDPOINT, _CAP_EXPORT
 from sim2d.coordination import CoordinatedEnv, CoordinationConfig
-from sim2d.faults import AgentStatus
+from sim2d.faults import AgentStatus, FaultConfig
 
 from .link_model import LinkModel, LinkState
 from .link_profiles import LinkProfile, get_profile
@@ -349,6 +349,8 @@ class Gen3Env(CoordinatedEnv):
         self._gen3_map_drops = 0
         self._gen3_drop_rng: Optional[np.random.Generator] = None
         self._gen3_override_saved: Optional[tuple] = None
+        # [S5 F1] 고장 일정 덮어쓰기의 별도 저장 칸: 처음 덮을 때의 (fault_config, 주입기). 위 세 키의 저장 튜플과 섞지 않는다.
+        self._gen3_fault_saved: Optional[tuple] = None
         self._gen3_unseeded = 0
         self._gen3_in_decision = False
         self._gen3_reset_state(np.random.SeedSequence([0, self.link_seed_salt]))
@@ -403,13 +405,59 @@ class Gen3Env(CoordinatedEnv):
         self._gen3_drop_rng = np.random.default_rng(seq.spawn(1)[0]) if p > 0 else None
 
     # ------------------------------------------------------------------ [gen3 추가] episode overrides
-    EPISODE_OVERRIDE_KEYS = ("link_profile", "protocol", "map_drop_prob")
+    #: [S5 F1] ``fault_schedule``: ``[(step, agent_index, kind), ...]``, 이 에피소드만 ``FaultConfig(enabled=True, schedule=...)``로
+    #: 켠다(나머지 필드는 기본값). 앞의 세 키와 처리 경로·저장 칸이 따로다(:meth:`_gen3_apply_episode_override`).
+    EPISODE_OVERRIDE_KEYS = ("link_profile", "protocol", "map_drop_prob", "fault_schedule")
 
     def _gen3_apply_episode_override(self, override: Optional[Dict[str, Any]]) -> None:
-        """``reset(options={"gen2": {"link_profile": ..., "protocol": ..., "map_drop_prob": p}})``: this episode only.
+        """``reset(options={"gen2": {"link_profile": ..., "protocol": ..., "map_drop_prob": p, "fault_schedule": [...]}})``:
+        this episode only.
 
         Without an override nothing changes. After an overridden episode the next reset without an override restores
-        the values the environment had before the first override (constructor values unless changed by hand)."""
+        the values the environment had before the first override (constructor values unless changed by hand).
+
+        [S5 F1] ``fault_schedule`` is handled first and apart from the three legacy keys. The legacy path fills a missing
+        ``map_drop_prob`` with 0.0, so a fault-only override must not run through it as an (empty) override dict: the
+        remainder after taking ``fault_schedule`` out is handled as "no legacy override" (which also restores an earlier
+        legacy override, exactly as any reset without one does). The fault configuration and injector live in their own
+        saved slot (``_gen3_fault_saved``, saved at the first fault override) and are restored on **every** reset whose
+        override has no ``fault_schedule`` (none at all, or only other keys)."""
+        if isinstance(override, dict) and "fault_schedule" in override:
+            rest = {k: v for k, v in override.items() if k != "fault_schedule"}
+            cfg = self._gen3_build_fault_override(override["fault_schedule"])    # 검증만, 상태는 바꾸지 않는다
+            self._gen3_apply_legacy_override(rest or None)
+            if cfg is None:                                                      # fault_schedule=None: 고장 덮어쓰기 없음
+                self._gen3_restore_fault_slot()
+            else:
+                if self._gen3_fault_saved is None:
+                    self._gen3_fault_saved = (self.fault_config, self._faults)
+                self.set_fault_config(cfg)
+            return
+        self._gen3_apply_legacy_override(override)
+        self._gen3_restore_fault_slot()
+
+    def _gen3_restore_fault_slot(self) -> None:
+        """[S5 F1] 처음 덮을 때 저장한 고장 설정과 주입기를 되돌린다(저장한 것이 없으면 아무 일도 없다)."""
+        if self._gen3_fault_saved is not None:
+            self.fault_config, self._faults = self._gen3_fault_saved
+            self._gen3_fault_saved = None
+
+    def _gen3_build_fault_override(self, schedule: Any) -> Optional[FaultConfig]:
+        """[S5 F1] ``fault_schedule`` 값을 ``FaultConfig(enabled=True, schedule=schedule)``로 만든다(``None``이면 ``None``).
+        항목 형식과 종류는 ``FaultConfig``가, 로봇 번호 범위는 여기서 검사한다(주입기를 만들기 전에 실패하도록)."""
+        if schedule is None:
+            return None
+        if not isinstance(schedule, (list, tuple)):
+            raise TypeError("fault_schedule must be a list of (step, agent_index, kind)")
+        cfg = FaultConfig(enabled=True, schedule=list(schedule))
+        for step, agent, _ in cfg.schedule:
+            if agent >= self.num_agents:
+                raise ValueError(f"fault_schedule entry at step {step} names agent index {agent}, "
+                                 f"fleet has {self.num_agents}")
+        return cfg
+
+    def _gen3_apply_legacy_override(self, override: Optional[Dict[str, Any]]) -> None:
+        """The original three-key override (unchanged body): ``link_profile``, ``protocol``, ``map_drop_prob``."""
         if override is None:
             if self._gen3_override_saved is not None:
                 self._gen3_profile_spec, self.protocol, self._gen3_map_drop_prob = self._gen3_override_saved

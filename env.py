@@ -1423,6 +1423,21 @@ class MultiAgentExplorationEnv(gym.Env):
         """Copy of the current ``int8[N]`` status vector."""
         return np.array(self._status_array(), copy=True)
 
+    def set_fault_config(self, cfg: Optional[FaultConfig]) -> None:
+        """Replace ``fault_config`` and the fault injector with the ones a constructor would build for ``cfg``.
+
+        Same rules as ``__init__``: ``cfg`` must be a ``FaultConfig`` or ``None`` (``TypeError`` otherwise); a config that is
+        not ``None`` and enabled gets a fresh ``FaultInjector`` (rng seed 0, all ACTIVE, empty history), anything else
+        leaves ``_faults`` at ``None``. Takes effect at the next ``reset``, which resets the injector and gives an enabled one
+        its per-episode generator (forked from ``np_random`` without advancing it). Pending events and the shutdown
+        penalty belong to the running episode and are left alone; call this between episodes (``reset`` clears them)."""
+        if cfg is not None and not isinstance(cfg, FaultConfig):
+            raise TypeError(f"fault_config must be a FaultConfig or None, got {type(cfg).__name__}")
+        self.fault_config = cfg
+        self._faults = None
+        if cfg is not None and cfg.enabled:
+            self._faults = FaultInjector(cfg, self.num_agents, np.random.default_rng(0))
+
     def inject_fault(self, agent: Union[int, str], kind: Union[str, int, AgentStatus]) -> Optional[dict]:
         """Put an agent (0-based index or ``"agent_007"`` id) into ``kind`` (``"shutdown"``, ``"actuator"`` or an
         ``AgentStatus``) right now, whatever the fault configuration. Statuses never revert and only escalate

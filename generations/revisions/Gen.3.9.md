@@ -58,6 +58,9 @@ files:
 - 새 기준선의 C3 공통값(구현 감사 M1): 첫 판의 조정 계획 JSON에 KF, KT, IK, IK-B의 `window` 3, `stall_floor_s` 10.0, `stall_kappa` 2.0이 빠져 하이브리드 기본값(5.0, 4.0)으로 돌 뻔했다. 명세 2.2절 C3대로 계획에 넣는다(조정 실행 전).
 - 회귀 도구: S5 사전등록의 `base_commit`이 아직 빈칸이라 `regress_gen39.py`는 기준 커밋을 `--ref-commit`으로 받는다. 기준 커밋은 S4 평가 동결 커밋 `9367e9d`다. P5 경로는 H37 설정에 `mod_budget=on`, `budget_beta=1.15`, `budget_burst_bytes=1000`을 더하고, P5와 L 경로는 여기에 `mod_loss=on`을 더한다. 목표 세 조건은 F1을 쓰는 rate1e4, loss30, sub_ghz_lowrate다. `trimmed_sends`는 요약의 `modules.B`에서 읽는다. 기준 커밋 `9367e9d`가 `shadow`를 지원하므로 회귀는 `--shadow-base`로 양쪽 300, 합계 600 에피소드다(구현 감사 m6, S5 사전등록 개정 이력 v0.2.2).
 - S4 도구 시험 6건(`tests/gen3/test_benchmark_s4.py`)은 S4 평가 동결 커밋이 실제 사전등록의 선택 칸을 채운 뒤부터 실패했다. S5와 무관한 시험 고정 문제이며 별도 커밋 `2227022`에서 시험의 메모리 사본만 고쳤다. 아래 "검사 기록"의 "기존 시험은 바꾸지 않는다"에서 이 한 파일만 예외다(구현 감사 n6).
+- 동결 기록 쓰기: 실행기 `benchmark_s5_queue.py`는 `phase`와 `phase2_freeze` 말고는 사전등록의 가린 칸 11개(`f1.s_f_rule`의 두 칸, `f1.schedule_table`의 두 칸, `arms`의 포함과 설정 여섯 칸, `downscale.result`)만 쓰고 그 밖의 차이는 거부한다. 조정 동결 때 고장 시점과 일정표(평가 지도 30장 x 시드 5)를, 평가 동결 때 DC와 SH의 포함 여부, 문헌 기준선 설정, 축소 결과를 쓴다. 조건별 `s_f`를 쓰면 일정표의 단계 열은 null이고 `f1.s_f_rule.s_f`에는 파일럿 (c)의 합친 값이 기록으로 남는다(S5 사전등록 개정 이력 v0.2.3 (5)).
+- 중단 판정(재감사 R-M1): 판정 도구는 `phase2_freeze.regress.state`, `selected.status`, `futility_status`에서 중단 코드를 읽고, 그 시점까지 있어야 하는 기록만 확인하며, 비교 집합은 S4 조정 기록에서 정한다. 회귀 요약은 0단계에서 `benchmark_s5_queue.py regress --write`로 적고, 조정 동결은 그 기록이 600 에피소드 그림자 기준 PASS일 때만 한다(R-m1). 파일럿 보고는 0단계에서만 쓴다(R-m2). 동결 일정표와 다른 고장 일정 행은 FAIL-DATA다(R-m3). 근거는 S5 사전등록 개정 이력 v0.2.3이다.
+- 조정 계획 해시 상수: 파일럿 (b)가 단위 상한 1024나 주기 대안을 고르면 조정 계획 JSON을 다시 쓰고 `benchmark_s5_tune.py`의 `PLAN_SHA256`도 함께 바꾼다. 정책 코드는 바뀌지 않는다(재감사 N2).
 
 ## 레지스트리
 
@@ -67,7 +70,7 @@ files:
 
 - 회귀 동결: `scripts/gen3/regress_gen39.py`로 기준 코드(`9367e9d`)와 새 코드를 대조한다. 표본은 명세 6.3절이다(S4 6.1절 표본 전체, P5 경로 18, P5와 L 경로 18). 결과와 P5 경로의 `trimmed_sends` 합은 VERSIONS.md 행과 S5 사전등록 12절에 적는다.
 - 시험: 새 시험 94개(정책 61, F1과 도구 33)와 `tests/gen3` 전체. 기존 시험은 바꾸지 않고 통과해야 한다(명세 6.2절 4항).
-- 감사: 구현 독립 감사 보고는 `docs/research/audit/` 아래에 둔다. 첫 감사(2026-12-15, 대상 `9367e9d..85eae67`)는 FAIL이었다(BLOCKER 0, MAJOR 3, MINOR 11, NOTE 8, 보고 `docs/research/audit/20261215_s5_impl_audit/audit_report.md`). 기본 동작 계약은 기준 사본 대조로 확인되었다. MAJOR 세 건(새 기준선의 C3 공통값 누락, 무익 검사 (ii)의 정규화 해석, 기본 비교 집합의 첫 줄과 일반 문장 허용)과 실행 단계 부재(m5)를 고친 뒤 재감사한다.
+- 감사: 구현 독립 감사 보고는 `docs/research/audit/` 아래에 둔다. 첫 감사(2026-12-15, 대상 `9367e9d..85eae67`)는 FAIL이었다(BLOCKER 0, MAJOR 3, MINOR 11, NOTE 8, 보고 `docs/research/audit/20261215_s5_impl_audit/audit_report.md`). 기본 동작 계약은 기준 사본 대조로 확인되었다. MAJOR 세 건(새 기준선의 C3 공통값 누락, 무익 검사 (ii)의 정규화 해석, 기본 비교 집합의 첫 줄과 일반 문장 허용)과 실행 단계 부재(m5)를 고쳤다(`cd1813d`). 재감사(2026-12-16, 대상 `cd1813d`)는 첫 감사 지적 20건이 해결되었다고 확인했지만 새 MAJOR 한 건(조정 중단 판정의 첫 줄) 때문에 FAIL이었다(MAJOR 1, MINOR 3, NOTE 9, 보고 `docs/research/audit/20261216_s5_impl_reaudit/audit_report.md`). 이를 고친 뒤 같은 감사자에게 재확인을 받는다.
 
 ## 마무리
 

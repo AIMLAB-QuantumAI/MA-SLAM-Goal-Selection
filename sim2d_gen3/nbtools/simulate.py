@@ -19,6 +19,13 @@
 ------
 그림 함수는 ``Figure``를 돌려주고 호출자가 닫는다. GIF는 pyplot에 등록하지 않는 ``matplotlib.figure.Figure``로 한 장씩
 그려 팔레트 이미지로 줄인 뒤 바로 버린다. 재생 기록은 결정별 작은 배열과 일정 간격의 정보 보유 지도(``uint8``)만 담는다.
+
+상호작용 기록(2026-12-16 추가, 읽기만 한다)
+------------------------------------------
+규칙 사건(``rule_events``, 규칙 A의 양보와 규칙 B의 기다림·밀어내기·비켜남·물러남·간격 유지), 결정 전 로봇 상태(``status``,
+0 정상, 1 구동부 고장, 2 셧다운), 결정 뒤 누적 보낸 바이트(``pair_bytes``, 출발 로봇 x 받는 로봇)와 메시지 수, 결정별 도착한
+지도 메시지(``deliv_msgs``, 보낸 로봇 x 받는 로봇)와 새로 채운 칸(``deliv_new``, 출발 로봇 x 받는 로봇), 고장 사건(메타
+``fault_events``)을 더한다. 쌍 행렬은 :data:`PAIR_RECORD_MAX_N`대 이하에서만 기록한다. 이 추가 전의 기록에는 이 배열이 없다.
 """
 from __future__ import annotations
 
@@ -48,7 +55,14 @@ HELD_OUT_SETS = ("test_id", "test_family", "test_external", "test_arena")    # [
 BASELINE_MODELS: Dict[str, Tuple[str, str]] = {
     "R0": ("r0_nearest", "off"), "R0b": ("r0_cost_utility", "off"), "R1": ("r1_local_window", "off"),
     "R2": ("r2_distance_advantage", "off"), "R3": ("r3_voronoi", "off"), "R1+AB": ("r1_local_window", "ab")}
-CHECKPOINT_NAMES = ("best.pt", "last.pt", "e2_ppo_best.pt", "e2_ppo_last.pt", "e1_bc_last.pt")
+#: 하네스 ``RULES``(off, ab)에 없는 규칙 조합. 상황 비교(``nbtools.interactions``)의 "규칙 A만" 보기에만 쓰고 판정에는 쓰지 않는다.
+EXTRA_RULES: Dict[str, Dict[str, Any]] = {"a": dict(goal_yield=True, passage_priority=False, yield_radius=5.0)}
+#: 규칙 사건 종류(``CoordinatedEnv.event_log``의 ``kind``) -> 기록 배열 ``rule_events`` 셋째 열의 정수 코드. 모르는 종류는 9.
+RULE_EVENT_CODES: Dict[str, int] = {"yield": 1, "wait": 2, "pushe": 3, "backoff": 4, "retreat": 5, "spacing": 6}
+RULE_EVENT_OTHER = 9
+#: 로봇 쌍 행렬(누적 보낸 바이트, 결정별 도착 메시지와 새 칸)을 기록하는 최대 팀 크기(큰 팀은 메모리 때문에 건너뛴다).
+PAIR_RECORD_MAX_N = 32
+CHECKPOINT_NAMES =("best.pt", "last.pt", "e2_ppo_best.pt", "e2_ppo_last.pt", "e1_bc_last.pt")
 PAIRING_NOTE = ("같은 (지도, 에피소드 시드, 링크 조건)에서 지도·로봇 배치·링크 그늘 난수까지는 모델 사이에서 같다. "
                 "패킷 손실 사건은 트래픽에 따라 손실 난수 소비 순서가 달라 모델 사이에서 같지 않다.")
 SINGLE_EPISODE_NOTE = "단일 에피소드 결과다. 성능 비교가 아니라 동작 확인이며, 성능은 노트북 13에서 본다."
@@ -78,6 +92,15 @@ def load_harness(root: Path):
     """``scripts/gen3/eval_suite.py``(노트북 10 도구와 같은 모듈 이름으로 한 번만 불러온다)."""
     from .design import load_eval_suite
     return load_eval_suite(Path(root))
+
+
+def rules_kwargs(h: Any, name: str) -> Dict[str, Any]:
+    """규칙 이름 -> ``CoordinationConfig`` 인자. 하네스 ``RULES``(off, ab)를 먼저 보고, 없으면 :data:`EXTRA_RULES`(a)."""
+    if name in h.RULES:
+        return dict(h.RULES[name])
+    if name in EXTRA_RULES:
+        return dict(EXTRA_RULES[name])
+    raise NotebookToolError(f"규칙 {name!r}을 모른다. {sorted(h.RULES)} 또는 {sorted(EXTRA_RULES)} 중 하나다.")
 
 
 def check_split(root: Path, split: str, unlock_record: Optional[str] = None) -> Optional[Dict[str, Any]]:
@@ -281,14 +304,21 @@ def _slug(text: str) -> str:
 def episode_config(*, map_id: str, split: str, seed: int, n_robots: int, condition: str, max_decisions: int,
                    suite_dir: Optional[str] = None, unlock_record: Optional[str] = None,
                    custom_conditions: Optional[Mapping[str, Any]] = None, frame_every: Optional[int] = None,
-                   max_frames: int = 60, map_profile: int = 16, target_coverage: float = 0.95) -> Dict[str, Any]:
-    """에피소드 설정 사전(모든 모델이 같은 값을 쓴다: 짝 비교 F3)."""
+                   max_frames: int = 60, map_profile: int = 16, target_coverage: float = 0.95,
+                   fault_schedule: Optional[Sequence[Sequence[Any]]] = None) -> Dict[str, Any]:
+    """에피소드 설정 사전(모든 모델이 같은 값을 쓴다: 짝 비교 F3).
+
+    ``fault_schedule``(선택, ``[(결정 번호, 로봇 번호, 종류), ...]``, 종류는 ``actuator_failed`` 또는 ``shutdown``)이 비어 있지
+    않을 때만 키를 더한다. 없으면 사전과 캐시 키(:func:`episode_key`)가 예전과 같다."""
     if frame_every is None:
         frame_every = max(1, int(math.ceil(int(max_decisions) / max(1, int(max_frames)))))
-    return {"map_id": str(map_id), "split": str(split), "seed": int(seed), "n_robots": int(n_robots),
-            "condition": str(condition), "max_decisions": int(max_decisions), "suite_dir": suite_dir,
-            "unlock_record": unlock_record, "custom_conditions": dict(custom_conditions or {}),
-            "frame_every": int(frame_every), "map_profile": int(map_profile), "target_coverage": float(target_coverage)}
+    out = {"map_id": str(map_id), "split": str(split), "seed": int(seed), "n_robots": int(n_robots),
+           "condition": str(condition), "max_decisions": int(max_decisions), "suite_dir": suite_dir,
+           "unlock_record": unlock_record, "custom_conditions": dict(custom_conditions or {}),
+           "frame_every": int(frame_every), "map_profile": int(map_profile), "target_coverage": float(target_coverage)}
+    if fault_schedule:
+        out["fault_schedule"] = [[int(s), int(a), str(k)] for s, a, k in fault_schedule]
+    return out
 
 
 def episode_key(episode: Mapping[str, Any]) -> str:
@@ -380,6 +410,19 @@ class Recorder:
         self._discover_micro: Optional[np.ndarray] = None
         self._cur_decision: int = 0
         self._orig_step = env.step
+        # [상호작용 기록] 고장 상태(결정 전), 누적 보낸 바이트·메시지(결정 뒤), 결정별 도착 메시지와 새 칸, 고장 사건, 규칙 사건.
+        self.status: List[np.ndarray] = []
+        self.pair_on = n <= PAIR_RECORD_MAX_N
+        self.pair_bytes: List[np.ndarray] = []
+        self.share_messages: List[int] = []
+        self.deliv_msgs: List[np.ndarray] = []
+        self.deliv_new: List[np.ndarray] = []
+        self._cur_msgs: Optional[np.ndarray] = None
+        self._cur_new: Optional[np.ndarray] = None
+        self._wired_share: Any = None
+        self.fault_events: List[Dict[str, Any]] = []
+        self.rule_events = np.zeros((0, 6), np.int32)
+        self.rule_kinds_other: List[str] = []
 
     # ---------------------------------------------------------------- 상태 읽기
     def _wire(self):
@@ -414,7 +457,50 @@ class Recorder:
         modes = getattr(sh, "mode", None)
         if isinstance(modes, list) and len(modes) == self.n:
             self.hybrid_modes.append(np.asarray([1 if m == "R" else 0 for m in modes], dtype=np.int8))
+        st = getattr(self.env, "_status_array", None)
+        if callable(st):
+            try:
+                self.status.append(np.asarray(st(), dtype=np.int8).copy())
+            except Exception:  # noqa: BLE001 - 상태는 기록용, 읽지 못하면 건너뛴다
+                pass
         return b
+
+    def _wire_share(self) -> None:
+        """[상호작용 기록] 이번 에피소드의 공유 정책 인스턴스(``reset``이 새로 만든다)의 ``on_delivered``를 감싸 도착한 지도
+        메시지를 센다. 원래 함수를 같은 인자로 그대로 부르므로 믿음과 정책 기록은 바뀌지 않는다. 결정 전(재설정 중)에 도착한
+        메시지는 세지 않는다."""
+        sh = getattr(self.env, "_gen3_share", None)
+        if sh is None or sh is self._wired_share or not self.pair_on:
+            return
+        orig = getattr(sh, "on_delivered", None)
+        if not callable(orig):
+            return
+        rec = self
+
+        def on_delivered(env, message, added):
+            out = orig(env, message, added)
+            try:
+                if rec._cur_msgs is not None:
+                    s, r, o = int(message.sender), int(message.receiver), int(message.origin)
+                    rec._cur_msgs[s, r] += 1
+                    rec._cur_new[o, r] += len(added)
+            except Exception:  # noqa: BLE001 - 세기는 기록용
+                pass
+            return out
+
+        sh.on_delivered = on_delivered
+        self._wired_share = sh
+
+    def _share_totals(self) -> Tuple[Optional[np.ndarray], Optional[int]]:
+        sh = getattr(self.env, "_gen3_share", None)
+        stats = getattr(sh, "stats", None)
+        if stats is None:
+            return None, None
+        m = np.zeros((self.n, self.n), np.int64)
+        for (i, j), v in dict(getattr(stats, "pair_bytes", {}) or {}).items():
+            if 0 <= int(i) < self.n and 0 <= int(j) < self.n:
+                m[int(i), int(j)] += int(v)
+        return m, int(getattr(stats, "messages", 0) or 0)
 
     def _record_micro(self, decision: int) -> None:
         """마이크로스텝 직후 로봇 위치, 팀 누적 발견 시각(``discover_micro``), 탐색률을 읽기만 해 기록한다."""
@@ -459,6 +545,7 @@ class Recorder:
         t = len(self.actions)
         if t == 0 and not self._micro_pos:
             self._record_micro(0)
+        self._wire_share()
         b = self._snapshot(info)
         if t % self.frame_every == 0:
             self._frame(t, b, obs, info)
@@ -475,7 +562,21 @@ class Recorder:
         return flat
 
     def step(self, actions):
+        if self.pair_on:
+            self._cur_msgs = np.zeros((self.n, self.n), np.int32)
+            self._cur_new = np.zeros((self.n, self.n), np.int32)
         obs, reward, terminated, truncated, info = self._orig_step(actions)
+        t = len(self.post["coverage"])                       # 이 결정의 번호(0부터)
+        for e in info.get("fault_events") or ():
+            self.fault_events.append(dict(e, decision=t))
+        if self.pair_on:
+            pb, msgs = self._share_totals()
+            if pb is not None:
+                self.pair_bytes.append(pb)
+                self.share_messages.append(msgs)
+            self.deliv_msgs.append(self._cur_msgs)
+            self.deliv_new.append(self._cur_new)
+            self._cur_msgs = self._cur_new = None
         g = info.get("gen2") or {}
         link = g.get("link") or {}
         travel = g.get("travel") or {}
@@ -498,6 +599,24 @@ class Recorder:
         t = len(self.actions)
         if not self.frame_idx or self.frame_idx[-1] != t:
             self._frame(t, b, getattr(self, "_last_obs", None), info)
+        self._collect_rule_events()
+
+    def _collect_rule_events(self) -> None:
+        """[상호작용 기록] ``env.event_log``(규칙 A·B 사건)를 정수 배열 ``(k, 6)``로 옮긴다. 열은 결정 번호(0부터, 사건의
+        ``step`` - 1), 결정 안 마이크로스텝, 종류 코드(:data:`RULE_EVENT_CODES`), 로봇 a, 로봇 b, 중계 필요(0/1)다."""
+        log = getattr(self.env, "event_log", None) or []
+        rows = []
+        for e in log:
+            try:
+                kind = str(e.get("kind"))
+                code = RULE_EVENT_CODES.get(kind, RULE_EVENT_OTHER)
+                if code == RULE_EVENT_OTHER and kind not in self.rule_kinds_other:
+                    self.rule_kinds_other.append(kind)
+                rows.append((int(e["step"]) - 1, int(e.get("micro", -1)), code, int(e["a"]), int(e["b"]),
+                             int(bool(e.get("relay")))))
+            except (KeyError, TypeError, ValueError):
+                continue
+        self.rule_events = np.asarray(rows, np.int32).reshape(-1, 6)
 
     def arrays(self) -> Dict[str, np.ndarray]:
         n = self.n
@@ -520,6 +639,16 @@ class Recorder:
             out["micro_decision"] = np.asarray(self._micro_dec, dtype=np.int32)
             out["micro_coverage"] = np.asarray(self._micro_cov, dtype=np.float32)
             out["discover_micro"] = self._discover_micro.astype(np.int32)
+        # [상호작용 기록] 규칙 사건은 늘 넣는다(없으면 (0, 6)). 나머지는 읽을 수 있었을 때만.
+        out["rule_events"] = np.asarray(self.rule_events, np.int32).reshape(-1, 6)
+        if self.status and len(self.status) == len(self.pre["positions"]):
+            out["status"] = np.stack(self.status).astype(np.int8)
+        if self.pair_on and self.pair_bytes and len(self.pair_bytes) == len(self.actions):
+            out["pair_bytes"] = np.stack(self.pair_bytes).astype(np.int64)
+            out["share_messages"] = np.asarray(self.share_messages, np.int64)
+        if self.pair_on and self.deliv_msgs and len(self.deliv_msgs) == len(self.actions):
+            out["deliv_msgs"] = np.stack(self.deliv_msgs).astype(np.int32)
+            out["deliv_new"] = np.stack(self.deliv_new).astype(np.int32)
         return out
 
 
@@ -581,8 +710,9 @@ def run_playback(root: Path, model: Mapping[str, Any], episode: Mapping[str, Any
         if requires_raw_obs(cond.share, share_opts):
             kw["raw_obs"] = True
     t0 = time.time()
-    env = Gen3Env(map_source=loaded, coordination=CoordinationConfig(**h.RULES[model["rules"]]),
+    env = Gen3Env(map_source=loaded, coordination=CoordinationConfig(**rules_kwargs(h, model["rules"])),
                   link_profile=cond.profile, protocol=protocol_config(cond), link_seed_salt=h.map_salt(map_id), **kw)
+    sched = [tuple(e) for e in (episode.get("fault_schedule") or [])]
     try:
         policy = h.policy_runtime(setup, env)
         used_decoder = setup["meta"].get("read") if model["kind"] == "gen2" else "deterministic"
@@ -599,7 +729,12 @@ def run_playback(root: Path, model: Mapping[str, Any], episode: Mapping[str, Any
         env.step = rec.step
         env.frame_hook = rec.on_micro
         try:
-            result = h.run_episode(env, rec.policy, seed=int(episode["seed"]), horizon=int(episode["max_decisions"]))
+            if sched:                                    # 고장 일정이 있을 때만 키워드를 넘긴다(가짜 하네스 서명 불변)
+                result = h.run_episode(env, rec.policy, seed=int(episode["seed"]), horizon=int(episode["max_decisions"]),
+                                       reset_options={"gen2": {"fault_schedule": sched}})
+            else:
+                result = h.run_episode(env, rec.policy, seed=int(episode["seed"]),
+                                       horizon=int(episode["max_decisions"]))
         finally:
             try:
                 del env.step
@@ -617,6 +752,9 @@ def run_playback(root: Path, model: Mapping[str, Any], episode: Mapping[str, Any
                 "visual_hooks": len(hooks), "hook_errors": rec.hook_errors[:20], "overlays": rec.overlays,
                 "pairing_note": PAIRING_NOTE, "link_notice": LINK_NOTICE, "wall_seconds": time.time() - t0,
                 "allow_manifest_mismatch": bool(allow_manifest_mismatch),
+                "fault_schedule": [list(e) for e in sched], "fault_events": rec.fault_events,
+                "rule_event_codes": dict(RULE_EVENT_CODES), "rule_kinds_other": list(rec.rule_kinds_other),
+                "rules_config": rules_kwargs(h, model["rules"]),
                 "created_at": datetime.now().isoformat(timespec="seconds")}
         arrays = rec.arrays()
         arrays["gt_map"] = gt
@@ -1600,4 +1738,5 @@ __all__ = ["BASELINE_MODELS", "PAIRING_NOTE", "SINGLE_EPISODE_NOTE", "LINK_NOTIC
            "save_outputs", "fig_to_png_bytes", "initial_final_figure", "render_episode_gif",
            "find_learn_run_for_record", "training_progress_figures", "ppo_diagnostic_figures",
            "visual_hooks", "map_shape_hw", "playback_commit_estimate", "running_playback_jobs",
-           "playback_preflight", "PLAYBACK_BASE_COMMIT_GB", "PLAYBACK_MAX_PARALLEL"]
+           "playback_preflight", "PLAYBACK_BASE_COMMIT_GB", "PLAYBACK_MAX_PARALLEL", "EXTRA_RULES", "RULE_EVENT_CODES",
+           "PAIR_RECORD_MAX_N", "rules_kwargs"]

@@ -1151,10 +1151,11 @@ def _build_role_cells() -> list:
         | {_nw("**12**")} | **대조군 설정 및 통신·지도 공유 비교 실험 (S3 중심)**: 구성(12.0), 팔별 시뮬레이션 카드(12.1~12.2), 종합 대시보드(12.3), 정량 비교표 3종·8종 단일 시각화(12.4) | 읽기 전용(`S3_CMP_SHOW_GIFS`) | 10~40초(GIF 포함) |
         | {_nw("**13**")} | **TMC 원고 독립 감사 대응 실험**: 지적 분류(13.1), 모드 고정 팔 비교(13.2), 조정·개발 밖 지도(13.3), 시드 1~4 확인(13.4) | 읽기 전용 | 1초 미만 |
         | {_nw("**14**")} | **S4 사전등록과 결과 (Gen.3.8 모듈형 모드 규칙, 9.7절 경로)**: 모듈·팔·단계 상태(14.1), 판정 칸과 사전 예상(14.2), 판정 첫 줄과 모듈 기여 요약(14.3), G2r 판정 결과(14.4), 팔별 평균 지표와 S5 연결(14.5) | 읽기 전용 | 1~2초 |
+        | {_nw("**15**")} | **상황별 비교군 반복 결과 (규칙, 고장, 통신 방식)**: 지도 3장 x 시드 2개의 기록 상태, 비교군별 평균 표와 에피소드 점 그림 | `RUN_SCENARIO_GRID`, `RERUN_SCENARIO_GRID` | 저장본 읽기 5~30초 / 켜면 66 에피소드 1~2시간 |
 
         - 카탈로그·모델 카드·비교 시각화만 확인할 때는 **0.3절 → 1.1절**만 실행한 뒤 2~4절, 5.1절, 6.1절, 7.1절, 8.1절을 바로 실행한다.
         - 정식 벤치마크 평가·짝 비교·목표 판정은 **0.3절 → 1.2절**부터 순서대로 실행한다.
-        - 통신 규약 연구 결과(9절), 기준선 조정 계획(10절), S3 조정 결과와 동결 상태(11절), 감사 대응 실험(13절), S4 사전등록과 결과(14절)는 **0.3절**만 실행한 뒤 바로 실행한다.
+        - 통신 규약 연구 결과(9절), 기준선 조정 계획(10절), S3 조정 결과와 동결 상태(11절), 감사 대응 실험(13절), S4 사전등록과 결과(14절), 상황별 비교군 반복(15절)은 **0.3절**만 실행한 뒤 바로 실행한다.
         - **실행 증거의 범위:** 저장소의 이 파일은 조립기(`scripts/assembly/build_role_notebooks.py`)가 출력 없이 만든 것이다. 2026-11-19 J1a에서 F5 이전 판의 복사본을 실제 커널에서 실행해 기준선 G0 평가 시작·생존·멈춤을 확인했다(`docs/research/proposal/20261119_real_scale_notes.md`). F5 적재 분기와 F6 자원 점검 변경은 합성 입력 시험으로 확인했다.
         """),
 
@@ -2948,6 +2949,83 @@ def _build_role_cells() -> list:
         - 같은 S4 조정 자료에서 모듈 L과 B를 함께 켠 팔(H38_01)은 sub-GHz의 최저 로봇 지식을 0.284에서 0.637로 올렸고, 조정 문서는 이를 B의 효과로 보았다.
         - 다음 연구 S5의 제안 P5는 H37에 바이트 예산 B를 더한 팔이며, S5의 G5 판정의 지식 칸이 이 약점을 메우는지를 사전등록된 규칙으로 검증한다.
         - S5 규칙은 S4 결과를 열기 전에 커밋했고(`dc7559a`), 이 결과를 보고 바꾸지 않는다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 15. 상황별 비교군 반복
+        _role_md("study-inter-grid-md", """
+        ### 15. 상황별 비교군 반복 결과 (규칙, 고장, 통신 방식, 시연용)
+
+        - 이 절은 `05_mockup` 8절의 비교군을 지도 여러 장과 시드 여러 개에서 반복해, 에피소드 하나의 우연을 줄인 평균을 보인다.
+        - 비교군은 세 가지이며 기준 변형(R1+AB, 통신 팔 H37, 고장 없음)을 함께 써서 모두 11개 변형이다.
+            - 규칙 비교군은 규칙 없음(R1), 규칙 A만(R1+A), 규칙 A와 B(R1+AB)다.
+            - 고장 비교군은 고장 없음, 구동부 고장 2대, 셧다운 1대, 구동부 고장 2대와 셧다운 1대다.
+            - 통신 방식 비교군은 CUR(전체 쌍 공유), H37(S3 하이브리드 RAH), MB(MARBLE형), MO(MOCHA형), DC(δ-CRDT형), SH(Shi형)다.
+        - 상호작용의 뜻(양보, 기다림, 밀어내기, 물러남, 간격 유지, 중계 필요)과 고장의 동작은 `05_mockup` 8.1절의 표와 같다.
+        - 반복 범위는 결과를 보기 전에 정한 규칙으로 고른다.
+            - S4 평가 계획(`val_v2`)의 앞 지도 세 장과 앞 평가 시드 두 개(5, 6)이며, 16대, 지평 1,200결정, 조건 10 kbit/s다.
+            - 통신 팔의 설정은 S4 사전등록 사양 JSON에 동결된 값이고, 고장 일정은 S5 사전등록의 F1 규칙(고장 시점 16결정)이다.
+        - 봉인 시험 세트, S5 평가 시드(10~14), S5의 새 팔은 쓰지 않으며, 도구가 고르려 하면 거부한다.
+        - S5의 규칙과 판정은 이미 동결되어 있고, 이 절의 결과로 바꾸지 않는다.
+        - 기록이 없으면 `RUN_SCENARIO_GRID = True`로 바꿔 이 커널에서 재생한다.
+            - 저장 위치는 `outputs/gen3/scenario_grid_20261216/playback/`이고, 같은 설정의 기록은 다시 돌리지 않고 읽는다.
+            - 지도 3장 x 시드 2개 x 11개 변형은 66 에피소드이며 1~2시간 걸린다.
+            - 기록을 작게 두려고 지도 프레임은 처음과 끝만 남기므로, 이 절의 기록으로는 GIF를 만들지 않는다.
+            - 에피소드마다 시작 전에 공용 점검(동시 재생 수, GPU 소속, 커밋, `cpu_gate`)을 하고, 통과하지 못하면 그 뒤로는 재생하지 않는다.
+        - 평균은 6 에피소드의 기술 통계이며 판정이나 논문 수치로 쓰지 않는다.
+        """),
+
+        _role_code("study-inter-grid", """
+        # 이 셀이 하는 일: 지도 3장 x 시드 2개에서 비교군 11개 변형의 재생 기록을 읽어 비교군마다 평균 표와 에피소드 점 그림을 보인다(RUN_SCENARIO_GRID=True면 기록이 없는 것만 재생해 저장한다).
+        # 바꿔도 되는 값: RUN_SCENARIO_GRID, RERUN_SCENARIO_GRID, SCENARIO_GRID_GROUPS, SCENARIO_GRID_CONDITION, SCENARIO_GRID_MAPS, SCENARIO_GRID_SEEDS
+        # 실행 시간 대략: 저장본 읽기 5~30초, 켜면 에피소드당 1분 안팎(66 에피소드 1~2시간)
+        import importlib
+        from sim2d_gen3.nbtools import interactions as nbi
+        from sim2d_gen3.nbtools import studies as nbst
+
+        nbs = importlib.reload(nbs) if not hasattr(nbs, "rules_kwargs") else nbs
+        nbi = importlib.reload(nbi) if not hasattr(nbi, "grid_plans") else nbi
+        RUN_SCENARIO_GRID = False         # True면 기록이 없는 에피소드만 재생해 저장한다
+        RERUN_SCENARIO_GRID = False       # True면 기록이 있어도 다시 재생한다(RUN_SCENARIO_GRID도 켜야 한다)
+        SCENARIO_GRID_GROUPS = ("rules", "faults", "comm")
+        SCENARIO_GRID_CONDITION = "rate1e4"
+        SCENARIO_GRID_MAPS, SCENARIO_GRID_SEEDS = 3, 2   # S4 평가 계획의 앞에서부터 몇 장, 몇 개
+        SCENARIO_GRID_ROBOTS, SCENARIO_GRID_HORIZON = 16, 1200
+
+        S4_PREREG = globals().get("S4_PREREG") or nbst.load_s4_prereg(ROOT)
+        SCENARIO_GRID_PLANS = nbi.grid_plans(ROOT, S4_PREREG, n_maps=SCENARIO_GRID_MAPS, n_seeds=SCENARIO_GRID_SEEDS,
+                                             groups=SCENARIO_GRID_GROUPS, condition=SCENARIO_GRID_CONDITION,
+                                             n_robots=SCENARIO_GRID_ROBOTS)
+        SCENARIO_GRID_DIR = nbc.output_dir(nbi.SCENARIO_GRID_REL, root=ROOT) / "playback"     # 경로만 정한다
+        _out = nbi.run_grid(ROOT, SCENARIO_GRID_PLANS, SCENARIO_GRID_DIR, run=RUN_SCENARIO_GRID,
+                            rerun=RERUN_SCENARIO_GRID, horizon=SCENARIO_GRID_HORIZON)
+        SCENARIO_GRID = _out["records"]
+        display(Markdown(f"**반복 범위:** 집합 `{SCENARIO_GRID_PLANS[0]['split']}`, 조건 "
+                         f"{nbi.COND_LABELS[SCENARIO_GRID_CONDITION]}, {SCENARIO_GRID_ROBOTS}대, 지평 {SCENARIO_GRID_HORIZON}결정, "
+                         f"변형 {len(SCENARIO_GRID_PLANS[0]['variants'])}개"))
+        if _out["stopped"]:
+            display(Markdown(f"**{_out['stopped'][0]}부터 재생하지 않았다(점검 실패)**"
+                             + "".join(f"<br>- {r}" for r in _out["stopped"][1])))
+        display(Markdown("**표 15-1. 지도와 시드별 기록 상태**"))
+        display(Markdown(nbc.table(_out["status"], nowrap_first=True)))
+        if not any(SCENARIO_GRID.values()):
+            print("저장된 기록이 없다. RUN_SCENARIO_GRID = True로 바꿔 다시 실행한다.")
+        else:
+            for _k, _g in enumerate(SCENARIO_GRID_PLANS[0]["groups"], start=2):
+                display(Markdown(f"**표 15-{_k}. {nbi.GROUP_TITLES[_g]} 반복 평균 (기술 통계, 판정 아님)**"))
+                display(Markdown(nbc.table(nbi.grid_rows(SCENARIO_GRID_PLANS, SCENARIO_GRID, _g), nowrap_first=True)))
+                display(Markdown(f"**그림 15-{_k - 1}. {nbi.GROUP_TITLES[_g]}: 에피소드별 D95, K25, 셋째 지표**"))
+                display(_fig := nbi.grid_figure(SCENARIO_GRID_PLANS, SCENARIO_GRID, _g))
+                del _fig
+        """, HEAVY),
+
+        _role_md("study-inter-grid-read", """
+        **결과 확인**
+        - 표 15-1의 기록 있음 열이 모두 11/11이면 반복이 끝난 것이며, 일부만 있으면 평균 표의 에피소드 열이 6보다 작게 나온다.
+        - D95 평균은 검열된 에피소드를 지평(1,200결정)으로 넣어 계산하므로, 검열 열이 0이 아니면 실제 평균보다 작게 나온 값이다.
+        - 그림의 점 하나가 에피소드 하나이고 가로선이 평균이므로, 점이 넓게 퍼진 변형은 지도와 시드에 따라 결과가 크게 달라진다는 뜻이다.
+        - 규칙 비교군에서는 규칙 사건 수와 D95를 함께 보면 규칙이 충돌을 줄이는 만큼 탐색 속도에 어떤 대가를 치르는지 알 수 있다.
+        - 고장 비교군에서는 정상 로봇이 줄어든 만큼 D95가 늘고, 셧다운보다 구동부 고장이 지도 퍼뜨리기(K25)에 덜 해로운지를 본다.
+        - 통신 방식 비교군의 H37과 기존 네 팔은 S4 평가(지도 30장 x 시드 5개)의 정책 R1+AB 에피소드 일부를 다시 돌린 것이므로, 방향은 14.4절과 14.5절의 평가 값을 기준으로 읽는다.
         """),
 
         # ------------------------------------------------------------------------------------ 저장된 결과 보기 (거버넌스 N10)

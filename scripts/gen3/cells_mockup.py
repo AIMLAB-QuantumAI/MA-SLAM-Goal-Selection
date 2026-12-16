@@ -873,6 +873,7 @@ def _build_role_cells() -> list:
         | {_nw("**5**")} | 결과 저장 및 다음 단계:<br>- 5.1 그림·GIF 저장<br>- 5.2 다음 단계 안내<br>- 5.3 저장된 결과 보기 | `SAVE_OUTPUTS` | 저장 시 모델당 5~20초 |
         | {_nw("**6**")} | 하이브리드 공유 정책 시연(S3):<br>- 6.1 설계 요약<br>- 6.2 구현 상태 확인과 저장된 시연 보기(비교 판, 모드 전환 타임라인, 전체 폭 GIF) | 읽기 전용 | 모델당 5~20초(GIF) |
         | {_nw("**7**")} | Gen.3.8 모듈 목업(S4):<br>- 7.1 모듈 설계 요약<br>- 7.2 구현 상태와 목업 계획<br>- 7.3 재생 목업 결과(32 에피소드, 시연용)<br>- 7.4 합성 신호 목업<br>- 7.5 S4 평가 장면 재생(H37 대 기존 방법, 시연용) | 7.5만 `RUN_S4_SCENES`, `RERUN_S4_SCENES` | 저장본 읽기 5~30초.<br>켜면 에피소드당 1분 이상 |
+        | {_nw("**8**")} | 로봇 사이 상호작용과 상황별 비교(시연용):<br>- 8.1 기록하는 상호작용과 비교군(규칙, 고장, 통신 방식)<br>- 8.2 비교군별 요약 표와 곡선<br>- 8.3 변형별 상호작용 자세히 보기(시간표, 로봇 쌍 행렬, 사건 표, GIF) | 8.1만 `RUN_SCENARIOS`, `RERUN_SCENARIOS` | 저장본 읽기 5~10초, GIF 변형당 20~60초.<br>켜면 11개 변형 15~30분 |
 
         - 셀은 위에서부터 차례로 실행한다.
         - **실행 증거의 범위:** 저장소의 이 파일은 조립기(`scripts/assembly/build_role_notebooks.py`)가 출력 없이 만든 것이다. 2026-11-19 J1a에서 F5 이전 판의 복사본(`outputs/gen3/real_scale_20261119/nb_exec/nb12_a_switches_off.ipynb`)을 실제 커널에서 스위치를 끈 채 실행해 "저장된 기록 없음" 경로만 확인했다. 실제 재생(16대, 지평 1,200, Arena 지도)의 시간과 메모리, F6의 자원 점검 셀은 합성 입력 시험으로만 확인했다.
@@ -1728,6 +1729,196 @@ def _build_role_cells() -> list:
             - 이 장면에서 sub-GHz의 H37 곡선이 왼쪽에서는 빨리 오르지만 오른쪽에서는 낮게 머무는지 보면, 판정을 FAIL로 만든 약점이 어떤 모습인지 알 수 있다.
         - 이 값은 지도 한 장과 시드 하나의 시연이며, 크기와 신뢰 구간은 `04_benchmark` 14.4절의 판정이 정한다.
         - 이 약점은 S5의 제안 P5(H37에 바이트 예산 B를 더한 팔)가 겨냥하는 지점이고, S5 판정의 지식 칸이 사전등록된 규칙으로 검증한다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 8. 상호작용과 상황별 비교
+        _role_md("study-inter-md", f"""
+        ### 8. 로봇 사이 상호작용과 상황별 비교 (시연용)
+
+        - 이 절은 3세대 시뮬레이션에서 로봇끼리 주고받는 일(규칙 A와 B, 지도 메시지 통신, 고장)이 언제, 어느 로봇 사이에서 일어나는지 보인다.
+        - 같은 지도와 시드에서 조건 하나만 바꾼 비교군을 재생해 결과를 나란히 놓는다.
+        - 재생 기록기는 시뮬레이터가 이미 남기는 기록을 읽기만 하며, 정책, 판정 규칙, 평가 코드는 바꾸지 않는다.
+
+        #### 8.1 기록하는 상호작용과 비교군
+
+        | 상호작용 | 뜻 |
+        | :--- | :--- |
+        | {_nw("양보 (규칙 A)")} | 서로를 아는 두 로봇의 목표가 5칸 안에 있으면, 남은 경로가 긴 로봇이 목표를 넘기고 새 목표를 고른다. |
+        | {_nw("기다림 (규칙 B)")} | 한 로봇이 다른 로봇 때문에 그 마이크로스텝에 멈춘다.<br>우선인 로봇(남은 경로가 짧은 로봇)이 곧 지나갈 칸이거나, 앞 로봇이 비키지 못하는 칸일 때다. |
+        | {_nw("밀어내기 (규칙 B)")} | 한 로봇이 길을 막은 로봇을 옆 칸으로 비키게 한다.<br>비킨 쪽에는 비켜남이 따로 기록되며, 같은 사건이라 합계에서는 뺀다. |
+        | {_nw("물러남 (규칙 B)")} | 좁은 통로에서 마주 오는 로봇을 위해 한 로봇이 통로 밖으로 물러난다. |
+        | {_nw("간격 유지 (규칙 B)")} | 한 로봇이 우선인 로봇과의 안전 거리 안으로 들어가지 않으려고 멈춘다. |
+        | {_nw("중계 필요")} | 규칙 사건의 두 로봇이 구동부가 고장 난 로봇을 거친 통신으로만 서로를 알았을 때 센다. |
+        | {_nw("지도 메시지 통신")} | 결정마다 로봇 쌍별로 보낸 바이트(지도 메시지와 제어·동기 메시지), 도착한 지도 메시지 수, 그 메시지로 받는 로봇이 새로 알게 된 칸 수를 센다. |
+        | {_nw("고장")} | 결정마다 로봇 상태(정상, 구동부 고장, 셧다운)를 남긴다.<br>구동부 고장 로봇은 움직이지 못하지만 감지와 통신 중계는 계속하고, 셧다운 로봇은 모든 동작을 멈춘다. |
+
+        | 비교군 | 바꾸는 것 | 나머지 설정 |
+        | :--- | :--- | :--- |
+        | {_nw("규칙 비교군")} | 규칙 없음(R1), 규칙 A만(R1+A), 규칙 A와 B(R1+AB) | 통신 팔 H37, 고장 없음 |
+        | {_nw("고장 비교군")} | 고장 없음, 구동부 고장 2대, 셧다운 1대, 구동부 고장 2대와 셧다운 1대 | 정책 R1+AB, 통신 팔 H37 |
+        | {_nw("통신 방식 비교군")} | CUR(전체 쌍 공유), H37(S3 하이브리드 RAH), MB(MARBLE형), MO(MOCHA형), DC(δ-CRDT형), SH(Shi형) | 정책 R1+AB, 고장 없음 |
+
+        - R1은 지역 창 휴리스틱으로 목표를 고르는 정책이고, 규칙 A와 B는 그 위에 얹는 조율 규칙이다.
+            - R1+A는 이 절의 보기용 조합이며, 규칙 A의 반경은 R1+AB와 같은 5칸이다.
+        - 세 비교군이 함께 쓰는 기준 변형(R1+AB, H37, 고장 없음)은 한 번만 재생하므로 재생할 변형은 모두 11개다.
+        - 통신 팔의 설정은 S4 사전등록 사양 JSON에 동결된 값을 그대로 쓴다.
+            - CUR은 S4 조정 계획의 `s4t_CUR_<접미사>`, 나머지 팔은 S4 평가 계획의 `s4e_<팔>_<접미사>` 조건이다.
+        - 고장 로봇과 시점은 S5 사전등록의 고장 일정 규칙(F1)에서 가져온다.
+            - F1 일정은 지도, 시드, 팀 크기로 정해지며 앞의 두 로봇이 구동부 고장, 셋째 로봇이 셧다운이고, 시점은 S5 파일럿이 정한 16결정이다.
+            - 부분 비교군(구동부 고장만, 셧다운만)은 같은 일정에서 해당 항목만 남긴다.
+        - 재생할 지도와 시드는 결과를 보기 전에 정한 규칙으로 고른다.
+            - 기본은 S4 평가 계획의 첫 지도(`synthetic_factory__n016_b210000`)와 첫 평가 시드(5), 16대, 지평 1,200결정, 조건 10 kbit/s다.
+        - 봉인 시험 세트와 S5 평가 시드(10~14)는 쓰지 않으며, 도구가 고르려 하면 거부한다.
+            - S5의 새 팔(KF, KT, IK, IK-B, P5)은 S5 판정 전이라 통신 비교군에 넣지 않는다.
+        - 기록이 없으면 `RUN_SCENARIOS = True`로 바꿔 이 커널에서 재생한다.
+            - 저장 위치는 `outputs/gen3/scenario_compare_20261216/playback/`이고, 같은 설정의 기록은 다시 돌리지 않고 읽는다.
+            - 에피소드 하나는 1분 안팎이므로 11개를 모두 재생하면 15~30분 걸린다(DC처럼 바이트가 많은 팔은 더 걸릴 수 있다).
+            - 에피소드마다 시작 전에 공용 점검(동시 재생 수, GPU 소속, 커밋, `cpu_gate`)을 하고, 통과하지 못하면 그 뒤로는 재생하지 않는다.
+        - 결과는 지도 한 장과 시드 하나의 시연이며 판정이나 논문 수치로 쓰지 않는다.
+            - 같은 비교군을 지도 세 장과 시드 두 개로 반복한 평균은 `04_benchmark` 15절에서 본다.
+        """),
+
+        _role_code("study-inter-run", """
+        # 이 셀이 하는 일: 비교군 재생 목록(11개 변형)을 만들고 저장된 재생 기록을 읽는다(RUN_SCENARIOS=True면 기록이 없는 변형만 재생해 저장한다).
+        # 바꿔도 되는 값: RUN_SCENARIOS, RERUN_SCENARIOS, SCENARIO_GROUPS, SCENARIO_CONDITION, SCENARIO_MAP_INDEX, SCENARIO_SEED_INDEX, SCENARIO_ROBOTS, SCENARIO_HORIZON
+        # 실행 시간 대략: 저장본 읽기 2~10초, 켜면 변형당 1분 안팎(11개 15~30분)
+        import importlib
+        from sim2d_gen3.nbtools import interactions as nbi
+        from sim2d_gen3.nbtools import studies as nbst
+
+        nbs = importlib.reload(nbs) if not hasattr(nbs, "rules_kwargs") else nbs
+        nbi = importlib.reload(nbi) if not hasattr(nbi, "scenario_plan") else nbi
+        RUN_SCENARIOS = False             # True면 기록이 없는 변형만 재생해 저장한다
+        RERUN_SCENARIOS = False           # True면 기록이 있어도 다시 재생한다(RUN_SCENARIOS도 켜야 한다)
+        SCENARIO_GROUPS = ("rules", "faults", "comm")   # 규칙, 고장, 통신 방식 비교군
+        SCENARIO_CONDITION = "rate1e4"    # 링크 조건(rate1e4, rate1e5, loss30, sub_ghz_lowrate, cluttered_degraded, wifi24_office, wifi5_office)
+        SCENARIO_MAP_INDEX, SCENARIO_SEED_INDEX = 0, 0  # S4 평가 계획의 몇 번째 지도와 시드인지(0부터)
+        SCENARIO_ROBOTS, SCENARIO_HORIZON = 16, 1200
+
+        S4_PREREG = globals().get("S4_PREREG") or nbst.load_s4_prereg(ROOT)
+        SCENARIO_PLAN = nbi.scenario_plan(ROOT, S4_PREREG, groups=SCENARIO_GROUPS, condition=SCENARIO_CONDITION,
+                                          map_index=SCENARIO_MAP_INDEX, seed_index=SCENARIO_SEED_INDEX,
+                                          n_robots=SCENARIO_ROBOTS)
+        SCENARIO_DIR = nbc.output_dir(nbi.SCENARIO_REL, root=ROOT) / "playback"     # 경로만 정한다
+        display(Markdown(f"**재생 대상:** 집합 `{SCENARIO_PLAN['split']}`, 지도 `{SCENARIO_PLAN['map_id']}`, "
+                         f"시드 {SCENARIO_PLAN['seed']}, 조건 {nbi.COND_LABELS[SCENARIO_CONDITION]}, "
+                         f"{SCENARIO_ROBOTS}대, 지평 {SCENARIO_HORIZON}결정, 고장 시점 {SCENARIO_PLAN['s_f']}결정"))
+        display(Markdown("**표 8.1-1. 재생할 변형 목록**"))
+        display(Markdown(nbc.table(nbi.plan_rows(SCENARIO_PLAN), nowrap_first=True)))
+        _out = nbi.run_variants(ROOT, SCENARIO_PLAN, SCENARIO_DIR, run=RUN_SCENARIOS, rerun=RERUN_SCENARIOS,
+                                horizon=SCENARIO_HORIZON, frame_every=1)
+        SCENARIO_RECORDS = _out["records"]
+        if _out["stopped"]:
+            display(Markdown(f"**{_out['stopped'][0]}부터 재생하지 않았다(점검 실패)**"
+                             + "".join(f"<br>- {r}" for r in _out["stopped"][1])))
+        display(Markdown("**표 8.1-2. 재생 기록 상태**"))
+        display(Markdown(nbc.table(_out["status"], nowrap_first=True)))
+        if not SCENARIO_RECORDS:
+            print("저장된 기록이 없다. RUN_SCENARIOS = True로 바꿔 다시 실행한다.")
+        """, HEAVY),
+
+        _role_md("study-inter-run-read", """
+        **결과 확인**
+        - 표 8.1-1의 변형 이름은 `정책__통신 팔__고장` 순서이며, 아래 셀에서 변형을 고를 때 이 이름을 쓴다.
+        - 고장 일정 열은 고장 비교군의 변형에서만 채워지고, 결정 번호는 그 결정의 행동이 끝난 직후에 고장이 난다는 뜻이다.
+        - 표 8.1-2에 "없음"만 보이면 정상이며, `RUN_SCENARIOS = True`로 재생한 뒤 다시 실행한다.
+        - "옛 형식"은 상호작용 배열이 없는 이전 기록이라는 뜻이며, `RERUN_SCENARIOS = True`와 함께 다시 재생한다.
+        """),
+
+        _role_md("study-inter-groups-md", """
+        #### 8.2 비교군별 요약 표와 곡선
+
+        - 비교군마다 요약 표 하나와 곡선 그림 하나를 보인다.
+        - D95는 팀 전체가 아는 자유 칸이 95%에 이른 결정 수(작을수록 빠름)이고, 지평 안에 닿지 못하면 "검열"로 적는다.
+        - K25 최저 로봇 지식은 25결정 시점에 셧다운이 아닌 로봇마다 정답 자유 칸 중 자기가 아는 비율을 구해 그 최솟값을 낸 값이다(클수록 좋음).
+        - 사건 수는 에피소드 전체의 합이다.
+        - 보낸 MB는 지도 공유 정책이 보낸 모든 메시지(지도 메시지와 제어·동기 메시지)의 바이트 합이고, 도착 메시지는 도착한 지도 메시지 수다.
+        - 곡선 그림의 셋째 칸은 비교군마다 다르다.
+            - 규칙 비교군은 누적 규칙 사건 수, 고장 비교군은 정상 로봇 수, 통신 방식 비교군은 누적 보낸 MB다.
+        """),
+
+        _role_code("study-inter-groups", """
+        # 이 셀이 하는 일: 8.1절에서 읽은 기록으로 비교군마다 요약 표와 탐색률·최저 로봇 지식·셋째 지표 곡선을 보인다(읽기 전용).
+        # 바꿔도 되는 값: 없음(비교군은 8.1절의 SCENARIO_GROUPS를 따른다)
+        # 실행 시간 대략: 2~5초
+        _recs = globals().get("SCENARIO_RECORDS") or {}
+        if not _recs:
+            print("기록이 없다. 8.1절 셀을 먼저 실행한다.")
+        else:
+            for _k, _g in enumerate(SCENARIO_PLAN["groups"], start=1):
+                display(Markdown(f"**표 8.2-{_k}. {nbi.GROUP_TITLES[_g]} 요약 (에피소드 하나의 시연 값, 판정 아님)**"))
+                display(Markdown(nbc.table(nbi.group_rows(SCENARIO_PLAN, _recs, _g), nowrap_first=True)))
+                display(Markdown(f"**그림 8.2-{_k}. {nbi.GROUP_TITLES[_g]}: 팀 탐색률, 최저 로봇 지식, 셋째 지표**"))
+                display(_fig := nbi.compare_figure(SCENARIO_PLAN, _recs, _g))
+                del _fig
+        """),
+
+        _role_md("study-inter-groups-read", """
+        **결과 확인**
+        - 규칙 비교군에서 R1의 규칙 사건 열이 모두 0이고, R1+A는 양보만, R1+AB는 양보와 규칙 B 사건이 함께 나오면 규칙이 의도대로 켜진 것이다.
+        - 고장 비교군에서 고장 열(구동부/셧다운)이 고장 없음 0/0, 구동부 고장 2/0, 셧다운 0/1, 둘 다 2/1로 나오면 일정이 그대로 적용된 것이다.
+            - 셧다운 로봇은 지도를 더 받지 못하므로 최저 로봇 지식에서 뺀다.
+            - 중계 필요 열은 구동부 고장 로봇이 통신을 이어 준 덕분에 일어난 규칙 사건 수다.
+        - 통신 방식 비교군에서는 팔마다 보낸 MB와 도착 메시지 수가 크게 다르며, 같은 바이트로 지도를 얼마나 빨리 퍼뜨리는지가 D95와 K25에 드러난다.
+        - 곡선의 빨간 점선은 고장 시점(결정 16 직후)이고, 회색 점선은 95% 선이다.
+        - 에피소드 하나의 차이는 지도와 시드에 따라 뒤집힐 수 있으므로, 방향을 판단할 때는 `04_benchmark` 15절의 반복 평균을 함께 본다.
+        """),
+
+        _role_md("study-inter-detail-md", """
+        #### 8.3 변형별 상호작용 자세히 보기 (시간표, 로봇 쌍 행렬, 사건 표, GIF)
+
+        - 고른 변형마다 네 가지를 보인다.
+            - 시간표: 결정마다 규칙 사건 수, 보낸 kB와 도착 메시지, 로봇 상태, 팀 탐색률과 최저 로봇 지식을 위아래로 맞춰 그린다.
+            - 로봇 쌍 행렬: 어느 로봇이 어느 로봇에게 양보했는지, 규칙 B로 누가 누구 때문에 멈추거나 비켰는지, 누가 누구에게 몇 MB를 보냈는지 보인다.
+            - 사건 표: 고장 사건 전부와 규칙 사건 종류마다 가장 이른 세 건을 쉬운 문장으로 시간 순서대로 적는다.
+            - GIF: 결정마다 그 사이에 일어난 양보, 규칙 B, 도착한 지도 메시지, 고장을 지도 위에 겹쳐 그린다.
+        - 시간표 상태 줄의 R과 D는 H37 같은 하이브리드 팔의 모드이며, R은 1홉 이웃 중계, D는 직접 전달이다.
+        - GIF는 변형당 20~60초가 걸리므로 기본으로 두 변형만 만든다.
+        """),
+
+        _role_code("study-inter-detail", """
+        # 이 셀이 하는 일: 고른 변형마다 상호작용 시간표, 로봇 쌍 행렬, 쉬운 말 사건 표, 상호작용 GIF를 보인다(읽기 전용, 파일 쓰기 없음).
+        # 바꿔도 되는 값: SCENARIO_DETAIL_KEYS, SCENARIO_GIF_KEYS, SCENARIO_SHOW_GIFS, SCENARIO_GIF_FRAMES
+        # 실행 시간 대략: 변형당 그림 3~5초, GIF 20~60초
+        SCENARIO_DETAIL_KEYS = ("R1+AB__H37__none", "R1+A__H37__none", "R1+AB__H37__both", "R1+AB__MB__none")
+        SCENARIO_GIF_KEYS = ("R1+AB__H37__none", "R1+AB__H37__both")
+        SCENARIO_SHOW_GIFS = True
+        SCENARIO_GIF_FRAMES = 120         # GIF 최대 프레임 수(D95까지를 고르게 나눈다)
+
+        _recs = globals().get("SCENARIO_RECORDS") or {}
+        _by_key = {v["key"]: v for v in SCENARIO_PLAN["variants"]} if "SCENARIO_PLAN" in globals() else {}
+        _fps = float(globals().get("GIF_FPS", 2.5))
+        _shown = 0
+        for _key in SCENARIO_DETAIL_KEYS:
+            _v, _r = _by_key.get(_key), _recs.get(_key)
+            if _v is None or _r is None:
+                print(f"{_key}: 재생 목록에 없거나 기록이 없다(8.1절 표 확인)")
+                continue
+            _shown += 1
+            _name = f"{nbi.RULE_LABELS[_v['model_ref']]}, {nbi.COMM_LABELS[_v['arm']]}, {nbi.FAULT_LABELS[_v['fault']]}"
+            display(Markdown(f"**그림 8.3-{_shown}a. 상호작용 시간표: {_name}**"))
+            display(_fig := nbi.timeline_figure(_r))
+            del _fig
+            display(Markdown(f"**그림 8.3-{_shown}b. 로봇 쌍 행렬 (빨간 번호는 고장 난 로봇): {_name}**"))
+            display(_fig := nbi.pair_figure(_r))
+            del _fig
+            display(Markdown(f"**표 8.3-{_shown}. 사건 표 (고장 전부와 종류별 첫 세 건): {_name}**"))
+            display(Markdown(nbc.table(nbi.event_rows(_r), nowrap_first=True)))
+            if SCENARIO_SHOW_GIFS and _key in SCENARIO_GIF_KEYS:
+                _gdata = nbi.interaction_gif(_r, max_frames=SCENARIO_GIF_FRAMES, fps=_fps, label=_key)
+                display(HTML(nbs.gif_html(_gdata, caption=f"{_name} ({_fps:g} fps)")))
+                del _gdata
+        """, HEAVY),
+
+        _role_md("study-inter-detail-read", """
+        **결과 확인**
+        - 시간표 첫 칸의 주황 막대가 양보, 보라 막대가 규칙 B 사건이며, R1+A 변형에서는 보라 막대가 없어야 한다.
+        - 둘째 칸의 파란 막대는 그 결정에 보낸 kB(지도 메시지와 제어·동기 메시지), 검은 선은 그 결정에 도착한 지도 메시지 수다.
+            - 막대가 있는데 선이 0에 머무는 구간은 보낸 메시지가 아직 도착하지 않았거나 도중에 잃은 구간이다.
+        - 셋째 칸에서 주황 줄은 구동부 고장 로봇, 검은 줄은 셧다운 로봇이며, 고장 비교군에서는 빨간 점선 바로 뒤에서 색이 바뀐다.
+        - 로봇 쌍 행렬은 행 로봇이 한 일을 열 로봇 기준으로 센 것이므로, 한 줄에 칸이 몰리면 그 로봇이 특정 로봇에게 자주 양보하거나 막힌다는 뜻이다.
+        - 사건 표의 "(구동부가 고장 난 로봇의 중계로 서로를 알았다)"는 고장 로봇이 통신 다리 역할을 한 사건이다.
+        - GIF 위쪽 글줄은 그 프레임까지의 결정 번호, 탐색률, 직전 프레임 뒤에 일어난 양보, 규칙 B, 도착 메시지 수와 고장 로봇 수다.
         """),
     ]
 

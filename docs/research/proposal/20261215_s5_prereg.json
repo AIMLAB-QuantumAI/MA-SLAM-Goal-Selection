@@ -1356,9 +1356,9 @@
   "tuning_plan_sha256": null,
   "source_hashes": null,
   "futility_deltas": null,
-  "s4_results_first_opened": null,
+  "s4_results_first_opened": "2026-12-16 09:44:52 +0900",
   "sealed_decision_recorded": null,
-  "s4_queue_end_time": null,
+  "s4_queue_end_time": "2026-12-16 09:43:37 +0900",
   "pilot_reports": {
    "c": {
     "pilot": "c",

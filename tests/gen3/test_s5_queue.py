@@ -27,9 +27,16 @@ def q():
     return mod
 
 
+#: 0단계 기록(회귀, 파일럿 보고, S4 시각)이 들어가기 직전 커밋. 이 판의 사양 JSON은 규칙 커밋 값에 ``phase2_freeze.rules_commit``
+#: 기록만 더한 위상 0 상태다.
+PRE_RECORD_COMMIT = "5d02d02f38c15b66a23a3cf78a5a643610e2ac45"
+
+
 @pytest.fixture(scope="module")
 def prereg(q):
-    return q.load_prereg()
+    """기록 전 사양 JSON(:data:`PRE_RECORD_COMMIT`, ``git show``로 읽기만 한다). 작업 사본의 사양 JSON에는 회귀·파일럿 기록과 동결 값이
+    차례로 쌓이므로 시험의 출발점으로 쓰지 않는다(2026-12-16: 기록이 들어간 뒤 이 파일의 아홉 시험이 깨졌다)."""
+    return _rules_json(PRE_RECORD_COMMIT)
 
 
 def write_rows(path: Path, rows) -> None:
@@ -613,7 +620,7 @@ def test_s5_queue_pilot_reports_need_the_raw_row_hash_and_pilot_gate(q, prereg, 
         shards, rec = [], {"stage": "pilot_b", "measure": measure, "ik_periods": [5, 1], "ik_dp_max_units": cap, "_ctx": ctx}
         for lab in labels:
             u = f"{lab.replace('.', '')}_u"
-            rws = [{"link_profile": "rate1e4", "wall_seconds": t_ep[lab], "gen2": {"share": {"ik_solves": 10}}} for _ in range(2)]
+            rws = [{"link_profile": "rate1e4", "wall_seconds": t_ep[lab], "gen2": {"share": {"ik_solves": len(w)}}} for _ in range(2)]
             un, _b = units(f"s5pb_{lab}", {u: rws}, folder)
             shards.append({"shard": f"s5pb_{lab}", "label": lab, "units": un})
             (folder / "measure").mkdir(parents=True, exist_ok=True)
@@ -647,6 +654,11 @@ def test_s5_queue_pilot_reports_need_the_raw_row_hash_and_pilot_gate(q, prereg, 
     (f1 / "measure" / "c05_p5_u.json").write_text(json.dumps({"unit_id": "x", "episodes": [{"T_solve": 1.0, "W": [1]}]}), encoding="utf-8")
     with pytest.raises(q.QueueError, match="FAIL-DATA"):
         q.pilot_report(prereg, "b", f1)
+    # 길이가 같아도 에피소드의 풀이 기록 수가 행의 ik_solves(여기서 2)와 다르면 FAIL-DATA(다른 정책을 짝지은 경우)
+    (f1 / "measure" / "c05_p5_u.json").write_text(json.dumps({"unit_id": "x", "episodes": [{"T_solve": 1.0, "W": [1, 2, 3]}] * 2}),
+                                                  encoding="utf-8")
+    with pytest.raises(q.QueueError, match=r"3 logged solves but the row reports ik_solves=2 \(FAIL-DATA\)"):
+        q.pilot_report(prereg, "b", f1)
 
     # 조정 동결 전 조건
     good_b = {"effective": {"ik_periods": list(plan["ik_periods"]), "ik_dp_max_units": plan["ik_dp_max_units"]}}
@@ -660,6 +672,35 @@ def test_s5_queue_pilot_reports_need_the_raw_row_hash_and_pilot_gate(q, prereg, 
     other = {"effective": {"ik_periods": [5, 2], "ik_dp_max_units": plan["ik_dp_max_units"]}}
     with pytest.raises(q.QueueError, match="differs from the pilot"):
         q.check_pilots({"phase2_freeze": {"pilot_reports": dict(reps, b=other)}}, plan)
+
+
+def test_s5_queue_measure_records_the_policy_each_reset_uses(q, monkeypatch, tmp_path):
+    """파일럿 (b) 측정: ``Gen3Env`` 생성자가 정책을 두 번 더 만들어도 측정 파일에는 reset마다 그 에피소드가 쓰는 정책 하나만 들어간다
+    (첫 판은 생성된 정책을 모두 세어 에피소드당 셋이 기록됐다)."""
+    import sim2d_gen3.env as genv
+    monkeypatch.setattr(genv, "make_policy", genv.make_policy)                 # install_measure가 바꾸는 전역을 시험 뒤 되돌린다
+    monkeypatch.setattr(genv.Gen3Env, "reset", genv.Gen3Env.reset)
+    small = dict(obs_mode="local", local_window=15, neighbor_obs="knn", knn_k=2, aux_obs=True)
+    made = []
+    orig_make = genv.make_policy
+    monkeypatch.setattr(genv, "make_policy", lambda *a, **k: made.append(orig_make(*a, **k)) or made[-1])
+    used = []
+
+    def fake_run(_args):
+        env = genv.Gen3Env(num_agents=2, link_profile="wifi24_office", **small)
+        for s in (0, 1):
+            env.reset(seed=s)
+            env._gen3_share.solve_log = [(0.25 * (s + 1), 7 + s)]              # 이 에피소드의 정책에만 풀이 기록을 단다
+            used.append(env._gen3_share)
+        return 0
+    h = SimpleNamespace(run=fake_run)
+    rb = SimpleNamespace(load_harness=lambda: h, unit_args=lambda h_, plan, unit, out: SimpleNamespace())
+    q.install_measure(rb, tmp_path / "measure")
+    rb.unit_args(h, {}, {"unit_id": "u7"}, None)
+    assert h.run(None) == 0
+    eps = json.loads((tmp_path / "measure" / "u7.json").read_text(encoding="utf-8"))["episodes"]
+    assert len(made) == 4 and len(used) == 2                                    # 생성 4번(생성자 2 + reset 2), 에피소드 2개
+    assert eps == [{"T_solve": 0.25, "W": [7]}, {"T_solve": 0.5, "W": [8]}]
 
 
 def test_s5_queue_write_phase2_keeps_other_lines_and_line_endings(q, tmp_path):
@@ -721,10 +762,11 @@ def test_s5_queue_select_command_writes_selection_once(q, prereg, tmp_path, monk
     with pytest.raises(q.QueueError, match="INVALID"):
         q.cmd_select(_args(**dict(vars(args), write=True)))
     monkeypatch.undo()                                                           # 동결 전 사전등록(위상 0)은 코드 해시 대조에서 거부
+    rules_path = str(_canonical(tmp_path, prereg, "rules_prereg.json"))
     with pytest.raises(q.QueueError, match="FAIL-FREEZE"):
-        q.cmd_select(_args(prereg=str(PREREG), tune_a="A", tune_b="B", tune_c=None, out_dir=str(out), write=False))
+        q.cmd_select(_args(prereg=rules_path, tune_a="A", tune_b="B", tune_c=None, out_dir=str(out), write=False))
     with pytest.raises(q.QueueError, match="must be SELECTED"):
-        q.cmd_futility(_args(prereg=str(PREREG), tune_a="A", tune_b="B", s4_tune_b="C", s4_tune_a=None, out_dir=None, write=False))
+        q.cmd_futility(_args(prereg=rules_path, tune_a="A", tune_b="B", s4_tune_b="C", s4_tune_a=None, out_dir=None, write=False))
 
 
 def _fake_run(q, monkeypatch, tmp_path, fail=()):
@@ -849,14 +891,15 @@ def test_s5_queue_eval_checks_used_seeds_and_sealed_outputs_by_default(q, prereg
 def test_s5_queue_import_cur_and_freeze_guards(q, prereg, tmp_path, monkeypatch):
     """CUR 재사용은 파일럿 (c) 보고가 없으면 거부, 동결 쓰기는 위상과 파일럿 보고를 요구한다."""
     monkeypatch.setenv("MA_SLAM_GEN3_OUT", str(tmp_path / "out"))
+    rules_path = str(_canonical(tmp_path, prereg, "rules_prereg.json"))
     with pytest.raises(q.QueueError, match=r"pilot_reports\.c is missing"):
-        q.cmd_import_cur(_args(prereg=str(PREREG), from_dir=str(tmp_path / "pilot_c")))
+        q.cmd_import_cur(_args(prereg=rules_path, from_dir=str(tmp_path / "pilot_c")))
     with pytest.raises(q.QueueError, match="sealed split"):
-        q.cmd_import_cur(_args(prereg=str(PREREG), from_dir=str(tmp_path / "test_family_out")))
+        q.cmd_import_cur(_args(prereg=rules_path, from_dir=str(tmp_path / "test_family_out")))
     with pytest.raises(q.QueueError, match=r"pilot_reports is missing \['a', 'b', 'c', 'd'\]"):
         q.freeze_values(prereg, "tune")                                          # 파일럿 네 보고 없이는 조정 동결 값을 만들지 않는다
     with pytest.raises(q.QueueError, match="takes --stage tune or eval"):
-        q.cmd_freeze_values(_args(prereg=str(PREREG), stage="x", write=False, out=None, seed_root=None))
+        q.cmd_freeze_values(_args(prereg=rules_path, stage="x", write=False, out=None, seed_root=None))
     monkeypatch.setattr(q.Q3, "source_problems", lambda p: [])                   # 코드 해시가 같을 때 평가 동결은 무익 검사 PASS가 먼저
     with pytest.raises(q.QueueError, match="FAIL-FUTILE or missing"):
         q.freeze_values(copy.deepcopy(prereg), "eval")
@@ -872,12 +915,12 @@ PER_C = {"pilot": "c", "rule": "per_condition", "s_f": None, "pooled_s_f": 21, "
          "s_f_per_condition": {"rate1e4": 20, "sub_ghz_lowrate": 18, "loss30": 22}}
 
 
-def _rules_json():
-    """규칙 커밋의 사양 JSON(``git show``, 읽기만 한다). 이 저장소에 그 커밋이 없으면 시험을 건너뛴다."""
+def _rules_json(commit=RULES_COMMIT):
+    """규칙 커밋(또는 ``commit``)의 사양 JSON(``git show``, 읽기만 한다). 이 저장소에 그 커밋이 없으면 시험을 건너뛴다."""
     try:
-        res = subprocess.run(["git", "show", f"{RULES_COMMIT}:{RULES_RELPATH}"], cwd=str(ROOT), capture_output=True, check=True)
+        res = subprocess.run(["git", "show", f"{commit}:{RULES_RELPATH}"], cwd=str(ROOT), capture_output=True, check=True)
     except (subprocess.CalledProcessError, OSError) as exc:
-        pytest.skip(f"the rules commit is not readable here ({exc})")
+        pytest.skip(f"the commit {commit[:7]} is not readable here ({exc})")
     return json.loads(res.stdout.decode("utf-8"))
 
 

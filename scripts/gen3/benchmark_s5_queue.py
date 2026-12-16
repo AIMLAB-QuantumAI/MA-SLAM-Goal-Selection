@@ -1506,8 +1506,12 @@ def pilot_b_measurements(prereg: Mapping[str, Any], out: Path) -> Tuple[List[Dic
             side = json.loads((Path(out) / "measure" / f"{u}.json").read_text(encoding="utf-8"))["episodes"]
             if len(side) != len(rows):
                 raise QueueError(f"{q['shard']}/{u}: {len(rows)} rows but {len(side)} measured policies (FAIL-DATA)")
-            for row, s in zip(rows, side):
+            for k, (row, s) in enumerate(zip(rows, side)):
                 gs = (row.get("gen2") or {}).get("share") or {}
+                n_ik = gs.get("ik_solves")                    # IK가 아니면 열이 없고 풀이 기록도 비어야 한다
+                if len(s["W"]) != (int(n_ik) if n_ik is not None else 0):
+                    raise QueueError(f"{q['shard']}/{u}: episode {k} has {len(s['W'])} logged solves but the row reports "
+                                     f"ik_solves={n_ik} (FAIL-DATA)")
                 out_m.append({"setting": q["label"], "condition": row["link_profile"], "T_ep": float(row["wall_seconds"]),
                               "T_solve": float(s["T_solve"]), "W": list(s["W"]), "ik_solves": gs.get("ik_solves"),
                               "ik_all_fit_solves": gs.get("ik_all_fit_solves"),
@@ -1769,18 +1773,28 @@ def cmd_run(a) -> int:
 # ------------------------------------------------------------------------------------------------ 자식 프로세스(조각 하나의 계획 실행)
 def install_measure(rb, measure_dir: Path) -> None:
     """파일럿 (b): 정책 생성을 가로채 ``solve_log``를 켜고, 단위가 끝나면 에피소드별 풀이 시간 합과 용량 단위 ``W`` 목록을
-    ``<measure_dir>/<단위>.json``에 쓴다(행은 건드리지 않는다)."""
+    ``<measure_dir>/<단위>.json``에 쓴다(행은 건드리지 않는다).
+
+    에피소드마다 기록하는 정책은 ``Gen3Env.reset``이 끝난 뒤의 ``env._gen3_share``(그 에피소드가 실제로 쓰는 정책) 하나다.
+    ``Gen3Env`` 생성자도 ``_gen3_reset_state``를 두 번 불러 정책을 만들므로, 생성된 정책을 모두 세면 에피소드당 셋이 쌓인다
+    (2026-12-16 첫 파일럿 (b) 실행에서 2 에피소드에 6개, FAIL-DATA). 행의 ``ik_solves``와 풀이 기록 길이는
+    :func:`pilot_b_measurements`가 대조한다."""
     import sim2d_gen3.env as genv
     state: Dict[str, Any] = {"policies": [], "uid": None}
-    orig_make = genv.make_policy
+    orig_make, orig_reset = genv.make_policy, genv.Gen3Env.reset
 
     def make(name, n, **opts):
         pol = orig_make(name, n, **opts)
         if hasattr(pol, "solve_log"):
             pol.solve_log = []
-        state["policies"].append(pol)
         return pol
+
+    def reset(self, *args, **kwargs):
+        res = orig_reset(self, *args, **kwargs)
+        state["policies"].append(self._gen3_share)
+        return res
     genv.make_policy = make
+    genv.Gen3Env.reset = reset
     h = rb.load_harness()
     orig_run, orig_args = h.run, rb.unit_args
 

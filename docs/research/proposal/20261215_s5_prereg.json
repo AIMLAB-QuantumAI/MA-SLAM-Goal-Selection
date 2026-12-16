@@ -1394,6 +1394,32 @@
      "R1__s5t_CUR_w5__s0__c2a4f266549a",
      "R1__s5t_CUR_w5__s1__cfc185824be8"
     ]
+   },
+   "d": {
+    "pilot": "d",
+    "conditions": {
+     "rate1e4": {
+      "episodes": 12,
+      "censored": 0,
+      "carried_true": 0
+     },
+     "sub_ghz_lowrate": {
+      "episodes": 12,
+      "censored": 0,
+      "carried_true": 0
+     },
+     "loss30": {
+      "episodes": 12,
+      "censored": 0,
+      "carried_true": 0
+     }
+    },
+    "s_f_by_condition": {
+     "rate1e4": 16,
+     "sub_ghz_lowrate": 16,
+     "loss30": 16
+    },
+    "rows_sha256": "4e3319e546eb1f01e9e46f226ba8e6d259738f94c029125e82ab85191a34d86f"
    }
   },
   "regress": {

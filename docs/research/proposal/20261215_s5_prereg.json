@@ -1178,11 +1178,11 @@
    },
    {
     "item": "sealed test set confirmation evaluation",
-    "status": "pending",
+    "status": "decided",
     "recommendation": "after a G5 PASS run one prespecified confirmation evaluation on the sealed test set with the same arms, cells, seed rule and policies, judged with the same G5 and G5F rules, and report it whatever the result",
     "constraint": "research lead decision, recorded before phase 2; if still pending at phase 2 no confirmation evaluation is run and the sealed set stays closed; if recorded after S4 results were opened that fact is disclosed in section 10 and the change log; the sealed set is not opened before the decision; any sealed split in a plan or row is FAIL-FREEZE",
-    "decided_value": null,
-    "decided_date": null
+    "decided_value": "run the confirmation evaluation as recommended: only after a G5 PASS, one prespecified confirmation evaluation on the sealed test sets (test_id, test_family, test_external, test_arena) with the same arms, the seven link conditions and the three F1 cells, the same seed rule and policies, judged with the same G5 and G5F rules and reported whatever the result; the map list and seeds are written to section 10 and phase2_freeze before phase 2 and are not changed after the sets are opened; if G5 is not PASS the sealed sets stay closed",
+    "decided_date": "2026-12-16"
    },
    {
     "item": "revision",
@@ -1341,6 +1341,11 @@
    "version": "v0.2.3",
    "date": "2026-12-16",
    "change": "chair interpretations recorded after the independent implementation re-audit (FAIL: MAJOR 1, MINOR 3, NOTE 9; report docs/research/audit/20261216_s5_impl_reaudit/audit_report.md), before any S5 regression, pilot, tuning or evaluation row exists. No rule field of this JSON changes. (1) Stop records (re-audit R-M1): the stop codes of 8.6 and 8.7 are read from phase2_freeze.regress.state (FAIL-REGRESS), phase2_freeze.selected.status (FAIL-INFEAS) and phase2_freeze.futility_status (FAIL-FUTILE, and FAIL-DATA for the CUR S4/S5 identity check); at a stop the judge checks only the records that exist at that point and takes the comparison set from the S4 tuning record (section 3 include rule). (2) Regression record (R-m1): the regression summary is written to phase2_freeze.regress at phase 0, and the tuning freeze requires PASS with the shadow base, 300 + 300 episodes and reference commit 9367e9dd6b4f4837cde2b293ead8f086d6ae0a30. (3) Pilot reports (R-m2) are written only at phase 0; their hash is frozen at the tuning freeze and compared at the evaluation freeze. (4) A row whose fault_schedule differs from f1.schedule_table.entries is FAIL-DATA (md 4 and the 8.6 table), not FAIL-VALUE (R-m3). (5) In the per-condition case f1.s_f_rule.s_f keeps the pooled value of pilot c as a record; the evaluated values are those of f1.s_f_rule.s_f_per_condition (N3). (6) If pilot b chooses unit cap 1024 or the period fallback, the tuning plan JSON is rewritten and the tool constant PLAN_SHA256 changes with it; v0.2.2 (4) means that no policy code changes (N2). (7) Futility results in the S5 report cite v0.2.2 (1) next to the value, because the rule text names both normalisations (N1). S4 evaluation results were not opened up to this entry."
+  },
+  {
+   "version": "record (sealed decision)",
+   "date": "2026-12-16",
+   "change": "research lead decision on the sealed-set confirmation evaluation recorded at 2026-12-16 12:39:28 +0900: run it as recommended (decisions.items[item=sealed test set confirmation evaluation]). The decision was recorded after the S4 evaluation results were first opened (phase2_freeze.s4_results_first_opened 2026-12-16 09:44:52 +0900), which section 10 and this log disclose. S5 tuning has not been frozen and no S5 evaluation row exists; the sealed sets were not opened. Only masked fields change; the masked hash still equals the rules commit."
   }
  ],
  "phase2_freeze": {
@@ -1357,7 +1362,7 @@
   "source_hashes": null,
   "futility_deltas": null,
   "s4_results_first_opened": "2026-12-16 09:44:52 +0900",
-  "sealed_decision_recorded": null,
+  "sealed_decision_recorded": "2026-12-16 12:39:28 +0900",
   "s4_queue_end_time": "2026-12-16 09:43:37 +0900",
   "pilot_reports": {
    "c": {

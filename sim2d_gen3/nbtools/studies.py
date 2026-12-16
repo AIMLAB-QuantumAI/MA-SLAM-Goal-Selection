@@ -2548,3 +2548,414 @@ def s4_synthetic_budget_rows(mock: Optional[Mapping[str, Any]], n: int = 8) -> L
                      "보냄": ", ".join(f"{k} {v}" for k, v in r.get("sent") or []) or "-",
                      "미룸": ", ".join(f"{k} {v}" for k, v in r.get("deferred") or []) or "-"})
     return rows
+
+
+# ------------------------------------------------------------------------------------------------ S4 평가 결과(9.7절 경로)
+#: S4 평가 폴더(``outputs/gen3`` 아래). 원본 행은 WSL에 두고, Windows에는 판정 보고와 대기열 기록만 복사했다.
+S4_EVAL_REL = "s4_eval_20261215"
+#: 9.7절 경로의 팔: 제안 H37(S3 RAH, 모듈 L과 B 꺼짐)과 기존 지도 공유 방법 네 종(사전등록 7.2절 조정 선택).
+S4_G2R_ARMS = ("H37", "MB", "MO", "DC", "SH")
+S4_G2R_BASELINES = ("MB", "MO", "DC", "SH")
+S4_ARM_LABELS = {"H37": "H37 (S3 RAH)", "MB": "MB (MARBLE형)", "MO": "MO (MOCHA형)", "DC": "DC (δ-CRDT형)",
+                 "SH": "SH (Shi형)"}
+S4_POLICY_ORDER = ("R1", "R1+AB", "pooled")
+S4_POLICY_LABELS = {"R1": "R1", "R1+AB": "R1+AB", "pooled": "풀링"}
+#: G2r 칸 종류 -> (표기, 실패 코드). 실패 코드는 판정기(``g4_decide.py``)의 대응과 같다.
+S4_G2R_KINDS = (("superiority", "우위 (10 kbit/s, 풀링)", "FAIL-PERF"), ("no_harm", "무해 (D95)", "FAIL-NEG"),
+                ("censoring", "검열 보호", "FAIL-CENS"), ("knowledge", "최저 로봇 지식 K25", "FAIL-KNOW"),
+                ("baseline_censoring", "기준선 검열", "FAIL-BCENS"), ("exchange", "교환 완료율 (10 kbit/s)", "FAIL-XCHG"))
+#: 사양 JSON에 규칙 문자열이 없을 때 쓰는 통과 조건(사전등록 9.5절, 사양 JSON ``g2r.<칸>.rule``과 같은 뜻).
+S4_G2R_RULES = {"superiority": "p_sup <= 0.025 (intersection)",
+                "no_harm": "p_ni(1.05) <= 0.025 and p_worse > 0.025 and point <= 1.00",
+                "censoring": "c_H38 <= min(c_B + 0.02, 0.05)", "knowledge": "p_kni(0.95) <= 0.025",
+                "baseline_censoring": "c_B <= 0.25 else FAIL-BCENS", "exchange": ">= 0.50 for every baseline"}
+#: 팔별 평균 지표(판정 보고 ``arms``의 키) -> (표기, 형식, 나눌 값).
+S4_ARM_METRICS = {"d95": ("D95 (결정 수, 작을수록 빠름)", "{:.1f}", 1.0),
+                  "k25": ("최저 로봇 지식 K25 (클수록 좋음)", "{:.3f}", 1.0),
+                  "bapp": ("에피소드 생성 응용 바이트 (MB)", "{:.2f}", 1e6),
+                  "bapp25": ("25결정까지 생성 응용 바이트 (MB)", "{:.2f}", 1e6),
+                  "censored": ("검열률", "{:.4f}", 1.0)}
+
+
+def s4_arm_label(arm: str) -> str:
+    return S4_ARM_LABELS.get(arm, arm)
+
+
+def _s4_g2r(report: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
+    return dict((((report or {}).get("gates") or {}).get("G2r")) or {})
+
+
+def _p_text(p: Any) -> str:
+    if p is None:
+        return "-"
+    return "<0.0001" if float(p) < 1e-4 else _num(float(p), "{:.4f}")
+
+
+def _pass_text(ok: Any) -> str:
+    return "통과" if ok else "실패"
+
+
+def _split_cell_key(key: str) -> Tuple[str, str, str]:
+    """판정 보고의 칸 키 ``<조건>|<기준선>|<정책>``을 나눈다(모자라는 부분은 빈 문자열)."""
+    parts = (str(key).split("|") + ["", "", ""])[:3]
+    return parts[0], parts[1], parts[2]
+
+
+def s4_g2r_status_rows(report: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """G2r 판정의 상태, 실패 코드, 제안 팔, 경로, 진술 범위, 부트스트랩 정보(보고 원문 그대로)."""
+    g = _s4_g2r(report)
+    if not g:
+        return []
+    return [
+        {"항목": "판정", "값": f"`{g.get('first_line', '-')}`"},
+        {"항목": "실패 코드", "값": ", ".join(g.get("codes") or []) or "없음"},
+        {"항목": "제안 팔", "값": s4_arm_label(str(g.get("proposed_arm", "-")))},
+        {"항목": "경로", "값": f"`{(report or {}).get('route', '-')}` (사전등록 9.7절)"},
+        {"항목": "진술 범위", "값": (report or {}).get("statement_scope", "-")},
+        {"항목": "부트스트랩", "값": f"B = {(report or {}).get('b', '-')}, 재표집 색인 해시 "
+                                   f"`{str((report or {}).get('resample_sha256', '-'))[:16]}`"},
+        {"항목": "판정기 오류", "값": f"{len((report or {}).get('errors') or [])}건"},
+    ]
+
+
+def s4_g2r_summary_rows(report: Optional[Mapping[str, Any]],
+                        prereg: Optional[Mapping[str, Any]] = None) -> List[Dict[str, Any]]:
+    """G2r 칸 종류별 칸 수, 통과 칸, 실패 칸, 통과 조건(사양 JSON 규칙 문자열이 있으면 그것), 결과(통과 또는 실패 코드)."""
+    cells = _s4_g2r(report).get("cells") or {}
+    if not cells:
+        return []
+    spec = (prereg or {}).get("g2r") or {}
+    rows = []
+    for kind, label, code in S4_G2R_KINDS:
+        part = cells.get(kind) or {}
+        n_pass = sum(1 for v in part.values() if v.get("pass"))
+        rule = (spec.get(kind) or {}).get("rule") or S4_G2R_RULES.get(kind, "-")
+        if kind == "exchange" and (spec.get(kind) or {}).get("threshold") is not None:
+            rule = f"완료율 ≥ {spec[kind]['threshold']} (기준선마다)"
+        rows.append({"판정 부분": label, "칸 수": len(part), "통과": n_pass, "실패": len(part) - n_pass,
+                     "통과 조건": f"`{rule}`", "결과": "통과" if part and n_pass == len(part) else code})
+    return rows
+
+
+def s4_g2r_superiority_rows(report: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """10 kbit/s 우위 4칸: 기준선별 비 R(H37 : B)(풀링), 95% 구간, p_sup, 표시, 정책별 비, 평균 D95, 통과, Holm 개별 문장."""
+    g = _s4_g2r(report)
+    sup = (g.get("cells") or {}).get("superiority") or {}
+    statements = set(g.get("individual_statements") or [])
+    arms = (report or {}).get("arms") or {}
+    h = ((arms.get(str(g.get("proposed_arm") or "H37")) or {}).get("rate1e4") or {}).get("pooled") or {}
+    rows = []
+    for base in [b for b in S4_G2R_BASELINES if b in sup] + [b for b in sup if b not in S4_G2R_BASELINES]:
+        c = sup[base]
+        ci = c.get("ci") or [None, None]
+        per = c.get("per_policy") or {}
+        b_mean = ((arms.get(base) or {}).get("rate1e4") or {}).get("pooled") or {}
+        rows.append({"기준선": s4_arm_label(base), "비 (풀링)": _num(c.get("point")), "95% 구간": _ci(ci[0], ci[1]),
+                     "p_sup": _p_text(c.get("p_sup")), "표시": c.get("label", "-"),
+                     "R1 비": _num((per.get("R1") or {}).get("point")),
+                     "R1+AB 비": _num((per.get("R1+AB") or {}).get("point")),
+                     "평균 D95 (H37 / 기준선)": f"{_num(h.get('d95'), '{:.1f}')} / {_num(b_mean.get('d95'), '{:.1f}')}",
+                     "통과": _pass_text(c.get("pass")),
+                     "개별 우위 문장": "있음(Holm)" if base in statements else "없음"})
+    return rows
+
+
+def s4_g2r_failed_rows(report: Optional[Mapping[str, Any]], kind: str) -> List[Dict[str, Any]]:
+    """한 칸 종류(``no_harm`` 또는 ``knowledge``)에서 실패한 칸: 조건, 기준선, 정책, 비, 95% 구간, p 값, 비고."""
+    if kind not in ("no_harm", "knowledge"):
+        raise ValueError(f"kind must be no_harm or knowledge, not {kind!r}")
+    part = (_s4_g2r(report).get("cells") or {}).get(kind) or {}
+    rows = []
+    for key, c in part.items():
+        if c.get("pass"):
+            continue
+        cond, base, pol = _split_cell_key(key)
+        ci = c.get("ci") or [None, None]
+        r: Dict[str, Any] = {"조건": _cond_label(cond), "기준선": s4_arm_label(base),
+                             "정책": S4_POLICY_LABELS.get(pol, pol), "비": _num(c.get("point")),
+                             "95% 구간": _ci(ci[0], ci[1])}
+        if kind == "no_harm":
+            r.update({"p_ni": _p_text(c.get("p_ni")), "p_worse": _p_text(c.get("p_worse")), "표시": c.get("label", "-"),
+                      "비고": c.get("remark") or "-"})
+        else:
+            r.update({"p_kni": _p_text(c.get("p_kni"))})
+        rows.append(r)
+    return rows
+
+
+def s4_g2r_matrix_rows(report: Optional[Mapping[str, Any]], kind: str = "knowledge",
+                       policy: str = "pooled") -> List[Dict[str, Any]]:
+    """조건 x 기준선 표: 칸마다 비(H37 : 기준선)와 통과 여부. ``kind``는 ``no_harm``(D95 비, 1 미만이 빠름) 또는
+    ``knowledge``(K25 비, 1 초과가 더 앎)."""
+    if kind not in ("no_harm", "knowledge"):
+        raise ValueError(f"kind must be no_harm or knowledge, not {kind!r}")
+    part = (_s4_g2r(report).get("cells") or {}).get(kind) or {}
+    if not part:
+        return []
+    conds: List[str] = []
+    for key in part:
+        c = _split_cell_key(key)[0]
+        if c not in conds:
+            conds.append(c)
+    order = [c for c in S3_COND_ORDER if c in conds] + [c for c in conds if c not in S3_COND_ORDER]
+    rows = []
+    for cond in order:
+        r: Dict[str, Any] = {"조건": _cond_label(cond)}
+        for base in S4_G2R_BASELINES:
+            c = part.get(f"{cond}|{base}|{policy}")
+            r[s4_arm_label(base)] = "-" if c is None else f"{_num(c.get('point'))}{'' if c.get('pass') else ' (실패)'}"
+        rows.append(r)
+    return rows
+
+
+def s4_g2r_secondary_rows(report: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """사전 지정 보조 가설 8칸(sub-GHz와 30% 손실의 우위, Holm, 판정 아님): 비, 95% 구간, p_sup, 검열 의존, Holm 결과."""
+    sec = _s4_g2r(report).get("secondary") or {}
+    rejected = set(sec.get("rejected") or [])
+    rows = []
+    for key, c in (sec.get("cells") or {}).items():
+        cond, base = (str(key).split("|") + [""])[:2]
+        ci = c.get("ci") or [None, None]
+        rows.append({"조건": _cond_label(cond), "기준선": s4_arm_label(base), "비 (풀링)": _num(c.get("point")),
+                     "95% 구간": _ci(ci[0], ci[1]), "p_sup": _p_text(c.get("p_sup")), "표시": c.get("label", "-"),
+                     "검열 의존": "예" if c.get("censor_dependent") else "아니오",
+                     "Holm": "기각(H37이 빠름)" if key in rejected else "미결"})
+    return rows
+
+
+def s4_g2r_exchange_rows(report: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """10 kbit/s 교환 완료율 4칸(S2 명세 12.3절 분자와 분모의 300 에피소드 합)."""
+    part = (_s4_g2r(report).get("cells") or {}).get("exchange") or {}
+    return [{"기준선": s4_arm_label(b), "분자": f"{int(c.get('num') or 0):,}", "분모": f"{int(c.get('den') or 0):,}",
+             "완료율": _num(c.get("rate")), "통과 (≥ 0.50)": _pass_text(c.get("pass"))} for b, c in part.items()]
+
+
+def s4_arm_metric_rows(report: Optional[Mapping[str, Any]], metric: str = "d95",
+                       policy: str = "pooled") -> List[Dict[str, Any]]:
+    """조건 x 팔 평균 지표 표(판정 보고 ``arms``, 지도 30장 x 시드 5개 평균). ``metric``은 :data:`S4_ARM_METRICS`의 키."""
+    if metric not in S4_ARM_METRICS:
+        raise ValueError(f"unknown metric {metric!r}")
+    arms = (report or {}).get("arms") or {}
+    if not arms:
+        return []
+    _label, fmt, scale = S4_ARM_METRICS[metric]
+    order = [a for a in S4_G2R_ARMS if a in arms] + [a for a in arms if a not in S4_G2R_ARMS]
+    conds: List[str] = []
+    for a in order:
+        for c in arms[a] or {}:
+            if c not in conds:
+                conds.append(c)
+    conds = [c for c in S3_COND_ORDER if c in conds] + [c for c in conds if c not in S3_COND_ORDER]
+    rows = []
+    for cond in conds:
+        r: Dict[str, Any] = {"조건": _cond_label(cond)}
+        for a in order:
+            v = (((arms.get(a) or {}).get(cond) or {}).get(policy) or {}).get(metric)
+            r[s4_arm_label(a)] = "-" if v is None else _num(float(v) / scale, fmt)
+        rows.append(r)
+    return rows
+
+
+def s4_g2r_ratio_figure(report: Optional[Mapping[str, Any]], policy: str = "pooled") -> Figure:
+    """G2r 비의 구간 그림 두 칸: 왼쪽은 D95 비(무해 칸, 1 미만이 빠름, 점선 1.05는 무해 문턱), 오른쪽은 K25 비(지식 칸,
+    1 초과가 더 앎, 점선 0.95는 지식 문턱, 로그 축). 점은 비, 선은 95% 구간, 초록은 통과, 빨강은 실패다."""
+    fig = Figure(figsize=(11.0, 6.4), layout="constrained")
+    cells = _s4_g2r(report).get("cells") or {}
+    nh, kn = cells.get("no_harm") or {}, cells.get("knowledge") or {}
+    if not nh and not kn:
+        ax = fig.add_subplot(1, 1, 1)
+        ax.text(0.5, 0.5, "저장된 S4 판정 보고가 없다", ha="center", va="center", transform=ax.transAxes)
+        ax.set_axis_off()
+        return fig
+    conds = [c for c in S3_COND_ORDER if any(k.startswith(c + "|") for k in list(nh) + list(kn))]
+    markers = {"MB": "o", "MO": "s", "DC": "^", "SH": "D"}
+    offsets = {b: (1.5 - i) * 0.18 for i, b in enumerate(S4_G2R_BASELINES)}
+    panels = ((nh, "D95 비 H37 : 기준선 (1 미만이면 H37이 빠름)", (1.0, 1.05), False),
+              (kn, "K25 비 H37 : 기준선 (1 초과면 H37 최저 로봇이 더 앎)", (1.0, 0.95), True))
+    axes = [fig.add_subplot(1, 2, i + 1) for i in range(2)]
+    for ax, (part, xlabel, (ref, margin), logx) in zip(axes, panels):
+        for gi, cond in enumerate(conds):
+            y0 = len(conds) - 1 - gi
+            for base in S4_G2R_BASELINES:
+                c = part.get(f"{cond}|{base}|{policy}")
+                if c is None or c.get("point") is None:
+                    continue
+                y = y0 + offsets[base]
+                color = "#2ca02c" if c.get("pass") else "#d62728"
+                ci = c.get("ci") or [None, None]
+                if ci[0] is not None and ci[1] is not None:
+                    ax.plot([ci[0], ci[1]], [y, y], color=color, lw=1.8)
+                ax.plot([c["point"]], [y], markers[base], color=color, ms=5.5, mec="black", mew=0.5)
+        ax.axvline(ref, color="black", lw=1.0)
+        ax.axvline(margin, color="black", lw=1.0, ls="--")
+        if logx:
+            from matplotlib.ticker import FixedLocator, FuncFormatter, NullFormatter, NullLocator
+            ax.set_xscale("log")
+            ax.xaxis.set_major_locator(FixedLocator([0.25, 0.5, 1.0, 2.0, 4.0, 8.0]))
+            ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _pos: f"{v:g}"))
+            ax.xaxis.set_minor_locator(NullLocator())
+            ax.xaxis.set_minor_formatter(NullFormatter())
+        ax.set_yticks(list(range(len(conds)))[::-1])
+        ax.set_yticklabels([_cond_label(c) for c in conds])
+        ax.set_ylim(-0.6, len(conds) - 0.4)
+        ax.set_xlabel(xlabel)
+        ax.grid(axis="x", alpha=0.3)
+    axes[0].set_title("무해 칸 (D95)", fontsize=10)
+    axes[1].set_title("최저 로봇 지식 칸 (K25)", fontsize=10)
+    from matplotlib.lines import Line2D
+    handles = [Line2D([], [], marker=markers[b], color="#7f7f7f", ls="", mec="black", mew=0.5, label=s4_arm_label(b))
+               for b in S4_G2R_BASELINES]
+    handles += [Line2D([], [], color="#2ca02c", lw=2, label="통과"), Line2D([], [], color="#d62728", lw=2, label="실패")]
+    fig.legend(handles=handles, loc="outside lower center", ncol=len(handles), fontsize=8, frameon=False)
+    fig.suptitle(f"S4 G2r: H37 대 기존 지도 공유 방법 ({S4_POLICY_LABELS.get(policy, policy)}, 점은 비, 선은 95% 구간)",
+                 fontsize=11)
+    return fig
+
+
+# ------------------------------------------------------------------------------------------------ S4 평가 장면 재생(05_mockup)
+#: 장면 재생 기록 폴더(``outputs/gen3`` 아래). 05_mockup 7.5절이 스위치를 켰을 때만 쓴다.
+S4_SCENE_REL = "s4_eval_scenes_20261216"
+#: 평가 조건 이름의 접미사(사전등록 ``phase2_freeze.plans.eval.custom_conditions``의 ``s4e_<팔>_<접미사>``).
+S4_COND_SUFFIX = {"rate1e4": "r4", "rate1e5": "r5", "loss30": "l30", "sub_ghz_lowrate": "sg",
+                  "cluttered_degraded": "cl", "wifi24_office": "w24", "wifi5_office": "w5"}
+#: K25를 읽는 결정 번호(S2 명세 12.4절).
+S4_KNOW_DECISION = 25
+
+
+def s4_scene_plan(prereg: Optional[Mapping[str, Any]], conditions: Sequence[str] = ("rate1e4", "sub_ghz_lowrate"),
+                  arms: Sequence[str] = S4_G2R_ARMS, *, map_index: int = 0, seed_index: int = 0,
+                  policy: str = "R1") -> Dict[str, Any]:
+    """S4 평가 계획에서 장면 재생 목록을 만든다(결과를 보기 전에 정한 규칙: 평가 지도 목록의 ``map_index`` 번째 지도,
+    평가 시드 목록의 ``seed_index`` 번째 시드, 정책 ``policy``). 평가 조건 설정은 사양 JSON의 동결 값을 그대로 쓴다.
+
+    돌려주는 사전: ``split``, ``map_id``, ``seed``, ``policy``, ``entries``(조건, 팔, 평가 조건 이름, 조건 설정, 파일 줄기).
+    보류 집합(``test*``)이면 ``ValueError``. 사양에 없는 평가 조건은 ``missing``에 남기고 목록에서 뺀다."""
+    p2 = (prereg or {}).get("phase2_freeze") or {}
+    plan = (p2.get("plans") or {}).get("eval") or {}
+    if not plan:
+        return {"split": None, "map_id": None, "seed": None, "policy": policy, "entries": [], "missing": []}
+    split = str(plan.get("split"))
+    if split.startswith("test"):
+        raise ValueError(f"{split}은 봉인 시험 세트라 재생하지 않는다")
+    ev = (prereg or {}).get("evaluation") or {}
+    maps = list(plan.get("maps") or (ev.get("maps") or {}).get("ids") or [])
+    seeds = [int(s) for s in (ev.get("seeds") or [])]
+    if not seeds:
+        seeds = sorted({int(s) for sh in plan.get("shards") or [] for s in sh.get("seeds") or []})
+    custom = plan.get("custom_conditions") or {}
+    entries, missing = [], []
+    for cond in conditions:
+        suffix = S4_COND_SUFFIX.get(cond, cond)
+        for arm in arms:
+            name = f"s4e_{arm}_{suffix}"
+            cc = custom.get(name)
+            if not cc:
+                missing.append(name)
+                continue
+            if cc.get("profile") != cond:
+                raise ValueError(f"{name}의 프로필 {cc.get('profile')}이 {cond}과 다르다")
+            entries.append({"condition": cond, "arm": arm, "condition_name": name, "custom": dict(cc),
+                            "label": f"{s4_arm_label(arm)} [{_cond_label(cond)}]", "file_stem": f"{cond}__{arm}"})
+    return {"split": split, "map_id": maps[map_index] if len(maps) > map_index else None,
+            "seed": seeds[seed_index] if len(seeds) > seed_index else None, "policy": policy,
+            "entries": entries, "missing": missing}
+
+
+def _robot_knowledge_curve(record: Mapping[str, Any]):
+    """재생 기록의 결정별 최저 로봇 지식(활성 로봇의 ``belief_cov`` 최솟값). ``belief_cov[t]``는 결정 t를 고르기 직전,
+    곧 t번째 결정이 끝난 뒤의 값이다. 합성 지도는 평가 마스크가 정답 자유 칸과 같아 판정기의 K25 정의와 같다."""
+    import numpy as np
+    arr = (record or {}).get("arrays") or {}
+    bc = arr.get("belief_cov")
+    if bc is None or np.asarray(bc).size == 0:
+        return None
+    bc = np.asarray(bc, dtype=float)
+    act = arr.get("active")
+    act = np.ones_like(bc, dtype=bool) if act is None else np.asarray(act, dtype=bool)
+    masked = np.where(act, bc, np.nan)
+    with np.errstate(all="ignore"):
+        return np.nanmin(masked, axis=1)
+
+
+def s4_scene_k25(record: Optional[Mapping[str, Any]], decision: int = S4_KNOW_DECISION) -> Optional[float]:
+    """재생 기록의 ``decision`` 결정 시점 최저 로봇 지식(에피소드가 먼저 끝났으면 마지막 값)."""
+    curve = _robot_knowledge_curve(record or {})
+    if curve is None or len(curve) == 0:
+        return None
+    v = float(curve[min(int(decision), len(curve) - 1)])
+    return None if math.isnan(v) else v
+
+
+def s4_scene_summary_rows(plan: Mapping[str, Any], records: Mapping[str, Any]) -> List[Dict[str, Any]]:
+    """장면 재생 요약 표(에피소드 하나의 시연 값, 판정 아님): D95, K25, 25결정 시점 팀 탐색률, 생성 응용 MB, 전달률."""
+    rows = []
+    for e in plan.get("entries") or []:
+        rec = records.get(e["file_stem"])
+        if rec is None:
+            rows.append({"조건": _cond_label(e["condition"]), "팔": s4_arm_label(e["arm"]), "D95": "기록 없음",
+                         "K25 (최저 로봇)": "-", "25결정 팀 탐색률": "-", "생성 응용 MB": "-", "전달 %": "-"})
+            continue
+        meta = rec.get("meta") or {}
+        res = meta.get("result") or {}
+        tr = ((res.get("gen2") or {}).get("transport")) or {}
+        H = int((meta.get("episode") or {}).get("max_decisions") or 1200)
+        cov = ((rec.get("arrays") or {}).get("coverage"))
+        cov25 = None
+        if cov is not None and len(cov) > 0:
+            cov25 = float(cov[min(S4_KNOW_DECISION, len(cov)) - 1])
+        bgen, bdel = tr.get("app_bytes_generated"), tr.get("app_bytes_delivered")
+        rows.append({"조건": _cond_label(e["condition"]), "팔": s4_arm_label(e["arm"]),
+                     "D95": f"검열(>{H})" if res.get("censored") else res.get("d95", "-"),
+                     "K25 (최저 로봇)": _num(s4_scene_k25(rec)),
+                     "25결정 팀 탐색률": _num(cov25),
+                     "생성 응용 MB": "-" if bgen is None else _num(float(bgen) / 1e6, "{:.2f}"),
+                     "전달 %": "-" if not bgen else _num(100.0 * float(bdel or 0) / float(bgen), "{:.1f}")})
+    return rows
+
+
+def s4_scene_knowledge_figure(plan: Mapping[str, Any], records: Mapping[str, Any], condition: str,
+                              max_decision: Optional[int] = None) -> Figure:
+    """한 조건의 팔별 곡선 두 칸: 왼쪽은 결정별 팀 탐색률(팀 전체가 아는 자유 칸 비율), 오른쪽은 결정별 최저 로봇 지식
+    (가장 적게 아는 로봇의 비율). 세로 점선은 K25를 읽는 25결정이다. 가로축은 가장 늦은 D95의 1.2배까지 보인다."""
+    import numpy as np
+    fig = Figure(figsize=(11.0, 3.8), layout="constrained")
+    ents = [e for e in plan.get("entries") or [] if e["condition"] == condition and records.get(e["file_stem"])]
+    if not ents:
+        ax = fig.add_subplot(1, 1, 1)
+        ax.text(0.5, 0.5, f"{_cond_label(condition)} 장면 재생 기록이 없다", ha="center", va="center",
+                transform=ax.transAxes)
+        ax.set_axis_off()
+        return fig
+    ax1, ax2 = fig.add_subplot(1, 2, 1), fig.add_subplot(1, 2, 2)
+    colors = {"H37": "#d62728", "MB": "#1f77b4", "MO": "#ff7f0e", "DC": "#2ca02c", "SH": "#9467bd"}
+    last = 0
+    for e in ents:
+        rec = records[e["file_stem"]]
+        res = (rec.get("meta") or {}).get("result") or {}
+        cov_raw = (rec.get("arrays") or {}).get("coverage")
+        cov = np.zeros(0) if cov_raw is None else np.asarray(cov_raw, dtype=float)
+        know = _robot_knowledge_curve(rec)
+        col = colors.get(e["arm"], None)
+        lw = 2.2 if e["arm"] == "H37" else 1.3
+        if cov.size:
+            ax1.plot(np.arange(1, cov.size + 1), cov, color=col, lw=lw, label=s4_arm_label(e["arm"]))
+        if know is not None:
+            ax2.plot(np.arange(len(know)), know, color=col, lw=lw, label=s4_arm_label(e["arm"]))
+        d95 = res.get("d95")
+        if d95 is not None and not res.get("censored"):
+            last = max(last, int(d95))
+        else:
+            last = max(last, cov.size)
+    xmax = int(max_decision) if max_decision else max(40, int(math.ceil(last * 1.2)))
+    for ax, ylabel in ((ax1, "팀 탐색률"), (ax2, "최저 로봇 지식")):
+        ax.axvline(S4_KNOW_DECISION, color="black", lw=1.0, ls="--")
+        ax.set_xlim(0, xmax)
+        ax.set_ylim(0, 1.02)
+        ax.set_xlabel("결정")
+        ax.set_ylabel(ylabel)
+        ax.grid(alpha=0.3)
+    ax1.axhline(0.95, color="#7f7f7f", lw=0.8, ls=":")
+    ax1.set_title(f"{_cond_label(condition)}: 팀 탐색률 (가로 점선 0.95, 세로 점선 25결정)", fontsize=10)
+    ax2.set_title(f"{_cond_label(condition)}: 최저 로봇 지식", fontsize=10)
+    ax2.legend(loc="lower right", fontsize=8, framealpha=0.9)
+    return fig

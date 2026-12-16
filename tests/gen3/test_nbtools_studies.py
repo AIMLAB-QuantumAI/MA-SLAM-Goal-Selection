@@ -422,6 +422,147 @@ def test_s4_mockup_readers_tables_and_timeline(tmp_path, monkeypatch):
     assert [r["시각(s)"] for r in st.s4_synthetic_budget_rows(mock)] == ["0", "1", "4"]
 
 
+def _g2r_report():
+    def cell(point, ok, **kw):
+        return {"point": point, "ci": [point - 0.05, point + 0.05], "p_sup": 1e-5, "p_ni": 1e-5, "p_worse": 1.0,
+                "label": "5% 이상 빠름", "censor_dependent": False, "remark": None, "pass": ok, **kw}
+    sup = {b: dict(cell(0.8 + 0.02 * i, True), per_policy={"R1": {"point": 0.81}, "R1+AB": {"point": 0.79}})
+           for i, b in enumerate(st.S4_G2R_BASELINES)}
+    no_harm, know, cens, bcens = {}, {}, {}, {}
+    for cond in ("rate1e4", "sub_ghz_lowrate"):
+        for b in st.S4_G2R_BASELINES:
+            for p in st.S4_POLICY_ORDER:
+                bad_nh = cond == "sub_ghz_lowrate" and b == "MO" and p in ("R1", "pooled")
+                no_harm[f"{cond}|{b}|{p}"] = cell(1.03 if bad_nh else 0.9, not bad_nh,
+                                                  remark="검열 의존" if bad_nh else None)
+                bad_k = cond == "sub_ghz_lowrate"
+                know[f"{cond}|{b}|{p}"] = {"point": 0.3 if bad_k else 1.4, "ci": [0.25, 0.35] if bad_k else [1.3, 1.5],
+                                           "p_kni": 1.0 if bad_k else 1e-4, "pass": not bad_k}
+            for p in ("R1", "R1+AB"):
+                cens[f"{cond}|{b}|{p}"] = {"c_H37": 0.0, "c_B": 0.0, "pass": True}
+                bcens[f"{cond}|{b}|{p}"] = {"c_B": 0.0, "pass": True}
+    xchg = {b: {"num": 60, "den": 100, "rate": 0.6, "pass": True} for b in st.S4_G2R_BASELINES}
+    sec = {f"sub_ghz_lowrate|{b}": cell(0.8, True) for b in st.S4_G2R_BASELINES}
+    arms = {a: {c: {"pooled": {"d95": 60.0 + i, "k25": 0.2, "bapp": 2e6, "bapp25": 1e6, "censored": 0.0}}
+                for c in ("sub_ghz_lowrate", "rate1e4")} for i, a in enumerate(st.S4_G2R_ARMS)}
+    return {"first_lines": ["G2r: FAIL (FAIL-NEG, FAIL-KNOW) [시험]"], "route": "g2r_h37", "b": 10000,
+            "resample_sha256": "ab" * 32, "errors": [], "statement_scope": "시험 범위", "arms": arms,
+            "gates": {"G2r": {"state": "FAIL", "codes": ["FAIL-NEG", "FAIL-KNOW"], "first_line": "G2r: FAIL (시험)",
+                              "proposed_arm": "H37", "individual_statements": ["MB", "MO"],
+                              "cells": {"superiority": sup, "no_harm": no_harm, "censoring": cens, "knowledge": know,
+                                        "baseline_censoring": bcens, "exchange": xchg},
+                              "secondary": {"cells": sec, "rejected": ["sub_ghz_lowrate|MB"], "gating": False}}}}
+
+
+def test_s4_g2r_result_tables_and_figure():
+    rep = _g2r_report()
+    summary = st.s4_g2r_summary_rows(rep)
+    assert [r["판정 부분"] for r in summary] == [label for _, label, _ in st.S4_G2R_KINDS]
+    by = {r["판정 부분"]: r for r in summary}
+    assert by["무해 (D95)"]["칸 수"] == 24 and by["무해 (D95)"]["실패"] == 2 and by["무해 (D95)"]["결과"] == "FAIL-NEG"
+    assert by["최저 로봇 지식 K25"]["실패"] == 12 and by["최저 로봇 지식 K25"]["결과"] == "FAIL-KNOW"
+    assert {r["결과"] for r in summary if r["결과"] != "통과"} == set(rep["gates"]["G2r"]["codes"])
+    # 사양 JSON이 있으면 그 규칙 문자열을 그대로 쓴다
+    spec = {"g2r": {"knowledge": {"rule": "p_kni(0.95) <= 0.025"}, "exchange": {"threshold": 0.5}}}
+    by_spec = {r["판정 부분"]: r for r in st.s4_g2r_summary_rows(rep, spec)}
+    assert by_spec["최저 로봇 지식 K25"]["통과 조건"] == "`p_kni(0.95) <= 0.025`"
+    assert by_spec["교환 완료율 (10 kbit/s)"]["통과 조건"] == "`완료율 ≥ 0.5 (기준선마다)`"
+    sup = st.s4_g2r_superiority_rows(rep)
+    assert [r["기준선"] for r in sup] == [st.s4_arm_label(b) for b in st.S4_G2R_BASELINES]
+    assert sup[0]["비 (풀링)"] == "0.800" and sup[0]["p_sup"] == "<0.0001" and sup[0]["R1 비"] == "0.810"
+    assert sup[0]["평균 D95 (H37 / 기준선)"] == "60.0 / 61.0"
+    assert [r["개별 우위 문장"] for r in sup] == ["있음(Holm)", "있음(Holm)", "없음", "없음"]
+    nh = st.s4_g2r_failed_rows(rep, "no_harm")
+    assert [(r["조건"], r["기준선"], r["정책"]) for r in nh] == [("sub-GHz", "MO (MOCHA형)", "R1"),
+                                                                ("sub-GHz", "MO (MOCHA형)", "풀링")]
+    assert nh[0]["비고"] == "검열 의존" and nh[0]["비"] == "1.030"
+    assert len(st.s4_g2r_failed_rows(rep, "knowledge")) == 12
+    with pytest.raises(ValueError):
+        st.s4_g2r_failed_rows(rep, "censoring")
+    mat = st.s4_g2r_matrix_rows(rep, "knowledge")
+    assert [r["조건"] for r in mat] == ["10 kbit/s", "sub-GHz"]                  # S3_COND_ORDER 순서
+    assert mat[0]["MB (MARBLE형)"] == "1.400" and mat[1]["SH (Shi형)"] == "0.300 (실패)"
+    assert st.s4_g2r_matrix_rows(rep, "no_harm")[1]["MO (MOCHA형)"] == "1.030 (실패)"
+    secr = st.s4_g2r_secondary_rows(rep)
+    assert [r["Holm"] for r in secr] == ["기각(H37이 빠름)", "미결", "미결", "미결"]
+    assert st.s4_g2r_exchange_rows(rep)[0] == {"기준선": "MB (MARBLE형)", "분자": "60", "분모": "100", "완료율": "0.600",
+                                                "통과 (≥ 0.50)": "통과"}
+    d95 = st.s4_arm_metric_rows(rep, "d95")
+    assert [r["조건"] for r in d95] == ["10 kbit/s", "sub-GHz"] and list(d95[0])[1:] == [st.s4_arm_label(a) for a in st.S4_G2R_ARMS]
+    assert st.s4_arm_metric_rows(rep, "bapp")[0]["H37 (S3 RAH)"] == "2.00"
+    with pytest.raises(ValueError):
+        st.s4_arm_metric_rows(rep, "nope")
+    status = {r["항목"]: r["값"] for r in st.s4_g2r_status_rows(rep)}
+    assert status["실패 코드"] == "FAIL-NEG, FAIL-KNOW" and status["제안 팔"] == "H37 (S3 RAH)"
+    fig = st.s4_g2r_ratio_figure(rep)
+    assert len(fig.axes) == 2
+    assert [t.get_text() for t in fig.axes[1].get_yticklabels()] == ["10 kbit/s", "sub-GHz"]
+    # 빈 입력
+    assert st.s4_g2r_summary_rows(None) == [] and st.s4_g2r_superiority_rows({}) == [] and st.s4_g2r_status_rows(None) == []
+    assert st.s4_g2r_matrix_rows(None) == [] and st.s4_g2r_secondary_rows(None) == [] and st.s4_arm_metric_rows(None) == []
+    empty = st.s4_g2r_ratio_figure(None)
+    assert len(empty.axes) == 1 and "없다" in empty.axes[0].texts[0].get_text()
+
+
+def test_s4_g2r_tables_match_the_saved_report():
+    found = st.find_s4_eval_report(ROOT, st.S4_EVAL_REL)
+    rep = found["report"]
+    if rep is None:
+        pytest.skip("저장된 S4 판정 보고가 없다")
+    g = rep["gates"]["G2r"]
+    summary = st.s4_g2r_summary_rows(rep, st.load_s4_prereg(ROOT))
+    assert sum(r["칸 수"] for r in summary if r["판정 부분"] != "교환 완료율 (10 kbit/s)") == rep["cell_counts"]["G2r"]
+    assert [r["결과"] for r in summary if r["결과"] != "통과"] == [c for _, _, c in st.S4_G2R_KINDS if c in g["codes"]]
+    assert len(st.s4_g2r_failed_rows(rep, "no_harm")) + len(st.s4_g2r_failed_rows(rep, "knowledge")) == sum(
+        1 for k in ("no_harm", "knowledge") for v in g["cells"][k].values() if not v["pass"])
+    rejected = [r for r in st.s4_g2r_secondary_rows(rep) if r["Holm"].startswith("기각")]
+    assert len(rejected) == len(g["secondary"]["rejected"])
+
+
+def _scene_prereg(split="val_v2"):
+    custom = {f"s4e_{a}_{s}": {"profile": c, "share": "x", "protocol": "tcp_like"}
+              for a in ("H37", "MB") for c, s in (("rate1e4", "r4"), ("sub_ghz_lowrate", "sg"))}
+    return {"evaluation": {"seeds": [5, 6]},
+            "phase2_freeze": {"plans": {"eval": {"split": split, "maps": ["m0", "m1"], "custom_conditions": custom}}}}
+
+
+def test_s4_scene_plan_and_scene_tables():
+    import numpy as np
+
+    plan = st.s4_scene_plan(_scene_prereg(), ("rate1e4", "sub_ghz_lowrate"), ("H37", "MB", "DC"))
+    assert (plan["split"], plan["map_id"], plan["seed"], plan["policy"]) == ("val_v2", "m0", 5, "R1")
+    assert [e["file_stem"] for e in plan["entries"]] == ["rate1e4__H37", "rate1e4__MB", "sub_ghz_lowrate__H37",
+                                                         "sub_ghz_lowrate__MB"]
+    assert plan["missing"] == ["s4e_DC_r4", "s4e_DC_sg"] and plan["entries"][0]["condition_name"] == "s4e_H37_r4"
+    with pytest.raises(ValueError):
+        st.s4_scene_plan(_scene_prereg("test_id"))
+    bad = _scene_prereg()
+    bad["phase2_freeze"]["plans"]["eval"]["custom_conditions"]["s4e_H37_r4"]["profile"] = "loss30"
+    with pytest.raises(ValueError):
+        st.s4_scene_plan(bad, ("rate1e4",), ("H37",))
+    assert st.s4_scene_plan(None)["entries"] == []
+
+    n_dec = 40
+    bc = np.tile(np.linspace(0.0, 0.8, n_dec + 1)[:, None], (1, 3)).astype(np.float32)
+    bc[:, 1] *= 0.5                      # 로봇 1이 가장 적게 안다
+    bc[:, 2] = 0.0                       # 로봇 2는 꺼져 있어 최솟값에서 빠진다
+    active = np.ones_like(bc, dtype=bool)
+    active[:, 2] = False
+    rec = {"meta": {"episode": {"max_decisions": 1200},
+                    "result": {"d95": n_dec, "censored": False,
+                               "gen2": {"transport": {"app_bytes_generated": 2e6, "app_bytes_delivered": 1.5e6}}}},
+           "arrays": {"belief_cov": bc, "active": active, "coverage": np.linspace(0.1, 0.95, n_dec)}}
+    assert st.s4_scene_k25(rec) == pytest.approx(float(bc[25, 1]))
+    assert st.s4_scene_k25(rec, 999) == pytest.approx(float(bc[-1, 1])) and st.s4_scene_k25({}) is None
+    rows = st.s4_scene_summary_rows(plan, {"rate1e4__H37": rec})
+    assert rows[0]["D95"] == n_dec and rows[0]["전달 %"] == "75.0" and rows[0]["생성 응용 MB"] == "2.00"
+    assert rows[0]["25결정 팀 탐색률"] == f"{float(np.linspace(0.1, 0.95, n_dec)[24]):.3f}"
+    assert rows[1]["D95"] == "기록 없음"
+    fig = st.s4_scene_knowledge_figure(plan, {"rate1e4__H37": rec, "rate1e4__MB": rec}, "rate1e4")
+    assert len(fig.axes) == 2 and len(fig.axes[1].lines) == 3          # 두 팔의 곡선 + 25결정 세로선
+    assert len(st.s4_scene_knowledge_figure(plan, {}, "rate1e4").axes) == 1
+
+
 def test_s3_section12_comparison_tables_and_figures(tmp_path, monkeypatch):
     import numpy as np
 

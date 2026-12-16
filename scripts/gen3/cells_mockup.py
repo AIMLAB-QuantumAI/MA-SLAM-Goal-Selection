@@ -872,7 +872,7 @@ def _build_role_cells() -> list:
         | {_nw("**4**")} | 모델별 시뮬레이션 결과(`04_benchmark` Generation 1 형식):<br>- 그림 1. 시뮬레이션(초기·종료)<br>- 대표 에피소드 재생 영상(마이크로스텝 GIF)<br>- 그림 2. 학습·평가 진행(학습 모델)<br>- 그림 3. PPO 진단(학습 모델) | 읽기 전용(GIF 표시는 `SHOW_GIFS`) | 모델당 3~15초(GIF) |
         | {_nw("**5**")} | 결과 저장 및 다음 단계:<br>- 5.1 그림·GIF 저장<br>- 5.2 다음 단계 안내<br>- 5.3 저장된 결과 보기 | `SAVE_OUTPUTS` | 저장 시 모델당 5~20초 |
         | {_nw("**6**")} | 하이브리드 공유 정책 시연(S3):<br>- 6.1 설계 요약<br>- 6.2 구현 상태 확인과 저장된 시연 보기(비교 판, 모드 전환 타임라인, 전체 폭 GIF) | 읽기 전용 | 모델당 5~20초(GIF) |
-        | {_nw("**7**")} | Gen.3.8 모듈 목업(S4):<br>- 7.1 모듈 설계 요약<br>- 7.2 구현 상태와 목업 계획<br>- 7.3 재생 목업 결과(32 에피소드, 시연용)<br>- 7.4 합성 신호 목업 | 읽기 전용 | 1~5초 |
+        | {_nw("**7**")} | Gen.3.8 모듈 목업(S4):<br>- 7.1 모듈 설계 요약<br>- 7.2 구현 상태와 목업 계획<br>- 7.3 재생 목업 결과(32 에피소드, 시연용)<br>- 7.4 합성 신호 목업<br>- 7.5 S4 평가 장면 재생(H37 대 기존 방법, 시연용) | 7.5만 `RUN_S4_SCENES`, `RERUN_S4_SCENES` | 저장본 읽기 5~30초.<br>켜면 에피소드당 1분 이상 |
 
         - 셀은 위에서부터 차례로 실행한다.
         - **실행 증거의 범위:** 저장소의 이 파일은 조립기(`scripts/assembly/build_role_notebooks.py`)가 출력 없이 만든 것이다. 2026-11-19 J1a에서 F5 이전 판의 복사본(`outputs/gen3/real_scale_20261119/nb_exec/nb12_a_switches_off.ipynb`)을 실제 커널에서 스위치를 끈 채 실행해 "저장된 기록 없음" 경로만 확인했다. 실제 재생(16대, 지평 1,200, Arena 지도)의 시간과 메모리, F6의 자원 점검 셀은 합성 입력 시험으로만 확인했다.
@@ -923,7 +923,7 @@ def _build_role_cells() -> list:
         | {_nw("`FORCE_START_UNCHECKED`")} | 점검 "확인하지 못함"을 의도적으로 우회할지(기본 `False`) | 작업 파일·시작 기록에 `forced_unchecked`로 남는다. 실제로 막힌 점검은 넘기지 않는다 |
         | {_nw("`OUT_SUBDIR`, `TRAIN_OUT_ROOT`")} | 재생 기록·출력 폴더, 학습기 출력 뿌리(`outputs/gen3` 아래 상대 이름, 기본 `learn`, 실제 규모 학습은 `real_scale_20261119/learn_pilot`) | 상대 이름만 |
         | {_nw("`ALLOW_MANIFEST_MISMATCH`")} | 학습 체크포인트의 실행 manifest 불일치 허용 여부(기본 `False`: 거부, F5) | 허용 시 작업 파일·재생 기록에 남는다. 기준선에는 영향 없음 |
-        | {_nw("실행 스위치")} | `RUN_PLAYBACK`, `RERUN_PLAYBACK`, `SAVE_OUTPUTS`, `SAVE_OUTPUTS_OVERWRITE` | 모두 기본 `False` |
+        | {_nw("실행 스위치")} | `RUN_PLAYBACK`, `RERUN_PLAYBACK`, `SAVE_OUTPUTS`, `SAVE_OUTPUTS_OVERWRITE`, `RUN_S4_SCENES`, `RERUN_S4_SCENES` | 모두 기본 `False` |
         """),
 
         _role_legacy_code("nb12-vars"),
@@ -1619,6 +1619,115 @@ def _build_role_cells() -> list:
         - L은 실패가 이어진 25초에 걸쇠를 걸어 R 모드로 가고, 1홉 손실률 q̂_1이 0.10 이하로 내려간 185초에 걸쇠를 풀어 D 모드로 돌아온다.
         - G는 같은 성분의 모든 구성원이 1홉 이웃인 로봇(완전 연결의 다섯 대, 허브의 0번)만 D 모드를 유지한다.
         - B는 자기 칸의 보호 송신은 항상 보내고, 사용량이 한도에 닿는 시점부터 중계 송신과 요약을 번갈아 미룬다.
+        """),
+
+        # ------------------------------------------------------------------------------------ 7.5 S4 평가 장면 재생
+        _role_md("study-s4-scene-md", """
+        #### 7.5 S4 평가 장면 재생 (H37 대 기존 지도 공유 방법, 시연용)
+
+        - S4 평가는 9.7절 경로로 H37(S3 하이브리드 RAH, 모듈 L과 B 꺼짐)을 기존 지도 공유 방법 네 종과 비교했다(`04_benchmark` 14.4절).
+            - MB는 MARBLE형, MO는 MOCHA형, DC는 δ-CRDT형, SH는 Shi형이며, 설정은 S4 조정에서 고른 값이다.
+        - 판정 결과는 10 kbit/s에서 H37이 네 기준선보다 8.5~26.9% 빨랐지만, sub-GHz에서 가장 뒤처진 로봇 하나의 지식(K25)이 낮아 FAIL이었다.
+        - 이 절은 두 조건(10 kbit/s, sub-GHz)에서 다섯 팔의 에피소드 하나씩을 재생해, 팀 전체의 탐색과 가장 뒤처진 로봇의 지식이 어떻게 다르게 자라는지 보인다.
+        - 재생할 에피소드는 결과를 보기 전에 정한 규칙으로 고른다.
+            - 규칙은 S4 평가 계획의 첫 지도(`synthetic_factory__n016_b210000`), 평가 시드 목록의 첫 시드(5), 정책 R1이다.
+            - 조건 설정은 사전등록 사양 JSON에 동결된 평가 조건(`s4e_<팔>_r4`, `s4e_<팔>_sg`)을 그대로 쓴다.
+        - 같은 규칙으로 돌린 H37의 10 kbit/s 에피소드는 평가 원본 행과 D95(46), K25(0.371), 생성 바이트(1,903,911)가 같았다(2026-12-16 확인).
+        - K25는 25결정 시점에 활성 로봇마다 정답 자유 칸 중 자기가 자유로 아는 비율을 구해 그 최솟값을 낸 값이다(S2 명세 12.4절).
+        - 기록이 없으면 `RUN_S4_SCENES = True`로 바꿔 이 커널에서 재생한다.
+            - 저장 위치는 `outputs/gen3/s4_eval_scenes_20261216/playback/`이고, 같은 설정의 기록은 다시 돌리지 않고 읽는다.
+            - 에피소드 하나는 H37 10 kbit/s 기준 약 1분이며, DC처럼 바이트가 많은 팔은 더 오래 걸릴 수 있다.
+            - 시작 전에 공용 점검(동시 재생 수, GPU 소속, 커밋, `cpu_gate`)을 하고, 통과하지 못하면 재생하지 않는다.
+        - 에피소드 하나의 시연이며 판정이나 논문 수치로 쓰지 않는다.
+        """),
+
+        _role_code("study-s4-scene", """
+        # 이 셀이 하는 일: S4 평가 장면(첫 지도, 시드 5, R1)의 재생 기록을 읽어 요약 표, 탐색률·최저 로봇 지식 곡선, 비교 판, GIF를 보인다(RUN_S4_SCENES=True면 기록이 없는 팔만 재생해 저장한다).
+        # 바꿔도 되는 값: RUN_S4_SCENES, RERUN_S4_SCENES, S4_SCENE_CONDITIONS, S4_SCENE_ARMS, S4_SCENE_GIF_ARMS, S4_SCENE_SHOW_GIFS
+        # 실행 시간 대략: 저장본 읽기와 그림 5~30초(GIF 포함), 켜면 에피소드당 1분 이상(팔과 조건에 따라 다름)
+        import importlib
+        from sim2d_gen3.nbtools import studies as nbst
+
+        if not hasattr(nbst, "s4_scene_plan"):
+            nbst = importlib.reload(nbst)
+        RUN_S4_SCENES = False             # True면 기록이 없는 장면만 재생해 저장한다
+        RERUN_S4_SCENES = False           # True면 기록이 있어도 다시 재생한다(RUN_S4_SCENES도 켜야 한다)
+        S4_SCENE_CONDITIONS = ("rate1e4", "sub_ghz_lowrate")
+        S4_SCENE_ARMS = ("H37", "MB", "MO", "DC", "SH")
+        S4_SCENE_GIF_ARMS = ("H37", "MB")  # GIF로 보일 팔(조건마다)
+        S4_SCENE_SHOW_GIFS = True
+        S4_SCENE_ROBOTS, S4_SCENE_HORIZON = 16, 1200
+
+        S4_PREREG = globals().get("S4_PREREG") or nbst.load_s4_prereg(ROOT)
+        S4_SCENE_PLAN = nbst.s4_scene_plan(S4_PREREG, S4_SCENE_CONDITIONS, S4_SCENE_ARMS)
+        S4_SCENE_DIR = nbc.output_dir(nbst.S4_SCENE_REL, root=ROOT) / "playback"     # 경로만 정한다
+        S4_SCENE_RECORDS = {}
+        if not S4_SCENE_PLAN["entries"]:
+            print("S4 평가 계획을 읽지 못했다(사전등록 사양 JSON의 phase2_freeze.plans.eval).")
+        else:
+            display(Markdown(f"**재생 대상:** 집합 `{S4_SCENE_PLAN['split']}`, 지도 `{S4_SCENE_PLAN['map_id']}`, "
+                             f"시드 {S4_SCENE_PLAN['seed']}, 정책 {S4_SCENE_PLAN['policy']}, {S4_SCENE_ROBOTS}대, 지평 {S4_SCENE_HORIZON}결정"))
+            if S4_SCENE_PLAN["missing"]:
+                print("사양에 없는 평가 조건(건너뜀):", ", ".join(S4_SCENE_PLAN["missing"]))
+            _model = nbs.resolve_model(S4_SCENE_PLAN["policy"], [], S4_SCENE_DIR.parent)
+            _status = []
+            for _e in S4_SCENE_PLAN["entries"]:
+                _ep = nbs.episode_config(map_id=S4_SCENE_PLAN["map_id"], split=S4_SCENE_PLAN["split"],
+                                         seed=S4_SCENE_PLAN["seed"], n_robots=S4_SCENE_ROBOTS,
+                                         condition=_e["condition_name"], max_decisions=S4_SCENE_HORIZON,
+                                         custom_conditions={_e["condition_name"]: _e["custom"]}, frame_every=1)
+                _rec, _how = nbs.get_or_run(ROOT, S4_SCENE_DIR, _model, _ep, run=False, rerun=False)
+                if (_rec is None or RERUN_S4_SCENES) and RUN_S4_SCENES:
+                    _pf = nbs.playback_preflight(ROOT, S4_SCENE_DIR, _ep)               # 시작 직전 점검(에피소드마다)
+                    if not _pf.ok:
+                        display(Markdown(f"**{_e['label']}부터 재생하지 않았다(점검 실패)**"
+                                         + "".join(f"<br>- {r}" for r in _pf.reasons)))
+                        break
+                    _rec, _how = nbs.get_or_run(ROOT, S4_SCENE_DIR, _model, _ep, run=True, rerun=RERUN_S4_SCENES,
+                                                preflight_report=_pf)
+                    print(f"{_e['label']}: {_how} ({_rec['meta']['wall_seconds']:.0f}초)")
+                if _rec is not None:
+                    S4_SCENE_RECORDS[_e["file_stem"]] = _rec
+                _status.append({"장면": _e["label"], "평가 조건": f"`{_e['condition_name']}`",
+                                "기록": "있음" if _rec is not None else "없음(RUN_S4_SCENES=True로 재생)"})
+            display(Markdown("**표 7.5-1. 장면 재생 기록 상태**"))
+            display(Markdown(nbc.table(_status, nowrap_first=True)))
+            if S4_SCENE_RECORDS:
+                display(Markdown("**표 7.5-2. 장면 요약 (에피소드 하나의 시연 값, 판정 아님)**"))
+                display(Markdown(nbc.table(nbst.s4_scene_summary_rows(S4_SCENE_PLAN, S4_SCENE_RECORDS), nowrap_first=True)))
+                _fps = float(globals().get("GIF_FPS", 2.5))
+                _mf = max(int(globals().get("MAX_FRAMES", 60)), 120)
+                for _k, _cond in enumerate(S4_SCENE_CONDITIONS, start=1):
+                    _recs = [S4_SCENE_RECORDS[e["file_stem"]] for e in S4_SCENE_PLAN["entries"]
+                             if e["condition"] == _cond and e["file_stem"] in S4_SCENE_RECORDS]
+                    if not _recs:
+                        continue
+                    display(Markdown(f"**그림 7.5-{_k}. {nbst._cond_label(_cond)}: 팔별 팀 탐색률과 최저 로봇 지식**"))
+                    display(_kfig := nbst.s4_scene_knowledge_figure(S4_SCENE_PLAN, S4_SCENE_RECORDS, _cond))
+                    del _kfig
+                    _bfig = nbs.comparison_board(_recs)
+                    plt.show()
+                    plt.close(_bfig)
+                    if S4_SCENE_SHOW_GIFS:
+                        for _a in S4_SCENE_GIF_ARMS:
+                            _r = S4_SCENE_RECORDS.get(f"{_cond}__{_a}")
+                            if _r is None:
+                                continue
+                            _gdata = nbs.render_gif(_r, max_frames=_mf, fps=_fps)
+                            display(HTML(nbs.gif_html(_gdata, caption=f"{nbst.s4_arm_label(_a)} [{nbst._cond_label(_cond)}] "
+                                                                       f"({_fps:g} fps, 결정당 프레임)")))
+                            del _gdata
+        """, HEAVY),
+
+        _role_md("study-s4-scene-read", """
+        **결과 확인**
+        - 기록이 없으면 표 7.5-1에 "없음"만 보이고 그림은 나오지 않는 것이 정상이며, `RUN_S4_SCENES = True`로 재생한 뒤 다시 실행한다.
+        - 표 7.5-2의 D95는 팀 전체가 아는 자유 칸이 95%에 이른 결정 수이고, 에피소드는 그 시점에 끝난다.
+        - 그림 7.5-1과 7.5-2의 왼쪽은 팀 전체의 탐색률, 오른쪽은 결정마다 가장 적게 아는 로봇의 지식이며, 세로 점선이 K25를 읽는 25결정이다.
+        - 평가 평균(`04_benchmark` 표 14.5-2)으로는 sub-GHz에서 H37의 K25가 0.113으로 MB 0.421, MO 0.400, SH 0.316보다 낮았다.
+            - 이 장면에서 sub-GHz의 H37 곡선이 왼쪽에서는 빨리 오르지만 오른쪽에서는 낮게 머무는지 보면, 판정을 FAIL로 만든 약점이 어떤 모습인지 알 수 있다.
+        - 이 값은 지도 한 장과 시드 하나의 시연이며, 크기와 신뢰 구간은 `04_benchmark` 14.4절의 판정이 정한다.
+        - 이 약점은 S5의 제안 P5(H37에 바이트 예산 B를 더한 팔)가 겨냥하는 지점이고, S5 판정의 지식 칸이 사전등록된 규칙으로 검증한다.
         """),
     ]
 

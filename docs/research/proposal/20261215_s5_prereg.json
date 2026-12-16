@@ -1420,6 +1420,1080 @@
      "loss30": 16
     },
     "rows_sha256": "4e3319e546eb1f01e9e46f226ba8e6d259738f94c029125e82ab85191a34d86f"
+   },
+   "a": {
+    "pilot": "a",
+    "table": {
+     "pilot": "a",
+     "cells": {
+      "KF00|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 223,
+       "kf_chain_expiries": 1405,
+       "kf_nonzero_clears": 13160,
+       "r_time_ratio": 0.22124336702257605
+      },
+      "KF00|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 203,
+       "kf_chain_expiries": 1133,
+       "kf_nonzero_clears": 717,
+       "r_time_ratio": 0.17450159934637258
+      },
+      "KF00|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 278,
+       "kf_chain_expiries": 223,
+       "kf_nonzero_clears": 3651,
+       "r_time_ratio": 0.2056018798543351
+      },
+      "KF00|TCP08|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 8,
+       "entries": 18,
+       "kf_chain_expiries": 1277,
+       "kf_nonzero_clears": 424,
+       "r_time_ratio": 0.01645781850108131
+      },
+      "KF00|TCP08|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 0,
+       "entries": 0,
+       "kf_chain_expiries": 1079,
+       "kf_nonzero_clears": 116,
+       "r_time_ratio": 0.0
+      },
+      "KF00|TCP08|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 0,
+       "entries": 0,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 3,
+       "r_time_ratio": 0.0
+      },
+      "KF01|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 3,
+       "entries": 4,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 18810,
+       "r_time_ratio": 0.0018759516802928815
+      },
+      "KF01|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 10,
+       "entries": 65,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 4865,
+       "r_time_ratio": 0.052328963219119236
+      },
+      "KF01|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 7,
+       "entries": 26,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 9790,
+       "r_time_ratio": 0.014078803260107449
+      },
+      "KF02|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 419,
+       "kf_chain_expiries": 426,
+       "kf_nonzero_clears": 6968,
+       "r_time_ratio": 0.4229769979209313
+      },
+      "KF02|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 315,
+       "kf_chain_expiries": 499,
+       "kf_nonzero_clears": 385,
+       "r_time_ratio": 0.3079341467844782
+      },
+      "KF02|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 458,
+       "kf_chain_expiries": 67,
+       "kf_nonzero_clears": 2375,
+       "r_time_ratio": 0.36490931620902894
+      },
+      "KF03|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 61,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 17716,
+       "r_time_ratio": 0.04965593214134236
+      },
+      "KF03|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 167,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 4390,
+       "r_time_ratio": 0.1493571175606879
+      },
+      "KF03|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 66,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 9057,
+       "r_time_ratio": 0.046952524058321364
+      },
+      "KF04|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 11,
+       "entries": 73,
+       "kf_chain_expiries": 2243,
+       "kf_nonzero_clears": 18141,
+       "r_time_ratio": 0.06896638829477734
+      },
+      "KF04|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 11,
+       "entries": 73,
+       "kf_chain_expiries": 1768,
+       "kf_nonzero_clears": 832,
+       "r_time_ratio": 0.06146703433943191
+      },
+      "KF04|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 108,
+       "kf_chain_expiries": 459,
+       "kf_nonzero_clears": 4143,
+       "r_time_ratio": 0.07404845814806783
+      },
+      "KF05|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 0,
+       "entries": 0,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 18771,
+       "r_time_ratio": 0.0
+      },
+      "KF05|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 8,
+       "entries": 20,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 5946,
+       "r_time_ratio": 0.014496948742881606
+      },
+      "KF05|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 2,
+       "entries": 2,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 9761,
+       "r_time_ratio": 0.0012408088235294117
+      },
+      "KF06|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 520,
+       "kf_chain_expiries": 1322,
+       "kf_nonzero_clears": 9010,
+       "r_time_ratio": 0.27407592877216336
+      },
+      "KF06|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 357,
+       "kf_chain_expiries": 1265,
+       "kf_nonzero_clears": 484,
+       "r_time_ratio": 0.1764149785156807
+      },
+      "KF06|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 564,
+       "kf_chain_expiries": 388,
+       "kf_nonzero_clears": 2940,
+       "r_time_ratio": 0.21933646124523345
+      },
+      "KF07|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 11,
+       "entries": 43,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 18179,
+       "r_time_ratio": 0.019203805958556322
+      },
+      "KF07|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 187,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 4864,
+       "r_time_ratio": 0.08627278979976571
+      },
+      "KF07|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 11,
+       "entries": 55,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 9224,
+       "r_time_ratio": 0.01991332862997131
+      },
+      "KF08|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 881,
+       "kf_chain_expiries": 309,
+       "kf_nonzero_clears": 4919,
+       "r_time_ratio": 0.4564592411038611
+      },
+      "KF08|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 571,
+       "kf_chain_expiries": 629,
+       "kf_nonzero_clears": 362,
+       "r_time_ratio": 0.27752872411158747
+      },
+      "KF08|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 876,
+       "kf_chain_expiries": 184,
+       "kf_nonzero_clears": 1747,
+       "r_time_ratio": 0.33770947977292076
+      },
+      "KF09|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 239,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 16512,
+       "r_time_ratio": 0.11802653465647346
+      },
+      "KF09|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 324,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 4076,
+       "r_time_ratio": 0.16151627798176538
+      },
+      "KF09|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 188,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 9232,
+       "r_time_ratio": 0.0672815287738409
+      },
+      "KF10|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 220,
+       "kf_chain_expiries": 2963,
+       "kf_nonzero_clears": 15244,
+       "r_time_ratio": 0.11354007856821424
+      },
+      "KF10|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 194,
+       "kf_chain_expiries": 2126,
+       "kf_nonzero_clears": 706,
+       "r_time_ratio": 0.08979983008623643
+      },
+      "KF10|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 317,
+       "kf_chain_expiries": 754,
+       "kf_nonzero_clears": 3422,
+       "r_time_ratio": 0.11720818120973457
+      },
+      "KF11|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 3,
+       "entries": 4,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 18881,
+       "r_time_ratio": 0.0011217199929595865
+      },
+      "KF11|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 10,
+       "entries": 56,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 5095,
+       "r_time_ratio": 0.023337507878265176
+      },
+      "KF11|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 7,
+       "entries": 13,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 9699,
+       "r_time_ratio": 0.004111476588333217
+      },
+      "KF12|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 99,
+       "kf_chain_expiries": 1127,
+       "kf_nonzero_clears": 15566,
+       "r_time_ratio": 0.17802816480762026
+      },
+      "KF12|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 118,
+       "kf_chain_expiries": 930,
+       "kf_nonzero_clears": 752,
+       "r_time_ratio": 0.1859222685439822
+      },
+      "KF12|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 140,
+       "kf_chain_expiries": 184,
+       "kf_nonzero_clears": 3907,
+       "r_time_ratio": 0.2013117689236998
+      },
+      "KF13|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 0,
+       "entries": 0,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 18771,
+       "r_time_ratio": 0.0
+      },
+      "KF13|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 8,
+       "entries": 21,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 5859,
+       "r_time_ratio": 0.02550906156806286
+      },
+      "KF13|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 2,
+       "entries": 2,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 9746,
+       "r_time_ratio": 0.0020373774509803923
+      },
+      "KF14|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 212,
+       "kf_chain_expiries": 302,
+       "kf_nonzero_clears": 8688,
+       "r_time_ratio": 0.43898926065174876
+      },
+      "KF14|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 207,
+       "kf_chain_expiries": 340,
+       "kf_nonzero_clears": 494,
+       "r_time_ratio": 0.3669636450614841
+      },
+      "KF14|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 281,
+       "kf_chain_expiries": 54,
+       "kf_nonzero_clears": 2969,
+       "r_time_ratio": 0.3748167603205537
+      },
+      "KF15|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 6,
+       "entries": 10,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 18811,
+       "r_time_ratio": 0.011306763188459468
+      },
+      "KF15|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 11,
+       "entries": 75,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 4568,
+       "r_time_ratio": 0.11225753432667174
+      },
+      "KF15|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 8,
+       "entries": 23,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 9532,
+       "r_time_ratio": 0.02426379302962048
+      },
+      "KF16|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 0,
+       "entries": 0,
+       "kf_chain_expiries": 1754,
+       "kf_nonzero_clears": 19119,
+       "r_time_ratio": 0.0
+      },
+      "KF16|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 9,
+       "entries": 43,
+       "kf_chain_expiries": 1424,
+       "kf_nonzero_clears": 1050,
+       "r_time_ratio": 0.049204659811514645
+      },
+      "KF16|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 7,
+       "entries": 43,
+       "kf_chain_expiries": 280,
+       "kf_nonzero_clears": 4356,
+       "r_time_ratio": 0.050243862765113695
+      },
+      "KF17|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 0,
+       "entries": 0,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 18771,
+       "r_time_ratio": 0.0
+      },
+      "KF17|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 1,
+       "entries": 2,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 5850,
+       "r_time_ratio": 0.002591765873015873
+      },
+      "KF17|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 0,
+       "entries": 0,
+       "kf_chain_expiries": 0,
+       "kf_nonzero_clears": 9734,
+       "r_time_ratio": 0.0
+      },
+      "KT00|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 168,
+       "kt_chain_expiries": 963,
+       "kt_nonzero_clears": 9190,
+       "kt_alt_phases": 560,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.31051124605684205
+      },
+      "KT00|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 134,
+       "kt_chain_expiries": 960,
+       "kt_nonzero_clears": 506,
+       "kt_alt_phases": 459,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.23391506100883244
+      },
+      "KT00|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 175,
+       "kt_chain_expiries": 178,
+       "kt_nonzero_clears": 2474,
+       "kt_alt_phases": 743,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.27882382770205044
+      },
+      "KT00|TCP08|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 8,
+       "entries": 18,
+       "kt_chain_expiries": 1271,
+       "kt_nonzero_clears": 422,
+       "kt_alt_phases": 37,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.018982442472706255
+      },
+      "KT00|TCP08|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 0,
+       "entries": 0,
+       "kt_chain_expiries": 1079,
+       "kt_nonzero_clears": 116,
+       "kt_alt_phases": 0,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.0
+      },
+      "KT00|TCP08|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 0,
+       "entries": 0,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 3,
+       "kt_alt_phases": 0,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.0
+      },
+      "KT01|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 3,
+       "entries": 4,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 18825,
+       "kt_alt_phases": 9,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.002682306202663952
+      },
+      "KT01|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 10,
+       "entries": 53,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 4650,
+       "kt_alt_phases": 168,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.07467150147741006
+      },
+      "KT01|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 7,
+       "entries": 20,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 9071,
+       "kt_alt_phases": 91,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.02855210682856715
+      },
+      "KT02|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 193,
+       "kt_chain_expiries": 181,
+       "kt_nonzero_clears": 3333,
+       "kt_alt_phases": 751,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.4514843264975212
+      },
+      "KT02|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 178,
+       "kt_chain_expiries": 342,
+       "kt_nonzero_clears": 207,
+       "kt_alt_phases": 704,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.36469040584823204
+      },
+      "KT02|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 231,
+       "kt_chain_expiries": 49,
+       "kt_nonzero_clears": 1221,
+       "kt_alt_phases": 956,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.38773996059278965
+      },
+      "KT03|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 55,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 16922,
+       "kt_alt_phases": 133,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.0646132144407184
+      },
+      "KT03|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 126,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 3639,
+       "kt_alt_phases": 419,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.20924189434292575
+      },
+      "KT03|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 49,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 8668,
+       "kt_alt_phases": 188,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.06733024910238634
+      },
+      "KT04|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 11,
+       "entries": 58,
+       "kt_chain_expiries": 2235,
+       "kt_nonzero_clears": 16194,
+       "kt_alt_phases": 158,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.08067212945704312
+      },
+      "KT04|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 11,
+       "entries": 68,
+       "kt_chain_expiries": 1629,
+       "kt_nonzero_clears": 757,
+       "kt_alt_phases": 200,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.09417693137279902
+      },
+      "KT04|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 90,
+       "kt_chain_expiries": 394,
+       "kt_nonzero_clears": 3441,
+       "kt_alt_phases": 359,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.12726243934176967
+      },
+      "KT05|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 0,
+       "entries": 0,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 18771,
+       "kt_alt_phases": 0,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.0
+      },
+      "KT05|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 8,
+       "entries": 20,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 5837,
+       "kt_alt_phases": 47,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.020447509342455938
+      },
+      "KT05|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 2,
+       "entries": 2,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 9750,
+       "kt_alt_phases": 5,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.001514246323529412
+      },
+      "KT06|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 162,
+       "kt_chain_expiries": 1014,
+       "kt_nonzero_clears": 9267,
+       "kt_alt_phases": 964,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.2659756465496733
+      },
+      "KT06|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 141,
+       "kt_chain_expiries": 960,
+       "kt_nonzero_clears": 504,
+       "kt_alt_phases": 841,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.2129017367845378
+      },
+      "KT06|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 181,
+       "kt_chain_expiries": 171,
+       "kt_nonzero_clears": 2298,
+       "kt_alt_phases": 1352,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.249697409774253
+      },
+      "KT07|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 3,
+       "entries": 4,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 18535,
+       "kt_alt_phases": 14,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.002480944229868914
+      },
+      "KT07|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 10,
+       "entries": 57,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 4594,
+       "kt_alt_phases": 293,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.06838535145483968
+      },
+      "KT07|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 7,
+       "entries": 17,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 9297,
+       "kt_alt_phases": 139,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.021013014776196298
+      },
+      "KT08|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 193,
+       "kt_chain_expiries": 178,
+       "kt_nonzero_clears": 3418,
+       "kt_alt_phases": 1492,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.41467901915525784
+      },
+      "KT08|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 182,
+       "kt_chain_expiries": 355,
+       "kt_nonzero_clears": 193,
+       "kt_alt_phases": 1340,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.34462322171904347
+      },
+      "KT08|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 217,
+       "kt_chain_expiries": 36,
+       "kt_nonzero_clears": 1072,
+       "kt_alt_phases": 1847,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.37066519549892313
+      },
+      "KT09|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 62,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 16566,
+       "kt_alt_phases": 303,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.06590963441760919
+      },
+      "KT09|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 128,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 3640,
+       "kt_alt_phases": 729,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.18543599454613555
+      },
+      "KT09|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 41,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 8865,
+       "kt_alt_phases": 309,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.05841960858499381
+      },
+      "KT10|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 11,
+       "entries": 66,
+       "kt_chain_expiries": 2194,
+       "kt_nonzero_clears": 15826,
+       "kt_alt_phases": 365,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.06776958390910735
+      },
+      "KT10|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 11,
+       "entries": 68,
+       "kt_chain_expiries": 1665,
+       "kt_nonzero_clears": 785,
+       "kt_alt_phases": 378,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.08820297016616947
+      },
+      "KT10|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 102,
+       "kt_chain_expiries": 383,
+       "kt_nonzero_clears": 3652,
+       "kt_alt_phases": 726,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.12381800407888245
+      },
+      "KT11|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 0,
+       "entries": 0,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 18771,
+       "kt_alt_phases": 0,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.0
+      },
+      "KT11|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 8,
+       "entries": 19,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 5806,
+       "kt_alt_phases": 85,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.017710052537564924
+      },
+      "KT11|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 2,
+       "entries": 2,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 9722,
+       "kt_alt_phases": 8,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.001284466911764706
+      },
+      "KT12|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 162,
+       "kt_chain_expiries": 1008,
+       "kt_nonzero_clears": 9199,
+       "kt_alt_phases": 311,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.3681881897638934
+      },
+      "KT12|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 150,
+       "kt_chain_expiries": 946,
+       "kt_nonzero_clears": 472,
+       "kt_alt_phases": 283,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.2839058724324322
+      },
+      "KT12|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 183,
+       "kt_chain_expiries": 182,
+       "kt_nonzero_clears": 2295,
+       "kt_alt_phases": 448,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.33887085850616167
+      },
+      "KT13|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 3,
+       "entries": 5,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 18746,
+       "kt_alt_phases": 7,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.003473416003175779
+      },
+      "KT13|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 10,
+       "entries": 49,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 4569,
+       "kt_alt_phases": 82,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.07934673066995657
+      },
+      "KT13|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 7,
+       "entries": 20,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 9395,
+       "kt_alt_phases": 49,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.02746682158005395
+      },
+      "KT14|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 193,
+       "kt_chain_expiries": 174,
+       "kt_nonzero_clears": 3326,
+       "kt_alt_phases": 440,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.48884953155409455
+      },
+      "KT14|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 178,
+       "kt_chain_expiries": 356,
+       "kt_nonzero_clears": 213,
+       "kt_alt_phases": 369,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.4023800698324879
+      },
+      "KT14|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 221,
+       "kt_chain_expiries": 48,
+       "kt_nonzero_clears": 1141,
+       "kt_alt_phases": 567,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.46365674700844334
+      },
+      "KT15|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 53,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 16598,
+       "kt_alt_phases": 80,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.07894647157448578
+      },
+      "KT15|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 128,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 3709,
+       "kt_alt_phases": 247,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.25103317332953523
+      },
+      "KT15|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 46,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 8963,
+       "kt_alt_phases": 100,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.06948841200213106
+      },
+      "KT16|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 11,
+       "entries": 62,
+       "kt_chain_expiries": 2121,
+       "kt_nonzero_clears": 15791,
+       "kt_alt_phases": 117,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.12153256080642523
+      },
+      "KT16|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 11,
+       "entries": 70,
+       "kt_chain_expiries": 1683,
+       "kt_nonzero_clears": 743,
+       "kt_alt_phases": 131,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.11207901678641315
+      },
+      "KT16|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 12,
+       "entries": 90,
+       "kt_chain_expiries": 369,
+       "kt_nonzero_clears": 3410,
+       "kt_alt_phases": 217,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.1582607247025216
+      },
+      "KT17|T1|loss30": {
+       "episodes": 12,
+       "episodes_with_entry": 0,
+       "entries": 0,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 18771,
+       "kt_alt_phases": 0,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.0
+      },
+      "KT17|T1|rate1e4": {
+       "episodes": 12,
+       "episodes_with_entry": 8,
+       "entries": 17,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 5849,
+       "kt_alt_phases": 26,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.02295404705624445
+      },
+      "KT17|T1|sub_ghz_lowrate": {
+       "episodes": 12,
+       "episodes_with_entry": 2,
+       "entries": 2,
+       "kt_chain_expiries": 0,
+       "kt_nonzero_clears": 9737,
+       "kt_alt_phases": 3,
+       "kt_entry_skipped": 0,
+       "r_time_ratio": 0.002022058823529412
+      }
+     },
+     "rows_sha256": "3849bec21cc722c6ddd1f320d55fc2ce655e1cd4ff456384e08c34a357388783",
+     "note": "transport T1 basis: only the first setting of a method runs on both transports"
+    },
+    "rule": {
+     "flags": [
+      {
+       "setting": "KF00",
+       "transport": "TCP08",
+       "condition": "rate1e4",
+       "episodes": 12,
+       "r_time_ratio": 0.0,
+       "statement": "KF00 on TCP08 never entered the R phase in any of the 12 episodes of rate1e4"
+      },
+      {
+       "setting": "KF00",
+       "transport": "TCP08",
+       "condition": "sub_ghz_lowrate",
+       "episodes": 12,
+       "r_time_ratio": 0.0,
+       "statement": "KF00 on TCP08 never entered the R phase in any of the 12 episodes of sub_ghz_lowrate"
+      },
+      {
+       "setting": "KT00",
+       "transport": "TCP08",
+       "condition": "rate1e4",
+       "episodes": 12,
+       "r_time_ratio": 0.0,
+       "statement": "KT00 on TCP08 never entered the R phase in any of the 12 episodes of rate1e4"
+      },
+      {
+       "setting": "KT00",
+       "transport": "TCP08",
+       "condition": "sub_ghz_lowrate",
+       "episodes": 12,
+       "r_time_ratio": 0.0,
+       "statement": "KT00 on TCP08 never entered the R phase in any of the 12 episodes of sub_ghz_lowrate"
+      }
+     ],
+     "grid_changed": false
+    },
+    "rows_sha256": "3849bec21cc722c6ddd1f320d55fc2ce655e1cd4ff456384e08c34a357388783"
    }
   },
   "regress": {

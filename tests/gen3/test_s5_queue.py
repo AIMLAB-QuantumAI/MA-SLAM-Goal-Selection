@@ -620,12 +620,14 @@ def test_s5_queue_pilot_reports_need_the_raw_row_hash_and_pilot_gate(q, prereg, 
         shards, rec = [], {"stage": "pilot_b", "measure": measure, "ik_periods": [5, 1], "ik_dp_max_units": cap, "_ctx": ctx}
         for lab in labels:
             u = f"{lab.replace('.', '')}_u"
-            rws = [{"link_profile": "rate1e4", "wall_seconds": t_ep[lab], "gen2": {"share": {"ik_solves": len(w)}}} for _ in range(2)]
+            kf = lab == "KF00"                                                   # 실제 KF00 행: ik_solves 열이 없고 풀이 기록도 비어 있다
+            share = {} if kf else {"ik_solves": len(w)}
+            rws = [{"link_profile": "rate1e4", "wall_seconds": t_ep[lab], "gen2": {"share": share}} for _ in range(2)]
             un, _b = units(f"s5pb_{lab}", {u: rws}, folder)
             shards.append({"shard": f"s5pb_{lab}", "label": lab, "units": un})
             (folder / "measure").mkdir(parents=True, exist_ok=True)
-            (folder / "measure" / f"{u}.json").write_text(json.dumps({"unit_id": u, "episodes": [{"T_solve": 5.0, "W": w}] * 2}),
-                                                          encoding="utf-8")
+            ep = {"T_solve": 0.0, "W": []} if kf else {"T_solve": 5.0, "W": w}
+            (folder / "measure" / f"{u}.json").write_text(json.dumps({"unit_id": u, "episodes": [ep] * 2}), encoding="utf-8")
         frozen[ctx] = {"shards": shards}
         (folder).mkdir(exist_ok=True)
         (folder / "stage_pilot_b.json").write_text(json.dumps(rec), encoding="utf-8")
@@ -658,6 +660,13 @@ def test_s5_queue_pilot_reports_need_the_raw_row_hash_and_pilot_gate(q, prereg, 
     (f1 / "measure" / "c05_p5_u.json").write_text(json.dumps({"unit_id": "x", "episodes": [{"T_solve": 1.0, "W": [1, 2, 3]}] * 2}),
                                                   encoding="utf-8")
     with pytest.raises(q.QueueError, match=r"3 logged solves but the row reports ik_solves=2 \(FAIL-DATA\)"):
+        q.pilot_report(prereg, "b", f1)
+    # ik_solves 열이 없는 행(KF00)에 풀이 기록이 붙어도 FAIL-DATA
+    (f1 / "measure" / "c05_p5_u.json").write_text(json.dumps({"unit_id": "x", "episodes": [{"T_solve": 5.0, "W": [10, 20]}] * 2}),
+                                                  encoding="utf-8")
+    (f1 / "measure" / "KF00_u.json").write_text(json.dumps({"unit_id": "x", "episodes": [{"T_solve": 1.0, "W": [7]}] * 2}),
+                                                encoding="utf-8")
+    with pytest.raises(q.QueueError, match=r"1 logged solves but the row reports ik_solves=None \(FAIL-DATA\)"):
         q.pilot_report(prereg, "b", f1)
 
     # 조정 동결 전 조건

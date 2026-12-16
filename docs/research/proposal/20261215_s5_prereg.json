@@ -1359,7 +1359,43 @@
   "s4_results_first_opened": null,
   "sealed_decision_recorded": null,
   "s4_queue_end_time": null,
-  "pilot_reports": null,
+  "pilot_reports": {
+   "c": {
+    "pilot": "c",
+    "q1": {
+     "rate1e4": 49,
+     "sub_ghz_lowrate": 67,
+     "loss30": 47
+    },
+    "rule": "single",
+    "s_f": 16,
+    "s_f_per_condition": null,
+    "pooled_s_f": 16,
+    "n_per_condition": {
+     "rate1e4": 12,
+     "sub_ghz_lowrate": 12,
+     "loss30": 12
+    },
+    "tie": false,
+    "rows_sha256": "7428b3abd53edc8a0944b49335339ff4178edb794ac574650ca9c1789f89e42f",
+    "cur_units": [
+     "R1__s5t_CUR_cl__s0__842b777d7036",
+     "R1__s5t_CUR_cl__s1__769835d58b34",
+     "R1__s5t_CUR_l30__s0__ff122f7dadef",
+     "R1__s5t_CUR_l30__s1__369daf90fa30",
+     "R1__s5t_CUR_r4__s0__01431e5140d8",
+     "R1__s5t_CUR_r4__s1__92bcca48dc3e",
+     "R1__s5t_CUR_r5__s0__78c39ded361d",
+     "R1__s5t_CUR_r5__s1__f5d7865aefd2",
+     "R1__s5t_CUR_sg__s0__c20b0bdf0e15",
+     "R1__s5t_CUR_sg__s1__5134b0e704b0",
+     "R1__s5t_CUR_w24__s0__4928783c7468",
+     "R1__s5t_CUR_w24__s1__003d8288bba0",
+     "R1__s5t_CUR_w5__s0__c2a4f266549a",
+     "R1__s5t_CUR_w5__s1__cfc185824be8"
+    ]
+   }
+  },
   "regress": {
    "state": "PASS",
    "ref_commit": "9367e9dd6b4f4837cde2b293ead8f086d6ae0a30",

@@ -479,14 +479,38 @@ def f1_unit_args(orig):
 
 def expectations(prereg: Mapping[str, Any], layout: Mapping[str, Any],
                  plans: Sequence[Tuple[Dict[str, Any], Dict[str, Any]]], source: str) -> Dict[str, Any]:
-    """S3 실효 설정 기대값에 F1 인자를 더한 경로(하네스와 같은 경로로 환경을 만들기만 하고 에피소드는 돌리지 않는다)."""
-    rb = Q3.runner()
-    orig = rb.unit_args
-    rb.unit_args = f1_unit_args(orig)
+    """S3 실효 설정 기대값에 F1 인자를 더한 경로(하네스와 같은 경로로 환경을 만들기만 하고 에피소드는 돌리지 않는다).
+
+    F1 조건의 ``fault_config_sha256``: S3 경로(``benchmark_s3_queue.expectations``)는 고장 일정 없이
+    ``episode_conditions(env, horizon)``을 불러 F0 값을 적는다. 하네스는 F1 행에 ``_digest({"f1": fault_spec})``를 적으므로
+    (``eval_suite.run_episode``와 ``episode_conditions``, ``fault_spec`` = 하네스 계획의 ``fault_specs[링크 프로필]``),
+    여기서도 단위마다 하네스가 만든 계획(``build_plan``)의 ``fault_specs``와 그 단위의 링크 프로필로 같은 값을 넘긴다.
+    F0 계획은 ``fault_specs``가 없어 ``fault_spec=None``이고 예전 값과 같다. 끝나면 하네스 함수 셋을 되돌린다."""
+    rb, h = Q3.runner(), Q3.harness()
+    orig_args, orig_build, orig_cond = rb.unit_args, h.build_plan, h.episode_conditions
+    with_f1 = f1_unit_args(orig_args)
+    cur: Dict[str, Any] = {}
+
+    def unit_args(hh, plan, unit, out):
+        cur.clear()
+        cur["profile"] = str(unit["profile"])
+        return with_f1(hh, plan, unit, out)
+
+    def build_plan(args):
+        hp = orig_build(args)
+        cur["fault_specs"] = hp.get("fault_specs")
+        return hp
+
+    def episode_conditions(env, horizon, *, fault_spec=None):
+        if fault_spec is None and cur.get("fault_specs") is not None:
+            fault_spec = cur["fault_specs"][cur["profile"]]
+        return orig_cond(env, horizon, fault_spec=fault_spec)
+
+    rb.unit_args, h.build_plan, h.episode_conditions = unit_args, build_plan, episode_conditions
     try:
         return Q3.expectations(prereg, layout, plans, source)
     finally:
-        rb.unit_args = orig
+        rb.unit_args, h.build_plan, h.episode_conditions = orig_args, orig_build, orig_cond
 
 
 def stage_counts(layout: Mapping[str, Any]) -> Dict[str, Any]:

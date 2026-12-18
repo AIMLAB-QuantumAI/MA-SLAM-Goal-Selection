@@ -342,10 +342,50 @@ def test_s5_queue_tiny_plan_carries_f1_into_the_harness(q, prereg):
     assert "faults" not in h.build_plan(rb.unit_args(h, p1, unit, None))        # 래퍼 없이는 F1이 하네스에 닿지 않는다
     hp = h.build_plan(q.f1_unit_args(rb.unit_args)(h, p1, unit, None))
     assert hp["faults"] == "f1" and hp["fault_s_f"]["single"] == 20
-    orig = rb.unit_args
-    exp = q.expectations(prereg, lay1, [(sh1, p1)], q.Q3.code_hashes()["arm_source_sha256"])
-    assert rb.unit_args is orig                                                  # 기대값 계산 뒤 하네스 함수를 되돌린다
+    orig = (rb.unit_args, h.build_plan, h.episode_conditions)
+    src = q.Q3.code_hashes()["arm_source_sha256"]
+    exp = q.expectations(prereg, lay1, [(sh1, p1)], src)
+    assert (rb.unit_args, h.build_plan, h.episode_conditions) == orig           # 기대값 계산 뒤 하네스 함수를 되돌린다
     assert list(exp["by_condition"]) == list(lay1["custom"]) and "episodes were not run" in exp["note"]
+    # 검토 B1: F1 기대값의 fault_config_sha256은 하네스가 F1 행에 적는 값(_digest({"f1": fault_spec}))이어야 한다
+    exp0 = q.expectations(prereg, lay0, [(sh0, p0)], src)
+    rb.unit_args = q.f1_unit_args(orig[0])                                       # 고치기 전 래퍼(F1 인자만 더함)
+    try:
+        assert q.Q3.expectations(prereg, lay0, [(sh0, p0)], src) == exp0         # F0 기대값은 예전과 같다
+    finally:
+        rb.unit_args = orig[0]
+    T3 = q._T3                                                                  # S3 조정 도구(판정기 expected_unit과 같은 함수)
+    (cname,) = list(lay1["custom"])
+    want1 = T3.expected_unit(dict(exp, harness_sha256="h"), cname, unit["model"])["conditions"]   # 동결 때 붙는 하네스 해시
+    want0 = T3.expected_unit(dict(exp0, harness_sha256="h"), list(lay0["custom"])[0], unit["model"])["conditions"]
+    fspec = hp["fault_specs"][unit["profile"]]
+    assert want1["fault_config_sha256"] == h._digest({"f1": fspec}) != want0["fault_config_sha256"]
+    assert {k: v for k, v in want1.items() if k != "fault_config_sha256"} == {
+        k: v for k, v in want0.items() if k != "fault_config_sha256"}                # F1이 바꾸는 조건 칸은 고장 해시 하나
+    # 하네스 행과 같은 경로: 4.2절 일정으로 reset한 뒤 run_episode처럼 episode_conditions(fault_spec=...)를 부른다
+    from sim2d.coordination import CoordinationConfig
+    from sim2d_gen3.env import Gen3Env
+    args = q.f1_unit_args(rb.unit_args)(h, p1, unit, None)
+    suite = hp["_suite"]
+    map_id = suite.ids[0]
+    share, opts = hp["_share"]
+    setup = h.policy_setup(unit["policy"])
+    loaded = suite.load(map_id)
+    kw = h.env_kwargs(args, setup, loaded.metadata)
+    if hp["_checkpoints"]:
+        kw = dict(kw, checkpoint_decisions=hp["_checkpoints"])
+    env = Gen3Env(map_source=loaded, coordination=CoordinationConfig(**h.RULES[unit["rules"]]),
+                  link_profile=unit["profile"], protocol=h.make_protocol(args, unit["protocol"], unit["profile"]),
+                  link_seed_salt=h.map_salt(map_id), share_policy=share, share_options=opts, **kw)
+    try:
+        sched = h.f1_schedule(map_id, int(unit["seed"]), int(env.num_agents), fspec["s_f"])
+        env.reset(seed=int(unit["seed"]), options={"gen2": {"fault_schedule": sched}})
+        row_cond = {k: v for k, v in h._jsonable(h.episode_conditions(env, int(args.horizon), fault_spec=fspec)).items()
+                    if k not in ("map_sha256", "map_content_sha256")}
+    finally:
+        env.close()
+    assert row_cond == want1
+    assert want0 != row_cond                                                     # 고치기 전 기대값(F0 해시)은 F1 행과 어긋났다
 
 
 def test_s5_queue_preselect_and_selection_on_synthetic_episodes(q):
@@ -474,6 +514,17 @@ def test_s5_queue_tuning_episodes_reads_rows_against_the_freeze(q, prereg, tmp_p
     # 행의 표시 이름(condition)은 읽지 않는다: 어떤 값이어도 링크와 팔로 조각 조건을 정한다
     rows["s5t_KF00_TCP08"] = [dict(r, condition="anything") for r in saved]
     assert q.tuning_episodes(pre, plan, ta, "tune_a")[2] == []
+    # 검토 M1: 행의 링크 프로필이 조각 조건과 정확히 하나로 맞지 않으면(0개 또는 2개) 그 행을 버리고 문제로 남긴다
+    rows["s5t_KF00_TCP08"] = saved
+    pre2 = copy.deepcopy(pre)
+    sh2 = next(s for s in pre2["phase2_freeze"]["plans"]["tune"]["shards"] if s["shard"] == "s5t_KF00_TCP08")
+    c0, c1 = sh2["conditions"][:2]
+    cc = pre2["phase2_freeze"]["plans"]["tune"]["custom_conditions"]
+    p0 = cc[c0]["profile"]
+    cc[c0] = dict(cc[c0], profile=cc[c1]["profile"])                              # c0 프로필 행은 0개, c1 프로필 행은 2개와 맞는다
+    got = q.tuning_episodes(pre2, plan, ta, "tune_a")[2]
+    assert any(f"link profile {p0!r} matches 0 of the shard's conditions" in p for p in got)
+    assert any(f"link profile {cc[c1]['profile']!r} matches 2 of the shard's conditions" in p for p in got)
     rows["s5t_KF00_TCP08"] = saved[:-1] + [saved[0]]
     assert any("duplicate episode" in p for p in q.tuning_episodes(pre, plan, ta, "tune_a")[2])
     bad_arm = dict(saved[0], arm_id="0" * 12)

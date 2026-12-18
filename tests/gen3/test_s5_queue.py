@@ -388,6 +388,74 @@ def test_s5_queue_tiny_plan_carries_f1_into_the_harness(q, prereg):
     assert want0 != row_cond                                                     # 고치기 전 기대값(F0 해시)은 F1 행과 어긋났다
 
 
+def _harness_unit_conditions(q, plan, unit):
+    """하네스 경로 한 단위: F1 인자를 더한 실행 인자, 하네스 계획, 환경, (F1이면 4.2절 일정으로) reset, ``episode_conditions``."""
+    from sim2d.coordination import CoordinationConfig
+    from sim2d_gen3.env import Gen3Env
+    h, rb = q.Q3.harness(), q.Q3.runner()
+    args = q.f1_unit_args(rb.unit_args)(h, plan, unit, None)
+    hp = h.build_plan(args)
+    fspec = (hp.get("fault_specs") or {}).get(unit["profile"])
+    suite = hp["_suite"]
+    map_id = suite.ids[0]
+    share, opts = hp["_share"]
+    loaded = suite.load(map_id)
+    kw = h.env_kwargs(args, h.policy_setup(unit["policy"]), loaded.metadata)
+    if hp["_checkpoints"]:
+        kw = dict(kw, checkpoint_decisions=hp["_checkpoints"])
+    if h.raw_obs_needed(share, opts):
+        kw = dict(kw, raw_obs=True)
+    env = Gen3Env(map_source=loaded, coordination=CoordinationConfig(**h.RULES[unit["rules"]]), link_profile=unit["profile"],
+                  protocol=h.make_protocol(args, unit["protocol"], unit["profile"]), link_seed_salt=h.map_salt(map_id),
+                  share_policy=share, share_options=opts, **kw)
+    try:
+        opt = None if fspec is None else {"gen2": {"fault_schedule": h.f1_schedule(map_id, int(unit["seed"]),
+                                                                                    int(env.num_agents), fspec["s_f"])}}
+        env.reset(seed=int(unit["seed"]), options=opt)
+        cond = {k: v for k, v in h._jsonable(h.episode_conditions(env, int(args.horizon), fault_spec=fspec)).items()
+                if k not in ("map_sha256", "map_content_sha256")}
+    finally:
+        env.close()
+    return cond, fspec
+
+
+def test_s5_queue_mixed_f0_f1_layout_expectations_follow_the_harness(q, prereg):
+    """재검토 m1: 평가처럼 F0과 F1 조건이 한 배치에 섞이고 ``s_f``가 조건별 표일 때도 단위마다 기대값이 하네스 경로와 같다.
+    고장 해시는 공통 칸에서 조건별 칸으로 옮겨 가고, 기대값 계산 중 예외가 나도 하네스 함수 셋을 되돌린다."""
+    plan, T3 = _plan(q), q._T3
+    h, rb = q.Q3.harness(), q.Q3.runner()
+    cur = {"method": "CUR", "candidate": "CUR", "transport": None, "stage": "pilot_c"}
+    base = q.settings_layout(prereg, plan, [cur], prefix="s5x", conditions=["rate1e4", "loss30"], n_maps=1, seeds=[0])
+    cval = {c: base["custom"][f"s5x_CUR_{prereg['conditions'][c]['prefix']}"] for c in ("rate1e4", "loss30")}
+    custom, arm_of, shards = {}, {}, []
+    for c, f1 in (("rate1e4", False), ("rate1e4", True), ("loss30", True)):
+        name = f"s5e_CUR_{prereg['conditions'][c]['prefix']}" + ("_f1" if f1 else "")
+        custom[name] = copy.deepcopy(cval[c])
+        arm_of[name] = ["CUR", c + ("+f1" if f1 else "")]
+        shards.append({"shard": f"{name}_s0", "arm": "CUR", "cell": arm_of[name][1], "cond": c, "fault": "F1" if f1 else "F0",
+                       "seed": 0, "conditions": [name], "seeds": [0], "baselines": ["R1"], "priority": 1, "required": True,
+                       "est_hours": 0.0, "stage": "eval", "heavy": False, "episodes": 1})
+    lay = {"split": base["split"], "max_maps": 1, "maps": base["maps"], "custom": custom, "condition_arm": arm_of,
+           "shards": shards, "fault_s_f": "rate1e4=16,sub_ghz_lowrate=18,loss30=21"}
+    plans = q.plans_for(prereg, lay)
+    src = q.Q3.code_hashes()["arm_source_sha256"]
+    orig = (rb.unit_args, h.build_plan, h.episode_conditions)
+    exp = dict(q.expectations(prereg, lay, plans, src), harness_sha256="h")
+    assert (rb.unit_args, h.build_plan, h.episode_conditions) == orig
+    assert "fault_config_sha256" not in exp["conditions_common"]
+    seen = {}
+    for _sh, p in plans:
+        for u in p["units"]:
+            cond, fspec = _harness_unit_conditions(q, p, u)
+            assert T3.expected_unit(exp, u["condition"], u["model"])["conditions"] == cond
+            seen[u["condition"]] = None if fspec is None else fspec["s_f"]
+    assert seen == {"s5e_CUR_r4": None, "s5e_CUR_r4_f1": 16, "s5e_CUR_l30_f1": 21}  # 조건별 표의 s_f가 프로필마다 쓰였다
+    broken = dict(lay, custom={k: v for k, v in custom.items() if not k.endswith("_f1")})
+    with pytest.raises(KeyError):
+        q.expectations(prereg, broken, plans, src)
+    assert (rb.unit_args, h.build_plan, h.episode_conditions) == orig            # 예외가 나도 되돌린다
+
+
 def test_s5_queue_preselect_and_selection_on_synthetic_episodes(q):
     """전송 사전 선택, 5.3절 선택(P5는 생성 바이트 한도 포함), 선택 기록(IK-B 파생), FAIL-INFEAS, CUR 실패."""
     plan, T = _plan(q), q.tune_mod()

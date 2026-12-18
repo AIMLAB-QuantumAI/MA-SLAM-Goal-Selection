@@ -298,8 +298,10 @@ def test_s5_queue_stage_layouts_and_counts(q, prereg):
                 assert (o["window"], o["stall_floor_s"], o["stall_kappa"]) == (3, 10.0, 2.0), name
     pa = q.settings_layout(prereg, plan, q.pilot_a_settings(plan), prefix="s5pa", conditions=q.TARGETS)
     assert (q.stage_counts(pa)["shards"], q.stage_counts(pa)["episodes"]) == (38, 1368)
-    pb = q.settings_layout(prereg, plan, q.pilot_b_settings(plan), prefix="s5pb", n_maps=2, seeds=[0])
-    pb2 = q.settings_layout(prereg, plan, q.pilot_b_settings(plan, "after_cap"), prefix="s5pb", n_maps=2, seeds=[0])
+    # 파일럿 (b) 첫 측정은 CLI 기본값처럼 주기 {5, 1} 계획으로 만든다(동결 계획은 그 결과로 {5, 2}가 되었다)
+    plan51 = q.plan_for([5, 1], 4096)
+    pb = q.settings_layout(prereg, plan51, q.pilot_b_settings(plan51), prefix="s5pb", n_maps=2, seeds=[0])
+    pb2 = q.settings_layout(prereg, plan51, q.pilot_b_settings(plan51, "after_cap"), prefix="s5pb", n_maps=2, seeds=[0])
     assert [(q.stage_counts(x)["shards"], q.stage_counts(x)["episodes"]) for x in (pb, pb2)] == [(5, 70), (2, 28)]
     assert [s["label"] for s in pb["shards"]] == ["c0.5_p5", "c0.5_p1", "c1.0_p5", "c1.0_p1", "KF00"]
     cur = {"method": "CUR", "candidate": "CUR", "transport": None, "stage": "pilot_c"}
@@ -506,9 +508,9 @@ def test_s5_queue_eval_values_run_spec_layout_and_plan_hash(q, prereg, monkeypat
         q.eval_run_spec(pre)
     period = str(int(rec["IK"]["options"]["period_s"]))
     pre["phase2_freeze"]["pilot_reports"] = {"c": {"rule": "single", "s_f": 22, "rows_sha256": "0" * 64},
-                                             "b": {"ik_s_by_period": {"5": 71.0, "1": 83.0}}}
+                                             "b": {"ik_s_by_period": {"5": 71.0, "2": 83.0}}}
     run = q.eval_run_spec(pre)
-    assert run["include"] == ["DC", "SH"] and run["fault_s_f"] == "22" and run["ik_s"] == {"5": 71.0, "1": 83.0}[period]
+    assert run["include"] == ["DC", "SH"] and run["fault_s_f"] == "22" and run["ik_s"] == {"5": 71.0, "2": 83.0}[period]
     assert run["arms"] == run["downscale"]["arms"] and run["policies"] == run["downscale"]["policies"]
     assert ("IK-B" in run["arms"]) == run["downscale"]["ik_b_included"] and {"MB", "MO", "DC", "SH", "KF", "KT", "IK"} <= set(run["arms"])
     infeasible = copy.deepcopy(s4p)
@@ -678,7 +680,7 @@ def test_s5_queue_pilot_reports_need_the_raw_row_hash_and_pilot_gate(q, prereg, 
     q.check_pilots({"phase2_freeze": {"pilot_reports": reps}}, plan)
     with pytest.raises(q.QueueError, match="no final decision"):
         q.check_pilots({"phase2_freeze": {"pilot_reports": dict(reps, b={"effective": None})}}, plan)
-    other = {"effective": {"ik_periods": [5, 2], "ik_dp_max_units": plan["ik_dp_max_units"]}}
+    other = {"effective": {"ik_periods": [5, 1], "ik_dp_max_units": plan["ik_dp_max_units"]}}   # 동결 계획은 {5, 2}
     with pytest.raises(q.QueueError, match="differs from the pilot"):
         q.check_pilots({"phase2_freeze": {"pilot_reports": dict(reps, b=other)}}, plan)
 
@@ -1069,7 +1071,7 @@ def _eval_ready(q, prereg, report_c=GOOD_C):
     rec = q.selected_record(plan, q.select_tuning(plan, eps, failed), "a" * 64)
     pre = _apply(q, _with_c(prereg, report_c), q.f1_rule_values(prereg, report_c))
     pre["phase2_freeze"]["selected"] = rec
-    pre["phase2_freeze"]["pilot_reports"]["b"] = {"ik_s_by_period": {"5": 71.0, "1": 83.0}}
+    pre["phase2_freeze"]["pilot_reports"]["b"] = {"ik_s_by_period": {"5": 71.0, "2": 83.0}}
     return pre
 
 
@@ -1153,7 +1155,7 @@ def _light_tools(q, monkeypatch):
 def _good_pilots(q):
     plan = _plan(q)
     good_b = {"effective": {"ik_periods": list(plan["ik_periods"]), "ik_dp_max_units": plan["ik_dp_max_units"]},
-              "ik_s_by_period": {"5": 71.0, "1": 83.0}}
+              "ik_s_by_period": {"5": 71.0, "2": 83.0}}
     return {"a": {"x": 1}, "b": good_b, "c": GOOD_C, "d": {"z": 1}}
 
 

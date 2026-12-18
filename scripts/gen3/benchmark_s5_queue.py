@@ -608,7 +608,7 @@ def check_pilots(prereg: Mapping[str, Any], plan: Mapping[str, Any]) -> None:
         raise QueueError("FAIL-FREEZE: pilot (b) has no final decision yet (re-measure as its action says)")
     if list(eff["ik_periods"]) != list(plan["ik_periods"]) or int(eff["ik_dp_max_units"]) != int(plan["ik_dp_max_units"]):
         raise QueueError(f"FAIL-FREEZE: the tuning plan (periods {plan['ik_periods']}, cap {plan['ik_dp_max_units']}) differs from "
-                         f"the pilot (b) decision {eff}; rewrite the plan with benchmark_s5_tune.py plan --write")
+                         f"the pilot (b) decision {eff}; rewrite the plan with benchmark_s5_tune.py plan --write --from-pilot-b")
 
 
 def pilot_reports_hash(prereg: Mapping[str, Any]) -> str:

@@ -54,7 +54,10 @@ def test_s5_grid_frozen_order_first_is_original(t, plan, tmp_path):
     assert plan["methods"]["KF"]["fixed_options"] == c3 and plan["methods"]["IK"]["fixed_options"] == c3
     assert plan["methods"]["IKB"]["fixed_options"] == c3 and plan["ik_dp_max_units"] == 4096
     ik = [(c["options"]["c"], c["options"]["period_s"], c["options"]["ik_bundle"]) for c in plan["methods"]["IK"]["candidates"]]
-    assert ik == list(itertools.product((0.5, 0.25, 1.0), (5, 1), (50, 25, 100)))
+    # 파일럿 (b) 결정 keep_period_2(5.5절 (b) 2단계 대체): 주기 격자 {5, 2}, 단위 상한 4096 그대로
+    assert ik == list(itertools.product((0.5, 0.25, 1.0), (5, 2), (50, 25, 100)))
+    assert plan["ik_periods"] == [5, 2]
+    assert dict((k, v) for k, v in plan["methods"]["IK"]["axes"])["period_s"] == [5, 2]       # 축 설명도 후보와 같은 격자
     assert [c["options"]["budget_beta"] for c in plan["methods"]["P5"]["candidates"]] == [1.15, 1.05, 1.0]
     # 실행 수와 에피소드(5.2절)
     assert t.run_counts() == {"KF": 19, "KT": 19, "IK": 19, "P5": 3, "CUR": 1, "H37": 1, "IKB": 1, "total": 63}
@@ -454,10 +457,43 @@ def test_s5_check_plan_refuses_missing_c3_values_and_bad_dp_cap(t, plan):
 
 
 def test_s5_plan_sha256_matches_regenerated_plan(t):
-    """계획 파일은 코드의 ``build_plan()``이 만든 것과 줄바꿈 정규화 뒤 같고, 해시 상수와 맞는다(M1 이후 값)."""
-    text = t.plan_text(t.build_plan())
+    """계획 파일은 사양 JSON의 파일럿 (b) 결정으로 ``build_plan``이 만든 것과 줄바꿈 정규화 뒤 같고, 해시 상수와 맞는다
+    (사전등록 v0.2.3 (6): 파일럿 (b)가 주기 대안을 고르면 계획과 ``PLAN_SHA256``을 다시 만든다)."""
+    periods, dp = t.pilot_b_choice()
+    assert (periods, dp) == ((5, 2), 4096)
+    text = t.plan_text(t.build_plan(periods, dp))
     assert t.normalized_sha256(text.encode("utf-8")) == t.PLAN_SHA256
     assert t.normalized_sha256(t.PLAN_PATH.read_bytes()) == t.PLAN_SHA256
+    assert t.normalized_sha256(t.plan_text(t.build_plan()).encode("utf-8")) != t.PLAN_SHA256   # 기본 격자 {5, 1}과는 다르다
+
+
+def test_s5_pilot_b_choice_refuses_missing_or_unlisted_values(t, tmp_path):
+    """``plan --write --from-pilot-b``가 읽는 파일럿 (b) 결정은 있어야 하고 허용 값이어야 한다(합성 사양 JSON)."""
+    def prereg(eff):
+        p = tmp_path / "prereg.json"
+        b = {} if eff is None else {"effective": eff}
+        p.write_text(json.dumps({"phase2_freeze": {"pilot_reports": {"b": b}}}), encoding="utf-8")
+        return p
+    assert t.pilot_b_choice(prereg({"ik_periods": [5, 1], "ik_dp_max_units": 1024})) == ((5, 1), 1024)
+    for eff in (None, {"ik_periods": [5, 3], "ik_dp_max_units": 4096}, {"ik_periods": [5, 2], "ik_dp_max_units": 2048},
+                {"ik_periods": [5, 2], "ik_dp_max_units": True}, {"ik_periods": [5, 2.0], "ik_dp_max_units": 4096}):
+        with pytest.raises(t.PlanError):
+            t.pilot_b_choice(prereg(eff))
+
+
+def test_s5_plan_cli_write_follows_the_pilot_b_decision(t, tmp_path, capsys):
+    """CLI(조정 감사 N6): ``--from-pilot-b``는 ``--write``와만 쓰고, 결정이 기본 격자와 다를 때 플래그 없는 ``--write``는 거부하며,
+    ``--write --from-pilot-b``가 쓴 파일은 결정으로 만든 계획과 같다(임시 경로에만 쓴다)."""
+    pre = tmp_path / "prereg.json"
+    pre.write_text(json.dumps({"phase2_freeze": {"pilot_reports": {"b": {"effective": {"ik_periods": [5, 2], "ik_dp_max_units": 4096}}}}}),
+                   encoding="utf-8")
+    out = tmp_path / "plan.json"
+    assert t.main(["plan", "--from-pilot-b", "--path", str(out), "--prereg", str(pre)]) == 2 and not out.exists()
+    assert t.main(["plan", "--write", "--path", str(out), "--prereg", str(pre)]) == 1 and not out.exists()
+    assert t.main(["plan", "--write", "--from-pilot-b", "--path", str(out), "--prereg", str(pre)]) == 0
+    assert out.read_text(encoding="utf-8") == t.plan_text(t.build_plan((5, 2), 4096))
+    assert t.normalized_sha256(out.read_bytes()) == t.PLAN_SHA256
+    capsys.readouterr()
 
 
 # ------------------------------------------------------------------------------------------------ m8: rows_sha256 필수

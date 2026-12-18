@@ -23,6 +23,8 @@ KF와 KT의 첫 설정은 원문 값, IK의 첫 설정은 원문에 값이 없�
 사용:
     python scripts/gen3/benchmark_s5_tune.py plan            (동결 계획 파일을 검사한다)
     python scripts/gen3/benchmark_s5_tune.py plan --write    (계획을 코드에서 다시 만들어 쓴다. 해시 상수를 함께 바꿔야 한다)
+    python scripts/gen3/benchmark_s5_tune.py plan --write --from-pilot-b
+        (IK 주기와 용량 단위 상한을 사양 JSON ``phase2_freeze.pilot_reports.b.effective``에서 읽어 계획을 다시 쓴다. 사전등록 v0.2.3 (6))
 """
 from __future__ import annotations
 
@@ -44,7 +46,9 @@ if str(ROOT) not in sys.path:
 PLAN_PATH = ROOT / "docs" / "research" / "proposal" / "20261215_s5_plan_tuning.json"
 PLAN_FORMAT = "s5_tuning_plan_v1"
 #: 계획 파일의 줄바꿈 정규화(CRLF -> LF) SHA-256. 계획을 바꾸면 이 값과 시험이 함께 바뀐다(``tune_select.TUNING_PLAN_SHA256``과 같은 방식).
-PLAN_SHA256 = "e05ed1a3843187d7fa83c708ff998eeddb09957954c76d48c81516d0f0579937"
+#: 2026-12-18: 파일럿 (b) 결정(``keep_period_2``: IK ``period_s`` {5, 2}, 단위 상한 4096)으로 다시 만든 계획(사전등록 v0.2.3 (6)).
+#: 이전 값(격자 {5, 1})은 e05ed1a3843187d7fa83c708ff998eeddb09957954c76d48c81516d0f0579937.
+PLAN_SHA256 = "a5c92a54cbffa1242f52194b0a8aed7c5d2c51a4e9f8e070fbcd6ab1a17d1ff5"
 PREREG_PATH = ROOT / "docs" / "research" / "proposal" / "20261215_s5_prereg.json"
 S4_PREREG_PATH = ROOT / "docs" / "research" / "proposal" / "20261207_gen38_prereg.json"
 SPEC = "docs/research/proposal/20261215_s5_baseline_fidelity_spec.md v0.4.2 sections 5.1-5.5"
@@ -206,7 +210,9 @@ def build_plan(ik_periods: Sequence[int] = IK_PERIODS, ik_dp_max_units: int = IK
     파일과 대조한다). ``ik_dp_max_units``는 5.5절 (b)의 상한 하향 단계가 발동했을 때만 1024다."""
     methods: Dict[str, Any] = {}
     for m in NEW_METHODS:
-        methods[m] = {"share": SHARE_OF[m], "axes": [[k, v] for k, v in AXES[m]],
+        # 축 설명은 후보와 같은 격자를 적는다(IK 주기는 5.5절 (b) 대체가 일어나면 ``ik_periods``로 바뀐다)
+        axes = [[k, list(ik_periods) if (m, k) == ("IK", "period_s") else v] for k, v in AXES[m]]
+        methods[m] = {"share": SHARE_OF[m], "axes": axes,
                       "fixed_options": fixed_options(m, ik_dp_max_units),
                       "transport": "preselect: first setting on T1 and TCP08, the rest on the chosen one",
                       "candidates": [{"name": candidate_name(m, k), "options": o}
@@ -229,6 +235,26 @@ def build_plan(ik_periods: Sequence[int] = IK_PERIODS, ik_dp_max_units: int = IK
             "runs": run_counts(), "episodes": episode_counts(), "fc_limit": FC_LIMIT,
             "selection": "S3 5.5 (CUR-normalised score, map-cluster SE, Bapp25 tie-break, frozen order); exchange filter "
                          "not defined for new policies and counted as passed; F-C applies to P5 only"}
+
+
+def pilot_b_choice(prereg_path: Path = PREREG_PATH) -> Tuple[Tuple[int, ...], int]:
+    """파일럿 (b)의 최종 결정(5.5절 (b) 규칙의 출력): 사양 JSON ``phase2_freeze.pilot_reports.b.effective``의 IK 주기 격자와 용량 단위
+    상한. 사전등록 v0.2.3 (6)대로 조정 동결 전에 계획을 이 값으로 다시 만든다. 결정이 없거나 허용 값(:data:`IK_PERIODS`,
+    :data:`IK_PERIODS_FALLBACK`, :data:`IK_DP_CHOICES`)이 아니면 :class:`PlanError`."""
+    p2 = _load_json(prereg_path).get("phase2_freeze") or {}
+    eff = ((p2.get("pilot_reports") or {}).get("b") or {}).get("effective")
+    if not isinstance(eff, Mapping):
+        raise PlanError("phase2_freeze.pilot_reports.b.effective is missing (pilot (b) has no final decision)")
+    raw = list(eff.get("ik_periods") or ())
+    if any(isinstance(x, bool) or not isinstance(x, int) for x in raw):
+        raise PlanError(f"pilot (b) ik_periods {raw} must be integers")
+    periods = tuple(raw)
+    dp = eff.get("ik_dp_max_units")
+    if periods not in (IK_PERIODS, IK_PERIODS_FALLBACK):
+        raise PlanError(f"pilot (b) ik_periods {periods} is neither {IK_PERIODS} nor {IK_PERIODS_FALLBACK}")
+    if isinstance(dp, bool) or dp not in IK_DP_CHOICES:
+        raise PlanError(f"pilot (b) ik_dp_max_units {dp!r} is not one of {IK_DP_CHOICES}")
+    return periods, int(dp)
 
 
 def plan_text(plan: Mapping[str, Any]) -> str:
@@ -720,10 +746,32 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p = sub.add_parser("plan", help="check the frozen plan, or rewrite it from the code constants with --write")
     p.add_argument("--write", action="store_true")
     p.add_argument("--path", default=str(PLAN_PATH))
+    p.add_argument("--from-pilot-b", action="store_true",
+                   help="with --write: take the IK period grid and unit cap from phase2_freeze.pilot_reports.b.effective")
+    p.add_argument("--prereg", default=str(PREREG_PATH))
     args = ap.parse_args(argv)
     path = Path(args.path)
+    if args.from_pilot_b and not args.write:
+        print("FAIL: --from-pilot-b only works with --write", file=sys.stderr)
+        return 2
     if args.write:
-        text = plan_text(build_plan())
+        if args.from_pilot_b:
+            try:
+                periods, dp = pilot_b_choice(Path(args.prereg))
+            except PlanError as exc:
+                print(f"FAIL: {exc}", file=sys.stderr)
+                return 1
+            text = plan_text(build_plan(periods, dp))
+        else:
+            # 파일럿 (b) 결정이 기본 격자와 다르면 기본 격자로 덮어쓰지 않는다(조정 감사 N6)
+            try:
+                chosen = pilot_b_choice(Path(args.prereg))
+            except (PlanError, OSError, ValueError):
+                chosen = None
+            if chosen is not None and chosen != (IK_PERIODS, IK_DP_MAX_UNITS):
+                print(f"FAIL: pilot (b) decided periods {chosen[0]} and cap {chosen[1]}; use --write --from-pilot-b", file=sys.stderr)
+                return 1
+            text = plan_text(build_plan())
         path.write_text(text, encoding="utf-8", newline="\n")
         print(f"wrote {path}; set PLAN_SHA256 = {normalized_sha256(text.encode('utf-8'))!r}")
         return 0

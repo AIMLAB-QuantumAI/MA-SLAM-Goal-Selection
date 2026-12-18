@@ -56,7 +56,7 @@
  },
  "ik_periods": [
   5,
-  1
+  2
  ],
  "ik_dp_max_units": 4096,
  "c3_stall": {
@@ -468,7 +468,7 @@
      "period_s",
      [
       5,
-      1
+      2
      ]
     ],
     [
@@ -515,7 +515,7 @@
      "name": "IK03",
      "options": {
       "c": 0.5,
-      "period_s": 1,
+      "period_s": 2,
       "ik_bundle": 50
      }
     },
@@ -523,7 +523,7 @@
      "name": "IK04",
      "options": {
       "c": 0.5,
-      "period_s": 1,
+      "period_s": 2,
       "ik_bundle": 25
      }
     },
@@ -531,7 +531,7 @@
      "name": "IK05",
      "options": {
       "c": 0.5,
-      "period_s": 1,
+      "period_s": 2,
       "ik_bundle": 100
      }
     },
@@ -563,7 +563,7 @@
      "name": "IK09",
      "options": {
       "c": 0.25,
-      "period_s": 1,
+      "period_s": 2,
       "ik_bundle": 50
      }
     },
@@ -571,7 +571,7 @@
      "name": "IK10",
      "options": {
       "c": 0.25,
-      "period_s": 1,
+      "period_s": 2,
       "ik_bundle": 25
      }
     },
@@ -579,7 +579,7 @@
      "name": "IK11",
      "options": {
       "c": 0.25,
-      "period_s": 1,
+      "period_s": 2,
       "ik_bundle": 100
      }
     },
@@ -611,7 +611,7 @@
      "name": "IK15",
      "options": {
       "c": 1.0,
-      "period_s": 1,
+      "period_s": 2,
       "ik_bundle": 50
      }
     },
@@ -619,7 +619,7 @@
      "name": "IK16",
      "options": {
       "c": 1.0,
-      "period_s": 1,
+      "period_s": 2,
       "ik_bundle": 25
      }
     },
@@ -627,7 +627,7 @@
      "name": "IK17",
      "options": {
       "c": 1.0,
-      "period_s": 1,
+      "period_s": 2,
       "ik_bundle": 100
      }
     }

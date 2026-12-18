@@ -3902,6 +3902,11 @@
    "version": "record (tuning plan rewrite)",
    "date": "2026-12-18",
    "change": "before the tuning freeze and as v0.2.3 (6) requires, the tuning plan docs/research/proposal/20261215_s5_plan_tuning.json was rewritten from the pilot b decision phase2_freeze.pilot_reports.b.effective (IK period_s grid {5, 2}, unit cap 4096, action keep_period_2) with benchmark_s5_tune.py plan --write --from-pilot-b. Normalised plan SHA-256 e05ed1a3843187d7fa83c708ff998eeddb09957954c76d48c81516d0f0579937 -> a5c92a54cbffa1242f52194b0a8aed7c5d2c51a4e9f8e070fbcd6ab1a17d1ff5 (tool constant PLAN_SHA256). Exactly 11 plan values differ: period_s 1 -> 2 in the nine IK candidates IK03-IK05, IK09-IK11, IK15-IK17, the top-level ik_periods, and the IK axes description (which had listed [5, 1] for any grid; no tool reads it). Tool changes outside the frozen source globs and outside the regression-bound files: pilot_b_choice and the --from-pilot-b option, and a refusal of a plain --write when the pilot b decision differs from the default grid. The rule field arms.IK grid text keeps {5, 1} with its fallback rule; the effective grid is {5, 2} and the S5 report states it. The merged pilot b table max_w 781 covers the first measurement and the period 2 re-measurement; the cap step of 5.5 (b) reads the first measurement (period 1, largest W 439); both are at most 1024, so the decision does not change. The first measurement raw-row SHA-256 5a346761c69a96006e030d8c552f71a07f82bc0f0e60ab01b95970d9e5adb5aa is recorded in md section 12. Independent pre-freeze audit PASS (BLOCKER 0, MAJOR 0, MINOR 2, NOTE 8; docs/research/audit/20261218_s5_tune_freeze_audit/audit_report.md). No rule field changes; the masked hash still equals the rules commit."
+  },
+  {
+   "version": "record (sealed confirmation maps and seeds)",
+   "date": "2026-12-18",
+   "change": "research lead chose the recommended option for the sealed confirmation evaluation, recorded at 2026-12-18 16:30:35 +0900: 30 maps from test_id (office, factory, logistics 4 each), test_family (corridor_office, rack_warehouse 5 each) and test_external (HouseExpo 6, MovingAI 2), picked per stratum by sha256 of the catalog id, seeds 10 to 14; test_arena excluded. Written in phase2_freeze.sealed_confirmation before the evaluation freeze. Only catalog ids, families, splits and shapes were read; no sealed map was simulated and no sealed row exists. S5 tuning runs from the frozen commit 636cc5d and is not affected. Only masked fields change; the masked hash still equals the rules commit."
   }
  ],
  "phase2_freeze": {
@@ -69610,6 +69615,251 @@
     },
     "harness_sha256": "cb3d9db241b4d64c957c4de6ec50edea474ab5ad4bcd963178f65d613a3897f2"
    }
+  },
+  "sealed_confirmation": {
+   "recorded": "2026-12-18 16:30:35 +0900",
+   "decided_by": "research lead, choosing the chair's recommended option (30 stratified maps x seeds 10 to 14, test_arena excluded)",
+   "runs_only_if": "G5 PASS; otherwise the sealed sets stay closed",
+   "splits": [
+    "test_id",
+    "test_family",
+    "test_external"
+   ],
+   "excluded": {
+    "test_arena": "3 maps whose catalog records have no 16-robot agents_profile; the catalog states their sizes differ from the 160x240 training maps and are not directly comparable"
+   },
+   "selection_rule": "per stratum (split, family): sort catalog ids by sha256(id utf-8) hex ascending, take the first k",
+   "catalog_git_blobs": {
+    "assets/map/scale_suite_v2_20261118/catalog.json": "66712865fea684257a373a13cb8821babd5e2cd9",
+    "assets/map/scale_suite_v2_20261118/catalog_external.json": "97b36117d43398333d0b059c289c553682b0752e"
+   },
+   "strata": [
+    {
+     "split": "test_id",
+     "family": "office",
+     "pool": 34,
+     "k": 4,
+     "catalog": "catalog.json",
+     "maps": [
+      {
+       "id": "synthetic_office__n016_b300021",
+       "sha256_id": "015c5e568cfbe090f7b9aa6a2bb016d995e4f66d57eaa1d06785dec7aa098fde"
+      },
+      {
+       "id": "synthetic_office__n016_b300011",
+       "sha256_id": "17ce0f863e54e113b69c50d0ac6a4fdcddd586be163e5a15f4b7e78c03b936e0"
+      },
+      {
+       "id": "synthetic_office__n016_b300012",
+       "sha256_id": "1ac00c519eda98081801f3e1a71a7cf050187bff9267bd7a5be0aa03ddbf1e57"
+      },
+      {
+       "id": "synthetic_office__n016_b300023",
+       "sha256_id": "1dc5942b56dea88e524e9df2ee8707dc11d8002f91d1a46ba4459977cc6f3249"
+      }
+     ]
+    },
+    {
+     "split": "test_id",
+     "family": "factory",
+     "pool": 33,
+     "k": 4,
+     "catalog": "catalog.json",
+     "maps": [
+      {
+       "id": "synthetic_factory__n016_b310018",
+       "sha256_id": "00395da6d133562f427e8332bdc8d5fdd6b66382d34607b038aed4094c5e9958"
+      },
+      {
+       "id": "synthetic_factory__n016_b310003",
+       "sha256_id": "17a981f70c9eb9060c8e0d0deeb14358821bdb17006dd560ec63f61090a75f79"
+      },
+      {
+       "id": "synthetic_factory__n016_b310023",
+       "sha256_id": "190807abf47493bae907a8ca2c331301abf518952ea858ee1136193fcde68f92"
+      },
+      {
+       "id": "synthetic_factory__n016_b310027",
+       "sha256_id": "28fff9c55a058bbcdf3c320d0b3a9bcc809f56b39dd14ad0c9434ec90257d3e8"
+      }
+     ]
+    },
+    {
+     "split": "test_id",
+     "family": "logistics",
+     "pool": 33,
+     "k": 4,
+     "catalog": "catalog.json",
+     "maps": [
+      {
+       "id": "synthetic_logistics__n016_b320011",
+       "sha256_id": "03ab9f877ea25cf4c2ab4d435fafc4d66935cb685556ac807e4912a4b1c43794"
+      },
+      {
+       "id": "synthetic_logistics__n016_b320015",
+       "sha256_id": "0903d9cd75e9530c94b49549e0e12d41a77bf2cf26170cb9acb05d91c5384e2f"
+      },
+      {
+       "id": "synthetic_logistics__n016_b320012",
+       "sha256_id": "0c19f551baf37b375dacd092d2e472de301eb03f307ba426063ac52f440763a8"
+      },
+      {
+       "id": "synthetic_logistics__n016_b320014",
+       "sha256_id": "11f9fb2d6ee9284f9fbab7fd68536e656af393465d0315b1f8317cd7a0fa489e"
+      }
+     ]
+    },
+    {
+     "split": "test_family",
+     "family": "corridor_office",
+     "pool": 30,
+     "k": 5,
+     "catalog": "catalog.json",
+     "maps": [
+      {
+       "id": "synthetic_corridor_office__n016_b410008",
+       "sha256_id": "0a002a673e03b727e33502b056f4c164a49c26026ff166c60f360270c8b0d587"
+      },
+      {
+       "id": "synthetic_corridor_office__n016_b410001",
+       "sha256_id": "0b7452d3eb8b4faf8662f6649a0284bafa1102c4bedb5de49a5b24675e1e772e"
+      },
+      {
+       "id": "synthetic_corridor_office__n016_b410013",
+       "sha256_id": "0cfa2effb6b8a721b6453ba0c0429028cdebbd2f32b583ef4c1b6f4d0f48f158"
+      },
+      {
+       "id": "synthetic_corridor_office__n016_b410029",
+       "sha256_id": "10d7a17ab3f751d7dc79357d533b0920d49b9c286a50e80304b7c5336b200ae7"
+      },
+      {
+       "id": "synthetic_corridor_office__n016_b410003",
+       "sha256_id": "2111f92b04e527b8a50e2a2b748df5fb1e92505f0a384f356cc81b8cb2f73654"
+      }
+     ]
+    },
+    {
+     "split": "test_family",
+     "family": "rack_warehouse",
+     "pool": 30,
+     "k": 5,
+     "catalog": "catalog.json",
+     "maps": [
+      {
+       "id": "synthetic_rack_warehouse__n016_b510020",
+       "sha256_id": "09afa344b487f6d3e872681b55604a00301394bd63005950f9f3e481c074b6f0"
+      },
+      {
+       "id": "synthetic_rack_warehouse__n016_b510010",
+       "sha256_id": "0a82917c884e14b5473e36a43ed4b81f2670f83cbf5fa0838dc7e796fafaba9d"
+      },
+      {
+       "id": "synthetic_rack_warehouse__n016_b510023",
+       "sha256_id": "12833785cf2634621426e4deecab955b28e964fafcda1b2dd2bded1303a4eb3a"
+      },
+      {
+       "id": "synthetic_rack_warehouse__n016_b510011",
+       "sha256_id": "1698bbd6e8fc73e27400eb4da8525378684555e05979619df15aa898fe3cf96e"
+      },
+      {
+       "id": "synthetic_rack_warehouse__n016_b510012",
+       "sha256_id": "1dcdc3e40e32a50b73e9a49dc1365a27395f2fe0f29976b3ce05b93bf2f68a57"
+      }
+     ]
+    },
+    {
+     "split": "test_external",
+     "family": "external_houseexpo",
+     "pool": 30,
+     "k": 6,
+     "catalog": "catalog_external.json",
+     "maps": [
+      {
+       "id": "external_houseexpo__e6d8ef5dbef3bdc6b41bdf095bfa75d4",
+       "sha256_id": "0a1c75eca02ce06fb9023955901d2ca72d60fccd4221ae058b3c22659f13a16f"
+      },
+      {
+       "id": "external_houseexpo__f2de442d8681ab074af315d9c82f0d65",
+       "sha256_id": "0b4aba3351674021d2310cfc1fa4d9bd65918403e0f1872089e8fa19497001d5"
+      },
+      {
+       "id": "external_houseexpo__9f8cc5933bd0b578839a4ea8e52ed07a",
+       "sha256_id": "2742f89128bd24bc62f09289854a6c2c1c08d3eda5944ecf541c8935ef2ad216"
+      },
+      {
+       "id": "external_houseexpo__2704edc35a1ec1be5ddb48eae0efd3d9",
+       "sha256_id": "28a91b45f51e0c7598e7865807cc505f81d315ba80d8d8c1006710fc604973f1"
+      },
+      {
+       "id": "external_houseexpo__ec1cfcf204b29f0bf8bd907cc84beb7a",
+       "sha256_id": "2ab76d44c162c4160cfba7479a61fd4cfd77355867f0c01c3081737fb48d41f5"
+      },
+      {
+       "id": "external_houseexpo__42779c42a1fd94a09edcb139349bf3a5",
+       "sha256_id": "351e2cf3e1cce20b292a88967494e94c91e2e431050664d37accccbd1b3ccc2f"
+      }
+     ]
+    },
+    {
+     "split": "test_external",
+     "family": "external_movingai",
+     "pool": 2,
+     "k": 2,
+     "catalog": "catalog_external.json",
+     "maps": [
+      {
+       "id": "external_movingai__warehouse-10-20-10-2-1",
+       "sha256_id": "397fd0ea69e2361c3076ec6cfccf3ff15ae3460c5db7063255c17aaded99a509"
+      },
+      {
+       "id": "external_movingai__warehouse-10-20-10-2-2",
+       "sha256_id": "b80103d48c8cfa9b2113b869d585a3728dd62017d68d9d26c960d5bb88a631bf"
+      }
+     ]
+    }
+   ],
+   "map_ids": [
+    "synthetic_office__n016_b300021",
+    "synthetic_office__n016_b300011",
+    "synthetic_office__n016_b300012",
+    "synthetic_office__n016_b300023",
+    "synthetic_factory__n016_b310018",
+    "synthetic_factory__n016_b310003",
+    "synthetic_factory__n016_b310023",
+    "synthetic_factory__n016_b310027",
+    "synthetic_logistics__n016_b320011",
+    "synthetic_logistics__n016_b320015",
+    "synthetic_logistics__n016_b320012",
+    "synthetic_logistics__n016_b320014",
+    "synthetic_corridor_office__n016_b410008",
+    "synthetic_corridor_office__n016_b410001",
+    "synthetic_corridor_office__n016_b410013",
+    "synthetic_corridor_office__n016_b410029",
+    "synthetic_corridor_office__n016_b410003",
+    "synthetic_rack_warehouse__n016_b510020",
+    "synthetic_rack_warehouse__n016_b510010",
+    "synthetic_rack_warehouse__n016_b510023",
+    "synthetic_rack_warehouse__n016_b510011",
+    "synthetic_rack_warehouse__n016_b510012",
+    "external_houseexpo__e6d8ef5dbef3bdc6b41bdf095bfa75d4",
+    "external_houseexpo__f2de442d8681ab074af315d9c82f0d65",
+    "external_houseexpo__9f8cc5933bd0b578839a4ea8e52ed07a",
+    "external_houseexpo__2704edc35a1ec1be5ddb48eae0efd3d9",
+    "external_houseexpo__ec1cfcf204b29f0bf8bd907cc84beb7a",
+    "external_houseexpo__42779c42a1fd94a09edcb139349bf3a5",
+    "external_movingai__warehouse-10-20-10-2-1",
+    "external_movingai__warehouse-10-20-10-2-2"
+   ],
+   "seeds": [
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "same_as_s5": "arms after the automatic downscale, the 7 link conditions and the 3 F1 cells, policies and the G5 and G5F rules; F1 schedules for these maps and seeds come from f1.schedule_rule with the frozen s_f",
+   "time_estimate": "about 43 h (same episode count as the S5 evaluation; all 30 maps are 160x240); estimate, not measured",
+   "opened": false
   }
  }
 }

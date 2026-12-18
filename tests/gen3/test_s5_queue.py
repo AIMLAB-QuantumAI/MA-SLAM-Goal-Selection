@@ -409,7 +409,8 @@ def test_s5_queue_futility_inputs_reach_the_judge(q):
 
 
 def _tune_row(q, plan, custom, cname, cond, map_id, seed, source, cache, bapp=1000, d95=500):
-    """합성 조정 행(S3 행 검사, 팔 식별, 에피소드 읽기를 통과하는 최소 모양)."""
+    """합성 조정 행(S3 행 검사, 팔 식별, 에피소드 읽기를 통과하는 최소 모양). ``condition``은 실제 실행기처럼 표시 이름
+    (``정책|규칙|링크|전송``)이고 계획의 조건 이름이 아니다(2026-12-18: 계획 이름으로 만든 합성 행 때문에 읽기 결함을 놓쳤다)."""
     from sim2d_gen3.share_baselines.arm import arm_identity_from_setting
     T3 = q.tune_mod().s3()
     if cname not in cache:
@@ -418,7 +419,8 @@ def _tune_row(q, plan, custom, cname, cond, map_id, seed, source, cache, bapp=10
     opts, policy = ident["identity"]["share_options"], custom["share"]
     return {"split": plan["split"], "map_id": map_id, "map_sha256": plan["maps"]["sha256"][map_id], "seed": seed,
             "policy": "r1_local_window", "rules": "off", "horizon": 1200, "num_agents": 16, "link_profile": custom["profile"],
-            "condition": cname, "d95": d95, "censored": False, "coverage_trace": [0.5] * (d95 - 1) + [0.96],
+            "condition": f"r1_local_window|off|{custom['profile']}|e2e_message_arq", "d95": d95, "censored": False,
+            "coverage_trace": [0.5] * (d95 - 1) + [0.96],
             "share_policy": policy, "share_options": opts, "arm_identity": ident["identity"], "arm_id": ident["arm_id"],
             "gen2": {"encoding": "compact", "share": {"policy": policy, "options": T3.recorded_options(policy, opts)},
                      "checkpoints": {"25": {"decision": 25, "carried": False, "app_bytes_generated": 40, "control_app_bytes": 5}},
@@ -466,9 +468,12 @@ def test_s5_queue_tuning_episodes_reads_rows_against_the_freeze(q, prereg, tmp_p
     eps, fail, problems = q.tuning_episodes(pre, plan, state(tmp_path / "tf", failed_final=["s5t_KF00_TCP08"]), "tune_a")
     assert problems == [] and fail == {"KF00_TCP08"} and sorted(eps) == ["KF00_T1"]
     assert any("KF00_TCP08 has 0 of 84" in p for p in q.tuning_episodes(pre, plan, ta, "tune_a")[2])
-    # 다른 조각의 행이 섞이거나 같은 에피소드가 두 번 있으면 문제
+    # 다른 조각의 행이 섞이거나(같은 링크라도 팔이 다르다) 같은 에피소드가 두 번 있으면 문제
     rows["s5t_KF00_TCP08"] = saved[:-1] + [rows["s5t_KF00_T1"][-1]]
-    assert any("not one of the shard's conditions" in p for p in q.tuning_episodes(pre, plan, ta, "tune_a")[2])
+    assert any("row arm id differs from the shard's expected arm" in p for p in q.tuning_episodes(pre, plan, ta, "tune_a")[2])
+    # 행의 표시 이름(condition)은 읽지 않는다: 어떤 값이어도 링크와 팔로 조각 조건을 정한다
+    rows["s5t_KF00_TCP08"] = [dict(r, condition="anything") for r in saved]
+    assert q.tuning_episodes(pre, plan, ta, "tune_a")[2] == []
     rows["s5t_KF00_TCP08"] = saved[:-1] + [saved[0]]
     assert any("duplicate episode" in p for p in q.tuning_episodes(pre, plan, ta, "tune_a")[2])
     bad_arm = dict(saved[0], arm_id="0" * 12)

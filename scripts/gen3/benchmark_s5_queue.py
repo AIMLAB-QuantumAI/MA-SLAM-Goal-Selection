@@ -1178,7 +1178,11 @@ def tuning_episodes(prereg: Mapping[str, Any], plan: Mapping[str, Any], out_root
                     ) -> Tuple[Dict[str, Dict[Tuple[str, str, int], Dict[str, Any]]], set, List[str]]:
     """조정 출력 폴더의 에피소드: ``{설정 키: {(조건, 지도, 시드): {map_id, seed, d95, censored, bapp25, bctrl25, bapp}}}``, 최종 실패
     설정 키, 문제 목록. 동결 대조는 S3 ``read_stage_rows``(조각마다 한 번 불러 어느 설정의 행인지 표시한다)와 조정 행 검사
-    (``check_tune_row``), 행의 팔 식별자(``row_arm_id``)와 조각 기대 팔의 대조다. 대기열 종료 기록이 없거나 멈춤, 건너뜀이 있으면 문제다."""
+    (``check_tune_row``), 행의 팔 식별자(``row_arm_id``)와 조각 기대 팔의 대조다. 대기열 종료 기록이 없거나 멈춤, 건너뜀이 있으면 문제다.
+
+    행의 ``condition`` 칸은 실행기의 표시 이름(``정책|규칙|링크|전송``, ``eval_suite``)이라 계획의 조건 이름과 다르다. 행이 속한 조각
+    조건은 행의 ``link_profile``과 프로필이 같은 조각 조건(정확히 하나)으로 정하고, 그 조건의 기대 팔과 행의 팔 식별자를 대조한다
+    (S3, S4 조정 도구와 같은 연결. 2026-12-18 실제 tune_a 행에서 발견한 구현 오류 수정)."""
     T = tune_mod()
     T3, ts = T.s3(), T.tune_select()
     out_root = Path(out_root)
@@ -1221,11 +1225,17 @@ def tuning_episodes(prereg: Mapping[str, Any], plan: Mapping[str, Any], out_root
     eps: Dict[str, Dict[Tuple[str, str, int], Dict[str, Any]]] = {}
     for q, row in tagged:
         bad = T3.check_tune_row(tview, row)
-        if not bad and row.get("condition") not in q["conditions"]:
-            bad = f"condition {row.get('condition')!r} is not one of the shard's conditions"
+        cname = None
+        if not bad:
+            names = [c for c in q["conditions"] if custom[c]["profile"] == row.get("link_profile")]
+            if len(names) == 1:
+                cname = names[0]
+            else:
+                bad = (f"link profile {row.get('link_profile')!r} matches {len(names)} of the shard's conditions "
+                       f"(row condition label {row.get('condition')!r})")
         if not bad:
             aid, bad = T3.row_arm_id(row, source)
-            if not bad and aid != T3.expected_arm_id(custom[row["condition"]], source):
+            if not bad and aid != T3.expected_arm_id(custom[cname], source):
                 bad = "row arm id differs from the shard's expected arm"
         ep = None
         if not bad:

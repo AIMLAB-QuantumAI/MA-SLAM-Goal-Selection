@@ -4,6 +4,7 @@ import copy
 import importlib.util
 import json
 import re
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -11,7 +12,9 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "scripts" / "gen3" / "analysis" / "g5_decide.py"
-PREREG = ROOT / "docs" / "research" / "proposal" / "20261215_s5_prereg.json"
+PREREG_RELPATH = "docs/research/proposal/20261215_s5_prereg.json"
+#: 조정 동결 직전 커밋. 이 시험들은 이 커밋의 사양 JSON(위상 0, F1 동결 칸이 안내 문구)을 출발점으로 쓴다.
+PRE_TUNE_FREEZE_COMMIT = "39f93a380b999fd00dc171983cc8e89f03efcb66"
 
 MAPS = [("factory_01", "factory"), ("factory_02", "factory"), ("logistics_01", "logistics"), ("logistics_02", "logistics"),
         ("office_01", "office"), ("office_02", "office")]
@@ -35,7 +38,14 @@ def g5():
 
 @pytest.fixture(scope="module")
 def prereg():
-    return json.loads(PREREG.read_text(encoding="utf-8"))
+    """조정 동결 전 사양 JSON(:data:`PRE_TUNE_FREEZE_COMMIT`, ``git show``로 읽기만 한다). 작업 사본은 2026-12-18 조정 동결로 위상 1이
+    되고 F1 일정표가 채워져, 위상 0과 빈 일정표를 가정한 시험 두 개가 깨졌다. 그 커밋을 못 읽으면 건너뛴다."""
+    try:
+        res = subprocess.run(["git", "show", f"{PRE_TUNE_FREEZE_COMMIT}:{PREREG_RELPATH}"], cwd=str(ROOT),
+                             capture_output=True, check=True)
+    except (subprocess.CalledProcessError, OSError) as exc:
+        pytest.skip(f"the commit {PRE_TUNE_FREEZE_COMMIT[:7]} is not readable here ({exc})")
+    return json.loads(res.stdout.decode("utf-8"))
 
 
 def schedule_of(map_id, seed, s_f=4, n=16):

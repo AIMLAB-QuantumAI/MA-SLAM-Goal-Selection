@@ -714,9 +714,11 @@ def test_s5_queue_measure_records_the_policy_each_reset_uses(q, monkeypatch, tmp
     assert eps == [{"T_solve": 0.25, "W": [7]}, {"T_solve": 0.5, "W": [8]}]
 
 
-def test_s5_queue_write_phase2_keeps_other_lines_and_line_endings(q, tmp_path):
-    """``phase2_freeze``와 ``phase``만 바뀌고 다른 줄은 글자 그대로이며, CRLF는 보존하고 표준 배치가 아니면 쓰지 않는다."""
-    old = PREREG.read_bytes().decode("utf-8")
+def test_s5_queue_write_phase2_keeps_other_lines_and_line_endings(q, prereg, tmp_path):
+    """``phase2_freeze``와 ``phase``만 바뀌고 다른 줄은 글자 그대로이며, CRLF는 보존하고 표준 배치가 아니면 쓰지 않는다.
+    출발점은 기록 전 사양 JSON의 표준 배치 글이다(작업 사본은 2026-12-18 조정 동결로 위상 1이 되었다)."""
+    old = json.dumps(prereg, ensure_ascii=False, indent=1) + "\n"
+    assert '\n "phase": 0,' in old
     assert "\r\n" not in old
     p = tmp_path / "prereg.json"
     p.write_text(old, encoding="utf-8", newline="")

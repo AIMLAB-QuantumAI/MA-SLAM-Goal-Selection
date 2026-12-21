@@ -3917,7 +3917,66 @@
    "record_when": "right after the rules commit (audited prereg md, fidelity spec and this JSON at phase 0); a commit that only records this field is not a rule change",
    "checked_by": "freeze_mask (top level)"
   },
-  "selected": null,
+  "selected": {
+   "status": "SELECTED",
+   "arm_source_sha256": "b241c621b313cf3b3ccdc76ae122f585418a9bf0abf6388f306758c8e87be1be",
+   "P5": {
+    "candidate": "P502",
+    "options": {
+     "mod_budget": "on",
+     "budget_burst_bytes": 1000,
+     "budget_beta": 1.0
+    },
+    "beta": 1.0
+   },
+   "KF": {
+    "candidate": "KF14",
+    "transport": "TCP08",
+    "options": {
+     "retry_s": 40,
+     "phase_s": 120,
+     "fail_limit": 2,
+     "scope": "pair"
+    }
+   },
+   "KT": {
+    "candidate": "KT00",
+    "transport": "TCP08",
+    "options": {
+     "phase_s": 60,
+     "fail_limit": 3,
+     "scope": "pair"
+    }
+   },
+   "IK": {
+    "candidate": "IK04",
+    "transport": "TCP08",
+    "options": {
+     "c": 0.5,
+     "period_s": 2,
+     "ik_bundle": 25
+    }
+   },
+   "IKB": {
+    "transport": "TCP08",
+    "options": {
+     "mod_budget": "on",
+     "budget_burst_bytes": 1000,
+     "ik_cap": "budget",
+     "budget_beta": 1.0,
+     "period_s": 2,
+     "ik_bundle": 25,
+     "window": 3,
+     "stall_floor_s": 10.0,
+     "stall_kappa": 2.0
+    }
+   },
+   "ik_periods": [
+    5,
+    2
+   ],
+   "ik_dp_max_units": 4096
+  },
   "evaluation_plan_sha256": null,
   "tuning_plan_sha256": "a5c92a54cbffa1242f52194b0a8aed7c5d2c51a4e9f8e070fbcd6ab1a17d1ff5",
   "source_hashes": {

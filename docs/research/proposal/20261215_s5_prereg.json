@@ -3984,7 +3984,22 @@
    "source_sha256": "b5e057e8c6c9687f1efd1f115d9053e16115faea808ceed5ebb2e655805e5ffe",
    "arm_source_sha256": "b241c621b313cf3b3ccdc76ae122f585418a9bf0abf6388f306758c8e87be1be"
   },
-  "futility_deltas": null,
+  "futility_deltas": {
+   "MB|rate1e4": -0.10591133004926107,
+   "MB|sub_ghz_lowrate": -0.1847426470588235,
+   "MO|rate1e4": -0.3165024630541871,
+   "MO|sub_ghz_lowrate": -0.11305147058823528,
+   "DC|rate1e4": -0.3091133004926108,
+   "DC|sub_ghz_lowrate": -0.21691176470588233,
+   "SH|rate1e4": -0.230295566502463,
+   "SH|sub_ghz_lowrate": -0.2821691176470588,
+   "KF|rate1e4": -0.13300492610837436,
+   "KF|sub_ghz_lowrate": 0.05790441176470587,
+   "KT|rate1e4": -0.1625615763546798,
+   "KT|sub_ghz_lowrate": 0.05790441176470587,
+   "IK|rate1e4": -0.08374384236453199,
+   "IK|sub_ghz_lowrate": 0.04503676470588234
+  },
   "s4_results_first_opened": "2026-12-16 09:44:52 +0900",
   "sealed_decision_recorded": "2026-12-16 12:39:28 +0900",
   "s4_queue_end_time": "2026-12-16 09:43:37 +0900",
@@ -69919,6 +69934,7 @@
    "same_as_s5": "arms after the automatic downscale, the 7 link conditions and the 3 F1 cells, policies and the G5 and G5F rules; F1 schedules for these maps and seeds come from f1.schedule_rule with the frozen s_f",
    "time_estimate": "about 43 h (same episode count as the S5 evaluation; all 30 maps are 160x240); estimate, not measured",
    "opened": false
-  }
+  },
+  "futility_status": "FAIL-FUTILE"
  }
 }

@@ -36,7 +36,7 @@ from collections import Counter, deque
 from dataclasses import asdict, dataclass, fields, replace
 from functools import lru_cache
 import heapq
-from typing import Optional
+from typing import Optional, Sequence, Tuple
 import math
 import struct
 import numpy as np
@@ -226,9 +226,13 @@ _VALUE_CODE = {1: _CODE_FREE, -1: _CODE_OCC, 0: _CODE_UNKNOWN}
 #: [Gen.3.7] 메타 태그별 배치(명세 20.1절 표, 감사 A-I1 B1). 값은 태그 바이트 뒤의 고정 길이이고, None은 태그 6(Shi 스냅샷)의
 #: 가변 배치 [출처 수 u8, 출처마다 (출처 u8, 구간 수 u8(≤ 8), 구간마다 (시작 u16, 끝 u16))]다. 등록되지 않은 태그와 길이가
 #: 맞지 않는 메타는 해독 오류다. ``sim2d_gen3.share_baselines.common.META_TAGS``와 같은 표다(시험이 대조한다).
-COM3_META_LAYOUT = {1: 3, 2: 8, 3: 4, 4: 4, 5: 3, 6: None}
+#: [Gen.3.10] 태그 7(출처 구간, S6 설계 초안 2.4절)도 가변 배치 [구간 수 u8(≥ 1), 구간마다 (출처 u8, 칸 수 u16)]이다. 구간 칸 수의
+#: 합은 본문 칸 수와 같아야 하고(``decode_com3``), 출처는 그래프 노드 수 미만이어야 한다(전송 계층의 재조립 직후 검사).
+COM3_META_LAYOUT = {1: 3, 2: 8, 3: 4, 4: 4, 5: 3, 6: None, 7: None}
 COM3_SNAPSHOT_TAG = 6
 COM3_SNAPSHOT_MAX_RANGES = 8
+COM3_ORIGIN_TAG = 7
+_ORIGIN_RUN = struct.Struct('!BH')
 
 
 class Com3DecodeError(ValueError):
@@ -248,6 +252,9 @@ def check_com3_meta(meta: bytes) -> None:
         if len(meta) != 1 + size:
             raise Com3DecodeError(f'COM3 metadata tag {tag} needs {size} bytes after the tag')
         return
+    if tag == COM3_ORIGIN_TAG:                       # [Gen.3.10]
+        origin_runs(meta)
+        return
     if len(meta) < 2:
         raise Com3DecodeError('COM3 snapshot metadata without a source count')
     count, offset = meta[1], 2
@@ -262,6 +269,32 @@ def check_com3_meta(meta: bytes) -> None:
             raise Com3DecodeError('COM3 snapshot metadata truncated in a range list')
     if offset != len(meta):
         raise Com3DecodeError('COM3 snapshot metadata length')
+
+
+def origin_runs(meta: bytes, cells: Optional[int] = None, nodes: Optional[int] = None):
+    """[Gen.3.10] 태그 7 메타를 [(출처, 칸 수), ...]로 푼다. 구간 수 0, 길이 불일치, 칸 수 0인 구간, ``cells``와 다른 칸 수
+    합, ``nodes`` 이상인 출처는 ``Com3DecodeError``."""
+    if len(meta) < 2 or meta[0] != COM3_ORIGIN_TAG:
+        raise Com3DecodeError('COM3 origin metadata without a run count')
+    count = meta[1]
+    if count < 1 or len(meta) != 2 + _ORIGIN_RUN.size * count:
+        raise Com3DecodeError('COM3 origin metadata length')
+    runs = [_ORIGIN_RUN.unpack_from(meta, 2 + _ORIGIN_RUN.size * k) for k in range(count)]
+    if any(n < 1 for _o, n in runs):
+        raise Com3DecodeError('COM3 origin metadata has an empty run')
+    if cells is not None and sum(n for _o, n in runs) != cells:
+        raise Com3DecodeError('COM3 origin metadata cell count')
+    if nodes is not None and any(o >= nodes for o, _n in runs):
+        raise Com3DecodeError('COM3 origin metadata names a node outside the graph')
+    return runs
+
+
+def pack_origin_runs(runs: Sequence[Tuple[int, int]]) -> bytes:
+    """[Gen.3.10] [(출처, 칸 수), ...]를 태그 7 메타 바이트로 싣는다(``origin_runs``의 역)."""
+    runs = [(int(o), int(n)) for o, n in runs]
+    if not 1 <= len(runs) <= 255 or any(not (0 <= o <= 255 and 1 <= n <= 65535) for o, n in runs):
+        raise ValueError('origin runs need 1..255 runs of origin u8 and count 1..65535')
+    return bytes([COM3_ORIGIN_TAG, len(runs)]) + b''.join(_ORIGIN_RUN.pack(o, n) for o, n in runs)
 
 
 @lru_cache(maxsize=16)
@@ -387,6 +420,8 @@ def encode_com3(message: Message, meta: bytes, representation: int = COM3_REPR_C
     meta = bytes(meta)
     if not 1 <= len(meta) <= COM3_META_MAX:
         raise ValueError('COM3 metadata must be 1..65535 bytes')
+    if meta[0] == COM3_ORIGIN_TAG and representation != COM3_REPR_COMPACT:     # [Gen.3.10] 칸 순서가 구간과 맞아야 한다
+        raise ValueError('COM3 origin metadata (tag 7) needs the compact representation')
     if representation == COM3_REPR_COMPACT:
         com2 = encode_compact(message)
         body2 = com2[_MESSAGE_HEADER.size:]
@@ -418,6 +453,8 @@ def decode_com3(data: bytes):
             raise Com3DecodeError('COM3 metadata length')
         meta = bytes(body[offset:offset+mlen])
         check_com3_meta(meta)
+        if meta[0] == COM3_ORIGIN_TAG:               # [Gen.3.10] 상자 표현은 칸 순서를 바꾸므로 태그 7과 함께 쓰지 않는다
+            raise Com3DecodeError('COM3 origin metadata on a box representation')
         return Message(MessageKind(h[1]), *h[2:7], rows, *h[7:11]), meta
     if body[0] != COM3_REPR_COMPACT:
         raise Com3DecodeError(f'COM3 representation {body[0]} is not supported')
@@ -455,6 +492,8 @@ def decode_com3(data: bytes):
         raise Com3DecodeError('COM3 metadata length')
     meta = bytes(body[offset:offset+mlen])
     check_com3_meta(meta)
+    if meta[0] == COM3_ORIGIN_TAG:                   # [Gen.3.10] 구간 칸 수의 합 = 본문 칸 수
+        origin_runs(meta, cells=len(rows))
     return Message(MessageKind(h[1]), *h[2:7], rows, *h[7:11]), meta
 
 
@@ -1023,6 +1062,8 @@ class RealisticTransport(CommTransport):
         try:
             if encoded[:4] == COM3_MAGIC:                    # 메타데이터 봉투(명세 20.1절)
                 decoded, meta = decode_com3(encoded)
+                if meta[0] == COM3_ORIGIN_TAG:               # [Gen.3.10] 출처는 그래프 노드여야 한다
+                    origin_runs(meta, nodes=len(self.adjacency))
             else:
                 decoded = decode_compact(encoded)
         except (ValueError, struct.error):

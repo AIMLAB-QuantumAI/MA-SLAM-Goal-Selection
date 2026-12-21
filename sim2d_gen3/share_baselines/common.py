@@ -43,6 +43,7 @@ META_TAGS: Dict[str, Tuple[int, str]] = {
     "dcrdt_full": (4, "!I"),             # n u32
     "shi_package": (5, "!BH"),           # 출처 u8, 번호 u16
     "shi_snapshot": (6, None),           # 가변: 출처 수 u8, 출처마다 [출처 u8, n u8, n x (시작 u16, 끝 u16)]
+    "origin_runs": (7, None),            # [Gen.3.10] 가변: 구간 수 u8, 구간마다 (출처 u8, 칸 수 u16). transport.pack_origin_runs
 }
 _TAG_NAMES = {tag: name for name, (tag, _fmt) in META_TAGS.items()}
 

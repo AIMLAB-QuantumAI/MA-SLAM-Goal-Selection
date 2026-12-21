@@ -80,6 +80,9 @@ def arm_traits(share: str, share_options: Optional[Mapping[str, Any]], encoding:
             raise ValueError(f"{share!r} representation={options['representation']!r} needs the compact encoding")
         traits = {"representation": "com3:1", "direct": False}
     else:
+        # [Gen.3.10] 출처 구간 메타(태그 7)는 COM3 봉투의 표현 태그 0(본문은 compact)이므로 선언은 "compact"다.
+        if options.get("relay_scope", "all") in ("origin", "own") and str(encoding) != "compact":
+            raise ValueError(f"{share!r} relay_scope={options['relay_scope']!r} needs the compact encoding")
         traits = {"representation": str(encoding), "direct": False}
     if set(traits) != {"representation", "direct"} or not isinstance(traits["direct"], bool):
         raise ValueError(f"arm traits of {share!r} must be {{'representation': str, 'direct': bool}}: {traits!r}")

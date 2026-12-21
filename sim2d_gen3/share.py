@@ -783,9 +783,17 @@ def _hybrid_option_schema() -> Dict[str, Any]:
         "reach_kappa_min": S("float", 1.0, lo=0.0, hi=1.0, lo_open=True),
         "budget_beta": S("float", 1.15, lo=1.0, hi=3.0),
         "budget_burst_bytes": S("int", 1000, lo=0, hi=100000),
+        # [Gen.3.10] S6 중계 범위(설계 초안 2절). 'all'은 기존 R 송신, 'origin'은 P6, 'split'은 P6s, 'own'은 기제 제거
+        # P6a(출처 걸러내기 없이 자기 칸만 D). scope_relay_first는 'origin'·'own'에서 중계를 D보다 먼저 보낸다(감사 M1).
+        "relay_scope": S("str", "all", choices=RELAY_SCOPES),
+        "scope_relay_first": S("bool", False),
     }
 
 
+#: [Gen.3.10] 규칙이 R을 고른 로봇의 송신 범위.
+RELAY_SCOPES = ("all", "origin", "split", "own")
+#: [Gen.3.10] 출처 장부(메타 태그 7)를 쓰는 범위.
+ORIGIN_SCOPES = ("origin", "own")
 #: [Gen.3.8] 모듈 상태와 모듈별 매개변수 키의 접두어.
 MODULE_STATES = ("off", "shadow", "on")
 _MODULE_PREFIXES = (("mod_loss", "loss_"), ("mod_reach", "reach_"), ("mod_budget", "budget_"))
@@ -811,14 +819,21 @@ def _hybrid_cross_check(given: Dict[str, Any]) -> None:
     if not v["loss_min_n"] <= v["loss_window"]:
         raise ValueError(f"options of {HYBRID_SHARE!r} need loss_min_n <= loss_window, got {v['loss_min_n']} and "
                          f"{v['loss_window']}")
+    # [Gen.3.10] 중계 범위는 규칙이 R을 고를 때만 쓰인다(직접 고정과 함께 주면 아무 일도 하지 않는 설정이다).
+    if v["relay_scope"] != "all" and v["mode_lock"] == "direct":
+        raise ValueError(f"options of {HYBRID_SHARE!r}: relay_scope={v['relay_scope']!r} needs mode_lock auto or relay")
+    if v["scope_relay_first"] and v["relay_scope"] not in ORIGIN_SCOPES:
+        raise ValueError(f"options of {HYBRID_SHARE!r}: scope_relay_first needs relay_scope in {ORIGIN_SCOPES}")
 
 
 def s5_base_option_schema() -> Dict[str, Any]:
     """[S5] 새 기준선 세 종의 공통 옵션 스키마(명세 C2): 하이브리드 스키마에서 모듈(``mod_*``, ``loss_*``, ``reach_*``,
     ``budget_*``), 문턱(``theta_*``), ``dwell_s``, ``mode_lock``을 뺀 사본. 하위 클래스가 새 키를 더한다."""
     drop = ("mod_", "loss_", "reach_", "budget_", "theta_")
+    # [Gen.3.10] 중계 범위 키(relay_scope, scope_*)도 뺀다(새 기준선의 스키마와 옵션 기록은 Gen.3.9와 같다).
+    drop = drop + ("scope_",)
     return {k: v for k, v in HybridRahPolicy.OPTION_SCHEMA.items()
-            if not k.startswith(drop) and k not in ("dwell_s", "mode_lock")}
+            if not k.startswith(drop) and k not in ("dwell_s", "mode_lock", "relay_scope")}
 
 
 def s5_common_cross_check(policy: str, given: Dict[str, Any]) -> None:
@@ -900,6 +915,51 @@ class HybridRahPolicy(SyncBlockPolicy):
         self.gate_deferrals = {"connection": 0, "queue": 0, "summary": 0}
         self.rho_hat_max: Optional[float] = None
         self._init_modules()
+        self._init_scope()
+
+    def _init_scope(self) -> None:
+        """[Gen.3.10] 중계 범위(S6 설계 초안 2절). 기본 'all'이면 아무 상태도 만들지 않는다.
+
+        * 'origin'(P6): 규칙이 R을 고른 로봇은 자기 칸을 D 경로로 보내고, 출처가 자기 성분 밖인 지식 로그 칸만 1홉 이웃에게
+          중계하며(메타 태그 7), 요약은 성분 구성원에게 보낸다. ``org[i]``는 ``know[i]``와 같은 길이의 출처 목록이다. 출처가
+          성분 안인 대기 위치는 ``parked[(i, j)][출처]``에 두었다가 출처가 성분을 떠나면 대기 목록으로 되돌린다.
+        * 'split'(P6s): 규칙이 R을 골라도 자기 성분의 구성원 수가 팀 규모 n이면 그 마이크로스텝은 D로 보낸다(감사 M4: 성분
+          소속만 읽는다. 셧다운한 로봇은 어느 성분에도 들지 않으므로 그 뒤로는 R이다).
+        * 'own'(P6a, 기제 제거): 'origin'과 같되 출처가 성분 안인 칸도 중계한다(자기 칸만 D 경로). 'origin'과의 차이는 출처
+          걸러내기 하나다(감사 M9).
+
+        ``scope_relay_first``(감사 M1)가 참이면 'origin'·'own'에서 중계를 D보다 먼저 보낸다. 범위 송신의 관문 이월은 D 몫과
+        중계 몫을 나누어 ``scope_gate``에 센다(합은 ``gate_deferrals``에 그대로 들어간다).
+        """
+        self.relay_scope = str(self.opt["relay_scope"])
+        self.scope_relay_first = bool(self.opt["scope_relay_first"])
+        self.org: Optional[List[List[int]]] = None
+        self._send_mode: List[str] = []            # 이번 마이크로스텝의 송신 방식('R', 'D', 출처 인지 'O')
+        self._scope_flag: List[bool] = []          # 이번 마이크로스텝에 규칙 R이지만 D와 같은 송신만 했는가
+        if self.relay_scope == "all":
+            return
+        self.scope_direct_robot_s = 0.0
+        self.scope_gate: Dict[str, Dict[str, int]] = {"D": {}, "R": {}}
+        if self.relay_scope in ORIGIN_SCOPES:
+            self.org = [[] for _ in range(self.n)]
+            self.parked: Dict[Tuple[int, int], Dict[int, List[int]]] = {}
+            self.origin_relay_cells = self.origin_relay_messages = self.origin_skipped = 0
+            self.origin_meta_bytes = self.origin_unknown = self.origin_decode_errors = 0
+
+    def _scope_summary(self) -> Dict[str, Any]:
+        """[Gen.3.10] ``gen2.share.scope``(기본 'all'이면 만들지 않는다)."""
+        out: Dict[str, Any] = {"relay_scope": self.relay_scope,
+                               "scope_direct_robot_s": float(self.scope_direct_robot_s),
+                               "scope_gate": {k: dict(sorted(v.items())) for k, v in self.scope_gate.items()}}
+        if self.scope_relay_first:
+            out["scope_relay_first"] = True
+        if self.relay_scope in ORIGIN_SCOPES:
+            out.update({"origin_relay_cells": int(self.origin_relay_cells),
+                        "origin_relay_messages": int(self.origin_relay_messages),
+                        "origin_skipped": int(self.origin_skipped), "origin_meta_bytes": int(self.origin_meta_bytes),
+                        "origin_unknown": int(self.origin_unknown),
+                        "origin_decode_errors": int(self.origin_decode_errors)})
+        return out
 
     def _init_modules(self) -> None:
         """[Gen.3.8] 상태가 ``off``인 모듈은 객체를 만들지 않는다(갈고리가 아무것도 하지 않는다)."""
@@ -943,14 +1003,53 @@ class HybridRahPolicy(SyncBlockPolicy):
                     "rho_hat_max": self.rho_hat_max})
         if self._modules:
             out["modules"] = self._module_summary()
+        if self.relay_scope != "all":
+            out["scope"] = self._scope_summary()
         return out
 
     def on_delivered(self, env: Any, message: Any, added: List[Tuple[int, int, int]]) -> None:
         self._acting = int(message.receiver)
         try:
             super().on_delivered(env, message, added)
+            if self.org is not None and added:
+                self._record_origins(env, message, added)
         finally:
             self._acting = None
+
+    def _record_origins(self, env: Any, message: Any, added: List[Tuple[int, int, int]]) -> None:
+        """[Gen.3.10] 새로 로그에 든 칸마다 출처를 ``org[r]``에 붙인다(``know[r]``와 같은 순서). 메타가 없는 지도 메시지는
+        D 메시지(출처가 자기 칸만 싣는다)이므로 출처가 ``message.origin``이다. 태그 7 메타가 있으면 구간에서 칸별 출처를
+        읽는다. 같은 칸이 본문에 두 번 있으면 병합처럼 첫 칸의 출처를 쓴다. 출처를 정하지 못한 칸은 직전 송신자를 출처로
+        두고 ``origin_unknown``으로 센다."""
+        from .transport import COM3_ORIGIN_TAG, origin_runs
+        r = int(message.receiver)
+        org = self.org[r]
+        transport = env._ensure_transport()
+        meta = transport.delivered_meta(transport._key(message))
+        if meta is None:
+            org.extend([int(message.origin)] * len(added))
+            return
+        try:
+            if meta[0] != COM3_ORIGIN_TAG:
+                raise ValueError("not origin metadata")
+            runs = origin_runs(meta, cells=len(message.payload), nodes=self.n)
+        except ValueError:
+            self.origin_decode_errors += 1
+            self.origin_unknown += len(added)
+            org.extend([int(message.origin)] * len(added))
+            return
+        first: Dict[Tuple[int, int], int] = {}
+        k = 0
+        for o, count in runs:
+            for row in message.payload[k:k + count]:
+                first.setdefault((int(row[0]), int(row[1])), int(o))
+            k += count
+        for x, y, _v in added:
+            o = first.get((int(x), int(y)))
+            if o is None:
+                self.origin_unknown += 1
+                o = int(message.origin)
+            org.append(o)
 
     def on_other(self, env: Any, message: Any) -> None:
         self._acting = int(message.receiver)
@@ -1046,6 +1145,8 @@ class HybridRahPolicy(SyncBlockPolicy):
                 self.relay_robot_s += dt
             else:
                 self.direct_robot_s += dt
+            if self._scope_flag and self._scope_flag[i]:          # [Gen.3.10] 지난 마이크로스텝의 범위 송신
+                self.scope_direct_robot_s += dt
             if self._modules:
                 self.reason_robot_s[self.reason[i]] += dt
             rho, info = self.rho_hat(env, comm_state, i)
@@ -1173,9 +1274,10 @@ class HybridRahPolicy(SyncBlockPolicy):
         return delay <= self.opt["queue_limit_s"]
 
     def _submit(self, env: Any, transport: Any, message: Any, kind: Optional[str] = None,
-                own_keys: Sequence[int] = ()) -> None:
-        """제출 하나. [Gen.3.8] B가 있으면 부호화 바이트를 S_i에 더하고 F_ij를 갱신한다(``kind``는 메시지 구성)."""
-        self._transmit(env, transport, message)
+                own_keys: Sequence[int] = (), meta: Optional[bytes] = None) -> None:
+        """제출 하나. [Gen.3.8] B가 있으면 부호화 바이트를 S_i에 더하고 F_ij를 갱신한다(``kind``는 메시지 구성).
+        [Gen.3.10] ``meta``가 있으면 ``COM3`` 봉투로 싣는다(출처 인지 중계)."""
+        self._transmit(env, transport, message, meta)
         if self.budget is not None:
             size = int(transport._sizes.get(transport._key(message), 0))
             self.budget.observe_submit(int(message.origin), int(message.receiver), size, kind, own_keys)
@@ -1188,14 +1290,20 @@ class HybridRahPolicy(SyncBlockPolicy):
             return "with_relay", keys
         return ("resend_only" if any(k in first for k in keys) else "protected"), keys
 
-    def _over_budget(self, i: int, j: int, t: float, kind: str, payload: list) -> bool:
-        """[Gen.3.8] 보호 송신(첫 송신 칸만)은 검사하지 않는다. [S5] ``BUDGET_STRICT``이면 보호 송신도 검사한다."""
+    def _over_budget(self, i: int, j: int, t: float, kind: str, payload: list, meta: Optional[bytes] = None) -> bool:
+        """[Gen.3.8] 보호 송신(첫 송신 칸만)은 검사하지 않는다. [S5] ``BUDGET_STRICT``이면 보호 송신도 검사한다.
+        [Gen.3.10] ``meta``가 있으면 ``COM3`` 봉투 크기로 잰다."""
         if not self.budget.acts or (kind == "protected" and not self.BUDGET_STRICT):
             return False
         from sim2d import comm as _comm
-        from .transport import encode_compact
-        size = len(encode_compact(_comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, 0, t, payload)))
-        return not self.budget.allows(i, size)
+        message = _comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, 0, t, payload)
+        return not self.budget.allows(i, self._wire_size(message, meta))
+
+    @staticmethod
+    def _wire_size(message: Any, meta: Optional[bytes] = None) -> int:
+        """부호화 바이트 수. 메타가 없으면 compact, 있으면 ``COM3``(표현 0)."""
+        from .transport import encode_com3, encode_compact
+        return len(encode_compact(message) if meta is None else encode_com3(message, meta))
 
     def _defer_map(self) -> None:
         self.gate_deferrals["budget"] += 1
@@ -1227,20 +1335,21 @@ class HybridRahPolicy(SyncBlockPolicy):
                 self.budget.observe_allowance(i, j, sizes[start], len(log))
         self._acting = None
 
-    def _transmit(self, env: Any, transport: Any, message: Any) -> None:
-        """자기 연결에 공유 채널 직렬화와 ACK 대기 여유를 전달한다."""
+    def _transmit(self, env: Any, transport: Any, message: Any, meta: Optional[bytes] = None) -> None:
+        """자기 연결에 공유 채널 직렬화와 ACK 대기 여유를 전달한다. [Gen.3.10] ``meta``가 있을 때만 메타 인자를 넘긴다."""
+        extra = {} if meta is None else {"meta": meta}
         if self.design_a and self._tcp:
             i, j = message.origin, message.receiver
             rate = self._pair_rate(env, i, j)
             if rate is not None:
                 serialization = rah_serialization_s(rate, self._eta, self.S_MAX_BYTES, self._domains[i])
-                transport.enqueue(message, tcp_rto_floor_s=serialization + self.opt["queue_limit_s"])
+                transport.enqueue(message, tcp_rto_floor_s=serialization + self.opt["queue_limit_s"], **extra)
                 return
-        transport.enqueue(message)
+        transport.enqueue(message, **extra)
 
-    def _connection_gate(self, transport: Any, i: int, j: int, message: Any) -> bool:
+    def _connection_gate(self, transport: Any, i: int, j: int, message: Any, meta: Optional[bytes] = None) -> bool:
         """관문 (b): ``conn is None or (not conn.waiting and conn.admits(size))``. ``tcp_like``가 아니면 통과. 크기는 순번 0의
-        임시 메시지로 잰다(봉투 머리가 고정 길이라 순번과 무관하다)."""
+        임시 메시지로 잰다(봉투 머리가 고정 길이라 순번과 무관하다). [Gen.3.10] ``meta``가 있으면 ``COM3`` 크기다."""
         if not self._tcp:
             return True
         conn = transport.tcp_connection(i, j)
@@ -1250,8 +1359,7 @@ class HybridRahPolicy(SyncBlockPolicy):
             return False
         if conn.outstanding == 0:                  # admits()는 미결 0이면 크기와 무관하게 참(인코딩 생략, 결과 같음)
             return True
-        from .transport import encode_compact
-        return bool(conn.admits(len(encode_compact(message))))
+        return bool(conn.admits(self._wire_size(message, meta)))
 
     # ------------------------------------------------------------------ 장부
     def _absorb_own(self, env: Any) -> None:
@@ -1262,6 +1370,8 @@ class HybridRahPolicy(SyncBlockPolicy):
             if len(log) > p:
                 self.know[i].extend((x, y, v, i) for x, y, v in log[p:])
                 self.stamp[i].extend([env.transport_clock_s] * (len(log) - p))
+                if self.org is not None:                       # [Gen.3.10] 자기 칸의 출처는 자신
+                    self.org[i].extend([i] * (len(log) - p))
                 self.own_ptr[i] = len(log)
         self._acting = None
 
@@ -1340,25 +1450,108 @@ class HybridRahPolicy(SyncBlockPolicy):
         comp = self._components(env, comm_state)
         if self.budget is not None:
             self._update_allowance(env, t, endpoint, export, comp)
+        scoped = self.relay_scope != "all"
+        if scoped:                                               # [Gen.3.10]
+            self._send_mode = list(self.mode)
+            self._scope_flag = [False] * self.n
         for i in range(self.n):
             self._acting = i
             if not (endpoint[i] and export[i]):
                 continue
             if self.mode[i] == "R":
-                self._send_relay(env, transport, i, t, endpoint, lossy)
+                if scoped:
+                    self._send_scoped(env, transport, i, t, endpoint, lossy, comp)
+                else:
+                    self._send_relay(env, transport, i, t, endpoint, lossy)
             else:
                 self._send_direct(env, transport, i, t, comp)
         self._acting = None
         self._send_summaries(env, transport, t, endpoint, export, comp)
 
-    def _send_relay(self, env: Any, transport: Any, i: int, t: float, endpoint: np.ndarray, lossy: bool) -> None:
+    def _send_scoped(self, env: Any, transport: Any, i: int, t: float, endpoint: np.ndarray, lossy: bool,
+                     comp: np.ndarray) -> None:
+        """[Gen.3.10] 규칙이 R을 고른 로봇 i의 송신(``relay_scope``가 'origin', 'own', 'split'). 정보 경계(I0): 성분 소속만
+        읽는다(ρ̂와 D 경로가 이미 읽는 값). 중계의 1홉 이웃 선택은 기존 R 송신과 같다."""
+        def direct() -> None:
+            before = dict(self.gate_deferrals)
+            self._send_direct(env, transport, i, t, comp)
+            self._count_scope_gate("D", before)
+
+        def relay(scope: Optional[set]) -> bool:
+            before = dict(self.gate_deferrals)
+            active_ = self._send_relay(env, transport, i, t, endpoint, lossy, scope=scope)
+            self._count_scope_gate("R", before)
+            return active_
+
+        if self.relay_scope == "split":
+            if comp[i] >= 0 and int(np.count_nonzero(comp == comp[i])) == self.n:
+                self._send_mode[i], self._scope_flag[i] = "D", True       # 자기 성분이 팀 전체
+                direct()
+            else:
+                relay(None)
+            return
+        self._send_mode[i] = "O"
+        if self.relay_scope == "own":
+            members = {i}                                                # 자기 칸만 걸러낸다
+        else:
+            members = set(int(k) for k in np.flatnonzero(comp == comp[i])) if comp[i] >= 0 else {i}
+        if self.scope_relay_first:
+            active = relay(members)
+            direct()                                                     # 자기 칸은 D 경로
+        else:
+            direct()
+            active = relay(members)
+        self._scope_flag[i] = not active                                 # 중계할 대기 칸이 없었다
+
+    def _count_scope_gate(self, path: str, before: Dict[str, int]) -> None:
+        """[Gen.3.10] 범위 송신 한 갈래의 관문 이월을 ``scope_gate[path]``에 더한다(``gate_deferrals``의 증가분)."""
+        acc = self.scope_gate[path]
+        for k, v in self.gate_deferrals.items():
+            d = int(v) - int(before.get(k, 0))
+            if d:
+                acc[k] = acc.get(k, 0) + d
+
+    def _scope_filter(self, i: int, j: int, members: set, busy: set) -> int:
+        """[Gen.3.10] 'origin'의 대기 목록 정리. 자기 칸(출처 i)은 지운다(D 경로가 보낸다). 출처가 성분 안인 위치는 ``parked``로
+        옮기고, ``parked``에서 출처가 성분 밖이 된 위치는 대기 목록으로 되돌린다(로그 순서). 미결 메시지에 실린 위치는 옮기지
+        않는다(정산이 지우거나 되감는다). 돌려주는 값은 남은 대기 위치 수."""
+        pair = (i, j)
+        org = self.org[i]
+        park = self.parked.setdefault(pair, {})
+        back: List[int] = []
+        for o in [o for o in park if o not in members]:
+            back.extend(park.pop(o))
+        keep: List[int] = []
+        moved = 0
+        for p in self.pending.get(pair, []):
+            o = org[p]
+            if p in busy:
+                keep.append(p)
+            elif o == i:
+                continue
+            elif o in members:
+                park.setdefault(o, []).append(p)
+                moved += 1
+            else:
+                keep.append(p)
+        if back:
+            keep = sorted(keep + back)
+        self.pending[pair] = keep
+        self.origin_skipped += moved
+        return len(keep)
+
+    def _send_relay(self, env: Any, transport: Any, i: int, t: float, endpoint: np.ndarray, lossy: bool,
+                    scope: Optional[set] = None) -> bool:
         """중계 모드(명세 7절): ``RelayVariantPolicy.enqueue``의 한 로봇 몫과 같은 선택 규칙(중복·삼각 억제, 상한, 근처 우선)에
-        창 W, 관문, 보류 시간(설계 A)을 더했다."""
+        창 W, 관문, 보류 시간(설계 A)을 더했다. [Gen.3.10] ``scope``(성분 구성원 집합)를 주면 출처가 그 밖인 칸만 후보로 삼고
+        출처 구간 메타(태그 7)를 단다. 돌려주는 값은 정리 뒤 대기 위치가 있던 이웃이 하나라도 있었는가('origin'의 기록용)."""
         from sim2d import comm as _comm
         from .share_baselines.common import BaselinePolicy
+        active = False
         nbrs = np.flatnonzero(env.wire_state.adjacency[i] & endpoint)
         if nbrs.size == 0:
-            return
+            return active
+        org = self.org[i] if scope is not None else None
         index, near = (self._near_estimate(env, i, nbrs, self._pos_view[i] if lossy else None)
                        if (self.dedup and self.i0_positions) else (None, None))
         know, stamp = self.know[i], self.stamp[i]
@@ -1374,6 +1567,8 @@ class HybridRahPolicy(SyncBlockPolicy):
                 continue
             hold = (self.stall_timer(env, transport, i, j) + 1.0) if self.design_a else hold_default
             self._queue_new(i, j)
+            if scope is not None and self._scope_filter(i, j, scope, {p for _k, ps, _t in outs for p in ps}):
+                active = True                                    # [Gen.3.10] 출처가 성분 밖인 대기 위치가 있다
             pend = self.pending.get(pair)
             if not pend:
                 continue
@@ -1418,10 +1613,28 @@ class HybridRahPolicy(SyncBlockPolicy):
                     sel_ = ordered_[taken_: taken_ + self.cap]
                 else:
                     sel_ = sorted(ordered_[taken_:])
+                if org is not None:                              # [Gen.3.10] 출처별 구간, 구간 안은 선택 순서
+                    sel_ = sorted(sel_, key=lambda p: org[p])
                 payload_ = [[know[p][0], know[p][1], know[p][2]] for p in sel_]
                 if self.sort_cells:
-                    payload_.sort(key=lambda c: (c[1], c[0]))
+                    if org is None:
+                        payload_.sort(key=lambda c: (c[1], c[0]))
+                    else:                                        # 구간 안에서만 (y, x)
+                        keyed = sorted(zip([org[p] for p in sel_], payload_), key=lambda oc: (oc[0], oc[1][1], oc[1][0]))
+                        payload_ = [c for _o, c in keyed]
                 return sel_, payload_
+
+            def runs_meta(sel_: List[int]) -> Optional[bytes]:
+                if org is None:
+                    return None
+                from .transport import pack_origin_runs
+                runs: List[List[int]] = []
+                for p in sel_:
+                    if runs and runs[-1][0] == org[p]:
+                        runs[-1][1] += 1
+                    else:
+                        runs.append([org[p], 1])
+                return pack_origin_runs(runs)
 
             ordered = order(cand)
             taken = 0
@@ -1430,25 +1643,34 @@ class HybridRahPolicy(SyncBlockPolicy):
                     self.gate_deferrals["queue"] += 1
                     break
                 sel, payload = batch(ordered, taken)
+                meta = runs_meta(sel)
                 kind, keys, trimmed = None, (), False
                 if self.budget is not None:                      # [Gen.3.8] 큐 관문 → 예산 → 연결 관문
                     kind, keys = self._compose(i, j, [(know[p][0], know[p][1], know[p][3]) for p in sel])
-                    if self._over_budget(i, j, t, kind, payload):
+                    if self._over_budget(i, j, t, kind, payload, *(() if meta is None else (meta,))):
                         first = self.budget.first_keys(i, j)
                         mine = [p for p in cand if know[p][3] == i and ((know[p][0] << 16) | know[p][1]) not in first]
-                        if not mine:
+                        if not mine:                             # [Gen.3.10] 'origin'은 자기 칸이 없어 늘 이월
                             self._defer_map()
                             break
                         sel, payload = batch(order(mine), 0)
+                        meta = runs_meta(sel)
                         kind, keys = self._compose(i, j, [(know[p][0], know[p][1], i) for p in sel])
                         trimmed = True
-                if self.design_a and not self._connection_gate(
-                        transport, i, j, _comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, 0, t, payload)):
+                if self.design_a and not self._connection_gate(        # 메타가 없으면 예전과 같은 인자로 부른다
+                        transport, i, j, _comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, 0, t, payload),
+                        *(() if meta is None else (meta,))):
                     self.gate_deferrals["connection"] += 1
                     break
                 env._msg_seq += 1
                 message = _comm.Message(_comm.MessageKind.MAP_DELTA, i, i, j, env._msg_seq, t, payload)
-                self._submit(env, transport, message, kind, keys)
+                if meta is None:
+                    self._submit(env, transport, message, kind, keys)
+                else:
+                    self._submit(env, transport, message, kind, keys, meta)
+                    self.origin_relay_cells += len(payload)
+                    self.origin_relay_messages += 1
+                    self.origin_meta_bytes += 3 + len(meta)      # 표현 태그 1 B + 메타 길이 2 B + 메타
                 self.stats.sent(transport, message, len(payload))
                 self.relay_messages += 1
                 outs = outs + [(transport._key(message), sel, t)]
@@ -1459,6 +1681,7 @@ class HybridRahPolicy(SyncBlockPolicy):
                 taken += len(sel)
                 if len(outs) >= self.window:
                     break
+        return active
 
     def _queue_new_direct(self, i: int, j: int, log_len: int) -> None:
         pair = (i, j)
@@ -1584,11 +1807,12 @@ class HybridRahPolicy(SyncBlockPolicy):
         period_s = self.sync_period * int(getattr(env, "max_travel_per_decision", 1)) * float(
             getattr(env, "micro_step_s", 1.0))
         now_targets = set()
+        mode = self.mode if self.relay_scope == "all" else self._send_mode     # [Gen.3.10] 'O'와 범위 D는 구성원에게
         for i in range(self.n):
             self._acting = i
             if not (endpoint[i] and export[i]):
                 continue
-            if self.mode[i] == "R":
+            if mode[i] == "R":
                 targets = np.flatnonzero(env.wire_state.adjacency[i] & endpoint)
             else:
                 targets = (np.flatnonzero((comp == comp[i]) & endpoint) if comp[i] >= 0 else np.array([], dtype=int))

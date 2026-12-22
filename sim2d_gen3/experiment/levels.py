@@ -27,7 +27,9 @@ LADDER_ONLY_PROFILES = ("rate1e4", "rate1e5", "loss30")   # get_profile만 아�
 #: ``sim2d/iotj_training.py``의 10초에 맞춘다(새 ``ProtocolConfig`` 기본값 2초와 다르다). legacy 프로필
 #: (``LEGACY_PROFILES``)을 쓰는 모든 조건에 적용한다. 경로 비용은 기본 'etx'(기대 공기시간)를 유지하며, legacy 링크는
 #: 속도·손실이 모든 쌍에서 같으므로 최단 경로 집합은 홉 수 기준과 같다(동점 경로의 선택 순서는 원본 BFS와 다를 수 있다).
-LEGACY_PROFILES = ("legacy_equivalent",) + LADDER_ONLY_PROFILES
+#: [Gen.3.10] S6 원인 분리 탐색 조건 중 legacy 원판 모형인 것(``link_profiles.PROBE_PROFILES``). rate1e4와 같은 규약 덮어쓰기를 쓴다.
+PROBE_LEGACY_PROFILES = ("rate1e4_wide",)
+LEGACY_PROFILES = ("legacy_equivalent",) + LADDER_ONLY_PROFILES + PROBE_LEGACY_PROFILES
 LEGACY_PROTOCOL_OVERRIDES: Mapping[str, float] = {"ack_timeout_s": 10.0}
 #: Gen.3.6 산업형 기준선은 고정 확인 응답 대기 시간이 없다(tcp_like는 RTO, dds_reliable_like는 하트비트). legacy 프로필의
 #: ACK 10초에 맞춰 tcp_like의 초기 RTO와 dds_reliable_like의 하트비트 주기를 10초로 둔다(임의 선택, 근거 미확인).
@@ -173,7 +175,7 @@ def _close(word: str, choices) -> str:
 
 def known_profiles() -> Tuple[str, ...]:
     from sim2d_gen3 import link_profiles as lp
-    return tuple(lp.PROFILES) + LADDER_ONLY_PROFILES
+    return tuple(lp.PROFILES) + LADDER_ONLY_PROFILES + tuple(lp.PROBE_PROFILES)
 
 
 def check_profile(name: str) -> None:

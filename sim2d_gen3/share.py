@@ -787,6 +787,9 @@ def _hybrid_option_schema() -> Dict[str, Any]:
         # P6a(출처 걸러내기 없이 자기 칸만 D). scope_relay_first는 'origin'·'own'에서 중계를 D보다 먼저 보낸다(감사 M1).
         "relay_scope": S("str", "all", choices=RELAY_SCOPES),
         "scope_relay_first": S("bool", False),
+        # [Gen.3.10] 'split'(P6s)의 팀 전체 판정 문턱: 자기 성분 구성원 수가 ceil(frac x n) 이상이면 D. 기본 1.0은 n(팀 전체).
+        # 셧다운 로봇은 어느 성분에도 들지 않아 기본값으로는 셧다운 뒤 늘 R이 된다(설계 초안 2.6절의 구멍).
+        "scope_split_frac": S("float", 1.0, lo=0.0, hi=1.0, lo_open=True),
     }
 
 
@@ -824,6 +827,8 @@ def _hybrid_cross_check(given: Dict[str, Any]) -> None:
         raise ValueError(f"options of {HYBRID_SHARE!r}: relay_scope={v['relay_scope']!r} needs mode_lock auto or relay")
     if v["scope_relay_first"] and v["relay_scope"] not in ORIGIN_SCOPES:
         raise ValueError(f"options of {HYBRID_SHARE!r}: scope_relay_first needs relay_scope in {ORIGIN_SCOPES}")
+    if "scope_split_frac" in given and v["relay_scope"] != "split":
+        raise ValueError(f"options of {HYBRID_SHARE!r}: scope_split_frac needs relay_scope 'split'")
 
 
 def s5_base_option_schema() -> Dict[str, Any]:
@@ -924,7 +929,8 @@ class HybridRahPolicy(SyncBlockPolicy):
           중계하며(메타 태그 7), 요약은 성분 구성원에게 보낸다. ``org[i]``는 ``know[i]``와 같은 길이의 출처 목록이다. 출처가
           성분 안인 대기 위치는 ``parked[(i, j)][출처]``에 두었다가 출처가 성분을 떠나면 대기 목록으로 되돌린다.
         * 'split'(P6s): 규칙이 R을 골라도 자기 성분의 구성원 수가 팀 규모 n이면 그 마이크로스텝은 D로 보낸다(감사 M4: 성분
-          소속만 읽는다. 셧다운한 로봇은 어느 성분에도 들지 않으므로 그 뒤로는 R이다).
+          소속만 읽는다. 셧다운한 로봇은 어느 성분에도 들지 않으므로 그 뒤로는 R이다). ``scope_split_frac``(기본 1.0)을 주면
+          문턱이 ceil(frac x n)명이 된다. 예를 들어 n 16, frac 0.9이면 15명이라 셧다운 한 대 뒤에도 남은 팀이 한 성분이면 D다.
         * 'own'(P6a, 기제 제거): 'origin'과 같되 출처가 성분 안인 칸도 중계한다(자기 칸만 D 경로). 'origin'과의 차이는 출처
           걸러내기 하나다(감사 M9).
 
@@ -933,6 +939,9 @@ class HybridRahPolicy(SyncBlockPolicy):
         """
         self.relay_scope = str(self.opt["relay_scope"])
         self.scope_relay_first = bool(self.opt["scope_relay_first"])
+        # [Gen.3.10] 'split'의 팀 전체 판정 문턱(구성원 수). 기본 frac 1.0이면 n이라 예전 판정과 같다.
+        self.scope_split_frac = float(self.opt["scope_split_frac"])
+        self.split_min_members = int(math.ceil(self.scope_split_frac * self.n - 1e-9))
         self.org: Optional[List[List[int]]] = None
         self._send_mode: List[str] = []            # 이번 마이크로스텝의 송신 방식('R', 'D', 출처 인지 'O')
         self._scope_flag: List[bool] = []          # 이번 마이크로스텝에 규칙 R이지만 D와 같은 송신만 했는가
@@ -953,6 +962,9 @@ class HybridRahPolicy(SyncBlockPolicy):
                                "scope_gate": {k: dict(sorted(v.items())) for k, v in self.scope_gate.items()}}
         if self.scope_relay_first:
             out["scope_relay_first"] = True
+        if self.scope_split_frac != 1.0:                     # 기본값이면 키를 만들지 않는다(기존 행의 키 집합 보존)
+            out["scope_split_frac"] = self.scope_split_frac
+            out["split_min_members"] = int(self.split_min_members)
         if self.relay_scope in ORIGIN_SCOPES:
             out.update({"origin_relay_cells": int(self.origin_relay_cells),
                         "origin_relay_messages": int(self.origin_relay_messages),
@@ -1484,8 +1496,9 @@ class HybridRahPolicy(SyncBlockPolicy):
             return active_
 
         if self.relay_scope == "split":
-            if comp[i] >= 0 and int(np.count_nonzero(comp == comp[i])) == self.n:
-                self._send_mode[i], self._scope_flag[i] = "D", True       # 자기 성분이 팀 전체
+            # 자기 성분이 팀 전체(기본) 또는 ``scope_split_frac`` 문턱 이상. 판정은 자기 성분 구성원 수와 팀 규모만 읽는다(I0).
+            if comp[i] >= 0 and int(np.count_nonzero(comp == comp[i])) >= self.split_min_members:
+                self._send_mode[i], self._scope_flag[i] = "D", True
                 direct()
             else:
                 relay(None)

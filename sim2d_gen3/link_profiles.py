@@ -138,8 +138,33 @@ PROFILES = {
 LADDER_PROFILES = ('rate1e4', 'rate1e5', 'loss30')
 _LADDER_RATE_BPS = {'rate1e4': 1e4, 'rate1e5': 1e5, 'loss30': 1e6}
 
+#: [Gen.3.10] S6 원인 분리 탐색 조건(``get_profile``만 아는 이름, 설계 초안 10절). 기존 프로필과 사다리는 바꾸지 않는다.
+#: 두 조건은 "팀이 나뉘었는가"와 "채널을 나눠 쓰는가"를 따로 움직인다(기존 두 목표 조건에서는 함께 움직인다).
+#:
+#: * ``rate1e4_wide``: rate1e4와 같고 원판 반경만 넓힌다. 팀이 한 성분이고 채널 공유가 없다(반송파 감지 범위 0).
+#: * ``sub_ghz_split``: sub_ghz_lowrate와 같고 송신 세기만 낮춘다. 성분이 나뉘고, 반송파 감지 범위 7 km라 16대가 채널을
+#:   나눠 쓴다.
+#:
+#: 값은 조정 지도(train_v2 b110000~b110002) 시드 0의 보정 탐색에서 골랐다(2026-12-22, 판정 아님). 반경은 격자
+#: {20, 25, ..., 50, 60, 80, 120} m 중 세 지도의 모든 결정에서 한 성분이 된 가장 작은 값(35 m는 결정의 78~95%), 송신 세기는
+#: 격자 {10, -10, -20, -25, ..., -55} dBm 중 환경이 잰 평균 성분 수가 rate1e4(S5 조정 행 4.39)에 가장 가까운 값(세 지도 평균
+#: 4.25, -30 dBm은 약 3)이다.
+PROBE_PROFILES = ('rate1e4_wide', 'sub_ghz_split')
+PROBE_WIDE_RANGE_M = 40.
+PROBE_SPLIT_TX_DBM = -35.
+
 
 def get_profile(name: str) -> LinkProfile:
+    if name in PROBE_PROFILES:
+        if name == 'rate1e4_wide':
+            p = get_profile('rate1e4')
+            return replace(p, name=name, hard_range_m=PROBE_WIDE_RANGE_M,
+                           provenance={**p.provenance, 'legacy_range_m': PROBE_WIDE_RANGE_M, 'ladder': name,
+                                       'probe': 'S6 cause separation: rate1e4 with a wider disc (one component)'})
+        p = get_profile('sub_ghz_lowrate')
+        return replace(p, name=name, tx_power_dbm=PROBE_SPLIT_TX_DBM,
+                       provenance={**p.provenance,
+                                   'probe': 'S6 cause separation: sub_ghz_lowrate with lower transmit power (split)'})
     if name in LADDER_PROFILES:
         p = get_profile('legacy_equivalent')
         loss = .3 if name == 'loss30' else 0.

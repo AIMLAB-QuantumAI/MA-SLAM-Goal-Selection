@@ -230,6 +230,43 @@ def test_split_uses_member_count():
     assert f.policy._send_mode == ["R", "R", "R"]
 
 
+def test_split_frac_threshold_and_shutdown():
+    """P6s 문턱 ``scope_split_frac``: 구성원 수가 ceil(frac x n) 이상이면 D. 기본 1.0은 팀 전체라 셧다운 한 대 뒤 늘 R이고,
+    frac 0.75(n 4에서 3명)이면 남은 세 대가 한 성분일 때 D다. 살아 있으나 떨어진 로봇도 같은 문턱으로 본다(I0)."""
+    with pytest.raises(ValueError):
+        validate_options(HYBRID_SHARE, {"scope_split_frac": 0.9})                      # 'split'이 아니면 거절
+    for bad in (0.0, 1.2):
+        with pytest.raises(ValueError):
+            validate_options(HYBRID_SHARE, {"relay_scope": "split", "scope_split_frac": bad})
+    assert "scope_split_frac" not in option_schema("kang_fallback")
+    for frac, after in ((None, "R"), (0.75, "D")):
+        opts = {} if frac is None else {"scope_split_frac": frac}
+        f = _fake(4, scope="split", **opts)
+        f.links([(0, 1), (1, 2), (2, 3)])
+        f.sense(0, [(5, 5)])
+        f.open()
+        f.tick()
+        assert f.policy._send_mode == ["D"] * 4
+        f.status[3] = SHUT
+        f.links([(0, 1), (1, 2)])
+        f.tick()
+        assert f.policy._send_mode[:3] == [after] * 3
+        f.links([(0, 1)])                                                   # 남은 팀도 나뉘면 R
+        f.tick()
+        assert f.policy._send_mode[:3] == ["R"] * 3
+        summ = f.policy.extra_summary()["scope"]
+        if frac is None:
+            assert "scope_split_frac" not in summ and f.policy.split_min_members == 4
+        else:
+            assert summ["scope_split_frac"] == 0.75 and summ["split_min_members"] == 3
+    g = _fake(4, scope="split", scope_split_frac=0.75)                     # 셧다운 없이 한 대만 떨어져도 같다
+    g.links([(0, 1), (1, 2)])
+    g.sense(0, [(5, 5)])
+    g.open()
+    g.tick()
+    assert g.policy._send_mode == ["D", "D", "D", "R"]
+
+
 def test_origin_parks_and_unparks_positions():
     """출처가 성분 안인 위치는 미뤄 두고(대기 목록에서 빠짐), 출처가 성분을 떠나면 대기 목록으로 돌아온다."""
     f = _fake(3)
